@@ -130,7 +130,7 @@ namespace FishMMO.Client
 		public override void OnPostSetCharacter()
 		{
 			base.OnPostSetCharacter();
-			if (Character != null && Character.TryGet(out DuelController controller))
+			if (Character != null && Character.GameObject.TryGetComponent(out DuelController controller))
 			{
 				duelController = controller;
 				controller.OnDuelLive += OnLive;

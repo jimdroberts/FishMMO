@@ -181,7 +181,7 @@ namespace FishMMO.Shared.Core
 		/// tick dispatch builds one chain root PER VICTIM — so without this, every sibling root in
 		/// one tick walked a byte-identical sequence: a beam hitting three victims stripped
 		/// correlated dispel slots, and two per-victim selections rolled the same index. The target
-		/// identity is resolved by the same rule the initiator uses (replicated ObjectId first,
+		/// identity is resolved by the same rule the initiator uses (its network system's id first,
 		/// persistent character id as the unspawned fallback), so the augmented seed is exactly as
 		/// peer-agreed and run-reproducible as the un-augmented one.
 		/// </para>
@@ -442,7 +442,7 @@ namespace FishMMO.Shared.Core
 			/* GetComponentInParent, not TryGetComponent.
 			 *
 			 * A selector yields the GameObject a physics query hit, which is a COLLIDER — and
-			 * TargetOrdering.Rank already resolves a hit to its owning NetworkObject through the
+			 * TargetOrdering.Rank already resolves a hit to its owning NetworkSystemObject through the
 			 * parents for exactly that reason. Resolving the character only on the hit object itself
 			 * meant the two disagreed about what a candidate is: a character whose collider sits on a
 			 * child (a hit zone, a ragdoll bone) ranked as the character and then arrived here with a

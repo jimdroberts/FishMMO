@@ -68,7 +68,7 @@ namespace FishMMO.UnitTests
 		public void PredictionFindsTheEquipment_AfterThePartsAreAttached()
 		{
 			string prediction = Read("Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterPredictionController.cs");
-			int start = prediction.IndexOf("public override void OnStartNetwork()", System.StringComparison.Ordinal);
+			int start = prediction.IndexOf("public void OnStartNetwork()", System.StringComparison.Ordinal);
 			LogAssert.IsTrue(start >= 0, "the prediction controller starts on the network");
 			string body = prediction.Substring(start, prediction.IndexOf("\n\t\t}", start, System.StringComparison.Ordinal) - start);
 			LogAssert.IsTrue(body.Contains("DiscoverControllers();"),

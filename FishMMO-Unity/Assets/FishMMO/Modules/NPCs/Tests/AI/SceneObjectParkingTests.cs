@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using FishMMO.Core;
 using FishMMO.Server.Implementation.World.SceneServer;
 using FishMMO.Server.Implementation.World.SceneServer.SceneParking;
+using FishMMO.Shared;
 using FishMMO.Shared.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -169,25 +170,16 @@ namespace FishMMO.UnitTests.AI
 		}
 
 		/// <summary>
-		/// The reach is counted in the scene server's own observer grid cells. Scene-placed objects have no distance
-		/// condition; the hash grid alone decides who sees them, so a cell size that no longer matches the grid would wake
-		/// objects too late (or keep them for nothing).
+		/// Parking reaches are counted on the scene object interest grid: an object wakes a full cell before it can start for
+		/// anyone, and never parks while it is still started for someone.
 		/// </summary>
 		[Test]
-		public void TheDefaultCellSize_IsTheSceneServersHashGridCell_OnTheGround()
+		public void TheDefaultReach_FollowsTheSceneObjectInterestGrid()
 		{
-			string scene = ProjectFiles.ReadAllText(Path.Combine(Application.dataPath, "Scenes/Server/SceneServer.unity"));
-			Match accuracy = Regex.Match(scene, @"_accuracy: (\d+)");
-			LogAssert.IsTrue(accuracy.Success, "The SceneServer must configure a HashGrid accuracy.");
-			Match axes = Regex.Match(scene, @"_gridAxes: (\d+)");
-			LogAssert.IsTrue(axes.Success && axes.Groups[1].Value == "2", "the grid must be on the ground (GridAxes.XZ = 2), as the rules read x and z");
-			Assert.AreEqual(SceneObjectParkingRules.CellSizeForAccuracy(int.Parse(accuracy.Groups[1].Value)), new SceneObjectParkingSettings().GridCellSize,
-				"SceneObjectParkingSettings.GridCellSize must follow the HashGrid accuracy");
-
-			int defaults = scene.IndexOf("_defaultConditions:", System.StringComparison.Ordinal);
-			LogAssert.IsTrue(defaults >= 0, "The ObserverManager must declare default conditions.");
-			string block = scene.Substring(defaults, scene.IndexOf("--- !u!", defaults, System.StringComparison.Ordinal) - defaults);
-			LogAssert.IsTrue(block.Contains("cc503f7541ebd424c94541e6a767efee"), "the grid is a default condition: it is what scene-placed objects are seen through");
+			var settings = new SceneObjectParkingSettings();
+			Assert.AreEqual(SceneObjectInterest.CellSize, settings.GridCellSize, "parking must count the cells scene object interest counts");
+			Assert.Greater(settings.WakeCells, SceneObjectInterest.StartCells, "an object must wake before it can start for a player");
+			Assert.GreaterOrEqual(settings.ParkCells, SceneObjectInterest.StayCells, "an object must not park while it is still started for a player");
 		}
 
 		[Test]

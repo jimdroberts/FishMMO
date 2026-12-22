@@ -18,8 +18,7 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Once a fork of FishNet's <c>Demos/Prediction/CharacterController/MovingPlatform</c> with state forwarding on; the same model
-	/// is now Nucleus's: the platform declares a system of its own whose <see cref="KCCPlatformComponent"/> holds its result as
+	/// The platform declares a system of its own whose <see cref="KCCPlatformComponent"/> holds its result as
 	/// Validate members, and sets <see cref="NetworkSystem.ObserverPredictionEnabled"/> on it. The argument that keeps observer
 	/// prediction off for characters does not apply here: predicting a character means relaying its owner's INPUT to every
 	/// observer, which is what makes 100-200 players unaffordable, and an ownerless platform has no input. The only wire cost is the
@@ -125,12 +124,12 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// The contact sensor used to detect player entry and exit on the platform: solid contacts, as FishNet's
-		/// <c>NetworkCollision</c> found them.
+		/// The contact sensor used to detect player entry and exit on the platform: solid contacts.
 		/// </summary>
 		/// <remarks>
-		/// Its contact layers must be authored to include the Player layer, and its solid contact margin to the reach the
-		/// <c>NetworkCollision</c>'s additional size gave: neither is corrected here.
+		/// Its contact layers must include the Player layer, and its solid contact margin must reach a rider standing on the deck
+		/// (the motor keeps a small gap above the ground). The sensor's layers cannot be changed at run time, so
+		/// <see cref="OnValidate"/> adds the Player layer while the platform is authored; the margin is left as authored.
 		/// </remarks>
 		[SerializeField]
 		private PredictedContactSensor platformCollider;
@@ -167,7 +166,7 @@ namespace FishMMO.Shared
 			}
 			if (platformCollider != null)
 			{
-				// A collision sensor, as FishNet's NetworkCollision was: the deck's solid colliders against the riders'.
+				// A collision sensor: the deck's solid colliders against the riders'.
 				platformCollider.ContactKind = ContactKind.Solid;
 				platformCollider.ContactEntered += PlatformCollider_OnEnter;
 				platformCollider.ContactExited += PlatformCollider_OnExit;
@@ -176,9 +175,8 @@ namespace FishMMO.Shared
 				 * (BaseCharacter.Awake moves them there), and a sensor whose contact layers omit that bit
 				 * detects nobody: SetPlatform never fires, SetPlatformVelocity stays zero, and a rider
 				 * stands still while the deck slides out from under them (reported live: the shipped
-				 * platform's volume was authored Default-only). FishNet's collider was corrected here at
-				 * runtime; the sensor's contact layers are authored to include Player (or left at Nothing
-				 * on a layer that collides with Player). */
+				 * platform's volume was authored Default-only). The sensor offers no way to change its
+				 * layers at run time, so the guarantee is made while authoring (OnValidate). */
 			}
 
 #if UNITY_SERVER
@@ -187,6 +185,43 @@ namespace FishMMO.Shared
 
 			base.Awake();
 		}
+
+#if UNITY_EDITOR
+		/// <summary>
+		/// Editor: keeps the rider sensor able to see riders. Contact
+		/// layers that leave out the Player layer get it added; layers left at Nothing get the Player layer added when this
+		/// object's own layer does not collide with it (Nothing means the layers this object's layer collides with).
+		/// </summary>
+		/// <remarks>Written through the sensor's serialized property, as the world design tools author region sensors.</remarks>
+		private void OnValidate()
+		{
+			PredictedContactSensor sensor = platformCollider != null ? platformCollider : GetComponent<PredictedContactSensor>();
+			int playerLayer = LayerMask.NameToLayer("Player");
+			if (sensor == null || playerLayer < 0)
+			{
+				return;
+			}
+			UnityEditor.SerializedObject serialized = new UnityEditor.SerializedObject(sensor);
+			UnityEditor.SerializedProperty layers = serialized.FindProperty("_contactLayers");
+			if (layers == null)
+			{
+				return;
+			}
+			int mask = layers.intValue;
+			int playerBit = 1 << playerLayer;
+			bool seesPlayer = mask != 0
+				? (mask & playerBit) != 0
+				: !Physics.GetIgnoreLayerCollision(gameObject.layer, playerLayer);
+			if (seesPlayer)
+			{
+				return;
+			}
+			layers.intValue = mask | playerBit;
+			serialized.ApplyModifiedPropertiesWithoutUndo();
+			UnityEditor.EditorUtility.SetDirty(sensor);
+			Log.Warning("KCCPlatform", $"'{name}' rider sensor did not see the Player layer; the Player layer was added to its contact layers.");
+		}
+#endif
 
 		/// <summary>
 		/// Unsubscribes from platform collider events and unregisters from SceneObject.
@@ -206,8 +241,7 @@ namespace FishMMO.Shared
 		/// Called when a collider's contact with the platform begins. Sets this platform on the player.
 		/// </summary>
 		/// <remarks>
-		/// Every raise is taken, repeats and corrections included: setting the platform again is harmless, and FishNet's
-		/// collider raised again on every replayed pass alike.
+		/// Every raise is taken, repeats and corrections included: setting the platform again is harmless.
 		/// </remarks>
 		/// <param name="contactEventArgs">The collider, the tick its contact began on, and how the raise relates to earlier ones.</param>
 		private void PlatformCollider_OnEnter(ContactEventArgs<Collider> contactEventArgs)

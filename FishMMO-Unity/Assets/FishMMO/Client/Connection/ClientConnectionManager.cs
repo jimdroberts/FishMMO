@@ -144,8 +144,8 @@ namespace FishMMO.Client
 		/// Those loops are bounded by a wall-clock deadline; the iteration counters exist so a
 		/// clock that stops advancing cannot spin forever. Sizing them from a fixed frame count
 		/// made them the *tighter* bound on any client rendering faster than that count divided
-		/// by the timeout — which is routine, because FishNet's ClientManager.FrameRate defaults
-		/// to 500 and the login screen renders essentially nothing. A 20s establish timeout was
+		/// by the timeout — which is routine, because a client may run as fast as 500 frames a
+		/// second and the login screen renders essentially nothing. A 20s establish timeout was
 		/// therefore aborted after roughly five seconds, reported as an internal
 		/// "iteration limit exceeded" error rather than as the connection failure it was, so a
 		/// player on a slow link saw the login button silently stop working.
@@ -231,6 +231,32 @@ namespace FishMMO.Client
 			unityTransportManager = unityCoreManager.GetComponent<UnityTransportManager>();
 			quicTransport = unityCoreManager.GetComponent<QuicTransport>();
 			NetworkManager.TransportManager.ConnectionLocalStateChanged += OnClientConnectionState;
+			EnsurePacketTransform();
+		}
+
+		/// <summary>True once a failed packet transform install has been logged, so it is logged once.</summary>
+		private bool packetTransformFailureLogged;
+
+		/// <summary>
+		/// Installs FishMMO's packet transform (<see cref="GamePacketTransform"/>) before the client connects: packet
+		/// compression when this build has trained tables, as every server of the build has, and the packet counts the network
+		/// statistics overlay shows. Done once; later calls find it installed.
+		/// </summary>
+		private void EnsurePacketTransform()
+		{
+			if (GamePacketTransform.TryInstall(NetworkManager.TransportManager, false, out string reason) != null || packetTransformFailureLogged)
+			{
+				return;
+			}
+			packetTransformFailureLogged = true;
+			if (PacketCompression.Available)
+			{
+				Log.Error("ClientConnection", $"Packet compression could not be installed ({reason}); this client cannot talk to servers that compress.");
+			}
+			else
+			{
+				Log.Warning("ClientConnection", $"No packet transform ({reason}); the network statistics overlay has no packet figures.");
+			}
 		}
 
 		/// <summary>Unsubscribes from NetworkManager events. Call during client teardown.</summary>
@@ -656,6 +682,8 @@ namespace FishMMO.Client
 				// The QUIC transport keeps the host and port and dials them on the next client start.
 				quicTransport.RemoteHost = address;
 				quicTransport.Port = port;
+				// Before the transport starts: a transform set on a running link would leave the two ends disagreeing.
+				EnsurePacketTransform();
 				_ = unityTransportManager.StartClientAsync().ContinueWith(task => Log.Error("ClientConnection", $"StartClientAsync threw: {task.Exception}"), TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
 			}
 			catch (System.Exception ex)

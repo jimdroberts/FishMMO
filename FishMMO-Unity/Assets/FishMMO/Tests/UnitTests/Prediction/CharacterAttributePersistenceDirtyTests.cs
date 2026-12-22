@@ -53,7 +53,7 @@ namespace FishMMO.UnitTests
 			 * than InitializeOnce, which walks a CharacterAttributeDatabase this fixture does not
 			 * have. Flags stay clear, which reads as "not fully loaded" and skips the clamp to
 			 * FinalValue -- the tests here are about the dirty mark, not about clamping. */
-			typeof(CharacterBehaviour)
+			typeof(CharacterAttributeController)
 				.GetProperty("Character", BindingFlags.Instance | BindingFlags.Public)
 				.SetValue(controller, new Harness.StubCharacter());
 		}

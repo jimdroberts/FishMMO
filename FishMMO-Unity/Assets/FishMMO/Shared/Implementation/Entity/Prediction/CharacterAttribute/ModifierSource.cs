@@ -250,7 +250,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// A region effect, keyed by the region's instance id.
 		/// </summary>
-		/// <param name="instanceID">The region's <c>NetworkObject.ObjectId</c>.</param>
+		/// <param name="instanceID">The region's <c>Region.InstanceID</c>.</param>
 		/// <param name="entryIndex">
 		/// Distinguishes several contributions from one region to one attribute. Zero is correct for
 		/// a region with a single <c>ApplyRegionAttributeAction</c> per attribute, which is every

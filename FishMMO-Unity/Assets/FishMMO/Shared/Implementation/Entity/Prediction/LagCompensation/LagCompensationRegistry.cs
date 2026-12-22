@@ -640,7 +640,7 @@ namespace FishMMO.Shared
 		/// grids that a per-character step could not.
 		/// </para>
 		/// <para>
-		/// The hit poses the pass starts on the workers are finished at the next tick's EarlyStateUpdate (FishNet's pre-tick).
+		/// The hit poses the pass starts on the workers are finished at the next tick's EarlyStateUpdate.
 		/// </para>
 		/// </remarks>
 		internal sealed class Recorder : INetworkLoopStepCallback

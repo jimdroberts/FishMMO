@@ -158,7 +158,7 @@ namespace FishMMO.Shared.Core
 		/// dispatch refuses to build an ECA payload at all on a replayed tick — <c>ResolveTargetAndSpawn</c>
 		/// returns before it spawns, <c>BuffController</c> tests its own <c>isReplayingTick</c>, the
 		/// activation triggers test <c>state.ContainsReplayed()</c>, and the hit, tick and destroy
-		/// dispatches run off <c>TimeManager.OnTick</c>, which is not replayed — so
+		/// dispatches run off the ability objects' live-tick loop step, which a reconcile does not replay — so
 		/// <see cref="TickEventData.IsReplay"/> is false at every one of them and this returns false in
 		/// production. That is the correct end state rather than a hole: skipping the whole dispatch is
 		/// strictly better than skipping one action inside it, because ECA actions are not idempotent
@@ -221,15 +221,14 @@ namespace FishMMO.Shared.Core
 		}
 
 		/// <summary>
-		/// Sends a broadcast to the one player an action is acting for.
+		/// Sends a message to the one player an action is acting for.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <b>Not</b> <c>initiator.NetworkObject.Broadcast(...)</c>, which is what these actions
-		/// used to call. That sends to the <em>observers</em> of the initiator's NetworkObject —
-		/// every client that can see the player, not the player. One person opening a merchant
-		/// therefore opened the shop on every screen within observer range, because the client
-		/// handlers have no reason to filter a message they were sent directly.
+		/// <b>Not</b> a send to the <em>observers</em> of the initiator's networked object, which
+		/// reaches every client that can see the player, not the player. One person opening a
+		/// merchant would then open the shop on every screen within observer range, because the
+		/// client handlers have no reason to filter a message they were sent directly.
 		/// </para>
 		/// <para>
 		/// Anything that opens a window, offers a quest, or reports a personal result belongs here.
@@ -237,9 +236,9 @@ namespace FishMMO.Shared.Core
 		/// the <em>object that changed</em>, which is a different set again.
 		/// </para>
 		/// </remarks>
-		/// <typeparam name="T">The broadcast type.</typeparam>
+		/// <typeparam name="T">The message type.</typeparam>
 		/// <param name="character">The character whose owning connection should receive it.</param>
-		/// <param name="message">The broadcast to send.</param>
+		/// <param name="message">The message to send.</param>
 		protected static void SendToOwner<T>(ICharacter character, T message) where T : struct, IMessage
 		{
 			OwnerSends.Send(character?.Owner, message);

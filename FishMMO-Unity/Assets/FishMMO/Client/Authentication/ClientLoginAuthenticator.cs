@@ -25,14 +25,14 @@ namespace FishMMO.Client
 		/// <summary>
 		/// Concrete <see cref="ClientAuthenticatorCore"/> implementation that bridges
 		/// the engine-independent authentication state machine (defined in
-		/// FishMMO-Auth/FishMMO-ClientAuth) to FishNet broadcasts and the FishMMO
+		/// FishMMO-Auth/FishMMO-ClientAuth) to Nucleus messages and the FishMMO
 		/// <see cref="FishMMO.Client.Client"/>.
 		/// See the FishMMO-Auth project for the full authentication state machine.
 		/// </summary>
 		private sealed class LoginAuthenticatorCore : ClientAuthenticatorCore
 		{
 			/// <summary>
-			/// Owning <see cref="ClientLoginAuthenticator"/>, used to access the FishNet client and to raise
+			/// Owning <see cref="ClientLoginAuthenticator"/>, used to access the network client and to raise
 			/// outer events (auth result, two-factor setup) from core callbacks.
 			/// </summary>
 			private readonly ClientLoginAuthenticator outer;
@@ -152,7 +152,7 @@ namespace FishMMO.Client
 			}
 
 			/// <summary>
-			/// Forces the underlying FishNet client connection to disconnect (used on fatal auth errors).
+			/// Forces the underlying client connection to disconnect (used on fatal auth errors).
 			/// </summary>
 			protected override void Disconnect() => outer.Client.ForceDisconnect();
 
@@ -426,7 +426,7 @@ namespace FishMMO.Client
 		/// immediately so the token cannot be reused by this process.
 		///
 		/// Safe to call when there is no active connection — the broadcast is simply
-		/// dropped by FishNet and the local token is still cleared.
+		/// dropped and the local token is still cleared.
 		/// </summary>
 		public async System.Threading.Tasks.Task RevokeAndClearAuthToken()
 		{
@@ -439,7 +439,7 @@ namespace FishMMO.Client
 			{
 				if (Client != null)
 				{
-					// Bounded retry: a single FishNet broadcast failure (e.g. transport
+					// Bounded retry: a single broadcast send failure (e.g. transport
 					// state churn during logout) shouldn't silently lose the revocation.
 					// We deliberately keep the loop tight (no awaitable delay) because
 					// this is fire-and-forget and called on the UI thread.

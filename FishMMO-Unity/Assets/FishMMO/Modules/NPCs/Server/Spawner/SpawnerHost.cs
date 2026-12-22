@@ -22,7 +22,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 	/// <para>
 	/// <b>Started a frame late, on purpose.</b> The scene server's own load handler publishes the
 	/// instance's difficulty rules — which every NPC reads as it spawns — and unloads scenes whose
-	/// request has gone away. Both listen to the same FishNet event as this host, in whatever order
+	/// request has gone away. Both listen to the same scene event as this host, in whatever order
 	/// the systems happened to initialise. Deferring the start to the next update makes the order
 	/// irrelevant: by then the rules are published, and an orphan is already gone.
 	/// </para>
@@ -39,7 +39,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 	/// </para>
 	/// <para>
 	/// A plain class rather than a server behaviour so tests and simulations can run it on a bare
-	/// FishNet server; <see cref="SpawnerSystem"/> is the production wrapper.
+	/// server; <see cref="SpawnerSystem"/> is the production wrapper.
 	/// </para>
 	/// </remarks>
 	public sealed class SpawnerHost
@@ -306,7 +306,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 
 		/// <summary>
 		/// Creates the spawners of <paramref name="table"/> for a scene instance and queues their
-		/// starts, exactly as a load seen through FishNet does. Internal for tests.
+		/// starts, exactly as a load seen through <c>NetworkScenes.SceneOpened</c> does. Internal for tests.
 		/// </summary>
 		internal void QueueScene(Scene scene, SceneSpawnTable table)
 		{
@@ -405,7 +405,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// </summary>
 		/// <remarks>
 		/// For tests, simulations and tools that want a scene populated now. A scene the host sees
-		/// load through FishNet is started over several frames instead; see the class remarks.
+		/// load through <c>NetworkScenes.SceneOpened</c> is started over several frames instead; see the class remarks.
 		/// </remarks>
 		/// <param name="scene">The loaded scene instance.</param>
 		/// <returns>The spawners started, or an empty list when the scene has none.</returns>
@@ -641,13 +641,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			}
 		}
 
-		/// <summary>The server opened a scene (FishNet's <c>OnLoadEnd</c> as server): its spawners start on a later tick.</summary>
+		/// <summary>The server opened a scene (<c>NetworkScenes.SceneOpened</c>): its spawners start on a later tick.</summary>
 		private void OnLoadEnd(Scene scene, uint sceneHandle)
 		{
 			pendingScenes.Add(scene);
 		}
 
-		/// <summary>The server closed a scene (FishNet's <c>OnUnloadEnd</c>): the scene is gone, so only its handle is read.</summary>
+		/// <summary>The server closed a scene (<c>NetworkScenes.SceneClosed</c>): the scene is gone, so only its handle is read.</summary>
 		private void OnUnloadEnd(Scene scene, uint sceneHandle)
 		{
 			StopScene(scene.handle);

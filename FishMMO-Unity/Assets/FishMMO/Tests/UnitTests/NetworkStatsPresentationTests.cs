@@ -140,17 +140,19 @@ namespace FishMMO.UnitTests
 		{
 			var words = new System.Collections.Generic.HashSet<string>();
 			var classes = new System.Collections.Generic.HashSet<string>();
-			foreach ((bool known, bool pending) in new[] { (true, false), (false, false), (false, true) })
+			foreach ((bool known, bool pending, bool estimated) in new[] { (true, false, false), (true, false, true), (false, false, false), (false, true, false) })
 			{
-				words.Add(NetworkStatsPresentation.BadgeText(known, pending));
-				string badgeClass = NetworkStatsPresentation.BadgeClass(known, pending);
+				words.Add(NetworkStatsPresentation.BadgeText(known, pending, estimated));
+				string badgeClass = NetworkStatsPresentation.BadgeClass(known, pending, estimated);
 				classes.Add(badgeClass);
 				LogAssert.IsTrue(Array.IndexOf(NetworkStatsPresentation.BadgeClasses, badgeClass) >= 0,
 					$"{badgeClass} must be one the refresh clears");
 			}
-			LogAssert.AreEqual(3, words.Count, "no two states may read the same");
-			LogAssert.AreEqual(3, classes.Count, "no two states may look the same");
+			LogAssert.AreEqual(4, words.Count, "no two states may read the same");
+			LogAssert.AreEqual(4, classes.Count, "no two states may look the same");
+			LogAssert.AreEqual(NetworkStatsPresentation.BadgeClasses.Length, classes.Count, "and the refresh clears exactly those");
 			LogAssert.AreEqual("MEASURED", NetworkStatsPresentation.BadgeText(true));
+			LogAssert.AreEqual("ESTIMATE", NetworkStatsPresentation.BadgeText(true, estimated: true));
 			LogAssert.AreEqual("N/A", NetworkStatsPresentation.BadgeText(false));
 		}
 
@@ -195,8 +197,8 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(link.Known, "link");
 			LogAssert.AreEqual("38 ms", link.Down, "round trip");
 			LogAssert.AreEqual("0.20%", link.Up, "loss is a percentage already");
-			LogAssert.AreEqual(Dash, link.DownTotal, "Nucleus reports no path MTU");
-			LogAssert.AreEqual(Dash, link.UpTotal, "nor a congestion window");
+			LogAssert.AreEqual("4.0 ms", link.DownTotal, "jitter: how far single round trips stray, known while the link is up");
+			LogAssert.AreEqual(Dash, link.UpTotal, "the largest packet is a dash only while it is unknown");
 
 			NetworkStatsPresentation.Headline(in r, out string down, out string up);
 			LogAssert.AreEqual("320 kbps", down, "the headline is the game data rate in bits");
@@ -217,6 +219,102 @@ namespace FishMMO.UnitTests
 			LogAssert.IsFalse(link.Pending, "known to be unknown, not waiting");
 			LogAssert.AreEqual(Dash, link.Down, "round trip reads unknown");
 			LogAssert.AreEqual(Dash, link.Up, "loss reads unknown");
+			LogAssert.AreEqual(Dash, link.DownTotal, "jitter reads unknown");
+			LogAssert.AreEqual(Dash, link.UpTotal, "and so does the largest packet");
+		}
+
+		[Test]
+		public void TheLinkRow_GivesTheLargestPacket_OnceTheTransportSaysIt()
+		{
+			NetworkStatsSnapshot up = Connected(100.0, 1_000, 500);
+			up.TransmissionUnitBytes = 1_200;
+			NetworkStatsFigures link = NetworkStatsPresentation.Describe(NetworkStatsRow.Link, ReadoutOf(up));
+			LogAssert.AreEqual("4.0 ms", link.DownTotal, "jitter");
+			LogAssert.AreEqual("1.20 kB", link.UpTotal, "the largest packet, in the table's byte units");
+
+			NetworkStatsSnapshot down = NotConnected(100.0);
+			down.TransmissionUnitBytes = 1_200;
+			link = NetworkStatsPresentation.Describe(NetworkStatsRow.Link, ReadoutOf(down));
+			LogAssert.IsFalse(link.Known, "no link");
+			LogAssert.AreEqual(Dash, link.DownTotal, "no jitter without a link");
+			LogAssert.AreEqual("1.20 kB", link.UpTotal, "but the transport's setting is known regardless");
+		}
+
+		[Test]
+		public void TheLinkRow_IsTheLastRow_AfterThePacketRows()
+		{
+			NetworkStatsRow[] rows = (NetworkStatsRow[])Enum.GetValues(typeof(NetworkStatsRow));
+			LogAssert.AreEqual(6, rows.Length, "app, transport, wire, packets, saved and link");
+			LogAssert.AreEqual((byte)5, (byte)NetworkStatsRow.Link, "the link row is last");
+			LogAssert.AreEqual((byte)0, (byte)NetworkStatsRow.App, "the game data row is first");
+		}
+
+		/// <summary>A connected client whose packets pass through the packet transform, which counts and compresses them.</summary>
+		private static NetworkStatsSnapshot WithPackets(double time, long packets, long gameBytes, long transportBytes)
+		{
+			NetworkStatsSnapshot s = Connected(time, gameBytes, gameBytes / 4);
+			s.HasPackets = true;
+			s.Compressing = true;
+			s.DatagramOverheadBytes = 22;
+			s.RecvPackets = packets;
+			s.SentPackets = packets / 2;
+			s.RecvGameBytes = gameBytes;
+			s.SentGameBytes = gameBytes / 4;
+			s.RecvTransportBytes = transportBytes;
+			s.SentTransportBytes = transportBytes / 4;
+			return s;
+		}
+
+		[Test]
+		public void RowsWithoutPacketFigures_ReadNotAvailable()
+		{
+			/* A client whose packets do not pass through the packet transform has nothing counting them: the
+			 * transport, wire, packet and saved rows say so rather than showing zeros. */
+			NetworkStatsReadout r = Steady();
+			foreach (NetworkStatsRow row in new[] { NetworkStatsRow.Transport, NetworkStatsRow.Wire, NetworkStatsRow.Packets, NetworkStatsRow.Compression })
+			{
+				NetworkStatsFigures f = NetworkStatsPresentation.Describe(row, in r);
+				LogAssert.IsFalse(f.Known, $"{row} has no figures");
+				LogAssert.IsFalse(f.Pending, $"{row} is known to have none, not waiting");
+				LogAssert.AreEqual("N/A", NetworkStatsPresentation.BadgeText(f.Known, f.Pending, f.Estimated), $"{row} badge");
+				LogAssert.AreEqual("netstats-badge--unavailable", NetworkStatsPresentation.BadgeClass(f.Known, f.Pending, f.Estimated), $"{row} badge class");
+				LogAssert.AreEqual(Dash, f.Down, $"{row} down");
+				LogAssert.AreEqual(Dash, f.Up, $"{row} up");
+				LogAssert.AreEqual(Dash, f.DownTotal, $"{row} down total");
+				LogAssert.AreEqual(Dash, f.UpTotal, $"{row} up total");
+			}
+			LogAssert.AreEqual("QUIC", NetworkStatsPresentation.BackendCaption(in r), "and the caption does not claim compression");
+		}
+
+		[Test]
+		public void ACountedCompressedClient_FillsThePacketRows_AndTheWireIsAnEstimate()
+		{
+			NetworkStatsReadout r = ReadoutOf(
+				WithPackets(100.0, 1_000, 1_000_000, 900_000),
+				WithPackets(101.0, 1_020, 1_040_000, 936_000));
+			LogAssert.IsTrue(r.HasPacketRates, "two counted snapshots a second apart");
+
+			NetworkStatsFigures transport = NetworkStatsPresentation.Describe(NetworkStatsRow.Transport, in r);
+			LogAssert.IsTrue(transport.Known && !transport.Estimated, "the transport bytes are counted");
+			LogAssert.AreEqual("36.0 kB/s", transport.Down);
+			LogAssert.AreEqual("936 kB", transport.DownTotal);
+
+			NetworkStatsFigures wire = NetworkStatsPresentation.Describe(NetworkStatsRow.Wire, in r);
+			LogAssert.IsTrue(wire.Known && wire.Estimated, "the wire is an estimate");
+			LogAssert.AreEqual("ESTIMATE", NetworkStatsPresentation.BadgeText(wire.Known, wire.Pending, wire.Estimated));
+			LogAssert.AreEqual("netstats-badge--estimated", NetworkStatsPresentation.BadgeClass(wire.Known, wire.Pending, wire.Estimated));
+			// 36,000 B + 20 packets x (22 B QUIC + 28 B IPv4/UDP) = 37,000 B/s.
+			LogAssert.AreEqual("37.0 kB/s", wire.Down, "the transport's bytes plus each datagram's headers");
+
+			NetworkStatsFigures packets = NetworkStatsPresentation.Describe(NetworkStatsRow.Packets, in r);
+			LogAssert.AreEqual("20.0/s", packets.Down);
+			LogAssert.AreEqual("1.02k", packets.DownTotal);
+
+			NetworkStatsFigures saved = NetworkStatsPresentation.Describe(NetworkStatsRow.Compression, in r);
+			LogAssert.IsTrue(saved.Known, "compressing");
+			LogAssert.AreEqual("10%", saved.Down, "(40,000 - 36,000) / 40,000 this second");
+			LogAssert.AreEqual("10%", saved.DownTotal, "and since launch");
+			LogAssert.AreEqual("QUIC · COMPRESSED", NetworkStatsPresentation.BackendCaption(in r));
 		}
 
 		// ── Tooltips ─────────────────────────────────────────────────────────────────────────
@@ -256,7 +354,7 @@ namespace FishMMO.UnitTests
 			NetworkStatsReadout r = Steady();
 			string text = Text(Tooltip(NetworkStatsRow.App, in r));
 			LogAssert.IsTrue(text.Contains("40.0 kB/s") && text.Contains("320 kbps"), "the rate is given in bytes and in bits");
-			LogAssert.IsTrue(text.Contains("nothing reports them"), "the bytes beneath the transport are admitted");
+			LogAssert.IsTrue(text.Contains("beneath the transport, which are not counted here"), "the bytes beneath the transport are admitted");
 		}
 
 		[Test]

@@ -102,7 +102,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return ServerComponentInitializationStatus.FailedToFindRequiredDependency;
 			}
 
-			// Network broadcasts
+			// Network messages
 			Server.NetworkWrapper.RegisterBroadcast<InteractableBroadcast>(OnServerInteractableBroadcastReceived);
 			// Dialogue choices and container takes are the World Interactables module's (WorldInteractableSystem).
 			// Waypoints' fast travel and discovery hooks moved to the Travel module (WaypointTravelSystem).
@@ -123,7 +123,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 		/// <summary>
 		/// Deinitializes the InteractableSystem: drains queued actions, clears ingress guards, unregisters network
-		/// broadcast handlers and tears down the portals.
+		/// message handlers and tears down the portals.
 		/// </summary>
 		public override void OnDeinitialize()
 		{
@@ -141,7 +141,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				runtimeData.IngressGuard?.Clear();
 			}
 
-			// Network broadcasts
+			// Network messages
 			Server.NetworkWrapper.UnregisterBroadcast<InteractableBroadcast>(OnServerInteractableBroadcastReceived);
 
 			DeinitializePortals();
@@ -245,10 +245,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 		/// <summary>
 		/// Grants an item to a character's inventory through the inventory system's grant funnel:
-		/// placed, broadcast to the owner, persisted, identity assigned.
+		/// placed, sent to the owner, persisted, identity assigned.
 		/// </summary>
 		/// <remarks>
-		/// The body that used to live here — place, broadcast, persist — is now
+		/// The body that used to live here — place, send, persist — is now
 		/// <c>CharacterInventorySystem.TryGrantItem</c>, because it was one of three copies (the
 		/// quest and achievement systems had their own) and only this one handed the item its
 		/// database identity. A server without an inventory system refuses the grant rather than
@@ -288,7 +288,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		}
 
 		/// <summary>
-		/// Interactable broadcast received from a character.
+		/// Interactable message received from a character.
 		/// </summary>
 		private void OnServerInteractableBroadcastReceived(Connection conn, InteractableBroadcast msg, Channel channel)
 		{
@@ -483,9 +483,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <b>Liveness is the part that is easy to miss.</b> Nothing unregisters an interactable
 		/// from <see cref="SceneObject.Objects"/> when it despawns — registration is deliberately
 		/// keyed to the object's lifetime rather than to a spawn, so a pooled instance keeps the ID
-		/// a client may still be holding. FishNet's pool stores a despawned object by deactivating
-		/// it and leaving it in its scene, so the ID keeps resolving, the scene handle keeps
-		/// matching, and the transform stays exactly where the object died.
+		/// a client may still be holding. The pool (<see cref="PersistentPool"/>) parks a despawned
+		/// object inactive and keeps it, so the ID keeps resolving to it.
 		/// </para>
 		/// <para>
 		/// Every interaction handler downstream of this therefore accepted requests naming objects
@@ -497,7 +496,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// the pool.
 		/// </para>
 		/// <para>
-		/// <c>activeInHierarchy</c> is the test rather than a <c>NetworkObject</c> lookup because it
+		/// <c>activeInHierarchy</c> is the test rather than a network system lookup because it
 		/// is exactly what the pool toggles (<c>SetActive(false)</c> on store, <c>true</c> on
 		/// retrieve) and costs no component search on a path every interaction runs through.
 		/// </para>

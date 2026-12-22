@@ -279,17 +279,17 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Fixed time step per tick for duration UI conversions.
-		/// Cached from <c>TimeManager.TickDelta</c> at application time and refreshed every
+		/// Cached from <c>NetworkLoopManager.TickDelta()</c> at application time and refreshed every
 		/// tick by <see cref="BuffController.Tick"/> so that <see cref="RemainingSeconds"/>
 		/// always reports against the latest tick rate even if this buff was constructed
-		/// before <c>TimeManager</c> was ready (the constructor may have been handed 0).
+		/// before the network loop was ready (the constructor may have been handed 0).
 		/// </summary>
 		private float tickDelta;
 
 		/// <summary>
 		/// Updates the cached tick-delta used by <see cref="RemainingSeconds"/>. Called by
 		/// <see cref="BuffController.Tick"/> every tick so UI duration bars never get stuck
-		/// reporting 0 when a buff was constructed before TimeManager became available.
+		/// reporting 0 when a buff was constructed before the network loop became available.
 		/// Ignores non-positive values to preserve the last good delta.
 		/// </summary>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -315,7 +315,7 @@ namespace FishMMO.Shared
 		/// <param name="tickCount">The number of ticks that have already fired (for restoration).</param>
 		public Buff(int templateID, uint currentTick, float tickDelta, int stacks = 0, int tickCount = 0)
 		{
-			// Defensive guard: if a caller constructs a buff before TimeManager.TickDelta
+			// Defensive guard: if a caller constructs a buff before NetworkLoopManager.TickDelta()
 			// is available, tickDelta arrives as 0. DurationToTicks(_, 0) returns 0, which
 			// collapses ExpiryTick / NextTickTick onto currentTick and causes the buff to
 			// expire on the same tick it was applied. Fall back to a 30 tps assumption so
@@ -359,7 +359,7 @@ namespace FishMMO.Shared
 		{
 			// Defensive guard: never let a stuck-at-zero tickDelta corrupt the UI duration
 			// bar (RemainingSeconds would always return 0). SetTickDelta repairs the cache
-			// on the next BuffController.Tick once TimeManager is available.
+			// on the next BuffController.Tick once the network loop is available.
 			if (tickDelta <= 0f)
 			{
 				tickDelta = 1f / 30f;

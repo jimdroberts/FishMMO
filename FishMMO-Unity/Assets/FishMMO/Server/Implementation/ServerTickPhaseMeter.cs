@@ -40,7 +40,7 @@ namespace FishMMO.Server.Implementation
 		private TickPhaseClock.Snapshot last;
 		private bool stopped;
 
-		/// <summary>A frame this long is logged on its own, with where its time went: a tick is due every 33 ms, so the server is about to fall behind.</summary>
+		/// <summary>A frame this long is logged on its own, with where its time went: at 20 ticks a second one is due every 50 ms, so the server is close to falling behind.</summary>
 		public const double SlowFrameMilliseconds = 40.0;
 
 		/// <summary>Slow frames logged per report at most; the rest are counted.</summary>
@@ -203,23 +203,22 @@ namespace FishMMO.Server.Implementation
 			string perFrame(TickPhaseClock.Phase phase) => per(window.PhaseMilliseconds, window.PhaseCpuMilliseconds, (int)phase, window.Frames);
 			string spotPerTick(TickPhaseClock.Spot spot) => per(window.SpotMilliseconds, window.SpotCpuMilliseconds, (int)spot, window.NetworkTicks);
 			string spotWallPerTick(TickPhaseClock.Spot spot) => per(window.SpotMilliseconds, null, (int)spot, window.NetworkTicks);
-			string spotPerFrame(TickPhaseClock.Spot spot) => per(window.SpotMilliseconds, window.SpotCpuMilliseconds, (int)spot, window.Frames);
 
 			double share = seconds > 0 ? window.TotalMilliseconds / (seconds * 1000.0) : 0;
 			var line = new StringBuilder(400);
 			line.Append($"Tick phases: {window.NetworkTicks} ticks, {window.Frames} frames in {seconds:0} s");
 			line.Append(cpu ? " | ms per tick, wall/cpu: " : " | ms per tick: ");
-			line.Append($"tick start {perTick(TickPhaseClock.Phase.EarlyStateUpdate)}");
-			line.Append($", states applied {perTick(TickPhaseClock.Phase.LateStateUpdate)}");
+			// Each label names what its step's phase holds (TickPhaseClock.Phase), the loop's own work after the step's callbacks included.
+			line.Append($"tick start {perTick(TickPhaseClock.Phase.EarlyStateUpdate)} (pre-tick, received states and calls applied)");
+			line.Append($", after the states {perTick(TickPhaseClock.Phase.LateStateUpdate)}");
 			line.Append($", reconcile {perTick(TickPhaseClock.Phase.Reconcile)}");
-			line.Append($", fixed {perTick(TickPhaseClock.Phase.EarlyFixedUpdate)} + {perTick(TickPhaseClock.Phase.LateFixedUpdate)}");
-			line.Append($", state writes and flush {perTick(TickPhaseClock.Phase.EarlySerialize)}");
-			line.Append($", after the flush {perTick(TickPhaseClock.Phase.LateSerialize)} (lag-comp {spotPerTick(TickPhaseClock.Spot.LagCompensation)}, visibility pass {spotPerTick(TickPhaseClock.Spot.ObserverPass)})");
+			line.Append($", fixed {perTick(TickPhaseClock.Phase.EarlyFixedUpdate)} + {perTick(TickPhaseClock.Phase.LateFixedUpdate)} (physics in the second)");
+			line.Append($", state writes and serialize {perTick(TickPhaseClock.Phase.EarlySerialize)}");
+			line.Append($", post-tick and send {perTick(TickPhaseClock.Phase.LateSerialize)} (lag-comp {spotPerTick(TickPhaseClock.Spot.LagCompensation)}, visibility pass {spotPerTick(TickPhaseClock.Spot.ObserverPass)})");
 			line.Append($", advance {perTick(TickPhaseClock.Phase.TickAdvance)}");
 			line.Append($" | characters {spotPerTick(TickPhaseClock.Spot.CharacterPrediction)} (motor {spotWallPerTick(TickPhaseClock.Spot.Motor)}, after the motor {spotPerTick(TickPhaseClock.Spot.CharacterFinish)})");
-			line.Append($", transforms {spotPerTick(TickPhaseClock.Spot.TransformSend)}, distance LOD {spotPerTick(TickPhaseClock.Spot.TransformLod)}");
 			line.Append($" | ms per frame: read {perFrame(TickPhaseClock.Phase.EarlyVariableUpdate)}");
-			line.Append($", update {perFrame(TickPhaseClock.Phase.VariableUpdate)} (observers {spotPerFrame(TickPhaseClock.Spot.Observers)})");
+			line.Append($", update {perFrame(TickPhaseClock.Phase.VariableUpdate)} (every script's Update)");
 			line.Append($" | main thread {share * 100.0:0.0}% of a core");
 			if (cpu && seconds > 0)
 			{

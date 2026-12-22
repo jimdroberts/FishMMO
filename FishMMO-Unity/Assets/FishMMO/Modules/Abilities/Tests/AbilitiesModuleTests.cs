@@ -45,8 +45,8 @@ namespace FishMMO.UnitTests
 			{
 				LogAssert.IsFalse(save.Contains(gone), $"the core character system no longer names {gone}");
 			}
-			LogAssert.IsTrue(Read(ModuleFolder + "/Server/Ability/AbilitySystem.cs").Contains("characterSystem.OnSpawnCharacter += CharacterSystem_OnSpawnCharacter"),
-				"the module's system sends a spawning player its known abilities");
+			LogAssert.IsTrue(Read(ModuleFolder + "/Runtime/Ability/AbilityController.Knowledge.cs").Contains("WriteAbility(base.Component, ability);"),
+				"a learned ability, the loaded ones included, is written into the replicated state a spawning player receives");
 		}
 
 		[Test]

@@ -14,12 +14,63 @@
 // Lighting.hlsl. DebuggingCommon, not Debugging3D: Debugging3D's debug-view code is left to compile where Lighting.hlsl
 // puts it, after the pass's own material defines (FishWeatherLitInput.hlsl defines _NORMALMAP, which it tests).
 //
-// Each copy is URP 17.6's body with only the array reads changed (WebGpuLightTableTests pins this against the package
-// source, so a URP upgrade that changes one fails the test rather than drifting).
+// Each copy is URP 17.7's body with only the array reads changed (WebGpuLightTableTests pins this against the package
+// source, so a URP upgrade that changes one fails the test rather than drifting). URP 17.7 keeps its keyword-reading
+// overloads in the *.deprecated.hlsl files next to each source (they forward to overloads taking the keyword state as
+// bools); the ones FishMMO's passes and URP's own callers reach are copied too, so every overload lands on a table copy.
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/BRDF.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Debug/DebuggingCommon.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GlobalIllumination.hlsl"
 #include "Assets/FishMMO/Shaders/FishLightTable.hlsl"
+
+// URP's deprecated overloads read these keywords as values. The *.deprecated.hlsl files give each a local fallback (0 when
+// the keyword is not declared) and remove it again at their end, so the copies of those overloads set up the same fallback
+// here, and remove it at the end of this file.
+#if !defined(_RECEIVE_SHADOWS_OFF_KEYWORD_DECLARED)
+    #if !defined(_RECEIVE_SHADOWS_OFF)
+        #define _RECEIVE_SHADOWS_OFF 0
+        #define FISH_TABLE_RECEIVE_SHADOWS_OFF_LOCAL 1
+    #elif DEFINED_NONZERO(_RECEIVE_SHADOWS_OFF)
+        #undef _RECEIVE_SHADOWS_OFF
+        #define _RECEIVE_SHADOWS_OFF 1
+    #endif
+#endif
+#if !defined(_SURFACE_TYPE_TRANSPARENT_KEYWORD_DECLARED)
+    #if !defined(_SURFACE_TYPE_TRANSPARENT)
+        #define _SURFACE_TYPE_TRANSPARENT 0
+        #define FISH_TABLE_SURFACE_TYPE_TRANSPARENT_LOCAL 1
+    #elif DEFINED_NONZERO(_SURFACE_TYPE_TRANSPARENT)
+        #undef _SURFACE_TYPE_TRANSPARENT
+        #define _SURFACE_TYPE_TRANSPARENT 1
+    #endif
+#endif
+#if !defined(_CLEARCOAT_KEYWORD_DECLARED)
+    #if !defined(_CLEARCOAT)
+        #define _CLEARCOAT 0
+        #define FISH_TABLE_CLEARCOAT_LOCAL 1
+    #elif DEFINED_NONZERO(_CLEARCOAT)
+        #undef _CLEARCOAT
+        #define _CLEARCOAT 1
+    #endif
+#endif
+#if !defined(_CLEARCOATMAP_KEYWORD_DECLARED)
+    #if !defined(_CLEARCOATMAP)
+        #define _CLEARCOATMAP 0
+        #define FISH_TABLE_CLEARCOATMAP_LOCAL 1
+    #elif DEFINED_NONZERO(_CLEARCOATMAP)
+        #undef _CLEARCOATMAP
+        #define _CLEARCOATMAP 1
+    #endif
+#endif
+#if !defined(_ENVIRONMENTREFLECTIONS_OFF_KEYWORD_DECLARED)
+    #if !defined(_ENVIRONMENTREFLECTIONS_OFF)
+        #define _ENVIRONMENTREFLECTIONS_OFF 0
+        #define FISH_TABLE_ENVIRONMENTREFLECTIONS_OFF_LOCAL 1
+    #elif DEFINED_NONZERO(_ENVIRONMENTREFLECTIONS_OFF)
+        #undef _ENVIRONMENTREFLECTIONS_OFF
+        #define _ENVIRONMENTREFLECTIONS_OFF 1
+    #endif
+#endif
 
 // ── Shadows.hlsl ─────────────────────────────────────────────────────────
 
@@ -27,7 +78,8 @@ ShadowSamplingData FishTableGetAdditionalLightShadowSamplingData(int index)
 {
     ShadowSamplingData shadowSamplingData = (ShadowSamplingData)0;
 
-    #if defined(ADDITIONAL_LIGHT_CALCULATE_SHADOWS)
+    if (AdditionalLightShadowsAvailable())
+    {
         // shadowOffsets are used in SampleShadowmapFiltered for low quality soft shadows.
         shadowSamplingData.shadowOffset0 = _AdditionalShadowOffset0;
         shadowSamplingData.shadowOffset1 = _AdditionalShadowOffset1;
@@ -35,103 +87,122 @@ ShadowSamplingData FishTableGetAdditionalLightShadowSamplingData(int index)
         // shadowmapSize is used in SampleShadowmapFiltered otherwise.
         shadowSamplingData.shadowmapSize = _AdditionalShadowmapSize;
         shadowSamplingData.softShadowQuality = FishLightTableLight(index, FISH_LIGHT_ROW_SHADOW).y;
-    #endif
+    }
 
     return shadowSamplingData;
 }
 
 half4 FishTableGetAdditionalLightShadowParams(int lightIndex)
 {
-    half4 results;
-    #if defined(ADDITIONAL_LIGHT_CALCULATE_SHADOWS)
+    // Same defaults as set in AdditionalLightsShadowCasterPass.cs
+    half4 results = half4(0, 0, 0, -1);
+
+    if (AdditionalLightShadowsAvailable())
+    {
         results = FishLightTableLight(lightIndex, FISH_LIGHT_ROW_SHADOW);
         // workaround: Avoid failing the graphics test using Terrain Shader on Android Vulkan when using dynamic branching for fog keywords.
         #if !SKIP_SHADOWS_LIGHT_INDEX_CHECK
             results.w = lightIndex < 0 ? -1 : results.w;
         #endif
-    #else
-        // Same defaults as set in AdditionalLightsShadowCasterPass.cs
-        return half4(0, 0, 0, -1);
-    #endif
+    }
 
     return results;
 }
 
-half FishTableAdditionalLightRealtimeShadow(int lightIndex, float3 positionWS, half3 lightDirection, half4 shadowParams, ShadowSamplingData shadowSamplingData)
+// returns 0.0 if position is in light's shadow
+// returns 1.0 if position is in light
+half FishTableSampleAdditionalLightRealtimeShadow(int lightIndex, float3 positionWS, half3 lightDirection, half4 shadowParams, ShadowSamplingData shadowSamplingData)
 {
-    #if defined(ADDITIONAL_LIGHT_CALCULATE_SHADOWS)
+    half result = 1.0;
+
+    if (AdditionalLightShadowsAvailable())
+    {
         int shadowSliceIndex = shadowParams.w;
-        if (shadowSliceIndex < 0)
-            return 1.0;
-
-        half isPointLight = shadowParams.z;
-
-        UNITY_BRANCH
-        if (isPointLight)
+        if (shadowSliceIndex >= 0)
         {
-            // This is a point light, we have to find out which shadow slice to sample from
-            const int cubeFaceOffset = CubeMapFaceID(-lightDirection);
-            shadowSliceIndex += cubeFaceOffset;
+            // Add cube-face offset to shadowSliceIndex when this is a point light.
+            // - FORWARD_RENDER_PATH: Apply offset code behind if-statement, since we determine light type at runtime.
+            // - _POINT: Deferred point path applies offset code unconditionally since we know light type at compile time.
+            // - _SPOT / _DIRECTIONAL: Deferred spot/directional paths skip the offset code entirely.
+        #if defined(FORWARD_RENDER_PATH)
+            half isPointLight = shadowParams.z;
+            UNITY_BRANCH
+            if (isPointLight)
+                shadowSliceIndex += CubeMapFaceID(-lightDirection);
+        #elif defined(_POINT)
+            shadowSliceIndex += CubeMapFaceID(-lightDirection);
+        #endif
+
+            float4 shadowCoord = mul(FishLightTableMatrix(FISH_LIGHT_TABLE_SLICES_BEGIN + (uint)shadowSliceIndex * FISH_LIGHT_TABLE_SLICE_ROWS), float4(positionWS, 1.0));
+
+            result = SampleShadowmap(TEXTURE2D_ARGS(_AdditionalLightsShadowmapTexture, sampler_LinearClampCompare), shadowCoord, shadowSamplingData, shadowParams, true);
         }
+    }
 
-        float4 shadowCoord = mul(FishLightTableMatrix(FISH_LIGHT_TABLE_SLICES_BEGIN + (uint)shadowSliceIndex * FISH_LIGHT_TABLE_SLICE_ROWS), float4(positionWS, 1.0));
-
-        return SampleShadowmap(TEXTURE2D_ARGS(_AdditionalLightsShadowmapTexture, sampler_LinearClampCompare), shadowCoord, shadowSamplingData, shadowParams, true);
-    #else
-        return half(1.0);
-    #endif
+    return result;
 }
 
-half FishTableAdditionalLightRealtimeShadow(int lightIndex, float3 positionWS, half3 lightDirection)
+half FishTableSampleAdditionalLightRealtimeShadow(int lightIndex, float3 positionWS, half3 lightDirection)
 {
-    #if !defined(ADDITIONAL_LIGHT_CALCULATE_SHADOWS)
-        return half(1.0);
-    #endif
-
-    return FishTableAdditionalLightRealtimeShadow(lightIndex, positionWS, lightDirection, FishTableGetAdditionalLightShadowParams(lightIndex), FishTableGetAdditionalLightShadowSamplingData(lightIndex));
+    half result = half(1.0);
+    if (AdditionalLightShadowsAvailable())
+        result = FishTableSampleAdditionalLightRealtimeShadow(lightIndex, positionWS, lightDirection, FishTableGetAdditionalLightShadowParams(lightIndex), FishTableGetAdditionalLightShadowSamplingData(lightIndex));
+    return result;
 }
 
-// Deprecated in URP: AdditionalLightRealtimeShadow(int lightIndex, float3 positionWS).
-half FishTableAdditionalLightRealtimeShadow(int lightIndex, float3 positionWS)
-{
-    return FishTableAdditionalLightRealtimeShadow(lightIndex, positionWS, half3(1, 0, 0));
-}
-
-half FishTableAdditionalLightShadow(int lightIndex, float3 positionWS, half3 lightDirection, half4 shadowMask, half4 occlusionProbeChannels)
+half FishTableAdditionalLightShadow(int lightIndex, float3 positionWS, half3 lightDirection, half4 shadowMask, half4 occlusionProbeChannels, bool receiveShadows)
 {
     half4 shadowParams = FishTableGetAdditionalLightShadowParams(lightIndex);
     ShadowSamplingData samplingData = FishTableGetAdditionalLightShadowSamplingData(lightIndex);
-    half realtimeShadow = FishTableAdditionalLightRealtimeShadow(lightIndex, positionWS, lightDirection, shadowParams, samplingData);
+    // receiveShadows only disables the realtime contribution; the baked shadowmask below still
+    // applies (the material Receive Shadows toggle never affected baked shadows).
+    half realtimeShadow = receiveShadows ? FishTableSampleAdditionalLightRealtimeShadow(lightIndex, positionWS, lightDirection, shadowParams, samplingData) : half(1.0);
 
-    #ifdef CALCULATE_BAKED_SHADOWS
+    half bakedShadow = half(1.0);
+    if (BakedShadowsAvailable())
+    {
         // This fading of the baked shadow using the light's shadow strength parameter needs
         // to be guarded against the Real-Time Shadow keyword as _AdditionalShadowParams is
         // only included in URP Shaders and updated when real time additional shadows are enabled.
-        #ifndef ADDITIONAL_LIGHT_CALCULATE_SHADOWS
+        if (!(AdditionalLightShadowsAvailable() && receiveShadows))
             shadowParams.x = half(1.0);
-        #endif
-        half bakedShadow = BakedShadow(shadowMask, occlusionProbeChannels, shadowParams);
-    #else
-        half bakedShadow = half(1.0);
-    #endif
 
-    #ifdef ADDITIONAL_LIGHT_CALCULATE_SHADOWS
-        half shadowFade = GetAdditionalLightShadowFade(positionWS);
-    #else
-        half shadowFade = half(1.0);
-    #endif
+        bakedShadow = BakedShadow(shadowMask, occlusionProbeChannels, shadowParams);
+    }
+
+    half shadowFade = (AdditionalLightShadowsAvailable() && receiveShadows) ? GetAdditionalLightShadowFade(positionWS) : half(1.0);
 
     return MixRealtimeAndBakedShadows(realtimeShadow, bakedShadow, shadowFade);
 }
 
-// Deprecated in URP: GetAdditionalLightShadowStrenth.
+// ── Shadows.deprecated.hlsl ──────────────────────────────────────────────
+
+half FishTableAdditionalLightRealtimeShadow(int lightIndex, float3 positionWS, half3 lightDirection, half4 shadowParams, ShadowSamplingData shadowSamplingData)
+{
+    return _RECEIVE_SHADOWS_OFF ? half(1.0) : FishTableSampleAdditionalLightRealtimeShadow(lightIndex, positionWS, lightDirection, shadowParams, shadowSamplingData);
+}
+
+half FishTableAdditionalLightRealtimeShadow(int lightIndex, float3 positionWS, half3 lightDirection)
+{
+    return _RECEIVE_SHADOWS_OFF ? half(1.0) : FishTableSampleAdditionalLightRealtimeShadow(lightIndex, positionWS, lightDirection);
+}
+
+half FishTableAdditionalLightRealtimeShadow(int lightIndex, float3 positionWS)
+{
+    return _RECEIVE_SHADOWS_OFF ? half(1.0) : FishTableSampleAdditionalLightRealtimeShadow(lightIndex, positionWS, half3(1, 0, 0));
+}
+
+half FishTableAdditionalLightShadow(int lightIndex, float3 positionWS, half3 lightDirection, half4 shadowMask, half4 occlusionProbeChannels)
+{
+    return FishTableAdditionalLightShadow(lightIndex, positionWS, lightDirection, shadowMask, occlusionProbeChannels, !_RECEIVE_SHADOWS_OFF);
+}
+
 half FishTableGetAdditionalLightShadowStrenth(int lightIndex)
 {
-    #if defined(ADDITIONAL_LIGHT_CALCULATE_SHADOWS)
-        return half(FishLightTableLight(lightIndex, FISH_LIGHT_ROW_SHADOW).x);
-    #else
+    if (!AdditionalLightShadowsAvailable() || _RECEIVE_SHADOWS_OFF)
         return half(1.0);
-    #endif
+
+    return FishTableGetAdditionalLightShadowParams(lightIndex).x;
 }
 
 // ── RealtimeLights.hlsl ─────────────────────────────────────────────────
@@ -190,7 +261,7 @@ Light FishTableGetAdditionalLight(uint i, float3 positionWS)
     return FishTableGetAdditionalPerObjectLight(lightIndex, positionWS);
 }
 
-Light FishTableGetAdditionalLight(uint i, float3 positionWS, half4 shadowMask)
+Light FishTableGetAdditionalLight(uint i, float3 positionWS, half4 shadowMask, bool receiveShadows)
 {
 #if USE_CLUSTER_LIGHT_LOOP
     int lightIndex = i;
@@ -200,66 +271,79 @@ Light FishTableGetAdditionalLight(uint i, float3 positionWS, half4 shadowMask)
     Light light = FishTableGetAdditionalPerObjectLight(lightIndex, positionWS);
 
     half4 occlusionProbeChannels = FishLightTableLight(lightIndex, FISH_LIGHT_ROW_OCCLUSION);
-    light.shadowAttenuation = FishTableAdditionalLightShadow(lightIndex, positionWS, light.direction, shadowMask, occlusionProbeChannels);
-#if defined(_LIGHT_COOKIES)
+    light.shadowAttenuation = FishTableAdditionalLightShadow(lightIndex, positionWS, light.direction, shadowMask, occlusionProbeChannels, receiveShadows);
+
     real3 cookieColor = SampleAdditionalLightCookie(lightIndex, positionWS);
     light.color *= cookieColor;
-#endif
 
     return light;
 }
 
-Light FishTableGetAdditionalLight(uint i, InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor)
+Light FishTableGetAdditionalLight(uint i, InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool receiveShadows, bool isSurfaceTypeTransparent)
 {
-    Light light = FishTableGetAdditionalLight(i, inputData.positionWS, shadowMask);
+    Light light = FishTableGetAdditionalLight(i, inputData.positionWS, shadowMask, receiveShadows);
 
-    #if defined(_SCREEN_SPACE_OCCLUSION) && !defined(_SURFACE_TYPE_TRANSPARENT)
-    if (IsLightingFeatureEnabled(DEBUGLIGHTINGFEATUREFLAGS_AMBIENT_OCCLUSION))
+    if (!isSurfaceTypeTransparent && ScreenSpaceOcclusionAvailable() && IsLightingFeatureEnabled(DEBUGLIGHTINGFEATUREFLAGS_AMBIENT_OCCLUSION))
     {
         light.color *= aoFactor.directAmbientOcclusion;
     }
-    #endif
 
     return light;
+}
+
+// ── RealtimeLights.deprecated.hlsl ──────────────────────────────────────
+
+Light FishTableGetAdditionalLight(uint i, float3 positionWS, half4 shadowMask)
+{
+    return FishTableGetAdditionalLight(i, positionWS, shadowMask, !_RECEIVE_SHADOWS_OFF);
+}
+
+Light FishTableGetAdditionalLight(uint i, InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor)
+{
+    return FishTableGetAdditionalLight(i, inputData, shadowMask, aoFactor, !_RECEIVE_SHADOWS_OFF, _SURFACE_TYPE_TRANSPARENT);
 }
 
 // ── GlobalIllumination.hlsl (the Forward+ reflection probes: only the clustered path reads arrays) ─────────
 
 #if USE_CLUSTER_LIGHT_LOOP && CLUSTER_HAS_REFLECTION_PROBES
+// URP's body under its USE_CLUSTER_LIGHT_LOOP && CLUSTER_HAS_REFLECTION_PROBES branch (its other branch, the two
+// unity_SpecCube probes, is never compiled where this one is).
 half3 FishTableCalculateIrradianceFromReflectionProbes(half3 reflectVector, float3 positionWS, half perceptualRoughness, float2 normalizedScreenSpaceUV)
 {
     half3 irradiance = half3(0.0h, 0.0h, 0.0h);
     half mip = PerceptualRoughnessToMipmapLevel(perceptualRoughness);
+
     float totalWeight = 0.0f;
     uint probeIndex;
+    float3 rotPosWS = positionWS;
     ClusterIterator it = ClusterInit(normalizedScreenSpaceUV, positionWS, 1);
     [loop] while (ClusterNext(it, probeIndex) && totalWeight < 0.99f)
     {
         probeIndex -= URP_FP_PROBES_BEGIN;
+
+        float4 probeRotation = FishLightTableProbe(probeIndex, FISH_PROBE_ROW_ROTATION);
+        float4 probePosition = FishLightTableProbe(probeIndex, FISH_PROBE_ROW_POSITION);
         float4 probeBoxMin = FishLightTableProbe(probeIndex, FISH_PROBE_ROW_BOX_MIN);
         float4 probeBoxMax = FishLightTableProbe(probeIndex, FISH_PROBE_ROW_BOX_MAX);
-        float4 probePosition = FishLightTableProbe(probeIndex, FISH_PROBE_ROW_POSITION);
 
-#if defined(REFLECTION_PROBE_ROTATION)
-        // We need to rotated positionWS such that we can assume the influence volumes to be axis aligned
-        // when calculating the weight and box projection.
-        float4 probeRotation = FishLightTableProbe(probeIndex, FISH_PROBE_ROW_ROTATION);
-        float3 probeCenterPosWS = GetReflectionProbeCenter(probeBoxMin, probeBoxMax);
-        float3 rotPosWS = GetRotatedPoint(probeCenterPosWS, probeRotation, positionWS);
-#else
-        float3 rotPosWS = positionWS;
-#endif
+        if (REFLECTION_PROBE_ROTATION)
+        {
+            // We need to rotate positionWS such that we can assume the influence volumes to be axis aligned
+            // when calculating the weight and box projection.
+            float3 probeCenterPosWS = GetReflectionProbeCenter(probeBoxMin, probeBoxMax);
+            rotPosWS = GetRotatedPoint(probeCenterPosWS, probeRotation, positionWS);
+        }
+
         float weight = CalculateProbeWeight(rotPosWS, probeBoxMin, probeBoxMax);
         weight = min(weight, 1.0f - totalWeight);
 
         half3 sampleVector = reflectVector;
         if (_REFLECTION_PROBE_BOX_PROJECTION)
         {
-            #if defined(REFLECTION_PROBE_ROTATION)
-            sampleVector = BoxProjectedCubemapDirection(probeRotation, reflectVector, rotPosWS, probePosition, probeBoxMin, probeBoxMax);
-            #else
-            sampleVector = BoxProjectedCubemapDirection(reflectVector, rotPosWS, probePosition, probeBoxMin, probeBoxMax);
-            #endif
+            if (REFLECTION_PROBE_ROTATION)
+                sampleVector = BoxProjectedCubemapDirection(probeRotation, reflectVector, rotPosWS, probePosition, probeBoxMin, probeBoxMax);
+            else
+                sampleVector = BoxProjectedCubemapDirection(reflectVector, rotPosWS, probePosition, probeBoxMin, probeBoxMax);
         }
 
         uint maxMip = (uint)abs(probePosition.w) - 1;
@@ -272,9 +356,10 @@ half3 FishTableCalculateIrradianceFromReflectionProbes(half3 reflectVector, floa
         float4 scaleOffset0 = FishLightTableProbe(probeIndex, FISH_PROBE_ROW_MIP_SCALE_OFFSET + (uint)mip0);
         float4 scaleOffset1 = FishLightTableProbe(probeIndex, FISH_PROBE_ROW_MIP_SCALE_OFFSET + (uint)mip1);
 
+        float preExposure = SelectProbeExposureMultiplier(FishLightTableProbe(probeIndex, FISH_PROBE_ROW_EXPOSURE).x);
         half3 irradiance0 = half4(SAMPLE_TEXTURE2D_LOD(urp_ReflProbes_Atlas, sampler_LinearClamp, uv * scaleOffset0.xy + scaleOffset0.zw, 0.0)).rgb;
         half3 irradiance1 = half4(SAMPLE_TEXTURE2D_LOD(urp_ReflProbes_Atlas, sampler_LinearClamp, uv * scaleOffset1.xy + scaleOffset1.zw, 0.0)).rgb;
-        irradiance += weight * lerp(irradiance0, irradiance1, mipBlend);
+        irradiance += preExposure * weight * lerp(irradiance0, irradiance1, mipBlend);
         totalWeight += weight;
     }
 
@@ -289,24 +374,28 @@ half3 FishTableCalculateIrradianceFromReflectionProbes(half3 reflectVector, floa
     return irradiance;
 }
 
-half3 FishTableGlossyEnvironmentReflection(half3 reflectVector, float3 positionWS, half perceptualRoughness, half occlusion, float2 normalizedScreenSpaceUV)
+half3 FishTableGlossyEnvironmentReflection(half3 reflectVector, float3 positionWS, half perceptualRoughness, half occlusion, float2 normalizedScreenSpaceUV, bool useEnvironmentReflections)
 {
-    half3 irradiance = 0;
+    half3 irradiance = half3(0, 0, 0);
+
     #if defined(_SCREENSPACEREFLECTIONS_OFF)
     half4 ssrColor = 0;
     #else
     half4 ssrColor = GetScreenSpaceReflection(normalizedScreenSpaceUV, positionWS, perceptualRoughness);
+    // The SSR texture is resolved from the pre-exposed camera color; undo that, as lighting inputs are un-exposed.
+    ssrColor.rgb *= GetInvPreExposureMultiplier();
     #endif
 
-    // We skip sampling reflection probes if they would be overwritten by SSR anyways.
-    // This optimization causes a miscompilation when using FXC, and the rendering path
-    // is single pass stereo instancing, so disable it in that path.
-    #if !defined(STEREO_INSTANCING_ON) || defined(UNITY_COMPILER_DXC)
+// Skip the reflection-probe work when SSR fully covers the pixel (the lerp below discards it).
+#if !defined(STEREO_INSTANCING_ON) || defined(UNITY_COMPILER_DXC)
     if (ssrColor.a < 1.0)
-    #endif
+#endif
     {
-        #if !defined(_ENVIRONMENTREFLECTIONS_OFF)
-        if (_REFLECTION_PROBE_BLENDING)
+        if (!useEnvironmentReflections)
+        {
+            irradiance = _GlossyEnvironmentColor.rgb;
+        }
+        else if (_REFLECTION_PROBE_BLENDING)
         {
             irradiance = FishTableCalculateIrradianceFromReflectionProbes(reflectVector, positionWS, perceptualRoughness, normalizedScreenSpaceUV);
         }
@@ -314,26 +403,27 @@ half3 FishTableGlossyEnvironmentReflection(half3 reflectVector, float3 positionW
         {
             if (_REFLECTION_PROBE_BOX_PROJECTION)
             {
-                #if defined(REFLECTION_PROBE_ROTATION)
-                float3 probeCenterPosWS0 = unity_SpecCube0_BoxMin.xyz + (unity_SpecCube0_BoxMax.xyz - unity_SpecCube0_BoxMin.xyz) / 2;
-                float3 rotPosWS0 = RotateVectorByQuat(unity_SpecCube0_Rotation, positionWS - probeCenterPosWS0) + probeCenterPosWS0;
-                half3 rotReflectVector0 = RotateVectorByQuat(unity_SpecCube0_Rotation, reflectVector);
-                float4 inverseRotation0 = -unity_SpecCube0_Rotation;
-                inverseRotation0.w = -inverseRotation0.w;
-                reflectVector = BoxProjectedCubemapDirection(rotReflectVector0, rotPosWS0, unity_SpecCube0_ProbePosition, unity_SpecCube0_BoxMin, unity_SpecCube0_BoxMax);
-                reflectVector = RotateVectorByQuat(inverseRotation0, reflectVector);
-                #else
-                reflectVector = BoxProjectedCubemapDirection(reflectVector, positionWS, unity_SpecCube0_ProbePosition, unity_SpecCube0_BoxMin, unity_SpecCube0_BoxMax);
-                #endif
+                if (REFLECTION_PROBE_ROTATION)
+                {
+                    float3 probeCenterPosWS0 = unity_SpecCube0_BoxMin.xyz + (unity_SpecCube0_BoxMax.xyz - unity_SpecCube0_BoxMin.xyz) / 2;
+                    float3 rotPosWS0 = RotateVectorByQuat(unity_SpecCube0_Rotation, positionWS - probeCenterPosWS0) + probeCenterPosWS0;
+                    half3 rotReflectVector0 = RotateVectorByQuat(unity_SpecCube0_Rotation, reflectVector);
+                    float4 inverseRotation0 = -unity_SpecCube0_Rotation;
+                    inverseRotation0.w = -inverseRotation0.w;
+                    reflectVector = BoxProjectedCubemapDirection(rotReflectVector0, rotPosWS0, unity_SpecCube0_ProbePosition, unity_SpecCube0_BoxMin, unity_SpecCube0_BoxMax);
+                    reflectVector = RotateVectorByQuat(inverseRotation0, reflectVector);
+                }
+                else
+                {
+                    reflectVector = BoxProjectedCubemapDirection(reflectVector, positionWS, unity_SpecCube0_ProbePosition, unity_SpecCube0_BoxMin, unity_SpecCube0_BoxMax);
+                }
             }
+
             half mip = PerceptualRoughnessToMipmapLevel(perceptualRoughness);
             half4 encodedIrradiance = half4(SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, reflectVector, mip));
 
-            irradiance = DecodeHDREnvironment(encodedIrradiance, unity_SpecCube0_HDR);
+            irradiance = DecodeExposedProbe(encodedIrradiance, unity_SpecCube0_HDR);
         }
-        #else // _ENVIRONMENTREFLECTIONS_OFF
-        irradiance = _GlossyEnvironmentColor.rgb;
-        #endif // !_ENVIRONMENTREFLECTIONS_OFF
     }
 
     irradiance = lerp(irradiance.rgb, ssrColor.rgb, ssrColor.a);
@@ -341,21 +431,24 @@ half3 FishTableGlossyEnvironmentReflection(half3 reflectVector, float3 positionW
     return irradiance * occlusion;
 }
 
-// URP's overload without a position reads no probe array.
-half3 FishTableGlossyEnvironmentReflection(half3 reflectVector, half perceptualRoughness, half occlusion)
+// URP's overloads without a position read no probe array.
+half3 FishTableGlossyEnvironmentReflection(half3 reflectVector, half perceptualRoughness, half occlusion, bool useEnvironmentReflections)
 {
-    return GlossyEnvironmentReflection(reflectVector, perceptualRoughness, occlusion);
+    return GlossyEnvironmentReflection(reflectVector, perceptualRoughness, occlusion, useEnvironmentReflections);
 }
 
-half3 FishTableGlobalIllumination(BRDFData brdfData, BRDFData brdfDataClearCoat, float clearCoatMask,
-    half3 bakedGI, half occlusion, float3 positionWS,
-    half3 normalWS, half3 viewDirectionWS, float2 normalizedScreenSpaceUV)
+URP_LIGHT_ACCUM3 FishTableGlobalIllumination(BRDFData brdfData, BRDFData brdfDataClearCoat, float clearCoatMask,
+    URP_LIGHT_ACCUM3 bakedGI, half occlusion, float3 positionWS,
+    half3 normalWS, half3 viewDirectionWS, float2 normalizedScreenSpaceUV, bool useClearCoat, bool useEnvironmentReflections)
 {
 // Prevent calling 'reflect' from causing NdotV to be computed twice on Adreno GPUs
 #if (UNITY_PLATFORM_META_QUEST) // This is platform specific change targeting performance only
     half NdotV = dot(normalWS, viewDirectionWS);
     half NdotV2 = NdotV + NdotV;    // 2.0h * normalWS * NdotV was resulting in promotion to 32 bit precision
     half3 reflectVector = normalWS * NdotV2 - viewDirectionWS;    // reflect(i,n) = i - 2 * n * dot(i n)
+                                                                  // reflect(-viewDirection, normalWS) = -viewDirection - 2 * normalWS * dot(-viewDirection, normalWS)
+                                                                  //                                   = -viewDirection + 2 * normalWS * dot(viewDirection, normalWS)
+                                                                  //                                   = 2 * normalWS * dot(viewDirection, normalWS) - viewDirection
     half NoV = saturate(NdotV);
 #else
     half3 reflectVector = reflect(-viewDirectionWS, normalWS);
@@ -363,49 +456,75 @@ half3 FishTableGlobalIllumination(BRDFData brdfData, BRDFData brdfDataClearCoat,
 #endif
     half fresnelTerm = Pow4(1.0 - NoV);
 
-    half3 indirectDiffuse = bakedGI;
-    half3 indirectSpecular = FishTableGlossyEnvironmentReflection(reflectVector, positionWS, brdfData.perceptualRoughness, 1.0h, normalizedScreenSpaceUV);
+    URP_LIGHT_ACCUM3 indirectDiffuse = bakedGI;
+    half3 indirectSpecular = FishTableGlossyEnvironmentReflection(reflectVector, positionWS, brdfData.perceptualRoughness, 1.0h, normalizedScreenSpaceUV, useEnvironmentReflections);
 
-    half3 color = EnvironmentBRDF(brdfData, indirectDiffuse, indirectSpecular, fresnelTerm);
+    URP_LIGHT_ACCUM3 color = EnvironmentBRDF(brdfData, indirectDiffuse, indirectSpecular, fresnelTerm);
 
     if (IsOnlyAOLightingFeatureEnabled())
     {
         color = half3(1,1,1); // "Base white" for AO debug lighting mode
     }
 
-#if defined(_CLEARCOAT) || defined(_CLEARCOATMAP)
-    half3 coatIndirectSpecular = FishTableGlossyEnvironmentReflection(reflectVector, positionWS, brdfDataClearCoat.perceptualRoughness, 1.0h, normalizedScreenSpaceUV);
-    // TODO: "grazing term" causes problems on full roughness
-    half3 coatColor = EnvironmentBRDFClearCoat(brdfDataClearCoat, clearCoatMask, coatIndirectSpecular, fresnelTerm);
+    if (useClearCoat)
+    {
+        half3 coatIndirectSpecular = FishTableGlossyEnvironmentReflection(reflectVector, positionWS, brdfDataClearCoat.perceptualRoughness, 1.0h, normalizedScreenSpaceUV, useEnvironmentReflections);
+        // TODO: "grazing term" causes problems on full roughness
+        half3 coatColor = EnvironmentBRDFClearCoat(brdfDataClearCoat, clearCoatMask, coatIndirectSpecular, fresnelTerm);
 
-    // Blend with base layer using khronos glTF recommended way using NoV
-    // Smooth surface & "ambiguous" lighting
-    // NOTE: fresnelTerm (above) is pow4 instead of pow5, but should be ok as blend weight.
-    half coatFresnel = kDielectricSpec.x + kDielectricSpec.a * fresnelTerm;
-    return (color * (1.0 - coatFresnel * clearCoatMask) + coatColor) * occlusion;
-#else
+        // Blend with base layer using khronos glTF recommended way using NoV
+        // Smooth surface & "ambiguous" lighting
+        // NOTE: fresnelTerm (above) is pow4 instead of pow5, but should be ok as blend weight.
+        half coatFresnel = kDielectricSpec.x + kDielectricSpec.a * fresnelTerm;
+        color = color * (1.0 - coatFresnel * clearCoatMask) + coatColor;
+    }
     return color * occlusion;
-#endif
-}
-
-// Backwards compatiblity
-half3 FishTableGlobalIllumination(BRDFData brdfData, half3 bakedGI, half occlusion, float3 positionWS, half3 normalWS, half3 viewDirectionWS)
-{
-    const BRDFData noClearCoat = (BRDFData)0;
-    return FishTableGlobalIllumination(brdfData, noClearCoat, 0.0, bakedGI, occlusion, positionWS, normalWS, viewDirectionWS, 0);
 }
 
 // URP's overloads without a position read no probe array.
-half3 FishTableGlobalIllumination(BRDFData brdfData, BRDFData brdfDataClearCoat, float clearCoatMask,
-    half3 bakedGI, half occlusion,
+URP_LIGHT_ACCUM3 FishTableGlobalIllumination(BRDFData brdfData, BRDFData brdfDataClearCoat, float clearCoatMask,
+    URP_LIGHT_ACCUM3 bakedGI, half occlusion,
+    half3 normalWS, half3 viewDirectionWS, bool useClearCoat, bool useEnvironmentReflections)
+{
+    return GlobalIllumination(brdfData, brdfDataClearCoat, clearCoatMask, bakedGI, occlusion, normalWS, viewDirectionWS, useClearCoat, useEnvironmentReflections);
+}
+
+// ── GlobalIllumination.deprecated.hlsl ───────────────────────────────────
+
+URP_LIGHT_ACCUM3 FishTableGlobalIllumination(BRDFData brdfData, BRDFData brdfDataClearCoat, float clearCoatMask,
+    URP_LIGHT_ACCUM3 bakedGI, half occlusion, float3 positionWS,
+    half3 normalWS, half3 viewDirectionWS, float2 normalizedScreenSpaceUV)
+{
+    return FishTableGlobalIllumination(brdfData, brdfDataClearCoat, clearCoatMask, bakedGI, occlusion, positionWS, normalWS, viewDirectionWS, normalizedScreenSpaceUV, _CLEARCOAT || _CLEARCOATMAP, !_ENVIRONMENTREFLECTIONS_OFF);
+}
+
+URP_LIGHT_ACCUM3 FishTableGlobalIllumination(BRDFData brdfData, URP_LIGHT_ACCUM3 bakedGI, half occlusion, float3 positionWS, half3 normalWS, half3 viewDirectionWS)
+{
+    const BRDFData noClearCoat = (BRDFData)0;
+    return FishTableGlobalIllumination(brdfData, noClearCoat, 0.0, bakedGI, occlusion, positionWS, normalWS, viewDirectionWS, float2(0.0f, 0.0f), false, !_ENVIRONMENTREFLECTIONS_OFF);
+}
+
+half3 FishTableGlossyEnvironmentReflection(half3 reflectVector, float3 positionWS, half perceptualRoughness, half occlusion, float2 normalizedScreenSpaceUV)
+{
+    return FishTableGlossyEnvironmentReflection(reflectVector, positionWS, perceptualRoughness, occlusion, normalizedScreenSpaceUV, !_ENVIRONMENTREFLECTIONS_OFF);
+}
+
+// URP's overloads without a position read no probe array.
+URP_LIGHT_ACCUM3 FishTableGlobalIllumination(BRDFData brdfData, BRDFData brdfDataClearCoat, float clearCoatMask,
+    URP_LIGHT_ACCUM3 bakedGI, half occlusion,
     half3 normalWS, half3 viewDirectionWS)
 {
     return GlobalIllumination(brdfData, brdfDataClearCoat, clearCoatMask, bakedGI, occlusion, normalWS, viewDirectionWS);
 }
 
-half3 FishTableGlobalIllumination(BRDFData brdfData, half3 bakedGI, half occlusion, half3 normalWS, half3 viewDirectionWS)
+URP_LIGHT_ACCUM3 FishTableGlobalIllumination(BRDFData brdfData, URP_LIGHT_ACCUM3 bakedGI, half occlusion, half3 normalWS, half3 viewDirectionWS)
 {
     return GlobalIllumination(brdfData, bakedGI, occlusion, normalWS, viewDirectionWS);
+}
+
+half3 FishTableGlossyEnvironmentReflection(half3 reflectVector, half perceptualRoughness, half occlusion)
+{
+    return GlossyEnvironmentReflection(reflectVector, perceptualRoughness, occlusion);
 }
 
 #define CalculateIrradianceFromReflectionProbes FishTableCalculateIrradianceFromReflectionProbes
@@ -417,6 +536,7 @@ half3 FishTableGlobalIllumination(BRDFData brdfData, half3 bakedGI, half occlusi
 
 #define GetAdditionalLightShadowSamplingData FishTableGetAdditionalLightShadowSamplingData
 #define GetAdditionalLightShadowParams FishTableGetAdditionalLightShadowParams
+#define SampleAdditionalLightRealtimeShadow FishTableSampleAdditionalLightRealtimeShadow
 #define AdditionalLightRealtimeShadow FishTableAdditionalLightRealtimeShadow
 #define AdditionalLightShadow FishTableAdditionalLightShadow
 #define GetAdditionalLightShadowStrenth FishTableGetAdditionalLightShadowStrenth
@@ -424,9 +544,31 @@ half3 FishTableGlobalIllumination(BRDFData brdfData, half3 bakedGI, half occlusi
 #define GetAdditionalLight FishTableGetAdditionalLight
 
 #undef CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
-#if USE_CLUSTER_LIGHT_LOOP && defined(LIGHTMAP_ON) && defined(LIGHTMAP_SHADOW_MIXING)
-#define CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK if (FishLightTableLight(lightIndex, FISH_LIGHT_ROW_COLOR).a > 0.0h) continue;
+#if USE_CLUSTER_LIGHT_LOOP
+#define CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK if (LightmapAvailable() && LightmapShadowMixingAvailable() && FishLightTableLight(lightIndex, FISH_LIGHT_ROW_COLOR).a > 0.0h) continue;
 #else
 #define CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
+#endif
+
+// The keyword fallbacks above, removed as URP removes its own.
+#if defined(FISH_TABLE_RECEIVE_SHADOWS_OFF_LOCAL)
+    #undef FISH_TABLE_RECEIVE_SHADOWS_OFF_LOCAL
+    #undef _RECEIVE_SHADOWS_OFF
+#endif
+#if defined(FISH_TABLE_SURFACE_TYPE_TRANSPARENT_LOCAL)
+    #undef FISH_TABLE_SURFACE_TYPE_TRANSPARENT_LOCAL
+    #undef _SURFACE_TYPE_TRANSPARENT
+#endif
+#if defined(FISH_TABLE_CLEARCOAT_LOCAL)
+    #undef FISH_TABLE_CLEARCOAT_LOCAL
+    #undef _CLEARCOAT
+#endif
+#if defined(FISH_TABLE_CLEARCOATMAP_LOCAL)
+    #undef FISH_TABLE_CLEARCOATMAP_LOCAL
+    #undef _CLEARCOATMAP
+#endif
+#if defined(FISH_TABLE_ENVIRONMENTREFLECTIONS_OFF_LOCAL)
+    #undef FISH_TABLE_ENVIRONMENTREFLECTIONS_OFF_LOCAL
+    #undef _ENVIRONMENTREFLECTIONS_OFF
 #endif
 #endif

@@ -59,10 +59,8 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// A list of these rather than a <c>Dictionary&lt;int, int&gt;</c>, which is what this
-	/// replaced. FishNet has no built-in serializer for a dictionary, so that field could never
-	/// have reached the client as written — it would have needed one registered through
-	/// <c>NetworkManager.Serializer.RegisterSerializerType</c> first. A list of a serializable
-	/// struct is handled by codegen with nothing registered, and the slot doubles as the key, so
+	/// replaced. A list of a <c>[NetworkType]</c>
+	/// struct is handled by the source generator with nothing registered, and the slot doubles as the key, so
 	/// the dictionary bought nothing the list does not already give.
 	/// <para>
 	/// Only occupied slots appear. An absent slot is an empty one; there is no entry meaning

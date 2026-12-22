@@ -150,7 +150,7 @@ namespace FishMMO.UnitTests
 				"the turn's tick must travel, or the new leg cannot be corrected");
 
 			string activation = ReadSource(ActivationPath);
-			LogAssert.IsTrue(activation.Contains("ComputeObserverCatchUpTicks(nm.TimeManager, msg.ServerTick)"),
+			LogAssert.IsTrue(activation.Contains("ComputeObserverCatchUpTicks(nm, msg.ServerTick)"),
 				"and the receiver must advance the new leg by the transit the message spent");
 
 			string source = ReadSource(ObjectPath);
@@ -196,11 +196,13 @@ namespace FishMMO.UnitTests
 			string source = ReadSource(
 				"Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterAttribute/CharacterAttributeController.cs");
 
-			LogAssert.IsTrue(
-				source.Contains("decision == ObservedResourcePushScheduler.Decision.Confirm"),
-				"the confirmation must be distinguished from an ordinary push at the call site");
-			LogAssert.IsTrue(source.Contains("reliable ? Channel.Reliable : Channel.Unreliable"),
-				"and it is the confirmation that rides the reliable channel");
+			/* The observers' resources are replicated members of the character's component, so the last value written is
+			 * the value every observer converges on, whatever was lost before it: no repeat is owed, and the scheduler
+			 * clears the confirmation as it pushes. */
+			LogAssert.IsTrue(source.Contains("resourcePushScheduler.ConfirmPending = false;"),
+				"the push clears the confirmation, which state replication makes unnecessary");
+			LogAssert.IsTrue(source.Contains("CopyOutbox.Post(WriteObservedResourceChange"),
+				"and the pushed value is written to the observers' members");
 		}
 
 		[Test]
@@ -219,7 +221,7 @@ namespace FishMMO.UnitTests
 
 			LogAssert.IsTrue(body.Contains("ResolvesHitsOnThisPeer("),
 				"the domain test is the same one the hit path uses: server, or the caster's owner");
-			LogAssert.IsTrue(body.Contains("TimeManager.LocalTick"),
+			LogAssert.IsTrue(body.Contains("spawnCasterLoop.Tick"),
 				"and an observer is handed its own authoritative tick instead, which routes through " +
 				"the target controller's domain mapper like every other cross-peer effect");
 		}

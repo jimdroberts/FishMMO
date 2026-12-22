@@ -554,7 +554,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>The duel a duellist still here now fights (<see cref="DuelController.LiveDuelID"/>): its ID once the countdown is over, 0 once it ends.</summary>
 		private void SetLiveDuel(long characterID, long duelID)
 		{
-			if (TryGetResidentCharacter(characterID, out IPlayerCharacter character) && character.TryGet(out DuelController controller))
+			if (TryGetResidentCharacter(characterID, out IPlayerCharacter character) && character.GameObject.TryGetComponent(out DuelController controller))
 			{
 				controller.SetLiveDuel(duelID);
 			}
@@ -594,7 +594,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void SendRecord(FishMMO.Database.Data.DuelRecordData record)
 		{
-			if (TryGetResidentCharacter(record.CharacterID, out IPlayerCharacter character) && character.TryGet(out DuelController controller))
+			if (TryGetResidentCharacter(record.CharacterID, out IPlayerCharacter character) && character.GameObject.TryGetComponent(out DuelController controller))
 			{
 				controller.SetRecord(record.Rating, record.Wins, record.Losses, record.Draws);
 			}

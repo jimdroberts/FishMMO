@@ -316,7 +316,7 @@ namespace FishMMO.Shared.WorldDesign
 		/// survives a refresh, but its field can still point at the body's old, destroyed wrapper,
 		/// which reads as null. Re-attached in memory only; nothing is marked dirty.
 		/// </summary>
-		private static WorldAtlasScene Reload(string entryPath, string bodyPath)
+		internal static WorldAtlasScene Reload(string entryPath, string bodyPath)
 		{
 			WorldAtlasScene entry = AssetDatabase.LoadAssetAtPath<WorldAtlasScene>(entryPath);
 			if (entry != null && entry.Body == null && !string.IsNullOrEmpty(bodyPath))
@@ -326,7 +326,7 @@ namespace FishMMO.Shared.WorldDesign
 			return entry;
 		}
 
-		private static WorldAtlasScene FindEntry(string sceneName)
+		internal static WorldAtlasScene FindEntry(string sceneName)
 		{
 			if (string.IsNullOrEmpty(sceneName))
 			{

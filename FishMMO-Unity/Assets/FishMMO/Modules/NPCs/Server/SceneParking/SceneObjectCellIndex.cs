@@ -4,13 +4,13 @@ using System.Collections.Generic;
 namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 {
 	/// <summary>
-	/// Slot ids by observer grid cell and scene instance: "which objects stand in this cell".
+	/// Slot ids by grid cell and scene instance: "which objects stand in this cell".
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// The cells are given, not worked out here: they are FishNet's hash grid cells (<see cref="SceneObjectParkingRules.GridCell"/>),
+	/// The cells are given, not worked out here: they are the parking grid's cells (<see cref="SceneObjectParkingRules.GridCell"/>),
 	/// which are not a plain floor of the position (the cell either side of zero is twice as wide), so a metre grid could
-	/// not answer "within so many observer cells" exactly.
+	/// not answer "within so many grid cells" exactly.
 	/// </para>
 	/// <para>
 	/// Fixed memory: chained lists through packed arrays sized once from the capacity, and a head table made big enough

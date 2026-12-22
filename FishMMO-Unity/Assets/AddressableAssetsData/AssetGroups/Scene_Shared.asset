@@ -64,36 +64,8 @@ MonoBehaviour:
     - Scene_Shared
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: a47b11ff0cd05e735af9ac470b463348
-    m_Address: RegionSim
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Scene_Shared
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
   - m_GUID: a62283ffe50a807b8a46c72e7873dd64
     m_Address: Ithaewyn 1
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Scene_Shared
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
-  - m_GUID: c3f7f35295862928c98a14ef55691e63
-    m_Address: InteractableSim
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Scene_Shared
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
-  - m_GUID: dbe5e535a84be2c5bb53ddda0ff50677
-    m_Address: PlatformSim
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Scene_Shared
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
-  - m_GUID: ddbfc3c417398fc05b32c828a316a13c
-    m_Address: CombatSim
     m_ReadOnly: 0
     m_SerializedLabels:
     - Scene_Shared

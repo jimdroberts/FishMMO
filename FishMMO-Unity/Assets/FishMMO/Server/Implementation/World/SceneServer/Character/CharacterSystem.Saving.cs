@@ -742,12 +742,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				DispatchCharacterEvent(OnDespawnCharacter, conn, character, nameof(OnDespawnCharacter));
 
-				/* Pooled out of the world scene (PersistentPool), not in place. FishNet leaves a
-				 * despawned object wherever it was, so a character that left a dungeon was pooled
-				 * inside the instance scene — and the instance unloads when its last occupant leaves,
-				 * destroying what the pool still counted. FishNet skips a destroyed entry, so nothing
-				 * breaks, but every exit threw away a pooled character and the next login paid for a
-				 * fresh instantiate of the whole prefab. Every path that pools a once-spawned
+				/* Pooled out of the world scene (PersistentPool), not in place. A despawned object
+				 * stays wherever it was, so a character that left a dungeon would be pooled inside
+				 * the instance scene — and the instance unloads when its last occupant leaves,
+				 * destroying what the pool still counted: every exit would throw away a pooled
+				 * character and the next login pay for a fresh instantiate of the whole prefab. Every path that pools a once-spawned
 				 * character goes through the one rule. */
 				PersistentPool.Despawn(Server.NetworkWrapper.NetworkManager, character.NetworkObject);
 			}
@@ -1652,7 +1651,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <remarks>
 		/// Safe to call from an async worker; the removal itself is marshalled to the main
-		/// thread, which is the only place FishNet and the mapping dictionaries may be touched.
+		/// thread, which is the only place the network API and the mapping dictionaries may be touched.
 		/// </remarks>
 		private void RequestEviction(long characterID, string reason)
 		{

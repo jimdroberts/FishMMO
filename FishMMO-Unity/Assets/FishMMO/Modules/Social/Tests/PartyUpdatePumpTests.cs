@@ -169,11 +169,13 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void PartyVitals_AreOneMulticastPerSceneGroup_WithAPerRecipientBuffLedger()
 		{
-			string body = CodeOnly(MethodBody(ReadSource(PartySystemPath), "private void BroadcastSceneGroupVitals("));
+			string source = ReadSource(PartySystemPath);
+			string body = CodeOnly(MethodBody(source, "private void BroadcastSceneGroupVitals("));
+			string buffs = CodeOnly(MethodBody(source, "private void WriteRowBuffs("));
 
-			LogAssert.IsTrue(body.Contains("Server.NetworkWrapper.Broadcast(vitalsRecipients,"), "one multicast per scene group");
-			LogAssert.IsFalse(body.Contains("Broadcast(members[i].Owner"), "no per-member unicast of the same payload");
-			LogAssert.IsTrue(body.Contains("observedBuffLedger.NeedsSend(vitalsRecipientIDs"),
+			LogAssert.IsTrue(body.Contains("vitalsRecipients[i].WriteVitals(vitalsEntryBuffer);"), "one set built per scene group, written to each member's party state");
+			LogAssert.IsFalse(body.Contains("Broadcast("), "no per-member message of the same payload");
+			LogAssert.IsTrue(buffs.Contains("observedBuffLedger.NeedsSend(vitalsRecipientIDs"),
 				"whether an array may be omitted is a question about each recipient (L1)");
 		}
 

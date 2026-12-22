@@ -5,7 +5,7 @@
 	/// Stored as bit positions in an int and manipulated via IntBitExtensions.
 	/// <para>
 	/// Bit position 0 (IsActualData) is used as a sentinel to distinguish real input from
-	/// FishNet's default-filled replicate data. Data without this bit set does NOT stop the
+	/// the default-filled input of a tick whose input never arrived. Data without this bit set does NOT stop the
 	/// replicate: <c>AbilityController.ReplicateInternal</c> clears the queued ability, carries the
 	/// held flag over from the replicated state, and goes on simulating — a tick with no new input
 	/// still has to advance an active cast, its cooldowns and its resource drain, or the owner and

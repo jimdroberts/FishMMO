@@ -2734,8 +2734,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// player-facing one.
 		/// </summary>
 		/// <remarks>
-		/// This used to call <c>conn.Kick(KickReason.UnexpectedProblem)</c>, which FishNet does
-		/// not relay to the client at all — every routing failure here therefore put the player
+		/// A bare kick gives the player no reason to act on — every routing failure here would put the player
 		/// back on the login screen with no explanation, and with no way to tell "try again in a
 		/// second" apart from "this character cannot be logged in". The <paramref name="reason"/>
 		/// string stays server-side for operators; the client is sent a

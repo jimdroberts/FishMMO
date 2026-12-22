@@ -1239,7 +1239,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return false;
 			}
 
-			/* The process's player-owned cap: pets and mercenaries share 10,000 of the 65,534 FishNet object ids by
+			/* The process's player-owned cap: pets and mercenaries share 10,000 of the 65,534 objects a process is budgeted by
 			 * default. Asked after MakeRoomForPet, so a summon that replaces a pet (which has just stopped counting) is
 			 * never refused, and before anything is put on the pet, which goes back to the pool untouched, the way the
 			 * missing-Pet case above returns it. The pet counts itself in Pet.OnStartServer.
@@ -1273,7 +1273,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			/* Restored health and buffs, staged for the same reason and applied at the same
 			 * moment. Both are serialised into the spawn payload by their own controllers, and
-			 * FishNet writes that payload after the start callbacks have run — so applying them
+			 * the payload is written after the start callbacks have run — so applying them
 			 * from Pet.OnStartServer is what puts a wounded pet on its owner's screen at the
 			 * health it actually had, rather than at full and then snapping down. Null on a fresh
 			 * summon: a newly conjured pet arrives whole and unbuffed. */
@@ -1315,7 +1315,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * FactionController.WritePayload serialises the faction table into the spawn payload,
 			 * and CopyFrom does not mark anything dirty — the per-tick flush only ever sends
 			 * factions marked dirty, and MarkAllFactionsDirty runs once, in OnStartNetwork.
-			 * Copying after ServerManager.Spawn therefore shipped every observer the PREFAB's
+			 * Copying after the spawn therefore shipped every observer the PREFAB's
 			 * factions and never corrected them, so a summoned pet read as hostile (or neutral)
 			 * to its own owner's client for its entire life. */
 			if (pet.TryGet(out IFactionController petFactionController) &&
@@ -1331,7 +1331,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * connection made the summoner's client the owner, so the client was expected to
 			 * supply the input for a brain that does not run there and the server's own decisions
 			 * were discarded — the pet could never cast anything. Nothing in the pet system reads
-			 * the pet's Owner, and its NetworkTransform is server-authoritative, so server
+			 * the pet's controlling connection, and its pose is server-authoritative, so server
 			 * ownership costs nothing and makes the pet behave exactly like any other NPC. */
 			if (!PersistentPool.Spawn(nob, null, owner.GameObject.scene))
 			{
@@ -1838,8 +1838,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Returns a spawned pet to the pool, out of the world scene. Main thread only.
 		/// </summary>
 		/// <remarks>
-		/// FishMMO pools through <see cref="PersistentPool"/>, as NPCs and loot do. FishNet leaves a
-		/// despawned object wherever it was, so a pet pooled in place sat inside the world scene its
+		/// FishMMO pools through <see cref="PersistentPool"/>, as NPCs and loot do. Pooled in place, a
+		/// despawned object stays wherever it was, so a pet pooled in place sat inside the world scene its
 		/// owner had been in, and an instance scene unloads with its last occupant — destroying a
 		/// pooled pet the pool still counted. The next summon then paid for a fresh instantiate.
 		/// </remarks>

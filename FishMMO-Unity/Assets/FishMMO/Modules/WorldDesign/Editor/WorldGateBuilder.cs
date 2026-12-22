@@ -31,6 +31,25 @@ namespace FishMMO.Shared
 
 		private static readonly POIType[] TownKinds = { POIType.Capital, POIType.City, POIType.Town, POIType.Port, POIType.TradingPost, POIType.Village };
 
+		public const string Moron1Path = "Assets/Scenes/WorldScene/Moron/Moron 1.unity";
+		public const string Moron2Path = "Assets/Scenes/WorldScene/Moron/Moron 2.unity";
+		public const string Moron3Path = "Assets/Scenes/WorldScene/Moron/Moron 3.unity";
+
+		/// <summary>Links Moron 1 and Moron 2 through their capitals and re-places both scenes' wildlife spawners (with their spawn tables). The details cache is the caller's to rebuild.</summary>
+		public static bool LinkMoron(List<string> notes)
+		{
+			return Link(Moron1Path, Moron2Path, placeWildlife: true, notes);
+		}
+
+		/// <summary>
+		/// Links Moron 2 and Moron 3 through two magical sites rather than their capitals (Moron 2's ley nexus, Moron 3's ritual
+		/// stones). The details cache is the caller's to rebuild.
+		/// </summary>
+		public static bool LinkMoron2And3(List<string> notes)
+		{
+			return Link(Moron2Path, "Confluence of the Mysterious Bell", Moron3Path, "To Offering Stone", placeWildlife: false, notes);
+		}
+
 		/// <summary>Batch: links Moron 1 and Moron 2, re-places both scenes' wildlife spawners, rebakes their spawn tables and the details cache.</summary>
 		public static void LinkMoronBatch()
 		{
@@ -38,7 +57,7 @@ namespace FishMMO.Shared
 			var notes = new List<string>();
 			try
 			{
-				ok = Link("Assets/Scenes/WorldScene/Moron/Moron 1.unity", "Assets/Scenes/WorldScene/Moron/Moron 2.unity", placeWildlife: true, notes);
+				ok = LinkMoron(notes);
 				if (ok)
 				{
 					ok = WorldSceneDetailsCacheBuilder.Rebuild();
@@ -138,8 +157,7 @@ namespace FishMMO.Shared
 			var notes = new List<string>();
 			try
 			{
-				ok = Link("Assets/Scenes/WorldScene/Moron/Moron 2.unity", "Confluence of the Mysterious Bell",
-					"Assets/Scenes/WorldScene/Moron/Moron 3.unity", "To Offering Stone", placeWildlife: false, notes);
+				ok = LinkMoron2And3(notes);
 				if (ok)
 				{
 					ok = WorldSceneDetailsCacheBuilder.Rebuild();

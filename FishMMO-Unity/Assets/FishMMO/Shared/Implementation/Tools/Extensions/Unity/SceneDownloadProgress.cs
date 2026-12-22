@@ -1,7 +1,7 @@
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// The bytes of whichever scene download is in flight: a world scene through FishNet's scene manager
+	/// The bytes of whichever scene download is in flight: a world scene through the network scene manager
 	/// (<see cref="AddressableSceneProcessor"/>), or a boot or login scene through <see cref="AddressableLoadProcessor"/>.
 	/// </summary>
 	public static class SceneDownloadProgress

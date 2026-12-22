@@ -32,12 +32,12 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>
 	/// <b>A ship under way collides too, and its pose is a pure function of the synced tick.</b> Each ship's root (kept by
-	/// the server, its hull's collider on it, no NetworkObject) is placed on its lane by <see cref="CourseAt"/> from
+	/// the server, its hull's collider on it, no network system) is placed on its lane by <see cref="CourseAt"/> from
 	/// <c>tick × TickDelta</c> and on the water by <see cref="WaterQuery"/> at the same tick. Nothing about it is ever sent:
 	/// the server and every client already agree on the tick, so they agree on the hull. That is the whole reason not to
-	/// make it a <see cref="KCCPlatform"/>: a platform is STEPPED (its next pose depends on its last), so FishNet has to
-	/// reconcile it to every observer every tick and roll it back under a replaying rider, which costs a forwarded
-	/// NetworkObject, a reconcile per observer per tick, and an observer range — and a ship is seen from kilometres off,
+	/// make it a <see cref="KCCPlatform"/>: a platform is STEPPED (its next pose depends on its last), so it has to be
+	/// reconciled to every observer every tick and rolled back under a replaying rider, which costs a network system with
+	/// observer prediction on, a reconcile per observer per tick, and an observer range — and a ship is seen from kilometres off,
 	/// sails for an hour, and twelve of them share a scene. A pose that is a function of the tick needs none of it: to
 	/// "roll the hull back" for a replayed tick is simply to evaluate the function at that tick.
 	/// </para>
@@ -69,7 +69,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>
 	/// <b>Drawn</b> on the client from the same function at a fractional tick, <see cref="VisualInterpolationTicks"/> behind
-	/// the simulated one: the lag the owner's own character is drawn at (its NetworkObject smoother), so a rider and the deck
+	/// the simulated one: the lag the owner's own character is drawn at (its graphical smoother), so a rider and the deck
 	/// under them are drawn at the same moment and do not slide against each other. Bob, roll and the wind's heel are the
 	/// drawn hull's alone; the collider never bobs.
 	/// </para>

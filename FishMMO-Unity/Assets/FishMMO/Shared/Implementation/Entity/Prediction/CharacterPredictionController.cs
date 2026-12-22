@@ -96,6 +96,39 @@ namespace FishMMO.Shared
 		}
 		private uint pendingReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
 
+		/// <summary>
+		/// Server: how far the replicate-domain tick of this player's last step ran ahead of the server's own tick, while a
+		/// remote client drove it (<see cref="SimulationContext.RemoteTick"/> less <see cref="StepDelta.Tick"/>).
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A controlling client chooses its own tick numbers, and every timer the parts keep (buff expiry and periodic ticks,
+		/// cooldowns, regeneration, a cast) is stamped in them. When the controller is cleared (a body left lingering in
+		/// combat) the server steps the character with no input, and those steps keep counting in the same numbers: the
+		/// server tick plus this offset, the ticks the client would have sent. So every timer runs on as if the client's input
+		/// had simply stopped arriving, with nothing to convert.
+		/// </para>
+		/// <para>Unset (<see cref="hasControllerTickOffset"/> false) for a character no client has driven since it spawned.</para>
+		/// </remarks>
+		private int controllerTickOffset;
+		private bool hasControllerTickOffset;
+
+		/// <summary>
+		/// Server: the replicate-domain tick of a player step no client drives at server tick <paramref name="serverTick"/>:
+		/// the server's own tick, carried on in the last controller's numbers when a client drove the character before
+		/// (<see cref="controllerTickOffset"/>).
+		/// </summary>
+		private uint UncontrolledReplicateTick(uint serverTick)
+		{
+			if (!hasControllerTickOffset || serverTick == NetworkLoopManager.UnsetTick)
+			{
+				return serverTick;
+			}
+			uint tick = unchecked((uint)((long)serverTick + controllerTickOffset));
+			// Never the unset value: that reads as "no tick" to every part.
+			return tick != NetworkLoopManager.UnsetTick ? tick : unchecked(tick + 1u);
+		}
+
 		/// <summary>The local tick now (the server's on the server), or unset without a network loop.</summary>
 		private uint LiveTick
 		{
@@ -215,6 +248,18 @@ namespace FishMMO.Shared
 		/// "the controlling client".
 		/// </summary>
 		public bool HasInputAuthority => serverDrivenInput ? IsServerStarted : IsOwner;
+
+		/// <summary>Writes one tick's input for a player the server drives itself (<see cref="ServerInput"/>).</summary>
+		/// <param name="tick">The server tick the input is for.</param>
+		/// <param name="input">The input to fill; it starts empty.</param>
+		public delegate void ServerInputWriter(uint tick, ref CharacterReplicateData input);
+
+		/// <summary>
+		/// Server: the input of a player no client controls, written on each of its ticks; null for every real player, whose
+		/// client writes it. The staff load test's connected players are driven through it. Cleared when the object leaves the
+		/// network, so a pooled body never keeps it.
+		/// </summary>
+		public ServerInputWriter ServerInput { get; set; }
 
 		/// <summary>
 		/// Discovers all <see cref="IPredictableController"/> components on this GameObject,
@@ -799,6 +844,12 @@ namespace FishMMO.Shared
 				networkSystem.InterestChanged += OnInterestChanged;
 				interestSystem = networkSystem;
 			}
+			if (serverDrivenInput && kccPlayer is null && Component3 is not null)
+			{
+				// An NPC's pose from its first state on, not the last life's (pooled) or none: observers place it by this.
+				Component3.Position.Value = transform.position;
+				Component3.Rotation.Value = transform.rotation;
+			}
 		}
 
 		/// <summary>Removes this character from per-observer streaming.</summary>
@@ -875,6 +926,9 @@ namespace FishMMO.Shared
 			CurrentRemoteTick = NetworkLoopManager.UnsetTick;
 			ClientStateTick = NetworkLoopManager.UnsetTick;
 			ServerStateTick = NetworkLoopManager.UnsetTick;
+			// The next life's ticks are its own controller's, or the server's.
+			controllerTickOffset = 0;
+			hasControllerTickOffset = false;
 			// The next life's first tick is a spawn, not a move.
 			hasLastTickPosition = false;
 			// Every controller awake for the next spawn from the pool.
@@ -977,9 +1031,14 @@ namespace FishMMO.Shared
 		{
 			// Server-driven AI characters resolve against the server's own tick even when a
 			// client controls the object, because the server is what produces their input.
-			if (IsOwner || (IsServerStarted && (serverDrivenInput || host.Owner is null)))
+			if (IsOwner || (IsServerStarted && serverDrivenInput))
 			{
 				return localTick;
+			}
+			if (IsServerStarted && host.Owner is null)
+			{
+				// A player no client drives: the server's tick, in the last controller's numbers (UncontrolledReplicateTick).
+				return UncontrolledReplicateTick(localTick);
 			}
 			return NextReplicateTick(previousReplicateTick);
 		}
@@ -991,7 +1050,7 @@ namespace FishMMO.Shared
 			Predicted,
 			/// <summary>The server alone simulates it: an NPC. No replicate, no reconcile.</summary>
 			ServerSimulated,
-			/// <summary>Nothing to simulate here: a character this client does not control, shown by its pose and broadcasts.</summary>
+			/// <summary>Nothing to simulate here: a character this client does not control, shown by its pose and observer pushes.</summary>
 			Observed,
 		}
 
@@ -1003,7 +1062,7 @@ namespace FishMMO.Shared
 		/// Prediction is the controlling client's feature. An NPC has no controller, and nobody predicts it: its brain and
 		/// every controller run on the server only, so the server steps it directly (<see cref="ServerStepSchedule"/>), and
 		/// ignores Nucleus's steps of its system. Observers see it as they see another player: by its pose, state through
-		/// the controllers' observer broadcasts (<see cref="IPredictableController.OnServerTick"/>).
+		/// the controllers' observer pushes (<see cref="IPredictableController.OnServerTick"/>).
 		/// </para>
 		/// <para>
 		/// A client runs nothing for a character it does not control while observer prediction is off
@@ -1114,6 +1173,12 @@ namespace FishMMO.Shared
 					// A remote client's tick: its input, on its own tick (the pre-tick's guess when the remote tick is unset).
 					tick = simulationContext.RemoteTick != NetworkLoopManager.UnsetTick ? simulationContext.RemoteTick : PendingReplicateTickSnapshot;
 					state = ReadInput(stepDelta.IsClientStateMissing, ref input);
+					if (tick != NetworkLoopManager.UnsetTick)
+					{
+						// Kept for the steps after the controller is cleared (UncontrolledReplicateTick).
+						controllerTickOffset = unchecked((int)(tick - stepDelta.Tick));
+						hasControllerTickOffset = true;
+					}
 				}
 				else if (isOwner)
 				{
@@ -1133,9 +1198,12 @@ namespace FishMMO.Shared
 				}
 				else if (isServer)
 				{
-					// A player no client drives: no input, on the server's own tick.
+					/* A player no client drives: no input, unless the server supplies it (ServerInput), on the server's own tick,
+					 * counted in the numbers of the client that drove it last if one did (a body lingering in combat), so the
+					 * parts' timers run on (UncontrolledReplicateTick). */
+					tick = UncontrolledReplicateTick(stepDelta.Tick);
+					ServerInput?.Invoke(tick, ref input);
 					state = ReplicateState.Ticked | ReplicateState.Created;
-					tick = stepDelta.Tick;
 				}
 				else
 				{
@@ -1150,7 +1218,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// A client: raised before a predicted character's step runs, live or replayed, with the step's local tick and the
-		/// server tick it runs at (FishNet's <c>OnPreTick</c> and <c>PredictionManager.OnPreReplicateReplay</c> in one), so
+		/// server tick it runs at, so
 		/// what a character collides with and is a function of the tick (<see cref="TickPoser"/>, <see cref="FloatingBoats"/>)
 		/// is posed where it stood on that tick. The controller raises it. Once per server tick however many characters
 		/// predict it.
@@ -1178,7 +1246,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Reads the tick's input from the Predict members. When its client state did not arrive, the last one is carried
-		/// forward (movement, aim and view held; the one-tick presses not) and runs as real input with its one-shot move
+		/// forward (movement, aim and view held; the one-tick presses, hit claims and launch line not) and runs as real input with its one-shot move
 		/// flags cleared; with nothing to carry, the tick runs blank (<see cref="ReplicateState.Ticked"/> alone, no
 		/// <see cref="ReplicateState.Created"/>), the blank tick a missing input always ran as.
 		/// </summary>
@@ -1215,7 +1283,7 @@ namespace FishMMO.Shared
 			if (simulationContext.Type == SimulationType.None)
 			{
 				// An observed character, player or NPC, stands where the server last put it: a player through its motor, an NPC
-				// (no motor; the server's agent moves it) by its transform, as FishNet's NetworkTransform once placed it.
+				// (no motor; the server's agent moves it) by its transform.
 				Vector3 observedPosition = Component3.Position.Value;
 				if (kccPlayer is not null)
 				{
@@ -1340,6 +1408,8 @@ namespace FishMMO.Shared
 		/// <summary>Stops waiting for the spawn's frame of a life that ended before the object finished linking.</summary>
 		protected override void OnSystemUnlinked()
 		{
+			// A pooled body must not carry a stand-in's input into its next life.
+			ServerInput = null;
 			if (spawnFrameObject != null)
 			{
 				spawnFrameObject.SystemsLinked -= RestoreSpawnFrame;

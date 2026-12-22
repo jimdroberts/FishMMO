@@ -89,6 +89,15 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void Idle_StandsStill_AndCastsNothing()
+		{
+			BotOptions options = Parse("-bot -botAccount loadbot_00004 -botPassword hunter2hunter2 -botIdle");
+			LogAssert.IsTrue(options.Idle);
+			LogAssert.IsFalse(options.Cast, "an idle bot casts nothing");
+			LogAssert.IsFalse(Parse("-bot -botAccount loadbot_00004 -botPassword hunter2hunter2").Idle, "off unless asked for");
+		}
+
+		[Test]
 		public void APlayersAccount_IsRefused()
 		{
 			// A bot signs in to bot accounts only: the login server's switch must be the thing that decides.

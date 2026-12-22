@@ -1944,15 +1944,18 @@ namespace FishMMO.Shared.WorldDesign
 		/// files are missing, a full pass otherwise (migrating random-ID art first), and nothing when all
 		/// is current. Then the indirect shaders' variant collection (<see cref="ProceduralArtVariants"/>).
 		/// </summary>
+		/// <param name="log">Lines describing what was done, or null.</param>
+		/// <param name="variantsRequired">Whether a variant collection that cannot be brought up to date stops the build.
+		/// False for a server build, which draws nothing: the problem is logged and the build goes on.</param>
 		/// <exception cref="InvalidOperationException">Something generated is still missing, mis-addressed or has an empty texture slot afterwards: the build would ship trees with no meshes or textures, or terrain pointing at nothing.</exception>
-		public static void EnsureCurrentForBuild(List<string> log)
+		public static void EnsureCurrentForBuild(List<string> log, bool variantsRequired = true)
 		{
 			int seed = ProceduralArtCatalogue.DefaultSeed;
 			ProceduralArtPayload.State state = ProceduralArtPayload.Check(seed);
 			if (!state.StaleArt)
 			{
 				log?.Add("Procedural biome art is current.");
-				EnsureVariantsForBuild(log);
+				EnsureVariantsForBuild(log, variantsRequired);
 				return;
 			}
 			log?.Add("Procedural biome art is stale: " + state);
@@ -1965,7 +1968,7 @@ namespace FishMMO.Shared.WorldDesign
 			{
 				throw new InvalidOperationException("Procedural biome art could not be generated: " + after);
 			}
-			EnsureVariantsForBuild(log);
+			EnsureVariantsForBuild(log, variantsRequired);
 		}
 
 		/// <summary>
@@ -1973,10 +1976,15 @@ namespace FishMMO.Shared.WorldDesign
 		/// ensured it when it ran; this is a byte comparison then).
 		/// </summary>
 		/// <exception cref="InvalidOperationException">It could not be written: the GPU terrain renderer would draw grass as solid quads.</exception>
-		private static void EnsureVariantsForBuild(List<string> log)
+		private static void EnsureVariantsForBuild(List<string> log, bool required)
 		{
 			var problems = new List<string>();
 			ProceduralArtVariants.Ensure(problems);
+			if (problems.Count > 0 && !required)
+			{
+				log?.Add("Indirect shader variant collection left as it is (this build draws nothing): " + string.Join("; ", problems));
+				return;
+			}
 			if (problems.Count > 0)
 			{
 				throw new InvalidOperationException("The indirect shader variant collection could not be brought up to date: " + string.Join("; ", problems));

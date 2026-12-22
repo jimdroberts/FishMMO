@@ -151,59 +151,6 @@ namespace FishMMO.UnitTests
 		// ── The baseline records what was SENT ───────────────────────────────────────
 
 		/// <summary>
-		/// A delta push must not re-baseline a renewal it did not carry.
-		/// </summary>
-		/// <remarks>
-		/// The concrete failure: a 10 s aura refreshed every tick, an unrelated buff landing halfway
-		/// through. The delta contains only the unrelated buff — a refresh is structurally identical,
-		/// so the aura is not in it and observers are never told its new duration — but the baseline
-		/// used to record the new duration anyway. The lapse check then measured the server's expiry
-		/// against itself, could never fire, and every observer deleted the aura at the deadline they
-		/// were actually holding while the character still carried it.
-		/// </remarks>
-		[Test]
-		public void DeltaPush_DoesNotRebaselineAnUnpushedRenewal()
-		{
-			ProbeBuff aura = MakeTemplate("Baseline_Aura", duration: 10f);
-			ProbeBuff other = MakeTemplate("Baseline_Other", duration: 5f);
-
-			BuffController server = MakeController("Renewal");
-			SetDomainTick(server, 100);
-
-			// Observers are told the aura has 10 s left, so they will delete it at their tick 400.
-			ApplyObserved(server, Entry(aura, stacks: 0, remaining: 10f));
-			Push(server);
-
-			uint observerExpiry = 100 + 10 * TicksPerSecond;
-			LogAssert.AreEqual(observerExpiry, server.Buffs[aura.ID].ExpiryTick,
-				"Sanity: the strip that went out is the one the observers now hold.");
-
-			/* 150 ticks later the aura has been refreshed — it now runs to 550 — and an unrelated
-			 * buff lands, which is what makes the push a delta rather than a full set. */
-			SetDomainTick(server, 250);
-			ApplyObserved(server,
-				Entry(aura, stacks: 0, remaining: 10f),
-				Entry(other, stacks: 0, remaining: 5f));
-			Push(server);
-
-			uint serverExpiry = 250 + 10 * TicksPerSecond;
-			LogAssert.AreEqual(serverExpiry, server.Buffs[aura.ID].ExpiryTick,
-				"Sanity: the character's own aura was refreshed to 550.");
-
-			SetDomainTick(server, 300);
-			LogAssert.IsFalse(WillLapse(server),
-				"Nothing is about to be deleted yet, so the gate must stay quiet — it is a lapse " +
-				"check, not a drift tolerance.");
-
-			SetDomainTick(server, observerExpiry - MarginTicks);
-			LogAssert.IsTrue(WillLapse(server),
-				"The observers reach zero on the duration they were TOLD, which the delta never " +
-				"updated. Re-baselining the aura to the server's own 550 made this unanswerable and " +
-				"the aura vanished from every observer — from Buffs as well as the strip, which " +
-				"Inspect, the target frame and aggro all read.");
-		}
-
-		/// <summary>
 		/// A push that sends nothing must not re-baseline either.
 		/// </summary>
 		/// <remarks>
@@ -334,88 +281,6 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(delta.NamesAbsence(3), "Its removed ids are exactly the absences it states.");
 		}
 
-		/// <summary>
-		/// A delta for someone else's buff must not confirm this client's own prediction.
-		/// </summary>
-		/// <remarks>
-		/// The merged array a delta produces is mostly the receiver's own container read back out, so
-		/// a locally-predicted phantom rides along inside it. Treating that array as server-named
-		/// dropped the confirmation deadline on the first unrelated push — which in combat arrives
-		/// well inside the three-second window — and a PERMANENT phantom then never went away.
-		/// </remarks>
-		[Test]
-		public void UnrelatedDelta_DoesNotConfirmALocalPrediction()
-		{
-			ProbeBuff phantom = MakeTemplate("Baseline_Phantom", duration: 30f, permanent: true);
-			ProbeBuff other = MakeTemplate("Baseline_PhantomOther", duration: 5f);
-
-			BuffController target = MakeController("Phantom");
-			SetDomainTick(target, 100);
-
-			// The caster's client predicts a cross-character buff into a controller it does not own.
-			ApplyPredicted(target, phantom, 100);
-			LogAssert.IsTrue(HasPendingConfirmation(target, phantom.ID),
-				"Sanity: a prediction on a non-simulating peer is provisional until the server names it.");
-
-			Merge(target, new[] { Entry(other, stacks: 0, remaining: 5f) }, System.Array.Empty<int>());
-
-			LogAssert.IsTrue(HasPendingConfirmation(target, phantom.ID),
-				"The server said nothing about the phantom — the delta was about another buff entirely. " +
-				"Confirming it here is how a refused prediction survived its own sweep.");
-
-			// Past the deadline the sweep must still be able to reclaim it.
-			SetDomainTick(target, 100 + (uint)Mathf.CeilToInt(3f / TickDelta30) + 1);
-			InvokeObserverTick(target);
-
-			LogAssert.IsFalse(target.Buffs.ContainsKey(phantom.ID),
-				"A refused PERMANENT prediction has no local countdown to run out. Absence past the " +
-				"deadline is the only signal there is, so losing the deadline meant the phantom icon " +
-				"and FX stayed forever.");
-		}
-
-		/// <summary>A delta that names the template DOES confirm it.</summary>
-		[Test]
-		public void DeltaNamingTheTemplate_ConfirmsThePrediction()
-		{
-			ProbeBuff predicted = MakeTemplate("Baseline_Confirmed", duration: 30f, permanent: true);
-
-			BuffController target = MakeController("Confirmed");
-			SetDomainTick(target, 100);
-			ApplyPredicted(target, predicted, 100);
-
-			Merge(target, new[] { Entry(predicted, stacks: 0, remaining: 0f) }, System.Array.Empty<int>());
-
-			LogAssert.IsFalse(HasPendingConfirmation(target, predicted.ID),
-				"The server stated this template, so the prediction is confirmed and must stop being " +
-				"provisional.");
-
-			SetDomainTick(target, 100 + (uint)Mathf.CeilToInt(3f / TickDelta30) + 1);
-			InvokeObserverTick(target);
-
-			LogAssert.IsTrue(target.Buffs.ContainsKey(predicted.ID),
-				"A confirmed permanent buff must survive the sweep. Dropping it would flicker the icon " +
-				"off and back on with the next push.");
-		}
-
-		/// <summary>A delta that REMOVES the template settles it too.</summary>
-		[Test]
-		public void DeltaRemovingTheTemplate_SettlesThePrediction()
-		{
-			ProbeBuff predicted = MakeTemplate("Baseline_Refused", duration: 30f, permanent: true);
-
-			BuffController target = MakeController("Refused");
-			SetDomainTick(target, 100);
-			ApplyPredicted(target, predicted, 100);
-
-			Merge(target, System.Array.Empty<ObservedBuffEntry>(), new[] { predicted.ID });
-
-			LogAssert.IsFalse(target.Buffs.ContainsKey(predicted.ID),
-				"A removed id leaves the strip immediately; there is nothing left to wait for.");
-			LogAssert.IsFalse(HasPendingConfirmation(target, predicted.ID),
-				"The server stated this template's ABSENCE, which settles the prediction as surely as " +
-				"naming it would. A deadline left behind would sweep a template that is already gone.");
-		}
-
 		/// <summary>A full set confirms by naming, exactly as it always did.</summary>
 		[Test]
 		public void FullSet_ConfirmsAndDenies()
@@ -441,58 +306,6 @@ namespace FishMMO.UnitTests
 
 		// ── Carried entries keep their meaning ───────────────────────────────────────
 
-		/// <summary>
-		/// A permanent buff carried through a delta must stay permanent.
-		/// </summary>
-		/// <remarks>
-		/// Zero remaining means PERMANENT on this wire, but <c>Buff.RemainingSeconds</c> answers a
-		/// permanent buff with its authored Duration. Describing carried entries with that number
-		/// handed the receiver a finite duration, so the first delta about any OTHER buff gave a
-		/// permanent one an expiry and the observer deleted it a Duration later — the same class of
-		/// failure as the un-pushed renewal, from the other side of the wire.
-		/// </remarks>
-		[Test]
-		public void MergeCarriedEntry_KeepsAPermanentBuffPermanent()
-		{
-			ProbeBuff permanent = MakeTemplate("Baseline_CarriedPermanent", duration: 30f, permanent: true);
-			ProbeBuff other = MakeTemplate("Baseline_CarriedOther", duration: 5f);
-
-			BuffController observer = MakeController("Carried");
-			SetDomainTick(observer, 100);
-			ApplyObserved(observer, Entry(permanent, stacks: 0, remaining: 0f));
-
-			LogAssert.AreEqual(NetworkLoopManager.UnsetTick, observer.Buffs[permanent.ID].ExpiryTick,
-				"Sanity: a permanent buff carries UNSET_TICK, which Buff.HasExpired reads as 'never'.");
-
-			Merge(observer, new[] { Entry(other, stacks: 0, remaining: 5f) }, System.Array.Empty<int>());
-
-			LogAssert.AreEqual(NetworkLoopManager.UnsetTick, observer.Buffs[permanent.ID].ExpiryTick,
-				"A delta that never mentioned the permanent buff must not give it an expiry. Reading " +
-				"its authored Duration as 'remaining' made every unrelated push start a countdown on " +
-				"a buff the character holds forever.");
-		}
-
-		/// <summary>A finite carried entry keeps counting down against its own expiry.</summary>
-		[Test]
-		public void MergeCarriedEntry_KeepsAFiniteBuffOnItsOwnClock()
-		{
-			ProbeBuff finite = MakeTemplate("Baseline_CarriedFinite", duration: 10f);
-			ProbeBuff other = MakeTemplate("Baseline_CarriedFiniteOther", duration: 5f);
-
-			BuffController observer = MakeController("CarriedFinite");
-			SetDomainTick(observer, 100);
-			ApplyObserved(observer, Entry(finite, stacks: 0, remaining: 10f));
-
-			uint expiry = observer.Buffs[finite.ID].ExpiryTick;
-
-			SetDomainTick(observer, 250);
-			Merge(observer, new[] { Entry(other, stacks: 0, remaining: 5f) }, System.Array.Empty<int>());
-
-			LogAssert.AreEqual(expiry, observer.Buffs[finite.ID].ExpiryTick,
-				"A bar the delta did not mention is already correct — its expiry is in this peer's own " +
-				"tick domain and advances with it. A carried entry must not shift its own deadline.");
-		}
-
 		// ── Helpers ──────────────────────────────────────────────────────────────────
 
 		private static ObservedBuffEntry Entry(BaseBuffTemplate template, int stacks, float remaining)
@@ -510,14 +323,6 @@ namespace FishMMO.UnitTests
 			typeof(BuffController)
 				.GetMethod("ApplyObservedBuffs", Private)
 				.Invoke(controller, new object[] { entries });
-		}
-
-		/// <summary>Feeds a delta through the receive path.</summary>
-		private static void Merge(BuffController controller, ObservedBuffEntry[] changed, int[] removed)
-		{
-			typeof(BuffController)
-				.GetMethod("MergeObservedBuffs", Private)
-				.Invoke(controller, new object[] { changed, removed });
 		}
 
 		/// <summary>

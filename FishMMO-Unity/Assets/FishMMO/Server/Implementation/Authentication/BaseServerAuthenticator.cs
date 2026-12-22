@@ -243,7 +243,7 @@ namespace FishMMO.Server.Implementation
 		/// <summary>Cached handler delegate for ClientHandshake broadcast registration/unregistration.</summary>
 		private MessageManager.MessageReceivedHandler<ClientHandshake> clientHandshakeHandler;
 
-		/// <summary>NetworkManager for this authenticator, stored by <see cref="InitializeOnce"/>.</summary>
+		/// <summary>The CoreManager for this authenticator, stored by <see cref="InitializeOnce"/>.</summary>
 		protected CoreManager NetworkManager { get; private set; }
 
 		/// <summary>The engine-independent authenticator core. Created by <see cref="InitializeCoreInstance"/>.</summary>
@@ -261,7 +261,7 @@ namespace FishMMO.Server.Implementation
 		/// <remarks>
 		/// Server behaviours receive their disconnects here (<see cref="ServerBehaviour.SubscribeToConnectionEvents"/>),
 		/// not from <c>ServerManager.ClientDisconnecting</c>. The network wrapper initialises the authenticator with the
-		/// NetworkManager, long before any behaviour, so its handler was always first on that event: the account
+		/// CoreManager, long before any behaviour, so its handler was always first on that event: the account
 		/// mapping was already gone when the behaviours ran, and every <c>GetAccountNameByConnection</c> in a disconnect
 		/// handler came back empty. KickRequestSystem never deleted a kick request, so the pending-kick gate refused
 		/// the account as "already online" for the request's full three-minute lifetime after every kick.
@@ -688,7 +688,7 @@ namespace FishMMO.Server.Implementation
 				return;
 			}
 
-			// Copy so the deserialized buffer is not mutated by FishNet after we hand off.
+			// Copy so the handler owns its bytes after we hand off.
 			byte[] tokenCopy = new byte[msg.Token.Length];
 			Buffer.BlockCopy(msg.Token, 0, tokenCopy, 0, tokenCopy.Length);
 

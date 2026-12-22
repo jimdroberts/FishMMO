@@ -27,8 +27,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Intervals are counted in <b>AI ticks</b>, not frames. The AI runs on the FishNet
-	/// <c>TimeManager</c> at a fixed rate derived from <see cref="AIController.AiTickRate"/>, so an
+	/// Intervals are counted in <b>AI ticks</b>, not frames. The AI runs on the network
+	/// tick at a fixed rate derived from <see cref="AIController.AiTickRate"/>, so an
 	/// interval of 3 means "one update every 3 AI ticks" and converts to a wall-clock rate that
 	/// does not move when the server's frame rate does.
 	/// </para>

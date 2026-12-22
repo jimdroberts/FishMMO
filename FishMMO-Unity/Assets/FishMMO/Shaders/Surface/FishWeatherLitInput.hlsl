@@ -3,20 +3,70 @@
 // A copy of URP's LitInput.hlsl, with the FishMMO edits marked below. URP offers no hook for this, so
 // the file is copied. On a URP upgrade, diff it against
 // Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl and re-apply the marked edits.
+// URP's pass files (ShadowCasterPass, LitGBufferPass, DepthOnlyPass, LitDepthNormalsPass, LitMetaPass, ObjectMotionVectors,
+// Universal2D) read a material through the getters and Sample* functions below and the Shaders/Utils feature helpers this
+// file includes, as URP's own LitInput.hlsl provides them.
 #ifndef FISHMMO_WEATHER_LIT_INPUT_INCLUDED
 #define FISHMMO_WEATHER_LIT_INPUT_INCLUDED
 
 #include "Assets/FishMMO/Shaders/FishDxcDotsCore.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/CommonMaterial.hlsl"
-#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/SurfaceInput.hlsl"
-#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/ParallaxMapping.hlsl"
-#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DBuffer.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/SurfaceData.hlsl"
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/DebugMipmapStreamingMacros.hlsl"
 
+// FishMMO edit: _DETAIL, as URP's LitInput.hlsl defined it before its detail helpers moved to Utils/DetailMap.hlsl
+// (FishWeatherLitForwardPass.hlsl and FishWorldHlodDepthNormals.hlsl still test it).
 #if defined(_DETAIL_MULX2) || defined(_DETAIL_SCALED)
 #define _DETAIL
 #endif
+
+// ── FishMMO edit: look arrays. The art generator writes each surface family's maps (the structure kit's, the rock
+// and ice surfaces', the cave glow's) as three Texture2DArray assets — albedo + emission (sRGB), normals, gloss + occlusion
+// (linear) — and its materials name their slices instead of 2D maps (ProceduralArtLookArrays; keyword _FISH_LOOK_ARRAY):
+// _FishLookSlices (albedo, normal, gloss, occlusion) and _FishLookEmissionSlice, −1 an empty slot, which reads what URP's
+// default texture gives there. Everything else is the material's own, as before. So the props' many materials all reference
+// the same few textures, and a GPU-driven family of them draws through ONE material with nothing copied:
+// _FISH_LOOK_TABLE (TerrainGpuRenderer.Looks.cs, TerrainLookMath.cs; ForwardLit) reads the member's slices AND scalars from
+// the family's table at the row its vertex names (uv3.x, FishWeatherLitForwardPass.hlsl) or, DOTS-instanced, its instance
+// (_FishLook, when ≥ 0). FishLookSetup reads the row into statics and the material's own names below then read them, as URP's
+// DOTS path does for its per-instance values; _BaseMap's tiling is baked into the family's merged uv0, so it is the identity
+// there. Cave rock (its own TEXCOORD3) never takes the table; its empty albedo and normal slots read the material's own 2D maps
+// (a cave's inner wall laid over its shell, CaveRockLayers). ──
+#if defined(_FISH_LOOK_ARRAY) || defined(_FISH_LOOK_TABLE)
+#define FISH_LOOK_ARRAYS 1
+// FishMMO edit: an array-backed material's maps are its slices, not its keywords. URP's material validation (the
+// LitShader editor both Weather Lit shaders use) sets _NORMALMAP, _METALLICSPECGLOSSMAP and _OCCLUSIONMAP only where a 2D texture
+// fills the slot, and ProceduralArtLookArrays.Bind empties those slots: any re-validation dropped the three keywords from 2043 of
+// the generated materials, which then ignored their normals and occlusion and drew at _Smoothness (1: the gloss map's scale) —
+// every structure and rock a mirror-smooth surface the sky's reflection washed over. So here every map path is on and each slot
+// reads its slice, or, where the slot is empty (slice −1), exactly what the material gives without that map (FISH_LOOK_SAMPLE's
+// fallbacks below: flat, the material's metallic and smoothness, no occlusion). Set here, before the feature helpers below are
+// included: they read the keywords where they are defined (UseNormalMap, UseMetallicSpecGlossMap, UseOcclusionMap).
+#ifndef _NORMALMAP
+    #define _NORMALMAP 1
+#endif
+#ifndef _METALLICSPECGLOSSMAP
+    #define _METALLICSPECGLOSSMAP 1
+#endif
+#ifndef _OCCLUSIONMAP
+    #define _OCCLUSIONMAP 1
+#endif
+#endif
+
+#include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/NormalMap.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/DetailMap.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/ParallaxMap.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/MetallicSpecGloss.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/AlphaBlend.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/OcclusionMap.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/ClearCoat.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/Emission.hlsl"
+#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/ParallaxMapping.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DBuffer.hlsl"
+// FishMMO edit: not Utils/SurfaceType.hlsl, which would redeclare _Surface (see IsSurfaceTypeTransparent below).
+#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Macros.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.deprecated.hlsl"
 
 // NOTE: Do not ifdef the properties here as SRP batcher can not handle different layouts.
 CBUFFER_START(UnityPerMaterial)
@@ -193,36 +243,28 @@ void SetupDOTSLitMaterialPropertyCaches()
 
 #endif
 
-// ── FishMMO edit: look arrays. The art generator writes each surface family's maps (the structure kit's, the rock
-// and ice surfaces', the cave glow's) as three Texture2DArray assets — albedo + emission (sRGB), normals, gloss + occlusion
-// (linear) — and its materials name their slices instead of 2D maps (ProceduralArtLookArrays; keyword _FISH_LOOK_ARRAY):
-// _FishLookSlices (albedo, normal, gloss, occlusion) and _FishLookEmissionSlice, −1 an empty slot, which reads what URP's
-// default texture gives there. Everything else is the material's own, as before. So the props' many materials all reference
-// the same few textures, and a GPU-driven family of them draws through ONE material with nothing copied:
-// _FISH_LOOK_TABLE (TerrainGpuRenderer.Looks.cs, TerrainLookMath.cs; ForwardLit) reads the member's slices AND scalars from
-// the family's table at the row its vertex names (uv3.x, FishWeatherLitForwardPass.hlsl) or, DOTS-instanced, its instance
-// (_FishLook, when ≥ 0). FishLookSetup reads the row into statics and the material's own names below then read them, as URP's
-// DOTS path does for its per-instance values; _BaseMap's tiling is baked into the family's merged uv0, so it is the identity
-// there. Cave rock (its own TEXCOORD3) never takes the table; its empty albedo and normal slots read the material's own 2D maps
-// (a cave's inner wall laid over its shell, CaveRockLayers). ──
-#if defined(_FISH_LOOK_ARRAY) || defined(_FISH_LOOK_TABLE)
-#define FISH_LOOK_ARRAYS 1
-// FishMMO edit: an array-backed material's maps are its slices, not its keywords. URP's material validation (the
-// LitShader editor both Weather Lit shaders use) sets _NORMALMAP, _METALLICSPECGLOSSMAP and _OCCLUSIONMAP only where a 2D texture
-// fills the slot, and ProceduralArtLookArrays.Bind empties those slots: any re-validation dropped the three keywords from 2043 of
-// the generated materials, which then ignored their normals and occlusion and drew at _Smoothness (1: the gloss map's scale) —
-// every structure and rock a mirror-smooth surface the sky's reflection washed over. So here every map path is on and each slot
-// reads its slice, or, where the slot is empty (slice −1), exactly what the material gives without that map (FISH_LOOK_SAMPLE's
-// fallbacks below: flat, the material's metallic and smoothness, no occlusion).
-#ifndef _NORMALMAP
-    #define _NORMALMAP 1
+// FishMMO edit: URP's own passes (LitGBufferPass) ask the surface type with no argument, from Utils/SurfaceType.hlsl, which
+// URP's LitInput.hlsl includes and this file, standing in for it, does not: that header would redeclare _Surface, which
+// these materials keep as a property (URP's own Lit no longer does). Defining its guard here keeps any later include of it out.
+// Answer from the keyword where the pass declares it, otherwise from _Surface.
+#ifndef UNIVERSAL_SURFACE_TYPE_TRANSPARENT_INCLUDED
+#define UNIVERSAL_SURFACE_TYPE_TRANSPARENT_INCLUDED
+inline bool IsSurfaceTypeTransparent()
+{
+#if defined(_SURFACE_TYPE_TRANSPARENT_KEYWORD_DECLARED)
+    return _SURFACE_TYPE_TRANSPARENT;
+#else
+    return IsSurfaceTypeTransparent(_Surface);
 #endif
-#ifndef _METALLICSPECGLOSSMAP
-    #define _METALLICSPECGLOSSMAP 1
+}
+
+inline bool IsSurfaceTypeOpaque()
+{
+    return !IsSurfaceTypeTransparent();
+}
 #endif
-#ifndef _OCCLUSIONMAP
-    #define _OCCLUSIONMAP 1
-#endif
+
+#if defined(FISH_LOOK_ARRAYS)
 TEXTURE2D_ARRAY(_FishLookColour);   SAMPLER(sampler_FishLookColour);
 TEXTURE2D_ARRAY(_FishLookNormal);   SAMPLER(sampler_FishLookNormal);
 TEXTURE2D_ARRAY(_FishLookMask);     SAMPLER(sampler_FishLookMask);
@@ -316,6 +358,9 @@ void FishLookSetup(float vertexLook)
 #define FISH_LOOK_SAMPLE(tex, uv, slice, fallback) ((slice) < 0.0 ? (half4)(fallback) : (half4)SAMPLE_TEXTURE2D_ARRAY(tex, sampler##tex, uv, max(slice, 0.0)))
 #endif
 
+TEXTURE2D(_BaseMap);            SAMPLER(sampler_BaseMap);
+TEXTURE2D(_BumpMap);            SAMPLER(sampler_BumpMap);
+TEXTURE2D(_EmissionMap);        SAMPLER(sampler_EmissionMap);
 TEXTURE2D(_ParallaxMap);        SAMPLER(sampler_ParallaxMap);
 TEXTURE2D(_OcclusionMap);       SAMPLER(sampler_OcclusionMap);
 TEXTURE2D(_DetailMask);         SAMPLER(sampler_DetailMask);
@@ -324,236 +369,118 @@ TEXTURE2D(_DetailNormalMap);    SAMPLER(sampler_DetailNormalMap);
 TEXTURE2D(_MetallicGlossMap);   SAMPLER(sampler_MetallicGlossMap);
 TEXTURE2D(_SpecGlossMap);       SAMPLER(sampler_SpecGlossMap);
 TEXTURE2D(_ClearCoatMap);       SAMPLER(sampler_ClearCoatMap);
+UNITY_TEXTURE_STREAMING_DEBUG_VARS_FOR_TEX(_BaseMap);
+
+// Simple getters for the material properties above. All raw material input (constant buffer
+// values, texture samples) is accessed through these; the feature helpers build on them.
+half4 GetBaseColor()            { return _BaseColor; }
+half4 GetSpecColor()            { return _SpecColor; }
+half4 GetEmissionColor()        { return _EmissionColor; }
+half GetCutoff()                { return _Cutoff; }
+half GetSmoothness()            { return _Smoothness; }
+half GetMetallic()              { return _Metallic; }
+half GetBumpScale()             { return _BumpScale; }
+half GetParallax()              { return _Parallax; }
+half GetOcclusionStrength()     { return _OcclusionStrength; }
+half GetClearCoatMask()         { return _ClearCoatMask; }
+half GetClearCoatSmoothness()   { return _ClearCoatSmoothness; }
+half GetDetailAlbedoMapScale()  { return _DetailAlbedoMapScale; }
+half GetDetailNormalMapScale()  { return _DetailNormalMapScale; }
+float4 GetBaseMapST()           { return _BaseMap_ST; }
+float4 GetBaseMapTexelSize()    { return _BaseMap_TexelSize; }
+float4 GetDetailAlbedoMapST()   { return _DetailAlbedoMap_ST; }
+
+// FishMMO edit: _BaseMap is the material's own 2D map in every pass (an array-backed material's albedo slice is read by
+// InitializeStandardLitSurfaceData, through FishLookAlbedo, as before).
+half4 SampleBaseMap(float2 uv)          { return SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv); }
+half4 SampleParallaxMap(float2 uv)      { return SAMPLE_TEXTURE2D(_ParallaxMap, sampler_ParallaxMap, uv); }
+half4 SampleDetailMask(float2 uv)       { return SAMPLE_TEXTURE2D(_DetailMask, sampler_DetailMask, uv); }
+half4 SampleDetailAlbedoMap(float2 uv)  { return SAMPLE_TEXTURE2D(_DetailAlbedoMap, sampler_DetailAlbedoMap, uv); }
+half4 SampleDetailNormalMap(float2 uv)  { return SAMPLE_TEXTURE2D(_DetailNormalMap, sampler_DetailNormalMap, uv); }
+half4 SampleClearCoatMap(float2 uv)     { return SAMPLE_TEXTURE2D(_ClearCoatMap, sampler_ClearCoatMap, uv); }
 
 #if defined(FISH_LOOK_ARRAYS)
-    // An empty gloss slot: the material's own metallic (or specular colour) and full alpha, so the smoothness is _Smoothness,
-    // as without the map.
-    #if defined(_SPECULAR_SETUP)
-        #define SAMPLE_METALLICSPECULAR(uv) FISH_LOOK_SAMPLE(_FishLookMask, uv, FISH_LOOK_SLICES.z, half4(_SpecColor.rgb, 1.0))
-    #else
-        #define SAMPLE_METALLICSPECULAR(uv) FISH_LOOK_SAMPLE(_FishLookMask, uv, FISH_LOOK_SLICES.z, half4((half)_Metallic, (half)_Metallic, (half)_Metallic, 1.0))
-    #endif
-#elif defined(_SPECULAR_SETUP)
-    #define SAMPLE_METALLICSPECULAR(uv) SAMPLE_TEXTURE2D(_SpecGlossMap, sampler_SpecGlossMap, uv)
-#else
-    #define SAMPLE_METALLICSPECULAR(uv) SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, uv)
-#endif
-
-half4 SampleMetallicSpecGloss(float2 uv, half albedoAlpha)
-{
-    half4 specGloss;
-
-#ifdef _METALLICSPECGLOSSMAP
-    specGloss = half4(SAMPLE_METALLICSPECULAR(uv));
-    #ifdef _SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A
-        specGloss.a = albedoAlpha * _Smoothness;
-    #else
-        specGloss.a *= _Smoothness;
-    #endif
-#else // _METALLICSPECGLOSSMAP
-    #if _SPECULAR_SETUP
-        specGloss.rgb = _SpecColor.rgb;
-    #else
-        specGloss.rgb = _Metallic.rrr;
-    #endif
-
-    #ifdef _SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A
-        specGloss.a = albedoAlpha * _Smoothness;
-    #else
-        specGloss.a = _Smoothness;
-    #endif
-#endif
-
-    return specGloss;
-}
-
-half SampleOcclusion(float2 uv)
-{
-    #if defined(_OCCLUSIONMAP) && defined(FISH_LOOK_ARRAYS)
-        half occ = FISH_LOOK_SAMPLE(_FishLookMask, uv, FISH_LOOK_SLICES.w, half4(1.0, 1.0, 1.0, 1.0)).g;
-        return LerpWhiteTo(occ, _OcclusionStrength);
-    #elif defined(_OCCLUSIONMAP)
-        half occ = SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, uv).g;
-        return LerpWhiteTo(occ, _OcclusionStrength);
-    #else
-        return half(1.0);
-    #endif
-}
-
-
-// Returns clear coat parameters
-// .x/.r == mask
-// .y/.g == smoothness
-half2 SampleClearCoat(float2 uv)
-{
-#if defined(_CLEARCOAT) || defined(_CLEARCOATMAP)
-    half2 clearCoatMaskSmoothness = half2(_ClearCoatMask, _ClearCoatSmoothness);
-
-#if defined(_CLEARCOATMAP)
-    clearCoatMaskSmoothness *= SAMPLE_TEXTURE2D(_ClearCoatMap, sampler_ClearCoatMap, uv).rg;
-#endif
-
-    return clearCoatMaskSmoothness;
-#else
-    return half2(0.0, 1.0);
-#endif  // _CLEARCOAT
-}
-
-void ApplyPerPixelDisplacement(half3 viewDirTS, inout float2 uv)
-{
-#if defined(_PARALLAXMAP)
-    uv += ParallaxMapping(TEXTURE2D_ARGS(_ParallaxMap, sampler_ParallaxMap), viewDirTS, _Parallax, uv);
-#endif
-}
-
-// Used for scaling detail albedo. Main features:
-// - Depending if detailAlbedo brightens or darkens, scale magnifies effect.
-// - No effect is applied if detailAlbedo is 0.5.
-half3 ScaleDetailAlbedo(half3 detailAlbedo, half scale)
-{
-    // detailAlbedo = detailAlbedo * 2.0h - 1.0h;
-    // detailAlbedo *= _DetailAlbedoMapScale;
-    // detailAlbedo = detailAlbedo * 0.5h + 0.5h;
-    // return detailAlbedo * 2.0f;
-
-    // A bit more optimized
-    return half(2.0) * detailAlbedo * scale - scale + half(1.0);
-}
-
-half3 ApplyDetailAlbedo(float2 detailUv, half3 albedo, half detailMask)
-{
-#if defined(_DETAIL)
-    half3 detailAlbedo = SAMPLE_TEXTURE2D(_DetailAlbedoMap, sampler_DetailAlbedoMap, detailUv).rgb;
-
-    // In order to have same performance as builtin, we do scaling only if scale is not 1.0 (Scaled version has 6 additional instructions)
-#if defined(_DETAIL_SCALED)
-    detailAlbedo = ScaleDetailAlbedo(detailAlbedo, _DetailAlbedoMapScale);
-#else
-    detailAlbedo = half(2.0) * detailAlbedo;
-#endif
-
-    return albedo * LerpWhiteTo(detailAlbedo, detailMask);
-#else
-    return albedo;
-#endif
-}
-
-half3 ApplyDetailNormal(float2 detailUv, half3 normalTS, half detailMask)
-{
-#if defined(_DETAIL)
-#if BUMP_SCALE_NOT_SUPPORTED
-    half3 detailNormalTS = UnpackNormal(SAMPLE_TEXTURE2D(_DetailNormalMap, sampler_DetailNormalMap, detailUv));
-#else
-    half3 detailNormalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormalMap, sampler_DetailNormalMap, detailUv), _DetailNormalMapScale);
-#endif
-
-    // With UNITY_NO_DXT5nm unpacked vector is not normalized for BlendNormalRNM
-    // For visual consistancy we going to do in all cases
-    detailNormalTS = normalize(detailNormalTS);
-
-    return lerp(normalTS, BlendNormalRNM(normalTS, detailNormalTS), detailMask); // todo: detailMask should lerp the angle of the quaternion rotation, not the normals
-#else
-    return normalTS;
-#endif
-}
-
-#if defined(FISH_LOOK_ARRAYS)
-// URP's SampleAlbedoAlpha, SampleNormal and SampleEmission (SurfaceInput.hlsl), from the look's slices. An empty albedo or normal
-// slot reads URP's default there — white, flat — or, on cave rock, the material's own 2D map (its inner wall, CaveRockLayers).
+// FishMMO edit: an array-backed material's maps from its look's slices. An empty slot reads what the material gives without
+// that map: URP's default there (white albedo and emission, a flat normal, no occlusion), the material's own metallic (or
+// specular colour) at full gloss, so the smoothness is _Smoothness; or, on cave rock, the material's own 2D albedo and
+// normal maps (its inner wall, CaveRockLayers). The feature helpers (Utils/NormalMap.hlsl and the rest) take it from there, as
+// for a 2D map; the map keywords are on (the look block above).
 half4 FishLookAlbedo(float2 uv)
 {
 #if defined(_FISH_CAVE_ROCK)
-    half4 own = SampleAlbedoAlpha(uv, TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap));
+    half4 own = SampleBaseMap(uv);
 #else
     half4 own = half4(1.0, 1.0, 1.0, 1.0);
 #endif
     return FISH_LOOK_SAMPLE(_FishLookColour, uv, FISH_LOOK_SLICES.x, own);
 }
 
-half3 FishLookNormal(float2 uv, half scale)
+half4 SampleBumpMap(float2 uv)
 {
-#ifdef _NORMALMAP
     half4 n = (half4)SAMPLE_TEXTURE2D_ARRAY(_FishLookNormal, sampler_FishLookNormal, uv, max(FISH_LOOK_SLICES.y, 0.0));
-    #if defined(_FISH_CAVE_ROCK)
-        n = FISH_LOOK_SLICES.y < 0.0 ? (half4)SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv) : n;
-    #endif
-    #if BUMP_SCALE_NOT_SUPPORTED
-        half3 unpacked = UnpackNormal(n);
-    #else
-        half3 unpacked = UnpackNormalScale(n, scale);
-    #endif
-    #if defined(_FISH_CAVE_ROCK)
-        return unpacked;
-    #else
-        // No normal map in this slot: the flat normal URP's default "bump" texture unpacks to.
-        return FISH_LOOK_SLICES.y < 0.0 ? half3(0.0h, 0.0h, 1.0h) : unpacked;
-    #endif
+#if defined(_FISH_CAVE_ROCK)
+    return FISH_LOOK_SLICES.y < 0.0 ? (half4)SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv) : n;
 #else
-    return half3(0.0h, 0.0h, 1.0h);
+    // No normal map in this slot: a texel that unpacks to the flat normal whichever way the platform packs normals.
+    return FISH_LOOK_SLICES.y < 0.0 ? half4(0.5h, 0.5h, 1.0h, 1.0h) : n;
 #endif
 }
 
-half3 FishLookEmission(float2 uv, half3 emissionColor)
-{
-#ifndef _EMISSION
-    return 0;
+half4 SampleEmissionMap(float2 uv)      { return FISH_LOOK_SAMPLE(_FishLookColour, uv, FISH_LOOK_EMISSION_SLICE, half4(1.0, 1.0, 1.0, 1.0)); }
+half4 SampleOcclusionMap(float2 uv)     { return FISH_LOOK_SAMPLE(_FishLookMask, uv, FISH_LOOK_SLICES.w, half4(1.0, 1.0, 1.0, 1.0)); }
+half4 SampleMetallicGlossMap(float2 uv) { return FISH_LOOK_SAMPLE(_FishLookMask, uv, FISH_LOOK_SLICES.z, half4((half)_Metallic, (half)_Metallic, (half)_Metallic, 1.0)); }
+half4 SampleSpecGlossMap(float2 uv)     { return FISH_LOOK_SAMPLE(_FishLookMask, uv, FISH_LOOK_SLICES.z, half4(_SpecColor.rgb, 1.0)); }
 #else
-    return FISH_LOOK_SAMPLE(_FishLookColour, uv, FISH_LOOK_EMISSION_SLICE, half4(1.0, 1.0, 1.0, 1.0)).rgb * emissionColor;
-#endif
-}
-
-// URP's stock pass files that sample the normal map themselves (LitDepthNormalsPass.hlsl) read it from the look too. Defined
-// after SurfaceInput.hlsl's own SampleNormal, which it would otherwise rewrite.
-#define SampleNormal(uv, bumpMap, scale) FishLookNormal(uv, scale)
+half4 SampleBumpMap(float2 uv)          { return SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv); }
+half4 SampleEmissionMap(float2 uv)      { return SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, uv); }
+half4 SampleOcclusionMap(float2 uv)     { return SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, uv); }
+half4 SampleMetallicGlossMap(float2 uv) { return SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, uv); }
+half4 SampleSpecGlossMap(float2 uv)     { return SAMPLE_TEXTURE2D(_SpecGlossMap, sampler_SpecGlossMap, uv); }
 #endif
 
 inline void InitializeStandardLitSurfaceData(float2 uv, out SurfaceData outSurfaceData)
 {
 #if defined(FISH_LOOK_ARRAYS)
+    // FishMMO edit: the look's albedo slice.
     half4 albedoAlpha = FishLookAlbedo(uv);
 #else
-    half4 albedoAlpha = SampleAlbedoAlpha(uv, TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap));
+    half4 albedoAlpha = SampleBaseMap(uv);
 #endif
-    outSurfaceData.alpha = Alpha(albedoAlpha.a, _BaseColor, _Cutoff);
+    outSurfaceData.alpha = AlphaDiscard(UseSmoothnessTextureAlbedoChannelA() ? GetBaseColor().a : albedoAlpha.a * GetBaseColor().a, GetCutoff());
 
     half4 specGloss = SampleMetallicSpecGloss(uv, albedoAlpha.a);
-    outSurfaceData.albedo = albedoAlpha.rgb * _BaseColor.rgb;
-    outSurfaceData.albedo = AlphaModulate(outSurfaceData.albedo, outSurfaceData.alpha);
 
-#if _SPECULAR_SETUP
-    outSurfaceData.metallic = half(1.0);
-    outSurfaceData.specular = specGloss.rgb;
-#else
-    outSurfaceData.metallic = specGloss.r;
-    outSurfaceData.specular = half3(0.0, 0.0, 0.0);
-#endif
+    outSurfaceData.albedo = albedoAlpha.rgb * GetBaseColor().rgb;
+    if (UseAlphaModulate())
+        outSurfaceData.albedo = ApplyAlphaModulate(outSurfaceData.albedo, outSurfaceData.alpha);
+
+    if (IsSpecularSetup())
+    {
+        outSurfaceData.metallic = half(1.0);
+        outSurfaceData.specular = specGloss.rgb;
+    }
+    else
+    {
+        outSurfaceData.metallic = specGloss.r;
+        outSurfaceData.specular = half3(0.0, 0.0, 0.0);
+    }
 
     outSurfaceData.smoothness = specGloss.a;
-#if defined(FISH_LOOK_ARRAYS)
-    outSurfaceData.normalTS = FishLookNormal(uv, _BumpScale);
+    outSurfaceData.normalTS = SampleNormal(uv);
     outSurfaceData.occlusion = SampleOcclusion(uv);
-    outSurfaceData.emission = FishLookEmission(uv, _EmissionColor.rgb);
-#else
-    outSurfaceData.normalTS = SampleNormal(uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale);
-    outSurfaceData.occlusion = SampleOcclusion(uv);
-    outSurfaceData.emission = SampleEmission(uv, _EmissionColor.rgb, TEXTURE2D_ARGS(_EmissionMap, sampler_EmissionMap));
-#endif
+    outSurfaceData.emission = SampleEmission(uv);
 
-#if defined(_CLEARCOAT) || defined(_CLEARCOATMAP)
-    half2 clearCoat = SampleClearCoat(uv);
-    outSurfaceData.clearCoatMask       = clearCoat.r;
-    outSurfaceData.clearCoatSmoothness = clearCoat.g;
-#else
-    outSurfaceData.clearCoatMask       = half(0.0);
-    outSurfaceData.clearCoatSmoothness = half(0.0);
-#endif
+    half2 clearCoatMaskSmoothness = SampleClearCoat(uv);
+    outSurfaceData.clearCoatMask       = clearCoatMaskSmoothness.r;
+    outSurfaceData.clearCoatSmoothness = clearCoatMaskSmoothness.g;
 
-#if defined(_DETAIL)
-    half detailMask = SAMPLE_TEXTURE2D(_DetailMask, sampler_DetailMask, uv).a;
-    float2 detailUv = uv * _DetailAlbedoMap_ST.xy + _DetailAlbedoMap_ST.zw;
-    outSurfaceData.albedo = ApplyDetailAlbedo(detailUv, outSurfaceData.albedo, detailMask);
-    outSurfaceData.normalTS = ApplyDetailNormal(detailUv, outSurfaceData.normalTS, detailMask);
-#endif
+    if (UseDetailMap())
+    {
+        half detailMask = SampleDetailMask(uv).a;
+        float2 detailUv = uv * GetDetailAlbedoMapST().xy + GetDetailAlbedoMapST().zw;
+        outSurfaceData.albedo = ApplyDetailAlbedo(detailUv, outSurfaceData.albedo, detailMask);
+        outSurfaceData.normalTS = ApplyDetailNormal(detailUv, outSurfaceData.normalTS, detailMask);
+    }
 }
 
 #endif // UNIVERSAL_INPUT_SURFACE_PBR_INCLUDED

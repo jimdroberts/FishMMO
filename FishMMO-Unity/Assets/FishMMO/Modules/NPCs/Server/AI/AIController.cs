@@ -29,8 +29,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 	/// AI component and no AI data.
 	/// </para>
 	/// <para>
-	/// A plain <see cref="MonoBehaviour"/>, not a <c>NetworkBehaviour</c>: FishNet indexes a
-	/// NetworkObject's behaviours at edit time and cannot take one added at runtime. It registers
+	/// A plain <see cref="MonoBehaviour"/> with no network state of its own: the server adds it
+	/// at runtime (<see cref="AIBrainHost"/>), and no client ever holds one. It registers
 	/// with its character like any <see cref="CharacterBehaviour"/>, so
 	/// <c>character.TryGet(out IAIController)</c> and <c>TryGet(out INPCBrain)</c> resolve it.
 	/// </para>
@@ -66,7 +66,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		public CoreManager NetworkManager => Character is BaseCharacter character ? character.NetworkManager : null;
 
 		/// <summary>
-		/// The network loop manager of <see cref="NetworkManager"/>, or null (FishNet's time manager).
+		/// The network loop manager of <see cref="NetworkManager"/>, or null.
 		/// </summary>
 		public NetworkLoopManager NetworkLoopManager
 		{
@@ -607,7 +607,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <see cref="ICharacter.ID"/> of the cached target at the moment it was targeted.
 		/// </summary>
 		/// <remarks>
-		/// The identity check the Transform cannot provide. A pooled NetworkObject keeps its
+		/// The identity check the Transform cannot provide. A pooled network object keeps its
 		/// Transform and its components across occupants, so when the targeted character despawns
 		/// and the pooled object is reactivated as somebody else, <see cref="Target"/> still
 		/// compares equal, the setter never re-runs, and every null/active/alive validity check
@@ -683,7 +683,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		private int aiTickCounter;
 
 		/// <summary>
-		/// Seconds per network tick, cached from the TimeManager.
+		/// Seconds per network tick, cached from the network loop manager.
 		/// </summary>
 		private float networkTickDelta = 1f / 30f;
 
@@ -1158,7 +1158,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// Starts the brain on the host's network tick.
 		/// </summary>
 		/// <remarks>
-		/// Driven by the FishNet TimeManager rather than Unity's Update, through
+		/// Driven by the network loop's tick rather than Unity's Update, through
 		/// <see cref="AIBrainHost"/>'s single subscription. Everything else authoritative in this
 		/// project already runs on ticks — prediction, cooldowns, ability activation — and the AI
 		/// reading a variable frame delta made it the one system whose behaviour changed with server
@@ -1449,8 +1449,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			 * NetworkTransform samples it every TICK. The scene server runs 60 FPS against a 30 Hz
 			 * tick, so a tick normally covers two frames of agent motion but regularly covers one
 			 * or three — a per-tick displacement that swings between 0.5x and 1.5x the true speed.
-			 * FishNet's abnormal-rate corrector only recognises exactly 0.5x and 2x, so the 1.5x
-			 * case reaches every observer as a stutter. Issue #220.
+			 * Those uneven steps reach every observer as a stutter. Issue #220.
 			 *
 			 * With updateRotation on, the agent also turns the transform toward its velocity every
 			 * frame while FaceLookTarget turns it toward the target every tick: two writers, and a
@@ -3297,11 +3296,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// PROXIMITY question and this is the only place the server answers it honestly.
 		/// </para>
 		/// <para>
-		/// It used to be answered from <c>NetworkObject.Observers</c>. Observer membership is a
+		/// It is not answered from the object's observers. Observer membership is a
 		/// BANDWIDTH decision — <c>ObserverBudgetCondition</c> admits the top thirty monsters per
-		/// viewer and no more — so a monster evicted from every viewer's budget reported "no player
+		/// viewer and no more — so a monster evicted from every viewer's budget would report "no player
 		/// is anywhere near me" while standing in the middle of a raid, and the tier machinery below
-		/// full-healed it, cleared its threat table and reset its boss phases on the strength of it.
+		/// would full-heal it, clear its threat table and reset its boss phases on the strength of it.
 		/// </para>
 		/// <para>
 		/// Returns false when no pass has measured this NPC yet (it registered between two passes, or
@@ -3330,7 +3329,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// </summary>
 		/// <remarks>
 		/// Inside the Nearby band, or unmeasured. Never false merely because nothing is streaming
-		/// this NPC: an <c>Observers.Count &lt; 1</c> test here meant a budget-evicted monster could
+		/// this NPC: an observer-count test here would mean a budget-evicted monster could
 		/// not aggro anybody, including the player who had just pulled it.
 		/// </remarks>
 		public bool HasNearbyPlayer

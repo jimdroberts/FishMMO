@@ -46,7 +46,8 @@ namespace FishMMO.UnitTests
 				++checkedCount;
 				foreach (Object obj in AssetDatabase.LoadAllAssetsAtPath(path))
 				{
-					if (obj != null && SerializationUtility.HasManagedReferencesWithMissingTypes(obj))
+					// Only scripts hold [SerializeReference] values; asking about any other object logs an error.
+					if ((obj is MonoBehaviour || obj is ScriptableObject) && SerializationUtility.HasManagedReferencesWithMissingTypes(obj))
 					{
 						string missing = string.Join(", ", SerializationUtility.GetManagedReferencesWithMissingTypes(obj)
 							.Select(r => $"{r.namespaceName}.{r.className} ({r.assemblyName})").Distinct());

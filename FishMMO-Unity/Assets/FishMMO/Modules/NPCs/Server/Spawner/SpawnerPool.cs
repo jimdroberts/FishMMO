@@ -28,7 +28,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 	/// </para>
 	/// <para>
 	/// <b>The pool outlives the scenes.</b> A pooled instance is kept out of every world scene
-	/// (<see cref="PersistentPool"/>): FishNet left a despawned object wherever it was, and
+	/// (<see cref="PersistentPool"/>): a despawned object used to be left wherever it was, and
 	/// a spawned one is moved into its world scene, so every instance that had ever been used died
 	/// with that scene when it unloaded, while the reservation still counted it. The next instance
 	/// of a dungeon then saw no shortfall, skipped the prewarm and instantiated everything lazily

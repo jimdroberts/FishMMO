@@ -96,8 +96,7 @@ namespace FishMMO.Shared
 		/// </para>
 		/// <para>
 		/// The condition is an <see cref="AuthoredClassifiedDistanceCondition"/> appended to the interest object's condition
-		/// list through <see cref="SerializedObject"/>, so Unity's own dirtying applies. FishNet's observer also took an
-		/// override type and a host visibility flag; neither is set here. Idempotent: a prefab that already has an interest
+		/// list through <see cref="SerializedObject"/>, so Unity's own dirtying applies. Idempotent: a prefab that already has an interest
 		/// object keeps it, and a condition already in the list is not added twice.
 		/// </para>
 		/// </remarks>

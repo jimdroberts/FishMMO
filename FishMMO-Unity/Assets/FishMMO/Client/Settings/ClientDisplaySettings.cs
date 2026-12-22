@@ -782,7 +782,7 @@ namespace FishMMO.Client
 		/// The selectable frame-rate caps for this machine, ascending.
 		/// </summary>
 		/// <remarks>
-		/// <para>The floor is the network tick rate. FishNet derives ticks from the update loop, so
+		/// <para>The floor is the network tick rate. Ticks are run from the frame loop, so
 		/// a frame rate below the tick rate cannot deliver them on schedule and the client falls
 		/// behind the server's timeline — offering such a value lets a player break their own
 		/// connection from a settings menu.</para>

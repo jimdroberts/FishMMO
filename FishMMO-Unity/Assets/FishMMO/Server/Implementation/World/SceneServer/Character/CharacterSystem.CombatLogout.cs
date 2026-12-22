@@ -171,7 +171,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			/* Stop whatever the character was in the middle of doing.
 			 *
-			 * A despawn would have done this for free — FishNet's ResetState cancels the
+			 * A despawn would have done this for free — the character's ResetState cancels the
 			 * activation — but the whole point of a linger is that the body is NOT despawned,
 			 * so an in-flight cast simply carries on. The server keeps ticking
 			 * AbilityController.OnReplicate for an unowned object, and a tick with no input

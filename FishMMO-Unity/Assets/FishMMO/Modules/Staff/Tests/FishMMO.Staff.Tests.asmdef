@@ -18,6 +18,7 @@
         "FishMMO.Staff.Client",
         "FishMMO.NPCs",
         "FishMMO.NPCs.Server",
+        "FishMMO.Abilities",
         "Nucleus.Integrations.Unity"
     ],
     "includePlatforms": [

@@ -105,7 +105,7 @@ namespace FishMMO.Shared
 		/// nameplate.
 		/// </summary>
 		/// <remarks>
-		/// Was a SyncVar; a part has none. It is <see cref="FactionControllerComponent.AggressionEnabled"/>, which every
+		/// Replicated as <see cref="FactionControllerComponent.AggressionEnabled"/>, which every
 		/// observer receives (so a later arrival has it) with each change.
 		/// </remarks>
 		private bool aggressionEnabled;
@@ -117,7 +117,7 @@ namespace FishMMO.Shared
 		/// The server's lock end as a tick, for the owner's countdown: a hit TAKEN refreshes the lock too, and only the server
 		/// sees those. Owner-only, and sent only when it moved by <see cref="AggressionLockSyncSlackSeconds"/> or more.
 		/// </summary>
-		/// <remarks>Was an owner-only SyncVar: now <see cref="FactionControllerOwnerComponent.AggressionLockedUntilTick"/>.</remarks>
+		/// <remarks>Replicated to the owner as <see cref="FactionControllerOwnerComponent.AggressionLockedUntilTick"/>.</remarks>
 		private uint aggressionLockedUntilTick;
 
 		/// <summary>Server: refused attack casts counting toward turning aggression on (see <see cref="NoteRefusedAttack"/>).</summary>
@@ -517,7 +517,7 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>Calls <see cref="TimeManager_OnTick"/> on each tick (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>, FishNet's <c>OnTick</c>).</summary>
+		/// <summary>Calls <see cref="TimeManager_OnTick"/> on each tick (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>).</summary>
 		private sealed class FlushTickStep : INetworkLoopStepCallback
 		{
 			public FactionController Controller;

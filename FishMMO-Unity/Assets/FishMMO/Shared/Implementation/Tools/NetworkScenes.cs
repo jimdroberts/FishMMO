@@ -25,7 +25,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>
 	/// The server opens and closes through <see cref="OpenSceneAsync"/> and <see cref="CloseSceneAsync"/>, which raise
-	/// <see cref="SceneOpened"/> and <see cref="SceneClosed"/> (FishNet's <c>OnLoadEnd</c> and <c>OnUnloadEnd</c> as server).
+	/// <see cref="SceneOpened"/> and <see cref="SceneClosed"/> once the instance is loaded or unloaded.
 	/// A client follows <c>SceneManager.SceneLoaded</c> and <c>SceneUnloaded</c>.
 	/// </para>
 	/// </remarks>
@@ -107,7 +107,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Opens an instance of a scene on the server and loads it (FishNet's <c>LoadConnectionScenes</c> of a stacked scene),
+		/// Opens an instance of a scene on the server and loads it (<c>SceneManager.OpenSceneAsync</c>),
 		/// then raises <see cref="SceneOpened"/>. Nobody is placed in it: a client is asked in with
 		/// <c>SceneManager.TryRequestSceneLoad</c>.
 		/// </summary>
@@ -132,8 +132,8 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Closes a scene instance the server opened, which asks every client in it to leave and unloads it here (FishNet's
-		/// <c>UnloadConnectionScenes</c>), then raises <see cref="SceneClosed"/>.
+		/// Closes a scene instance the server opened, which asks every client in it to leave and unloads it here,
+		/// then raises <see cref="SceneClosed"/>.
 		/// </summary>
 		/// <param name="coreManager">The server's CoreManager.</param>
 		/// <param name="sceneHandle">The instance's network handle.</param>

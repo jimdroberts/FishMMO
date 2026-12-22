@@ -6,15 +6,18 @@ using UnityEngine.UIElements;
 namespace FishMMO.Client
 {
 	/// <summary>
-	/// A small heads-up overlay of what this client sends and receives: the game data the network
-	/// manager hands its transport and gets back, and the round trip and loss of the link to the
-	/// server. Toggled from the options panel.
+	/// A small heads-up overlay of what this client sends and receives, layer by layer: the game data
+	/// the network manager hands its transport and gets back, the same packets after compression as
+	/// the transport carries them, an estimate of the bytes on the wire, the packets per second, what
+	/// compression saves, and the round trip and loss of the link to the server. Toggled from the
+	/// options panel.
 	/// </summary>
 	/// <remarks>
 	/// <para><b>Where the numbers come from.</b> Everything is read through
-	/// <see cref="NetworkStatsSnapshot.Capture"/>: the transport manager's byte totals and the
-	/// figures on the server connection. The overlay shows no QUIC, UDP or wire figures rather than
-	/// guessing them. Every row shows a badge whose tooltip says what it counts, and an unknown
+	/// <see cref="NetworkStatsSnapshot.Capture"/>: the transport manager's byte totals, the packet
+	/// transform's counts (<see cref="GamePacketTransform"/>) and the figures on the server
+	/// connection. Nothing beneath the transport is measured: the wire row is an estimate and its
+	/// badge says so. Every row shows a badge whose tooltip says what it counts, and an unknown
 	/// value is a dash.
 	/// The rules between the counters and the text are in <see cref="NetworkStatsPresentation"/>;
 	/// the smoothing and the graph's memory are in <see cref="NetworkStatsSampler"/>. Both are pure,
@@ -56,6 +59,7 @@ namespace FishMMO.Client
 
 		private const string TOOLTIP_NAME = "UITooltip";
 
+		private const string BACKEND_NAME = "netstats-backend";
 		private const string HEADLINE_NAME = "netstats-headline";
 		private const string HEADLINE_DOWN_NAME = "netstats-headline-down";
 		private const string HEADLINE_UP_NAME = "netstats-headline-up";
@@ -67,6 +71,10 @@ namespace FishMMO.Client
 		public static readonly string[] RowStems =
 		{
 			"netstats-app",
+			"netstats-transport",
+			"netstats-wire",
+			"netstats-packets",
+			"netstats-saved",
 			"netstats-link",
 		};
 
@@ -125,6 +133,7 @@ namespace FishMMO.Client
 		private NetworkStatsReadout readout = NetworkStatsReadout.Empty;
 
 		private readonly RowView[] rows = new RowView[RowStems.Length];
+		private Label backendLabel;
 		private VisualElement headline;
 		private Label headlineDown;
 		private Label headlineUp;
@@ -169,6 +178,7 @@ namespace FishMMO.Client
 				return;
 			}
 
+			backendLabel = Root.Q<Label>(BACKEND_NAME);
 			headline = Root.Q<VisualElement>(HEADLINE_NAME);
 			headlineDown = Root.Q<Label>(HEADLINE_DOWN_NAME);
 			headlineUp = Root.Q<Label>(HEADLINE_UP_NAME);
@@ -309,6 +319,8 @@ namespace FishMMO.Client
 			refreshOwed = false;
 			readout = sampler.Readout();
 
+			SetText(backendLabel, NetworkStatsPresentation.BackendCaption(in readout));
+
 			// Prediction health, last minute: corrections over 1 cm (largest in brackets), and rejected predicted hits.
 			int corrections = PredictionHealth.CorrectionsPerMinute;
 			SetText(syncCorrectionsLabel, corrections > 0
@@ -333,7 +345,7 @@ namespace FishMMO.Client
 				SetText(view.Up, figures.Up);
 				SetText(view.DownTotal, figures.DownTotal);
 				SetText(view.UpTotal, figures.UpTotal);
-				SetBadge(view.Badge, figures.Known, figures.Pending);
+				SetBadge(view.Badge, figures.Known, figures.Pending, figures.Estimated);
 			}
 
 			double scale = NetworkStatsPresentation.GraphScale(sampler.HistoryPeak());
@@ -423,14 +435,15 @@ namespace FishMMO.Client
 		/// <param name="badge">The badge label, or null when the markup has none.</param>
 		/// <param name="known">True when the row's figures are known.</param>
 		/// <param name="pending">True before the first sample.</param>
-		private static void SetBadge(Label badge, bool known, bool pending)
+		/// <param name="estimated">True when the row's figures are an estimate.</param>
+		private static void SetBadge(Label badge, bool known, bool pending, bool estimated = false)
 		{
 			if (badge == null)
 			{
 				return;
 			}
-			SetText(badge, NetworkStatsPresentation.BadgeText(known, pending));
-			string wanted = NetworkStatsPresentation.BadgeClass(known, pending);
+			SetText(badge, NetworkStatsPresentation.BadgeText(known, pending, estimated));
+			string wanted = NetworkStatsPresentation.BadgeClass(known, pending, estimated);
 			for (int i = 0; i < NetworkStatsPresentation.BadgeClasses.Length; ++i)
 			{
 				string c = NetworkStatsPresentation.BadgeClasses[i];

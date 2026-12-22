@@ -881,13 +881,13 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <b>The latency term is the whole correction.</b> The client's <c>TimeManager.Tick</c> is
-		/// FishNet's estimate of the server's PRESENT — one-way latency plus a one-tick read bias on
-		/// top of the last packet's tick — so for a message that has just arrived,
+		/// <b>The latency term is for a clock that estimates the server's PRESENT.</b> When the
+		/// estimate is one-way latency plus a one-tick read bias on top of the last packet's tick,
+		/// then for a message that has just arrived
 		/// <c>Tick − ServerTick</c> is not "how late the message is"; it IS the transit delay. The
 		/// rendered caster, meanwhile, comes through NetworkTransform and is drawn one-way latency
-		/// plus the interpolation buffer behind the server. Subtracting only the buffer therefore
-		/// re-added the transit delay it should have removed, and every observed projectile led its
+		/// plus the interpolation buffer behind the server. Subtracting only the buffer would then
+		/// re-add the transit delay it should remove, and every observed projectile would lead its
 		/// caster by the one-way trip: level at 60 ms, a third of a second out of the muzzle at 200.
 		/// </para>
 		/// <para>
@@ -925,10 +925,9 @@ namespace FishMMO.Shared
 		/// a cast began.
 		/// </para>
 		/// <para>
-		/// <b>No latency term.</b> FishNet's client <c>TimeManager.Tick</c> estimated the server's
-		/// present, one-way latency plus a read bias past the last packet, so that much was taken back off. The estimate read
+		/// <b>No latency term.</b> The estimate read
 		/// here (<c>Connection.TryGetRemoteTickEstimate</c>, through <see cref="NetworkLoopManagerExtensions.TryGetServerTick"/>)
-		/// already leaves the transit out: a fresh message reads zero, as it did after FishNet's latency was removed.
+		/// already leaves the transit out, so there is none to take back off: a fresh message reads zero.
 		/// </para>
 		/// </remarks>
 		/// <param name="coreManager">The client's CoreManager.</param>
@@ -962,7 +961,7 @@ namespace FishMMO.Shared
 		/// estimate has passed the interpolation.
 		/// </summary>
 		/// <remarks>
-		/// What FishNet's <c>NetworkTransform.PlaybackDrawTick</c> answered for the observed-playback clock: an observed
+		/// The observed-playback clock: an observed
 		/// ability object stepped on it stays level with the caster Nucleus draws behind its interpolation buffer.
 		/// </remarks>
 		internal static double ObservedPlaybackTick(CoreManager coreManager)
@@ -1001,8 +1000,7 @@ namespace FishMMO.Shared
 			networkManager.MessageManager.RegisterMessageHandler<AbilityObjectDestroyedBroadcast>(OnAbilityObjectDestroyedBroadcast);
 			/* The cast and the abilities an observer sees are members now (AbilityControllerComponent), not messages: the
 			 * controller acts a cast out as its members change (AnimateObservedCast), and Nucleus applies them behind its
-			 * interpolation buffer, in step with the caster's drawn pose, which is what the deferred observed-cast queue
-			 * waited for on FishNet's playback clock. */
+			 * interpolation buffer, in step with the caster's drawn pose. */
 			activationBroadcastRegistered = true;
 		}
 
@@ -1274,7 +1272,7 @@ namespace FishMMO.Shared
 		/// reports happened. Zero when unknown.
 		/// </summary>
 		/// <remarks>
-		/// The message carries no tick of its own (FishNet read every message against its packet's tick). Messages are
+		/// The message carries no tick of its own. Messages are
 		/// handled as they are received, so this client's estimate of the server's tick
 		/// (<see cref="NetworkLoopManagerExtensions.TryGetServerTick"/>) names the tick the message was sent beside, or one
 		/// below it.
@@ -1619,20 +1617,21 @@ namespace FishMMO.Shared
 		/// once per replayed tick.
 		/// </para>
 		/// <para>
-		/// Sent to observers except the owner. The owner does not need it and must not have it: it
+		/// Written to the cast members of <see cref="AbilityControllerObserverComponent"/>, which reach
+		/// every observer except the owner. The owner does not need them and must not have them: it
 		/// drives its own cast bar from the predicted activation, which is ahead of anything the
-		/// server can tell it, and feeding it this message would replace a correct local bar with a
-		/// stale one arriving a round trip late.
+		/// server can tell it, and feeding it these would replace a correct local bar with a stale
+		/// one arriving a round trip late.
 		/// </para>
 		/// <para>
-		/// Reliable, and it has to be: the receiver keys a stop on the caster, and a character casts
-		/// one thing at a time, so an unreliable stop from cast N that reordered behind the start of
-		/// cast N+1 cleared the wrong row — reachable at instant-attack cadence. Two small messages
-		/// per cast is nothing against a reorder that a player can see; the receiver's expiry
-		/// remains as a safety net for a disconnect mid-cast, not for loss.
+		/// Replicated state, so the start and the stop arrive in tick order and a lost update is
+		/// repaired: the receiver keys a stop on the caster, and a character casts one thing at a
+		/// time, so a stop from cast N landing behind the start of cast N+1 would clear the wrong row
+		/// — reachable at instant-attack cadence. The receiver's expiry remains as a safety net for a
+		/// disconnect mid-cast, not for loss.
 		/// </para>
 		/// <para>
-		/// <b>An instant cast pays for one message, not two.</b> See
+		/// <b>An instant cast writes its start only, never a stop.</b> See
 		/// <see cref="SuppressesRedundantCastStop"/>.
 		/// </para>
 		/// </remarks>
@@ -1652,9 +1651,9 @@ namespace FishMMO.Shared
 			uint tick = base.NetworkLoopManager.Tick;
 
 			/* The tick the running activation began on, recorded whichever observer mode is active:
-			 * the spawn payload carries it so an observer that arrives mid-cast learns the cast it
-			 * missed (see WritePayload), and the suppression rule below reads it. Captured before it
-			 * is overwritten, because a stop is judged against the START's tick. */
+			 * the cast members carry it so an observer that arrives mid-cast learns the cast it
+			 * missed, and the suppression rule below reads it. Captured before it is overwritten,
+			 * because a stop is judged against the START's tick. */
 			uint startTick = castStartServerTick;
 			castStartServerTick = started ? tick : NetworkLoopManager.UnsetTick;
 
@@ -2269,7 +2268,7 @@ namespace FishMMO.Shared
 		///   - KnownAbilities: synced via payload — safe
 		///   - IsAlive: derived from health attribute CurrentValue — reconciled
 		///   - Cooldowns: tick-based, reconciled via CooldownReconcileEntry[]
-		///   - PassesGroundingCheck: reads KCC motor state, predicted on OnTick before OnPostTick — safe
+		///   - PassesGroundingCheck: reads KCC motor state, predicted in the tick step before it is read — safe
 		///   - MeetsActivationConditions/HasResource: reads attributes/buffs — reconciled
 		///
 		/// NOT included here (non-deterministic / client-only):
@@ -2600,8 +2599,8 @@ namespace FishMMO.Shared
 
 
 			// Validate the consumable can be used (charges, cooldown, etc.)
-			// LocalTick is correct here: this is a client-side input pre-filter that QUEUES
-			// the activation for the next replicate tick. The server re-validates authoritatively
+			// The live local tick is correct here: this is a client-side input pre-filter that QUEUES
+			// the activation for the next input tick. The server re-validates authoritatively
 			// in OnReplicate using the simulated tick — so this is not part of the deterministic
 			// state machine and may use the live wall-clock tick safely.
 			if (!consumable.CanConsume(PlayerCharacter, item, base.NetworkLoopManager.Tick)) return;

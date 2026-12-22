@@ -374,7 +374,7 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// <see cref="FlushNameRequests"/> on the network loop's late update (FishNet's <c>TimeManager.OnLateUpdate</c>): after
+		/// <see cref="FlushNameRequests"/> on the network loop's late update (<see cref="NetworkLoopSteps.LateVariableUpdate"/>): after
 		/// every script's Update and every handler of the frame has asked.
 		/// </summary>
 		private sealed class FlushNameRequestsStep : INetworkLoopStepCallback

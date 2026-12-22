@@ -27,8 +27,8 @@ namespace FishMMO.UnitTests.AI
 		{
 			string message = ProjectFiles.ReadAllText(Path.Combine(Scripts, "Shared/Implementation/Network/Character/PetBroadcasts.cs"));
 			int attack = message.IndexOf("public struct PetAttackBroadcast", StringComparison.Ordinal);
-			int pinnedField = message.IndexOf("public int PinnedTargetObjectID;", attack, StringComparison.Ordinal);
-			int hoveredField = message.IndexOf("public int HoveredTargetObjectID;", attack, StringComparison.Ordinal);
+			int pinnedField = message.IndexOf("public uint PinnedTargetObjectID;", attack, StringComparison.Ordinal);
+			int hoveredField = message.IndexOf("public uint HoveredTargetObjectID;", attack, StringComparison.Ordinal);
 			int next = message.IndexOf("public struct ", attack + 1, StringComparison.Ordinal);
 			LogAssert.IsTrue(attack >= 0 && pinnedField > attack && hoveredField > attack && (next < 0 || hoveredField < next),
 				"PetAttackBroadcast must carry the owner's pinned and hovered targets separately, so any priority order can be honoured");
@@ -95,7 +95,7 @@ namespace FishMMO.UnitTests.AI
 			int decode = pets.IndexOf("PetAttackPriority.TryDecode(petController.AttackPriority, order)", handler, StringComparison.Ordinal);
 			int pinned = pets.IndexOf("TryResolveFrameTarget(player, msg.PinnedTargetObjectID, out candidate);", handler, StringComparison.Ordinal);
 			int hovered = pets.IndexOf("TryResolveFrameTarget(player, msg.HoveredTargetObjectID, out candidate)", handler, StringComparison.Ordinal);
-			int serverCopy = pets.IndexOf("TryResolveFrameTarget(player, targetController.ClientSelectedTargetObjectId, out candidate);", handler, StringComparison.Ordinal);
+			int serverCopy = pets.IndexOf("TryResolveFrameTarget(player, (uint)targetController.ClientSelectedTargetObjectId, out candidate);", handler, StringComparison.Ordinal);
 			int threat = pets.IndexOf("AggressionDispatcher.TryFindHighestThreatAgainst(player,", handler, StringComparison.Ordinal);
 			int validated = pets.IndexOf("if (candidate != null && IsValidPetTarget(petController, lead, player, candidate", handler, StringComparison.Ordinal);
 			int raycast = pets.IndexOf("targetController.UpdateTarget(", handler, StringComparison.Ordinal);
@@ -111,7 +111,7 @@ namespace FishMMO.UnitTests.AI
 
 			int resolver = pets.IndexOf("private static bool TryResolveFrameTarget(", StringComparison.Ordinal);
 			LogAssert.IsTrue(resolver >= 0 &&
-				pets.IndexOf("ServerManager.Objects.Spawned.TryGetValue(objectId", resolver, StringComparison.Ordinal) > resolver &&
+				pets.IndexOf("NetworkObjects.TryGetSpawned(objectId", resolver, StringComparison.Ordinal) > resolver &&
 				pets.IndexOf("targetObject.gameObject.scene != owner.GameObject.scene", resolver, StringComparison.Ordinal) > resolver &&
 				pets.IndexOf("TargetController.MAX_TARGET_DISTANCE", resolver, StringComparison.Ordinal) > resolver,
 				"a claimed id must resolve to a spawned object in the owner's scene within targeting range");

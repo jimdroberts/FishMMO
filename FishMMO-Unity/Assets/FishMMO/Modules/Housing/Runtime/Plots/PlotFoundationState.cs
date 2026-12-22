@@ -11,9 +11,12 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// A sibling of the foundation, because an <see cref="Interactable"/>'s component is fixed
-	/// (<see cref="InteractableComponent"/>). It links a system of its own (<see cref="SystemLink.Self"/>, set before its base
-	/// <c>Awake</c>, so every peer chooses alike). The foundation keeps the values, so the server's access rules read them
+	/// (<see cref="InteractableComponent"/>). The foundation keeps the values, so the server's access rules read them
 	/// whatever this is doing; this writes them on the server and hands them back to the foundation on a client.
+	/// It joins its object's first system (<see cref="SystemLink.First"/>, the project default) beside the foundation's
+	/// component, chosen by the inspector rather than in <c>Awake</c>: the first script on the object to wake builds that system
+	/// from every script's choice as it stands then, so a choice made in this script's own <c>Awake</c> came too late on one peer
+	/// and not on another. The server then spawned a second system that clients never expected and discarded.
 	/// </remarks>
 	public class PlotFoundationState : NucleusBehaviour<PlotFoundationComponent>
 	{
@@ -21,7 +24,7 @@ namespace FishMMO.Shared
 		private PlotFoundation foundation;
 
 		/// <summary>
-		/// Finds the foundation and links this behaviour's own system.
+		/// Finds the foundation.
 		/// </summary>
 		/// <remarks>
 		/// <c>base.Awake</c> runs last, so the start hooks find the foundation set.
@@ -29,7 +32,6 @@ namespace FishMMO.Shared
 		protected override void Awake()
 		{
 			foundation = GetComponent<PlotFoundation>();
-			TrySetSystemLink(SystemLink.Self);
 			base.Awake();
 		}
 

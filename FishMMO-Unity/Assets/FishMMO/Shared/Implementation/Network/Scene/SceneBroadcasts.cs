@@ -6,14 +6,14 @@ using Nucleus.Serializers;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Broadcast indicating that the client has validated the current scene. The server sends it to start the client's
+	/// Message indicating that the client has validated the current scene. The server sends it to start the client's
 	/// load and the client sends it back when the load is done.
 	/// </summary>
 	[NetworkType]
 	public struct ClientValidatedSceneBroadcast : IMessage
 	{
 		/// <summary>
-		/// Client to server only: the client's TimeManager tick rate, in ticks a second (0 = not sent), so the scene server can
+		/// Client to server only: the client's tick rate (<c>NetworkLoopManager.TickRate</c>), in ticks a second (0 = not sent), so the scene server can
 		/// log a client built at another rate (<see cref="NetworkSendSchedule.IsTickRateMismatch"/>). The client leaves on its
 		/// own when it sees the server's rate (<see cref="NetworkScheduleBroadcast.ServerTickRate"/>).
 		/// </summary>
@@ -38,7 +38,7 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Broadcast for sending a list of available scene channels to the client.
+	/// Message for sending a list of available scene channels to the client.
 	/// Contains a list of channel addresses.
 	/// </summary>
 	[NetworkType]
@@ -63,11 +63,11 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Broadcast for selecting a specific scene channel.
+	/// Message for selecting a specific scene channel.
 	/// Contains the selected channel address.
 	/// </summary>
 	/// <remarks>
-	/// <b>Bandwidth note:</b> This broadcast sends the full <see cref="ChannelAddress"/> struct
+	/// <b>Bandwidth note:</b> This message sends the full <see cref="ChannelAddress"/> struct
 	/// (port, scene name, character count, etc.) when only <c>SceneHandle</c> (int) is needed
 	/// to identify the target. If bandwidth becomes a concern, consider replacing with a
 	/// leaner struct containing only <c>int SceneHandle</c>.
@@ -81,7 +81,7 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Broadcast requesting the list of available scene channels from the server.
+	/// Message requesting the list of available scene channels from the server.
 	/// Sent by the client to request an updated channel list for the current scene.
 	/// </summary>
 	[NetworkType]
@@ -181,7 +181,7 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Broadcast sent when the server declines a voluntary scene-instance transfer, so the
+	/// Message sent when the server declines a voluntary scene-instance transfer, so the
 	/// client can restore its UI and tell the player why rather than appearing to hang.
 	/// </summary>
 	[NetworkType]
@@ -192,7 +192,7 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Broadcast asking the server to remove the character from its current instance and return
+	/// Message asking the server to remove the character from its current instance and return
 	/// it to the open world.
 	/// </summary>
 	/// <remarks>
@@ -212,7 +212,7 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Broadcast asking the server for the state of the instance the character is standing in.
+	/// Message asking the server for the state of the instance the character is standing in.
 	/// </summary>
 	/// <remarks>
 	/// Sent when the player opens the instance panel and on its refresh timer. Everything the
@@ -252,7 +252,7 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Broadcast carrying the state of an instance to one of its members.
+	/// Message carrying the state of an instance to one of its members.
 	/// </summary>
 	/// <remarks>
 	/// Answered for every request, including the ones with nothing to report — a character that
@@ -321,7 +321,7 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Client → Server broadcast showing or hiding the instance in the dungeon finder's list.
+	/// Client → Server message showing or hiding the instance in the dungeon finder's list.
 	/// </summary>
 	/// <remarks>
 	/// Honoured only for the leader of the party that owns the instance, and re-authorised
@@ -336,7 +336,7 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Broadcast asking the server to remove another character from the instance.
+	/// Message asking the server to remove another character from the instance.
 	/// </summary>
 	/// <remarks>
 	/// Honoured only for the member who opened the instance, and never for themselves — a leader
@@ -351,11 +351,11 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Broadcast sent by the server when it cannot process a gameplay request because the
+	/// Message sent by the server when it cannot process a gameplay request because the
 	/// async work queue is full. The client should display a transient "Server Busy" notification.
 	/// </summary>
 	/// <remarks>
-	/// <b>Enhancement note:</b> This broadcast currently carries no metadata (empty payload).
+	/// <b>Enhancement note:</b> This message currently carries no metadata (empty payload).
 	/// Consider adding <c>RetryAfterSeconds</c> (int) and <c>QueuePosition</c> (int) fields
 	/// so the client can show a meaningful countdown and queue status to the user.
 	/// </remarks>
@@ -365,7 +365,7 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Broadcast sent by the LoginServer to a queued client with their current
+	/// Message sent by the LoginServer to a queued client with their current
 	/// position in the login queue.  Sent periodically at a server-configured rate.
 	///
 	/// <para><b>Position semantics:</b></para>
@@ -376,7 +376,7 @@ namespace FishMMO.Shared
 	/// </list>
 	///
 	/// <para><b>Server-authoritative update rate:</b> The server controls how often
-	/// this broadcast is sent via the <c>LoginQueueUpdateRateSeconds</c> config key.
+	/// this message is sent via the <c>LoginQueueUpdateRateSeconds</c> config key.
 	/// Clients are passive receivers only — there is no request path for faster updates.</para>
 	///
 	/// <para><b>Validation:</b> The server MUST enforce the documented QueuePosition
@@ -432,7 +432,7 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Broadcast sent by the WorldServer to a client waiting to be routed to a SceneServer,
+	/// Message sent by the WorldServer to a client waiting to be routed to a SceneServer,
 	/// with its current position in the scene-routing queue. Sent periodically at a
 	/// server-configured rate.
 	///
@@ -451,7 +451,7 @@ namespace FishMMO.Shared
 	/// applied to the same problem one hop later.</para>
 	///
 	/// <para><b>Server-authoritative update rate:</b> The WorldServer controls how often this
-	/// broadcast is sent. Clients are passive receivers only — there is no request path.</para>
+	/// message is sent. Clients are passive receivers only — there is no request path.</para>
 	/// </summary>
 	[NetworkType]
 	public struct WorldSceneQueuePositionBroadcast : IMessage

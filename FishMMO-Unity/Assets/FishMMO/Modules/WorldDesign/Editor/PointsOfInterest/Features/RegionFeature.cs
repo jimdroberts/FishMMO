@@ -16,9 +16,8 @@ namespace FishMMO.Shared.WorldDesign
 	/// <para>The region is a scene object (a trigger box and the <see cref="PredictedContactSensor"/> a <see cref="Region"/>
 	/// requires) named after the site, because the toast shows <see cref="Region.Name"/>, the GameObject's name. Its enter
 	/// list gets the shipped <c>AreaOfInterestDisplayNameAction</c> trigger.</para>
-	/// <para>It is not networked: each peer finds its own contacts through the sensor, so it carries no NetworkSystemObject,
-	/// which FishNet's <c>NetworkTrigger</c> needed. One would also make the region read its collider's bounds every tick,
-	/// as it does for an object that can move.</para>
+	/// <para>It is not networked: each peer finds its own contacts through the sensor, so it carries no NetworkSystemObject.
+	/// One would also make the region read its collider's bounds every tick, as it does for an object that can move.</para>
 	/// <para>Other features ride the same region (<see cref="Ensure"/>): the exploration feature adds its discovery
 	/// trigger to it.</para>
 	/// </remarks>

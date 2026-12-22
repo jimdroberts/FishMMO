@@ -133,10 +133,13 @@ namespace FishMMO.UnitTests
 			string system = Read(ModuleFolder + "/Server/DuelSystem.cs");
 			LogAssert.IsTrue(system.Contains("characterSystem.OnSpawnCharacter += OnCharacterSpawned;"),
 				"the system follows arrivals, or the sheet stays empty until the first duel");
-			LogAssert.IsTrue(Regex.IsMatch(system, @"OnCharacterSpawned\([^)]*\)\s*\{[\s\S]*?FetchRecordAsync[\s\S]*?SendRecord\(0, record\)"),
-				"it reads the record and sends it as DuelID 0 (no toast)");
+			LogAssert.IsTrue(Regex.IsMatch(system, @"OnCharacterSpawned\([^)]*\)\s*\{[\s\S]*?FetchRecordAsync[\s\S]*?SendRecord\(record\)"),
+				"it reads the record and gives it to the arriving character");
+			string controller = Read(ModuleFolder + "/Runtime/DuelController.cs");
+			LogAssert.IsTrue(controller.Contains("bool afterDuel = isChange && previous > 0;"),
+				"the record a character arrives with is told apart from a duel's result (no toast)");
 			string hud = Read(ModuleFolder + "/Client/UITKDuel.cs");
-			LogAssert.IsTrue(Regex.IsMatch(hud, @"if \(msg\.DuelID == 0\)\s*\{\s*return;"),
+			LogAssert.IsTrue(Regex.IsMatch(hud, @"if \(!afterDuel\)\s*\{\s*return;"),
 				"the HUD announces only records that follow a duel");
 		}
 	}

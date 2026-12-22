@@ -544,7 +544,7 @@ namespace FishMMO.UnitTests.AI
 			// The spawn sequence lives in SpawnView, shared by a fresh spawn and a parked slot waking.
 			SourceScanPins.HoldsAndFires("SpawnView", runtime,
 				code => SourceScanPins.InOrder(SourceScanPins.Body(code, "private SpawnOutcome SpawnView("),
-					"brain = brainHost.Prepare(", "NetworkManager.ServerManager.Spawn(nob, null, Scene);", "JoinPack(brain, spawnableSettings);", "completed = true;"),
+					"brain = brainHost.Prepare(", "PersistentPool.Spawn(nob, null, Scene)", "JoinPack(brain, spawnableSettings);", "completed = true;"),
 				SourceScanPins.Replace("JoinPack(brain, spawnableSettings);", string.Empty),
 				"a spawned NPC never joins its spawner's pack");
 		}
@@ -557,11 +557,11 @@ namespace FishMMO.UnitTests.AI
 			Assert.IsFalse(boss.Contains("Object.Instantiate("), "an add is drawn from the pool, not instantiated");
 			SourceScanPins.HoldsAndFires("SpawnAdd", boss,
 				code => SourceScanPins.InOrder(SourceScanPins.Body(code, "private static AIController SpawnAdd("),
-					"networkManager.GetPooledInstantiated(prefab, position, rotation, true);",
+					"PersistentPool.GetPooledInstantiated(prefab, position, rotation);",
 					"MoveGameObjectToScene(instance.gameObject, scene);",
 					"host.Prepare(npc, position);",
-					"networkManager.ServerManager.Spawn(instance, null, scene);"),
-				SourceScanPins.Replace("networkManager.ServerManager.Spawn(instance, null, scene);", "networkManager.ServerManager.Spawn(instance);"),
+					"PersistentPool.Spawn(instance, null, scene);"),
+				SourceScanPins.Replace("PersistentPool.Spawn(instance, null, scene);", "PersistentPool.Spawn(instance, null, default);"),
 				"adds spawned into the active scene instead of the boss's");
 			SourceScanPins.HoldsAndFires("SpawnAdds", boss,
 				code => SourceScanPins.InOrder(SourceScanPins.Body(code, "private void SpawnAdds("),

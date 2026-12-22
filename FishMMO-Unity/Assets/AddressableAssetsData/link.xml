@@ -91,10 +91,10 @@
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.DuelSystem" preserve="all" />
   </assembly>
   <assembly fullname="FishMMO.Factions, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
-    <type fullname="FishMMO.Shared.FactionMatrixTemplate" preserve="all" />
+    <type fullname="FishMMO.Shared.FactionKinTemplate" preserve="all" />
     <type fullname="FishMMO.Shared.FactionTemplate" preserve="all" />
-    <type fullname="FishMMO.Shared.FactionMatrix" preserve="nothing" serialized="true" />
-    <type fullname="FishMMO.Shared.FactionTemplate/FactionHashSet" preserve="nothing" serialized="true" />
+    <type fullname="FishMMO.Shared.FactionBond" preserve="nothing" serialized="true" />
+    <type fullname="FishMMO.Shared.FactionKinBond" preserve="nothing" serialized="true" />
   </assembly>
   <assembly fullname="FishMMO.Factions.Server, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.FactionSystem" preserve="all" />
@@ -104,6 +104,7 @@
   </assembly>
   <assembly fullname="FishMMO.Housing, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
     <type fullname="FishMMO.Shared.PlotFoundation" preserve="all" />
+    <type fullname="FishMMO.Shared.PlotFoundationState" preserve="all" />
     <type fullname="FishMMO.Shared.PlotFoundationVisual" preserve="all" />
     <type fullname="FishMMO.Shared.OpenPlotPanelAction" preserve="nothing" serialized="true" />
   </assembly>
@@ -125,7 +126,10 @@
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.LeaderboardSystem" preserve="all" />
   </assembly>
   <assembly fullname="FishMMO.Matchmaking, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
+    <type fullname="FishMMO.Shared.ArenaTemplate" preserve="all" />
     <type fullname="FishMMO.Shared.DungeonEntrance" preserve="all" />
+    <type fullname="FishMMO.Shared.ArenaCountdownCue" preserve="nothing" serialized="true" />
+    <type fullname="FishMMO.Shared.ArenaFormat" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.InteractWithArenaObjectiveAction" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.SendArenaBoardBroadcastAction" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.SendDungeonFinderBroadcastAction" preserve="nothing" serialized="true" />
@@ -162,6 +166,7 @@
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.AI.AILodSettings" preserve="all" />
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.AI.AISystem" preserve="all" />
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.AI.BaseAttackingState" preserve="all" />
+    <type fullname="FishMMO.Server.Implementation.World.SceneServer.AI.BossScript" preserve="all" />
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.AI.CasterAttackingState" preserve="all" />
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.AI.DefenderAttackingState" preserve="all" />
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.AI.GetBehindState" preserve="all" />
@@ -184,6 +189,8 @@
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.AI.AIPetSupportSettings" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.AI.AIShelterSettings" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.AI.AISwimSettings" preserve="nothing" serialized="true" />
+    <type fullname="FishMMO.Server.Implementation.World.SceneServer.AI.BossPhase" preserve="nothing" serialized="true" />
+    <type fullname="FishMMO.Server.Implementation.World.SceneServer.AI.BossTimedMechanic" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.AI.NPCPackSettings" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.Spawner.NPCSpawnableSettings" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.Spawner.NPCWardSettings" preserve="nothing" serialized="true" />
@@ -228,11 +235,14 @@
     <type fullname="FishMMO.Server.Implementation.World.WorldServer.WorldServerSystem" preserve="all" />
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.Navigation.SceneNavMeshCatalogue/Entry" preserve="nothing" serialized="true" />
   </assembly>
+  <assembly fullname="FishMMO.Settlements, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
+    <type fullname="FishMMO.Shared.SettlementSceneState" preserve="all" />
+  </assembly>
   <assembly fullname="FishMMO.Shared, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
     <type fullname="FishMMO.Shared.AddressableSceneProcessor" preserve="all" />
-    <type fullname="FishMMO.Shared.ArenaTemplate" preserve="all" />
     <type fullname="FishMMO.Shared.ArmorTemplate" preserve="all" />
     <type fullname="FishMMO.Shared.BakedSceneData" preserve="all" />
+    <type fullname="FishMMO.Shared.Celestial.WorldClockState" preserve="all" />
     <type fullname="FishMMO.Shared.CharacterAnimationController" preserve="all" />
     <type fullname="FishMMO.Shared.CharacterAnimationSet" preserve="all" />
     <type fullname="FishMMO.Shared.CharacterAttributeController" preserve="all" />
@@ -268,6 +278,7 @@
     <type fullname="FishMMO.Shared.PlayerCharacter" preserve="all" />
     <type fullname="FishMMO.Shared.PointOfInterestDiscovery" preserve="all" />
     <type fullname="FishMMO.Shared.PointOfInterestSettings" preserve="all" />
+    <type fullname="FishMMO.Shared.PortalSceneState" preserve="all" />
     <type fullname="FishMMO.Shared.PortalSurface" preserve="all" />
     <type fullname="FishMMO.Shared.RaceTemplate" preserve="all" />
     <type fullname="FishMMO.Shared.Region" preserve="all" />
@@ -300,8 +311,8 @@
     <type fullname="FishMMO.Shared.WorldSceneDetailsCacheReader" preserve="all" />
     <type fullname="FishMMO.Shared.WorldSceneSettings" preserve="all" />
     <type fullname="FishMMO.Shared.AchievementIncrementAction" preserve="nothing" serialized="true" />
-    <type fullname="FishMMO.Shared.ArenaCountdownCue" preserve="nothing" serialized="true" />
-    <type fullname="FishMMO.Shared.ArenaFormat" preserve="nothing" serialized="true" />
+    <type fullname="FishMMO.Shared.AuthoredClassifiedDistanceCondition" preserve="nothing" serialized="true" />
+    <type fullname="FishMMO.Shared.AuthoredObserverBudgetCondition" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.Biomes.BiomeAffinity" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.BlendShapeProfile" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.ChainTargetSelector" preserve="nothing" serialized="true" />
@@ -353,6 +364,8 @@
     <type fullname="FishMMO.Shared.SceneBoundaryDetails" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.SceneBoundaryDictionary" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.SceneObjectNamingSettings" preserve="nothing" serialized="true" />
+    <type fullname="FishMMO.Shared.ScenePlotDetails" preserve="nothing" serialized="true" />
+    <type fullname="FishMMO.Shared.ScenePlotDictionary" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.SceneTeleporterCacheDictionary" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.SceneTeleporterCacheEntry" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.SceneTeleporterDetails" preserve="nothing" serialized="true" />
@@ -398,15 +411,6 @@
   <assembly fullname="FishMMO.Staff.Server, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.StaffSystem" preserve="all" />
   </assembly>
-  <assembly fullname="FishMMO.TestHarness, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
-    <type fullname="FishMMO.TestHarness.CombatSimManifest" preserve="all" />
-    <type fullname="FishMMO.TestHarness.PlatformSimHarness" preserve="all" />
-    <type fullname="FishMMO.TestHarness.RegionSimHarness" preserve="all" />
-  </assembly>
-  <assembly fullname="FishMMO.TestHarness.Server, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
-    <type fullname="FishMMO.TestHarness.CombatSimBootstrap" preserve="all" />
-    <type fullname="FishMMO.TestHarness.InteractableSimHarness" preserve="all" />
-  </assembly>
   <assembly fullname="FishMMO.Travel.Server, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
     <type fullname="FishMMO.Server.Implementation.World.SceneServer.WaypointTravelSystem" preserve="all" />
   </assembly>
@@ -432,6 +436,7 @@
     <type fullname="FishMMO.Shared.GatheringNode" preserve="all" />
     <type fullname="FishMMO.Shared.GatheringNodeTemplate" preserve="all" />
     <type fullname="FishMMO.Shared.Switch" preserve="all" />
+    <type fullname="FishMMO.Shared.SwitchState" preserve="all" />
     <type fullname="FishMMO.Shared.SwitchTargetMover" preserve="all" />
     <type fullname="FishMMO.Shared.BindstoneAction" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.GatheringDrop" preserve="nothing" serialized="true" />
@@ -461,6 +466,7 @@
     <type fullname="FishMMO.Shared.Celestial.WorldBody" preserve="all" />
     <type fullname="FishMMO.Shared.SceneShelterMap" preserve="all" />
     <type fullname="FishMMO.Shared.Weather.WeatherSubstance" preserve="all" />
+    <type fullname="FishMMO.Shared.Weather.WeatherTimelineState" preserve="all" />
     <type fullname="FishMMO.Shared.Weather.WeatherVolume" preserve="all" />
     <type fullname="FishMMO.Shared.WorldDayNightCycle" preserve="all" />
     <type fullname="FishMMO.Shared.WorldSceneClimate" preserve="all" />
@@ -524,7 +530,6 @@
     <type fullname="FishMMO.Shared.Biomes.PrefabSpawnRule" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.Biomes.SurfaceMakeup" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.Biomes.TerrainTextureLayer" preserve="nothing" serialized="true" />
-    <type fullname="FishMMO.Shared.Biomes.TextureBlendMode" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.Biomes.BiomeGlowMode" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.Biomes.BiomeLandform" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.Biomes.BiomeFloatingPlant" preserve="nothing" serialized="true" />
@@ -532,38 +537,25 @@
     <type fullname="FishMMO.Shared.Biomes.BiomeSeaFloat" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.Biomes.BedTextureLayer" preserve="nothing" serialized="true" />
   </assembly>
-  <assembly fullname="FishNet.Runtime, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
-    <type fullname="FishNet.Component.Observing.GridCondition" preserve="all" />
-    <type fullname="FishNet.Component.Observing.HashGrid" preserve="all" />
-    <type fullname="FishNet.Component.Observing.OwnerOnlyCondition" preserve="all" />
-    <type fullname="FishNet.Component.Observing.SceneCondition" preserve="all" />
-    <type fullname="FishNet.Component.Prediction.NetworkTrigger" preserve="all" />
-    <type fullname="FishNet.Component.Transforming.NetworkTransform" preserve="all" />
-    <type fullname="FishNet.Component.Utility.PingDisplay" preserve="all" />
-    <type fullname="FishNet.Managing.Client.ClientManager" preserve="all" />
-    <type fullname="FishNet.Managing.Logging.LevelLoggingConfiguration" preserve="all" />
-    <type fullname="FishNet.Managing.NetworkManager" preserve="all" />
-    <type fullname="FishNet.Managing.Object.DefaultPrefabObjects" preserve="all" />
-    <type fullname="FishNet.Managing.Observing.ObserverManager" preserve="all" />
-    <type fullname="FishNet.Managing.Predicting.PredictionManager" preserve="all" />
-    <type fullname="FishNet.Managing.Scened.SceneManager" preserve="all" />
-    <type fullname="FishNet.Managing.Server.ServerManager" preserve="all" />
-    <type fullname="FishNet.Managing.Timing.TimeManager" preserve="all" />
-    <type fullname="FishNet.Managing.Transporting.TransportManager" preserve="all" />
-    <type fullname="FishNet.Object.NetworkObject" preserve="all" />
-    <type fullname="FishNet.Observing.NetworkObserver" preserve="all" />
-    <type fullname="FishNet.Transporting.Multipass.Multipass" preserve="all" />
-    <type fullname="FishNet.Transporting.Tugboat.Tugboat" preserve="all" />
-    <type fullname="FishNet.Component.Transforming.NetworkTransform/ComponentConfigurationType" preserve="nothing" serialized="true" />
-    <type fullname="FishNet.Component.Transforming.NetworkTransform/SnappedAxes" preserve="nothing" serialized="true" />
-    <type fullname="FishNet.Object.NetworkObject/PredictionType" preserve="nothing" serialized="true" />
-    <type fullname="FishNet.Object.NetworkObject/RigidbodyLocalReconcileCorrectionType" preserve="nothing" serialized="true" />
-    <type fullname="FishNet.Object.TransformProperties" preserve="nothing" serialized="true" />
-    <type fullname="FishNet.Serializing.TransformPackingData" preserve="nothing" serialized="true" />
-    <type fullname="FishNet.Managing.Transporting.LatencySimulator" preserve="nothing" serialized="true" />
-  </assembly>
   <assembly fullname="KinematicCharacterController, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
     <type fullname="KinematicCharacterController.KinematicCharacterMotor" preserve="all" />
+  </assembly>
+  <assembly fullname="Nucleus.Integrations.Unity, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
+    <type fullname="Nucleus.Integrations.Unity.Components.GraphicalSmoother" preserve="all" />
+    <type fullname="Nucleus.Integrations.Unity.Interest.NetworkInterestObject" preserve="all" />
+    <type fullname="Nucleus.Integrations.Unity.Managers.Core.UnityCoreManager" preserve="all" />
+    <type fullname="Nucleus.Integrations.Unity.Managers.NetworkLoop.UnityNetworkLoopManager" preserve="all" />
+    <type fullname="Nucleus.Integrations.Unity.Managers.Scenes.UnitySceneManager" preserve="all" />
+    <type fullname="Nucleus.Integrations.Unity.Managers.Server.UnityServerManager" preserve="all" />
+    <type fullname="Nucleus.Integrations.Unity.Managers.Transports.UnityTransportManager" preserve="all" />
+    <type fullname="Nucleus.Integrations.Unity.Physics.PredictedContactSensor" preserve="all" />
+    <type fullname="Nucleus.Integrations.Unity.Scenes.NetworkSceneManifest" preserve="all" />
+    <type fullname="Nucleus.Integrations.Unity.Systems.NetworkPrefabCollection" preserve="all" />
+    <type fullname="Nucleus.Integrations.Unity.Systems.NetworkSystemObject" preserve="all" />
+    <type fullname="Nucleus.Integrations.Unity.Scenes.NetworkSceneManifest/SceneEntry" preserve="nothing" serialized="true" />
+  </assembly>
+  <assembly fullname="Nucleus.Integrations.Unity.Quic, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
+    <type fullname="Nucleus.Integrations.Unity.Transports.QuicTransport" preserve="all" />
   </assembly>
   <assembly fullname="Unity.Addressables, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null" preserve="all">
     <type fullname="UnityEngine.AddressableAssets.Addressables" preserve="all" />
@@ -621,6 +613,7 @@
     <type fullname="UnityEngine.Vector2" preserve="nothing" serialized="true" />
     <type fullname="UnityEngine.Vector2Int" preserve="nothing" serialized="true" />
     <type fullname="UnityEngine.Vector3" preserve="nothing" serialized="true" />
+    <type fullname="UnityEngine.Vector3Int" preserve="nothing" serialized="true" />
     <type fullname="UnityEngine.Vector4" preserve="nothing" serialized="true" />
     <type fullname="UnityEngine.Rect" preserve="nothing" serialized="true" />
     <type fullname="UnityEngine.Bounds" preserve="nothing" serialized="true" />
@@ -656,9 +649,6 @@
     <type fullname="UnityEngine.UIElements.StyleSheets.Dimension" preserve="nothing" serialized="true" />
     <type fullname="UnityEngine.UIElements.StyleValueHandle" preserve="nothing" serialized="true" />
   </assembly>
-  <assembly fullname="WebTransport, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
-    <type fullname="FishNet.Transporting.WebTransport.WebTransport" preserve="all" />
-  </assembly>
   <assembly fullname="FishMMO.NPCs">
     <type fullname="FishMMO.Shared.ApplyTauntAction" preserve="nothing" serialized="true" />
   </assembly>
@@ -668,6 +658,7 @@
     <type fullname="FishMMO.Shared.OpenGateAction" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.PortalToBindAction" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.RecallAction" preserve="nothing" serialized="true" />
+    <type fullname="FishMMO.Shared.RecallToHomeAction" preserve="nothing" serialized="true" />
     <type fullname="FishMMO.Shared.UnlockWaypointAction" preserve="nothing" serialized="true" />
   </assembly>
 </linker>

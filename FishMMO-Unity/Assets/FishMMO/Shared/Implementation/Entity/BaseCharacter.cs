@@ -509,10 +509,10 @@ namespace FishMMO.Shared
 		/// Unity Awake callback. Initializes core references, sets layer, and initializes all attached character behaviours.
 		/// </summary>
 		/// <remarks>
-		/// <c>base.Awake</c> runs before the parts are attached, so the main system (this character's) is the object's first and
-		/// every part added after it declares a system of its own (<see cref="CharacterPart{TComponent}"/>). Hooks raised
-		/// before the end of this method are held and replayed at its end, once the parts and behaviours they are forwarded
-		/// to exist.
+		/// The pool adds the parts before the character wakes (<see cref="PersistentPool"/>), so their components are on the
+		/// main system <c>base.Awake</c> builds; the attach here only covers a character made any other way, whose parts then
+		/// take systems of their own (<see cref="CharacterParts.Attach"/>). Hooks raised before the end of this method are held
+		/// and replayed at its end, once the parts and behaviours they are forwarded to exist.
 		/// </remarks>
 		protected override void Awake()
 		{
@@ -753,22 +753,22 @@ namespace FishMMO.Shared
 		/// <summary>Whether the character's system is started: spawned.</summary>
 		public bool IsSpawned => base.NetworkSystem != null && base.NetworkSystem.IsStarted;
 
-		/// <summary>Whether this client controls the character (FishNet's <c>IsOwner</c>).</summary>
+		/// <summary>Whether this client controls the character.</summary>
 		public bool IsOwner => base.IsController(ControllerType.Client);
 
 		/// <summary>Whether this peer's server is started, with the character's system linked.</summary>
 		public bool IsServerStarted => base.IsStarted(NetworkRole.Server);
 
-		/// <summary><see cref="IsServerStarted"/>, FishNet's other name for it.</summary>
+		/// <summary>The same as <see cref="IsServerStarted"/>, under a second name.</summary>
 		public bool IsServerInitialized => base.IsStarted(NetworkRole.Server);
 
 		/// <summary>Whether this peer's client is started, with the character's system linked.</summary>
 		public bool IsClientStarted => base.IsStarted(NetworkRole.Client);
 
-		/// <summary><see cref="IsClientStarted"/>, FishNet's other name for it.</summary>
+		/// <summary>The same as <see cref="IsClientStarted"/>, under a second name.</summary>
 		public bool IsClientInitialized => base.IsStarted(NetworkRole.Client);
 
-		/// <summary>The CoreManager the character's system belongs to (FishNet's <c>NetworkManager</c>).</summary>
+		/// <summary>The CoreManager the character's system belongs to.</summary>
 		public CoreManager NetworkManager => base.CoreManager;
 
 		/// <summary>The server manager, or null before the CoreManager is resolved.</summary>
@@ -777,7 +777,7 @@ namespace FishMMO.Shared
 		/// <summary>The client manager, or null before the CoreManager is resolved.</summary>
 		public ClientManager ClientManager => base.CoreManager != null ? base.CoreManager.ClientManager : null;
 
-		/// <summary>The network loop (FishNet's <c>TimeManager</c>), or null before the CoreManager is resolved.</summary>
+		/// <summary>The network loop, or null before the CoreManager is resolved.</summary>
 		public NetworkLoopManager NetworkLoopManager => base.CoreManager != null ? base.CoreManager.NetworkLoopManager : null;
 
 		/// <summary>
@@ -843,9 +843,8 @@ namespace FishMMO.Shared
 		/// Called after all CharacterBehaviours have called InitializeOnce. Override for custom initialization logic.
 		/// </summary>
 		/// <remarks>
-		/// It used to add a FishNet NetworkAnimator here for "animation sync". A NetworkBehaviour added at runtime is never
-		/// registered with its NetworkObject, and its Animator (looked for on this root) was always null, so it synced
-		/// nothing. Every client animates every character from what it sees instead (<see cref="CharacterAnimationController"/>).
+		/// Adds no animation sync: every client animates every character from what it sees
+		/// (<see cref="CharacterAnimationController"/>).
 		/// </remarks>
 		public virtual void OnAwake()
 		{
@@ -1123,9 +1122,9 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Attempts to retrieve a registered character behaviour for the specified interface type.
+		/// Attempts to retrieve a registered character behaviour for the specified interface type, or a character part by its class.
 		/// </summary>
-		/// <typeparam name="T">The interface type to retrieve.</typeparam>
+		/// <typeparam name="T">The interface type to retrieve, or a character part's class (looked up on the GameObject).</typeparam>
 		/// <param name="control">The behaviour instance if found, otherwise null.</param>
 		/// <returns>True if the behaviour is found; otherwise, false.</returns>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1150,13 +1149,18 @@ namespace FishMMO.Shared
 		/// The behaviour registered for <typeparamref name="T"/>, or null: the slot first, and the dictionary
 		/// only when something seeded it outside <see cref="RegisterCharacterBehaviour"/>.
 		/// </summary>
+		/// <remarks>
+		/// Behaviours are registered under their interfaces. A class (a character part such as a controller a module adds
+		/// with AddComponent) has no slot and is looked up on the character's GameObject instead, which is slower: prefer
+		/// the interface on hot paths.
+		/// </remarks>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private T Lookup<T>() where T : class, ICharacterBehaviour
 		{
 			int slot = BehaviourSlot<T>.Index;
 			if (slot < 0)
 			{
-				throw new UnityException($"{typeof(T).Name} must be an interface.");
+				return GetComponent<T>();
 			}
 
 			ICharacterBehaviour[] slots = behaviourSlots;

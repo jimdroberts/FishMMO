@@ -102,7 +102,7 @@ namespace FishMMO.UnitTests
 			hosts.Add(host);
 
 			CharacterAttributeController controller = host.AddComponent<CharacterAttributeController>();
-			typeof(CharacterBehaviour)
+			typeof(CharacterAttributeController)
 				.GetProperty("Character", BindingFlags.Instance | BindingFlags.Public)
 				.SetValue(controller, new Harness.StubCharacter());
 

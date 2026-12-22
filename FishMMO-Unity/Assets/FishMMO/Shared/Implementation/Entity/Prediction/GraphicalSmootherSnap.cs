@@ -12,8 +12,7 @@ namespace FishMMO.Shared
 	/// <para>
 	/// A smoother slides the child graphic from where the last tick left it to where the new tick put it, over one tick for a
 	/// player and 0.1 s for an NPC, whatever the distance: a teleport would be drawn as a streak across the map, and the camera
-	/// that follows the graphic would sweep with it. FishNet's tick smoother cut instead past a teleport distance (8 m on the
-	/// player prefabs). <see cref="GraphicalSmoother"/> has no such setting, so <see cref="CharacterPredictionController"/>
+	/// that follows the graphic would sweep with it. <see cref="GraphicalSmoother"/> has no teleport distance, so <see cref="CharacterPredictionController"/>
 	/// watches each tick's move itself and asks here for a cut when it is longer than <see cref="Distance"/>.
 	/// </para>
 	/// <para>

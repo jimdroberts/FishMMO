@@ -58,12 +58,13 @@ namespace FishMMO.Client
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <b>Not a loss allowance.</b> The stop rides <c>Channel.Reliable</c>, and that is a
-		/// correctness requirement rather than a comfort: the receiver keys a stop on the caster, so
-		/// an unreliable stop from cast N reordering behind the start of cast N+1 clears the wrong
-		/// row — reachable at instant-attack cadence, and pinned by
-		/// <c>CastVisibilityTests.TheCastMessageIsReliableAndAStopNamesWhatItEnds</c>. (This used to
-		/// say the stop was unreliable and could be lost; it cannot.)
+		/// <b>Not a loss allowance.</b> The stop is the caster's cast state changing (its
+		/// <c>CastStarted</c> member written false), and that state is replicated in tick order, with
+		/// a lost update repaired rather than dropped. The order is a correctness requirement rather
+		/// than a comfort: the receiver keys a stop on the caster, so a stop from cast N landing behind
+		/// the start of cast N+1 would clear the wrong row — reachable at instant-attack cadence. A
+		/// stop that names a different cast than the row shows is refused as well (pinned by
+		/// <c>CastVisibilityTests.TheCastMessageIsReliableAndAStopNamesWhatItEnds</c>).
 		/// </para>
 		/// <para>
 		/// What the grace is for is a stop that never EXISTS: a caster that disconnects or is

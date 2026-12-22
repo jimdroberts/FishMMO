@@ -7,8 +7,7 @@ using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 namespace FishMMO.UnitTests
 {
 	/// <summary>
-	/// The bandwidth work: sending every Nth tick while simulating every tick (NetworkSendSchedule, with
-	/// FishNet tick markers so batching cannot shift a message's tick), and each viewer's byte budget for observed characters
+	/// The bandwidth work: the send schedule (NetworkSendSchedule) and each viewer's byte budget for observed characters
 	/// (ObserverStreamingPolicy.FitByteBudget).
 	/// </summary>
 	public class NetworkScheduleAndByteBudgetTests
@@ -178,29 +177,6 @@ namespace FishMMO.UnitTests
 			LogAssert.IsFalse(NetworkSendSchedule.IsTickRateMismatch(20, 0), "a client that did not say");
 			StringAssert.Contains("20 Hz", NetworkSendSchedule.DescribeTickRateMismatch(20, 30));
 			StringAssert.Contains("30 Hz", NetworkSendSchedule.DescribeTickRateMismatch(20, 30));
-		}
-
-		private static string Read(string relative) =>
-			ProjectFiles.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(), "Assets/Plugins/FishNet/Runtime", relative));
-
-		/// <summary>
-		/// A bundle carries one tick in its header and the receiver reads every message in it against that tick, so a bundle
-		/// spanning two ticks would read the second tick's inputs one tick early. The tick marker keeps each message on its
-		/// own tick; these pins keep the four halves of it together.
-		/// </summary>
-		[Test]
-		public void BatchedBundlesMarkEachTickChange()
-		{
-			string buffer = Read("Connection/Buffer.cs");
-			LogAssert.IsTrue(buffer.Contains("ushort marker = (ushort)PacketId.TickMarker;") && buffer.Contains("else if (markTicks && tick != Tick)"),
-				"the writer marks a later tick inside a buffer");
-			LogAssert.IsTrue(buffer.Contains("GetSendInterval(_asServer) > 1"),
-				"but only on a side whose interval is above 1, so an interval of 1 is FishNet's own wire format");
-			LogAssert.IsTrue(buffer.Contains("segment.Count + markerLength <= ba.Remaining"), "and leaves room for the marker");
-			LogAssert.IsTrue(Read("Managing/Server/ServerManager.cs").Contains("if (packetId == PacketId.TickMarker)"), "the server reads it");
-			LogAssert.IsTrue(Read("Managing/Client/ClientManager.cs").Contains("if (packetId == PacketId.TickMarker)"), "the client reads it");
-			LogAssert.IsTrue(Read("Managing/Timing/TimeManager.cs").Contains("transportManager.ShouldFlushOutgoing(asServer: true, LocalTick)"),
-				"the tick flushes per side by its interval");
 		}
 	}
 }

@@ -12,16 +12,19 @@ namespace FishMMO.Client
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// On WebGPU URP's lighting cbuffers are plain globals (FishShadowVariants.hlsl: the pipelines must stay within the device's
-	/// 10 dynamic uniform buffers), which put ~14 KB of arrays into each lit program's $Globals; Unity copies a program's whole
-	/// $Globals on every pass application, and that copy was the largest engine cost left in the browser.
+	/// On WebGPU the lit pipelines must stay within the device's 10 dynamic uniform buffers (FishShadowVariants.hlsl keeps
+	/// URP's lighting cbuffers out of their layouts), and URP's arrays as plain globals would put ~14 KB into each lit
+	/// program's $Globals; Unity copies a program's whole $Globals on every pass application, and that copy was the largest
+	/// engine cost left in the browser.
 	/// </para>
 	/// <para>
 	/// The table is not a second account of URP's light setup. A compute kernel (FishLightTableGather, in the profile's
-	/// terrain-instancing compute, as the depth pyramid's kernels are) declares URP's arrays by URP's names and sizes, so its
-	/// constants are filled from the very globals URP has just set, and copies them bit for bit. It runs after the shadow
-	/// passes, when the last of them (the additional lights' shadow parameters and slices) has been set, and before anything
-	/// is lit; every camera runs its own, so each camera's draws read its own lights.
+	/// terrain-instancing compute, as the depth pyramid's kernels are) declares URP's constant buffers (AdditionalLights,
+	/// AdditionalLightShadows, LightCookies, urp_ReflectionProbeBuffer: URP binds these as persistent buffers on WebGPU) and
+	/// its light-layer mask array by URP's names, layouts and sizes, so it reads the very data URP has just bound, and copies
+	/// it bit for bit. It runs after the shadow passes, when the last of it (the additional lights' shadow parameters and
+	/// slices) has been bound, and before anything is lit; every camera runs its own, so each camera's draws read its own
+	/// lights.
 	/// </para>
 	/// </remarks>
 	public static class AdditionalLightTable
@@ -31,7 +34,7 @@ namespace FishMMO.Client
 		public const int Probes = 32;
 		public const int LightRows = 12;
 		public const int SliceRows = 4;
-		public const int ProbeRows = 11;
+		public const int ProbeRows = 12;
 		/// <summary>Lights, then shadow slices, then probes, then the cookie-enable word.</summary>
 		public const int Rows = Lights * LightRows + Lights * SliceRows + Probes * ProbeRows + 1;
 		/// <summary>One uint4 per row.</summary>

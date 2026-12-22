@@ -817,7 +817,7 @@ namespace FishMMO.Client
 
 			/* Built from the target's real buff container. Every peer now holds the same entries —
 			 * an observer materialises them from the server's message and counts them down from its
-			 * own TimeManager — so there is no separate display list to read, and the remaining
+			 * own tick — so there is no separate display list to read, and the remaining
 			 * seconds below are computed against THIS client's tick rather than re-based by however
 			 * long ago a message arrived. */
 			if (card.Buffs == null)

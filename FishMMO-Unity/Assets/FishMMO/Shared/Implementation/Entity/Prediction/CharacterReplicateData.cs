@@ -38,18 +38,15 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// The server cannot work this out for itself. It is one-way latency plus the interpolation
-		/// buffer, and FishNet exposes no per-connection latency server-side — the value that used to
-		/// be used, <c>ReplicateTick.LocalTickDifference</c>, is stamped with the current server tick
-		/// immediately before the replicate body runs, so it read 0 on every tick that carried real
-		/// input and every player was compensated the same fixed two ticks whatever their ping.
+		/// The server cannot work this out for itself: it is the client's latency plus its interpolation
+		/// buffer, both of which only the client sees.
 		/// </para>
 		/// <para>
-		/// The client does know: it has <c>TimeManager.RoundTripTime</c> and its own interpolation
-		/// setting. It carries the FULL round trip, not half of it — the offset is subtracted from
-		/// the server tick at which the replicate body RUNS, and the input's own trip to the server
-		/// is part of that gap. The server adds the one term the client cannot see, its replicate
-		/// queue depth; see <see cref="LagCompensationTick"/>.
+		/// The client measures its round trip and knows its own interpolation setting. It carries the
+		/// FULL round trip, not half of it — the offset is subtracted from the server tick at which the
+		/// tick's input RUNS, and the input's own trip to the server is part of that gap. The server adds
+		/// the one term the client cannot see, how long the input waited before it ran; see
+		/// <see cref="LagCompensationTick"/>.
 		/// </para>
 		/// <para>
 		/// Client-supplied, so the server treats it as a claim rather than a fact:
@@ -80,11 +77,11 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Observed characters are drawn from the state Nucleus applied last, so one tick describes every character on screen:
-		/// the server tick of that state (<c>SimulationContext.RemoteTick</c> of the client's step). A Nucleus client numbers its
-		/// own ticks, so the tick is sent as the server's, not as an offset from the input's tick as it was under FishNet's
-		/// shared clock. Sending it removes every estimate the older claim above rested on: the round trip and its jitter, the
-		/// batching delay, and how long the input waited on the server.
+		/// Observed characters are drawn from the state applied last, so one tick describes every character on screen: the
+		/// server tick of that state (<c>SimulationContext.RemoteTick</c> of the client's step). The client numbers its own
+		/// ticks, so the tick is sent in the server's numbers, never as an offset from the input's own tick. Sending it removes
+		/// every estimate the older claim above rested on: the round trip and its jitter, the batching delay, and how long the
+		/// input waited on the server.
 		/// </para>
 		/// <para>
 		/// Meaningful only when <see cref="ViewTickFraction"/> is not 0; until the client has applied a state (just connected)
@@ -162,9 +159,10 @@ namespace FishMMO.Shared
 		/// a led shot has to land; and a hand that follows a cast animation exists on no server at all.
 		/// </para>
 		/// <para>
-		/// <b>One-shot.</b> Sent only on a tick that may spawn (the owner knows its own cast is about to finish), absent on
-		/// every other, and absent means zero on the wire, never "the same as last tick". Zero is always safe: both peers
-		/// then launch along the aim from the eye, exactly as each other (and as an NPC, which has no camera, always does).
+		/// <b>One-shot.</b> Given only on a tick that may spawn (the owner knows its own cast is about to finish), zero on
+		/// every other, and never carried onto a tick whose input was lost (<c>isCarriedForward: false</c> on
+		/// <see cref="CharacterReplicateDataComponent"/>), so it is never "the same as last tick". Zero is always safe: both
+		/// peers then launch along the aim from the eye, exactly as each other (and as an NPC, which has no camera, always does).
 		/// </para>
 		/// </remarks>
 		public byte ConvergenceDistance;
@@ -257,7 +255,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// The character's <see cref="FacingMode"/> plus one, 0 when none was chosen (the controller keeps its own): set through
-		/// <see cref="KCCPlayer.SetFacing"/> (once a FishNet server call) and applied on every peer as the tick simulates, so a
+		/// <see cref="KCCPlayer.SetFacing"/> and applied on every peer as the tick simulates, so a
 		/// replay faces the way the tick did.
 		/// </summary>
 		public byte Facing;

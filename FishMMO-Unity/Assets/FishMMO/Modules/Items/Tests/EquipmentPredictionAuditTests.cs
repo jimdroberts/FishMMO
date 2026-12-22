@@ -315,9 +315,12 @@ namespace FishMMO.UnitTests
 				if (source[i] == '{') depth++;
 				else if (source[i] == '}' && --depth == 0) { end = i; break; }
 			}
-			LogAssert.IsTrue(source.Substring(open, end - open).Contains("ObserverSyncMode.ObserversConsumeReconcile"),
+			string body = source.Substring(open, end - open);
+			int guard = body.IndexOf("if (!base.IsOwner)", StringComparison.Ordinal);
+			int restore = body.IndexOf("RestoreFromReconcile(", StringComparison.Ordinal);
+			LogAssert.IsTrue(guard >= 0 && restore > guard,
 				"EquipmentController.OnReconcile must open with the non-owner guard — two writers put a phantom item in one slot. " +
-				"See ObserverSyncMode: every reconcile consumer asks it whose turn it is.");
+				"The sockets it restores from are the owner's alone, so no observer reconciles them, forwarded or not.");
 		}
 
 		/// <summary>

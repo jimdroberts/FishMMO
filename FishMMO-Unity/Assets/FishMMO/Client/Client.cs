@@ -320,6 +320,11 @@ namespace FishMMO.Client
 
 			Application.logMessageReceived += OnLogMessage;
 
+			// Windows only, in the background: lets a blocked sign-in name the antivirus (ConnectionTrouble).
+			InstalledSecuritySoftware.BeginDetect();
+			// Follows every connection attempt, so a sign-in that never heard from the server can be explained.
+			ConnectionTrouble.Watch(NetworkManager);
+
 			// Validate configuration: loginServerRequestTimeoutSeconds must be at least 1.
 			if (loginServerRequestTimeoutSeconds < 1)
 			{
@@ -542,6 +547,7 @@ namespace FishMMO.Client
 				Connection.OnReconnectFailed -= this.onReconnectFailedQuitToLogin;
 			}
 			Connection?.Shutdown();
+			ConnectionTrouble.Unwatch();
 			// Null guard: NetworkManager may already be destroyed during teardown
 			// (OnDestroy can fire after scene unload).  The null-conditional ?.
 			// prevents NRE on NetworkManager, and the != null check on SceneManager
@@ -588,17 +594,18 @@ namespace FishMMO.Client
 		/// <returns>True if initialization succeeded; otherwise, false.</returns>
 		private bool TryInitializeNetworkManager()
 		{
-			// TODO: For production, assign NetworkManager via the Inspector (SerializeField)
+			// TODO: For production, assign the UnityCoreManager via the Inspector (SerializeField)
 			// to avoid the FindAnyObjectByType scan in Awake.
 			if (this.unityCoreManager == null) this.unityCoreManager = FindAnyObjectByType<UnityCoreManager>();
-			if (this.unityCoreManager == null) { Log.Error("Client", "NetworkManager not found."); return false; }
-			// The manager object is kept across scene loads, as FishNet's NetworkManager kept itself.
+			if (this.unityCoreManager == null) { Log.Error("Client", "UnityCoreManager not found."); return false; }
+			// The manager object is kept across scene loads.
 			DontDestroyOnLoad(this.unityCoreManager.gameObject);
 			NetworkManager = this.unityCoreManager.CoreManager;
-			/* The prefab pool and the scene loader FishNet's NetworkManager carried. The world scene loads into the default
-			 * physics scene, as on FishNet's client (the server's per-connection load asked for no local physics): the
+			/* The prefab pool and the scene loader. The world scene loads into the default physics scene (no local physics
+			 * scene on the client): the
 			 * client's own queries (nameplate and label occlusion, item drops) read the default physics scene. */
 			PersistentPool.Install();
+			NetworkSendSchedule.ApplyClientRedundancy(NetworkManager, NetworkSendSchedule.DefaultClientRedundancy);
 			AddressableSceneProcessor.Install(this.unityCoreManager, localPhysicsEnabled: false);
 			// Started now so the scene manifest and prefab collection are in hand long before the first connection waits on them.
 			_ = NetworkContent.LoadAsync();
@@ -634,7 +641,7 @@ namespace FishMMO.Client
 			// the FindAnyObjectByType scan in Awake.
 			if (this.loginAuthenticator == null) this.loginAuthenticator = FindAnyObjectByType<ClientLoginAuthenticator>();
 			if (this.loginAuthenticator == null) { Log.Error("Client", "LoginAuthenticator not found."); return false; }
-			// FishNet initialized the authenticator when its NetworkManager woke; the client initializes it here.
+			// The authenticator is initialized here, once the core manager is known.
 			this.loginAuthenticator.InitializeOnce(NetworkManager);
 			this.loginAuthenticator.SetClient(this);
 			this.loginAuthenticator.OnClientAuthenticationResult += OnAuthResult;
@@ -736,15 +743,15 @@ namespace FishMMO.Client
 
 			/* Revoke first, disconnect second.
 			 *
-			 * The revocation is a broadcast, and FishNet does not put a broadcast on the wire
-			 * when it is written — it goes into the outgoing bundle and leaves on the next tick.
+			 * The revocation is a message, and a message is not on the wire the moment it is
+			 * written: it goes out with the network loop's next send.
 			 * Tearing the transport down on the line above therefore discarded it every single
 			 * time, so an explicit logout never revoked anything and the session token stayed
 			 * valid for the rest of its lifetime. The local copy was still zeroed, which is why
 			 * this went unnoticed: nothing on this client could use the token afterwards, but
 			 * anyone who had captured it still could.
 			 *
-			 * The stop is deferred just long enough for that tick to happen. Everything else in
+			 * The stop is deferred just long enough for that send to happen. Everything else in
 			 * this teardown runs immediately, so the player sees the login screen at the same
 			 * moment they did before. */
 			this.loginAuthenticator?.RevokeAndClearAuthToken();
@@ -784,7 +791,7 @@ namespace FishMMO.Client
 		/// <remarks>
 		/// One tick would be enough in principle; two costs a few tens of milliseconds the
 		/// player spends looking at the login screen either way, and covers the case where the
-		/// broadcast is written immediately after a tick boundary.
+		/// message is written immediately after a tick boundary.
 		/// </remarks>
 		private const uint RevocationFlushTicks = 2;
 
@@ -1144,8 +1151,8 @@ namespace FishMMO.Client
 		/// <param name="sceneId">The scene's manifest id.</param>
 		/// <param name="isLoadRequested">True for a load, false for a release.</param>
 		/// <remarks>
-		/// FishNet's server loaded the next world scene beside the last one and this client unloaded the last one here. On
-		/// Nucleus the server decides which scenes a client holds: it releases the last one (<c>SceneReplaceMode</c>), which
+		/// The server decides which scenes a client holds, so this client does not unload the last world scene here: the
+		/// server releases it (<c>SceneReplaceMode</c>), which
 		/// arrives as <see cref="OnSceneUnloadEnd"/>. A client unloading a networked scene itself would destroy objects whose
 		/// systems are still running.
 		/// </remarks>
@@ -1248,13 +1255,11 @@ namespace FishMMO.Client
 		/// Drops the world scenes of a scene server this client is no longer connected to.
 		/// </summary>
 		/// <remarks>
-		/// A deliberate hand-off or a quit unloads them on the way out, but a scene server that went away (a crash or
-		/// restart) leaves them loaded, and the reconnect goes back to the same scene. A client never loads a scene it
-		/// already has (FishNet <c>CanLoadScene</c>: only servers stack), so the new server's load was skipped,
-		/// <see cref="OnSceneLoadStart"/> then unloaded the old copy, and the character was let in to a world that was
-		/// gone: no terrain, missing scene objects, the HUD bound to a character in a vanished scene (empty hotkey bar
-		/// and map) and no input. Unloading here, as the connection ends, clears the old copy before the next scene
-		/// server asks for it.
+		/// A deliberate hand-off or a quit marks them on the way out, but a scene server that went away (a crash or
+		/// restart) leaves them tracked as loaded, and the reconnect goes back to the same scene. Without this, the
+		/// character could be let in to a world that was gone: no terrain, missing scene objects, the HUD bound to a
+		/// character in a vanished scene (empty hotkey bar and map) and no input. Marking them here, as the connection
+		/// ends, makes the next hop wait for the old copy to be released before the next scene server asks for it.
 		/// </remarks>
 		private void OnWorldSceneConnectionState(ConnectionStateChange change)
 		{
@@ -1492,12 +1497,12 @@ namespace FishMMO.Client
 		/// exactly what the server-side cooldown rejects.
 		/// </remarks>
 		/// <summary>
-		/// The scene server's send schedule: flush at the interval it buffers for, with the matching replicate queue depth
-		/// (NetworkSendSchedule). Applied as told, so client and server can never disagree.
+		/// The scene server's tick rate, which this client must match, and its send intervals
+		/// (<see cref="NetworkSendSchedule"/>), passed on as told so client and server never disagree.
 		/// </summary>
 		private void OnNetworkSchedule(in MessageContext context, NetworkScheduleBroadcast msg)
 		{
-			/* FishNet does not synchronize the tick rate: a client stepping at another rate than the server mispredicts every
+			/* Each peer runs its own configured tick rate: a client stepping at another rate than the server mispredicts every
 			 * tick. Told once per scene server entry; on a mismatch leave at once with a clear message instead of playing on. */
 			ushort clientTickRate = (ushort)NetworkManager.NetworkLoopManager.TickRate;
 			if (NetworkSendSchedule.IsTickRateMismatch(msg.ServerTickRate, clientTickRate))
@@ -1510,7 +1515,8 @@ namespace FishMMO.Client
 				return;
 			}
 			NetworkSendSchedule.Apply(NetworkManager, msg.ServerSendInterval, msg.ClientSendInterval, asServer: false);
-			Log.Info("Client", $"Network schedule from the scene server: it sends every {NetworkSendSchedule.Clamp(msg.ServerSendInterval)} tick(s), this client every {NetworkSendSchedule.Clamp(msg.ClientSendInterval)}.");
+			NetworkSendSchedule.ApplyClientRedundancy(NetworkManager, msg.ClientRedundancy);
+			Log.Info("Client", $"Network schedule from the scene server: it sends every {NetworkSendSchedule.Clamp(msg.ServerSendInterval)} tick(s), this client every {NetworkSendSchedule.Clamp(msg.ClientSendInterval)}, with {NetworkSendSchedule.CurrentClientRedundancy(NetworkManager)} redundant resend(s).");
 		}
 
 		/// <summary>Leaving a server (a hop, quit, disconnect) returns to every-tick sends until the next scene server says otherwise.</summary>
@@ -2309,7 +2315,7 @@ namespace FishMMO.Client
 		/// This deliberately does not suppress genuine scene transitions. The overlay has
 		/// two independent drivers: <c>AddressableLoadProcessor.OnProgressUpdate</c>, which
 		/// fires for any background asset work and would otherwise flash the overlay over
-		/// live gameplay, and FishNet's <c>SceneManager</c> load events, which are real zone
+		/// live gameplay, and the network scene manager's load events, which are real zone
 		/// changes the player must see a loading screen for.
 		/// <para>Gating both on this flag meant that once it latched — which happened at the
 		/// network handshake, before the first scene had even loaded — no loading screen
@@ -2368,8 +2374,8 @@ namespace FishMMO.Client
 		/// Lowest render rate a client may be capped to.
 		/// </summary>
 		/// <remarks>
-		/// The floor exists because of the tick, not because of visual quality. FishNet derives
-		/// ticks from the update loop, so a frame rate below the tick rate cannot deliver them on
+		/// The floor exists because of the tick, not because of visual quality. Ticks are run
+		/// from the frame loop, so a frame rate below the tick rate cannot deliver them on
 		/// time: ticks bunch up several to a frame and the client falls behind the server's
 		/// timeline. 30 matches the project's tick rate, and
 		/// <see cref="ResolveMinimumFrameRate"/> raises it automatically if the tick rate is ever
@@ -2381,9 +2387,8 @@ namespace FishMMO.Client
 		/// Absolute ceiling on the render rate, before the display's own limit is applied.
 		/// </summary>
 		/// <remarks>
-		/// 500 is also FishNet's own <c>NetworkManager.MAXIMUM_FRAMERATE</c>, which
-		/// <c>ClientManager.SetFrameRate</c> clamps to. Matching it means the two never disagree
-		/// about what was requested. The effective ceiling is normally lower — see
+		/// 500 is above what any display presents, so it bounds only nonsense values. The
+		/// effective ceiling is normally lower — see
 		/// <see cref="ResolveMaximumFrameRate"/>.
 		/// </remarks>
 		public const int MaximumTargetFrameRate = 500;
@@ -2404,7 +2409,7 @@ namespace FishMMO.Client
 		/// <remarks>
 		/// <para>
 		/// <b>Render rate and tick rate are independent.</b> This sets only how often the client
-		/// draws. Simulation runs on the FishNet <c>TimeManager</c> tick — a fixed 30 Hz, set
+		/// draws. Simulation runs on the network loop's tick (<c>NetworkLoopManager.Tick</c>) — a fixed 30 Hz, set
 		/// per-scene and identical on client and server — and every authoritative system rides it:
 		/// prediction, reconciliation, cooldowns, ability activation and NPC brains. A player at
 		/// 500 FPS and one at 30 FPS send the same number of packets, simulate the same number of
@@ -2461,7 +2466,7 @@ namespace FishMMO.Client
 		/// is not to be trusted. Under KDE on Wayland the editor logs "Desktop is 2560 x 1440 @ 60 Hz" for a panel
 		/// running at 480 Hz, every cap the player chose became 60, and the frame-rate menu offered nothing
 		/// higher. Matching the panel is what VSync is for. The player's cap is now theirs, up to the
-		/// <see cref="MaximumTargetFrameRate"/> ceiling (FishNet's own limit).
+		/// <see cref="MaximumTargetFrameRate"/> ceiling.
 		/// </para>
 		/// </remarks>
 		/// <returns>The maximum frames per second.</returns>

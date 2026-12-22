@@ -18,8 +18,8 @@ namespace FishMMO.Shared
 	/// <list type="bullet">
 	/// <item><b>The server's input queue.</b> At a client interval of 2, inputs arrive two at a time. An empty replicate
 	/// queue runs DEFAULT input (a misprediction the reconcile must undo), so the queue is kept one tick deeper per extra tick
-	/// of interval: <c>PredictionManager.StateInterpolation</c> = base + (client interval − 1). Lag compensation already adds
-	/// that depth (<c>LagCompensationTick.ResolveReplicateQueueTicks</c> reads it live), so hits stay exact.</item>
+	/// of interval (<see cref="StateInterpolationFor"/>: base + (client interval − 1)). Lag compensation measures a
+	/// client's wait rather than assuming it, so hits stay exact.</item>
 	/// <item><b>Observed characters.</b> Their transform updates arrive two ticks' worth at a time: the same pattern as the
 	/// observer streaming's 2-tick interval, which the interpolation buffer was sized for. The interval is therefore capped
 	/// at <see cref="MaximumInterval"/>, never above what has been tested.</item>
@@ -81,9 +81,8 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// True when both tick rates are known (non-zero; zero means a peer that did not say) and differ. FishNet does not
-		/// synchronize the tick rate, so a client stepping at another rate than its scene server would mispredict every tick:
-		/// the client leaves instead (<see cref="NetworkScheduleBroadcast.ServerTickRate"/>).
+		/// True when both tick rates are known (non-zero; zero means a peer that did not say) and differ. A client stepping at
+		/// another rate than its scene server would mispredict every tick, so the client leaves instead (<see cref="NetworkScheduleBroadcast.ServerTickRate"/>).
 		/// </summary>
 		public static bool IsTickRateMismatch(ushort serverTickRate, ushort clientTickRate)
 		{
@@ -115,8 +114,7 @@ namespace FishMMO.Shared
 		/// queue depth.
 		/// </summary>
 		/// <remarks>
-		/// Does nothing now: FishMMO's <c>TransportManager.SetSendInterval</c> (a FishNet edit) and
-		/// <c>PredictionManager.SetStateInterpolation</c> are gone, so both calls are dropped and every side runs the
+		/// Does nothing: no flush interval or queue depth is set, so every side runs the
 		/// interval-1 schedule at the authored depth. The schedule is still agreed (<see cref="NetworkScheduleBroadcast"/>), so
 		/// the tick-rate check keeps working.
 		/// </remarks>
@@ -128,6 +126,45 @@ namespace FishMMO.Shared
 		/// <remarks>Nothing to undo: <see cref="Apply"/> changes nothing.</remarks>
 		public static void Reset(CoreManager coreManager, bool asServer)
 		{
+		}
+
+		/// <summary>
+		/// Redundant resends a client adds to what it sends the server (Nucleus's <c>SystemManager.AdditionalClientRedundancy</c>):
+		/// each tick's state goes out this many more times, on the following ticks.
+		/// </summary>
+		/// <remarks>
+		/// 1 matches the loss tolerance clients had before: at a send interval of 2, each input travelled in two packets. Each
+		/// resend is a packet of its own, with its own transport header, so every step up adds a packet per tick per client.
+		/// The scene server can set it (<c>ClientRedundancy</c>) and tells each client on arrival
+		/// (<see cref="NetworkScheduleBroadcast.ClientRedundancy"/>).
+		/// </remarks>
+		public const byte DefaultClientRedundancy = 1;
+
+		/// <summary>The most resends a client may be told to add.</summary>
+		public const byte MaximumClientRedundancy = 3;
+
+		/// <summary>A client redundancy within 0..<see cref="MaximumClientRedundancy"/>.</summary>
+		public static byte ClampRedundancy(int redundancy)
+		{
+			return (byte)(redundancy < 0 ? 0 : redundancy > MaximumClientRedundancy ? MaximumClientRedundancy : redundancy);
+		}
+
+		/// <summary>
+		/// Sets the resends this process adds to what it sends as a client (<see cref="DefaultClientRedundancy"/>). Read by a
+		/// client only; a server or host sends nothing upstream.
+		/// </summary>
+		public static void ApplyClientRedundancy(CoreManager coreManager, byte redundancy)
+		{
+			if (coreManager != null && coreManager.SystemManager != null)
+			{
+				coreManager.SystemManager.AdditionalClientRedundancy = ClampRedundancy(redundancy);
+			}
+		}
+
+		/// <summary>The resends a client adds in force (for logs); -1, unknown.</summary>
+		public static int CurrentClientRedundancy(CoreManager coreManager)
+		{
+			return coreManager != null && coreManager.SystemManager != null ? coreManager.SystemManager.AdditionalClientRedundancy : -1;
 		}
 
 		/// <summary>The replicate queue depth in force (for logs); -1, unknown.</summary>
@@ -149,9 +186,11 @@ namespace FishMMO.Shared
 		/// <summary>The interval the client must flush at, in ticks.</summary>
 		public byte ClientSendInterval;
 		/// <summary>
-		/// The server's TimeManager tick rate, in ticks a second (0 = not sent). The client compares its own and leaves on a
+		/// The server's tick rate, in ticks a second (0 = not sent). The client compares its own and leaves on a
 		/// mismatch (<see cref="NetworkSendSchedule.IsTickRateMismatch"/>).
 		/// </summary>
 		public ushort ServerTickRate;
+		/// <summary>The redundant resends the client adds to what it sends (<see cref="NetworkSendSchedule.DefaultClientRedundancy"/>).</summary>
+		public byte ClientRedundancy;
 	}
 }

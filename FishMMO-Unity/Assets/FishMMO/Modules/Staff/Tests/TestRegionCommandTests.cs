@@ -131,6 +131,7 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		[NucleusStandInSession]
 		public void Settings_RoundTripTheComponent()
 		{
 			var settings = new StaffTestRegionSettings
@@ -144,7 +145,7 @@ namespace FishMMO.UnitTests
 				FogDensity = 0.05f,
 			};
 			// Both peers build the region from what its component carries.
-			var component = new StaffTestRegionComponent();
+			var component = NucleusStandIns.Component<StaffTestRegionComponent>();
 			settings.Write(component);
 			StaffTestRegionSettings back = StaffTestRegionSettings.Read(component);
 			LogAssert.AreEqual(settings.Kind, back.Kind);

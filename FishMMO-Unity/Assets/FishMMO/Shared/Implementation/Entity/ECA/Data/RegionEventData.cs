@@ -4,7 +4,7 @@ namespace FishMMO.Shared
 {
 	/// <summary>
 	/// ECA event data for region-related triggers. Carries the Region reference
-	/// and whether the FishNet prediction system is currently reconciling.
+	/// and whether the character's prediction is currently replaying a reconcile.
 	/// </summary>
 	public class RegionEventData : EventData
 	{

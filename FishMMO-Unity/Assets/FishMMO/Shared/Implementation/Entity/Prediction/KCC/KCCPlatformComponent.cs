@@ -13,7 +13,7 @@ namespace FishMMO.Shared
 	/// <para>
 	/// The server steps the platform and writes <see cref="Position"/> and <see cref="GoalIndex"/> after every tick; every observing
 	/// client predicts the same values on its own ticks (observer prediction), Nucleus compares them with the server's, and a
-	/// mismatch restores them and replays the platform with its riders, as the platform's FishNet reconcile did.
+	/// mismatch restores them and replays the platform with its riders.
 	/// </para>
 	/// <para>Server-written: every client write is rejected.</para>
 	/// </remarks>

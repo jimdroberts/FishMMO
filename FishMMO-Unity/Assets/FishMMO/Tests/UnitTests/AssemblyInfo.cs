@@ -15,3 +15,4 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("FishMMO.Achievements.Tests")]
 [assembly: InternalsVisibleTo("FishMMO.AbilityCrafting.Tests")]
 [assembly: InternalsVisibleTo("FishMMO.Buffs.Tests")]
+[assembly: InternalsVisibleTo("FishMMO.Staff.Tests")]

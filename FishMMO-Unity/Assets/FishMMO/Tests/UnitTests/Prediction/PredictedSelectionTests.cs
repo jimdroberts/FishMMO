@@ -337,7 +337,7 @@ namespace FishMMO.UnitTests
 			spawned.Add(go);
 			session ??= NucleusStandIns.IdleCoreManager();
 			ProbeSelectionCharacter character = go.AddComponent<ProbeSelectionCharacter>();
-			character.System = NucleusStandIns.System(1u, session);
+			character.System = NucleusStandIns.System(session);
 			return character;
 		}
 

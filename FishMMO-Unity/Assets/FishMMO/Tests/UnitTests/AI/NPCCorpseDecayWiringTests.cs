@@ -38,7 +38,7 @@ namespace FishMMO.UnitTests
 		public void ALivingNPC_DoesNotTick()
 		{
 			string spawn = MethodBody(ReadSource(NpcSource), "public override void OnStartServer()", "public override void OnStopServer()");
-			LogAssert.IsFalse(spawn.Contains("OnTick +="),
+			LogAssert.IsFalse(spawn.Contains("OnTick +=") || spawn.Contains("RegisterNetworkLoopStepCallbacks("),
 				"OnStartServer must not subscribe to the network tick: only a corpse decays");
 		}
 
@@ -51,7 +51,7 @@ namespace FishMMO.UnitTests
 
 			string start = MethodBody(source, "private void StartCorpseDecay()", "private void StopCorpseDecay()");
 			int core = start.IndexOf("CoreWorldHost.TryGetOrStart(", StringComparison.Ordinal);
-			int fallback = start.IndexOf("OnTick += CorpseDecayTick", StringComparison.Ordinal);
+			int fallback = start.IndexOf("RegisterNetworkLoopStepCallbacks(corpseDecayStep);", StringComparison.Ordinal);
 			LogAssert.IsTrue(core >= 0, "decay goes to the server's Core world when one can run");
 			LogAssert.IsTrue(fallback > core, "the per-NPC tick is only the fallback, after the Core world is tried");
 		}

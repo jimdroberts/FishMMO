@@ -109,10 +109,10 @@ namespace FishMMO.UnitTests
 			LogAssert.IsFalse(controller.IsAsleepOnStage, "different ones wake it");
 		}
 
-		/// <summary>The paths that need a spawned object (a replicate, a reset, a spawn payload) are pinned in the source.</summary>
-		[TestCase("public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)", "WakeFromStage();")]
+		/// <summary>The paths that need a spawned object (a replicate, a reset, the server's cooldowns arriving) are pinned in the source.</summary>
+		[TestCase("public void OnReplicate(ref CharacterReplicateData input, ReplicateState state)", "WakeFromStage();")]
 		[TestCase("public override void ResetState(bool asServer)", "stageWake?.Wake();")]
-		[TestCase("public void Read(Reader reader, uint currentTick)", "WakeFromStage();")]
+		[TestCase("public void RestoreFromReconcile(IReadOnlyList<CooldownReconcileEntry> entries)", "WakeFromStage();")]
 		public void EveryOtherPathFromOutside_WakesIt(string signature, string wake)
 		{
 			string source = ProjectFiles.ReadAllText("Assets/FishMMO/Modules/Abilities/Runtime/Ability/Cooldown/CooldownController.cs").Replace("\r\n", "\n");

@@ -143,7 +143,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// Staged rather than applied directly for the same reason <see cref="PetAbilityIDs"/> is:
-		/// the pet system fills this in before <c>ServerManager.Spawn</c>, and the values can only
+		/// the pet system fills this in before <c>PersistentPool.Spawn</c>, and the values can only
 		/// be written once <see cref="NPC.OnStartServer"/> has built the attribute controller and
 		/// rolled the prefab's own bonuses over it. See <see cref="ApplyPersistedState"/>.
 		/// </remarks>
@@ -173,10 +173,9 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// This is the last point at which restored state can be written and still reach clients
-		/// in the spawn payload. FishNet invokes the start callbacks during
-		/// <c>SpawnWithoutChecks</c> and only writes each observer's payload afterwards, in the
-		/// observer rebuild — so anything applied here is serialised, and anything applied after
-		/// <c>ServerManager.Spawn</c> returns is not.
+		/// in the spawn payload. This start runs as the system starts inside
+		/// <c>PersistentPool.Spawn</c>, so anything applied here is serialised, and anything
+		/// applied after <c>PersistentPool.Spawn</c> returns is not.
 		/// </remarks>
 		public override void OnStartServer()
 		{
@@ -411,7 +410,7 @@ namespace FishMMO.Shared
 		/// </para>
 		/// <para>
 		/// Pooled out of the world scene (<see cref="PersistentPool"/>), as the NPC fallback and loot
-		/// are: FishNet leaves a despawned object where it was, and a pet pooled inside an instance
+		/// are: a despawned object stays where it was, and a pet pooled inside an instance
 		/// scene died with it when the instance unloaded, while the pool still counted it.
 		/// </para>
 		/// </remarks>

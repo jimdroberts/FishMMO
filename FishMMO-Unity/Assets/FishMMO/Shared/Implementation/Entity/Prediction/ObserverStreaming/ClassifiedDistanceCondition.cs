@@ -25,8 +25,8 @@ namespace FishMMO.Shared
 	/// classification to the registry the first time it is evaluated (<see cref="ObserverStreamingRegistry.RegisterObject"/>).
 	/// </para>
 	/// <para>
-	/// The serialized names are FishNet's <c>DistanceCondition</c>'s (<c>_maximumDistance</c>, <c>_hideDistancePercent</c>),
-	/// so the assets authored against it keep their values.
+	/// The serialized names (<c>_maximumDistance</c>, <c>_hideDistancePercent</c>) are the ones the assets were first
+	/// authored with, so the existing assets keep their values.
 	/// </para>
 	/// <para>
 	/// <b>Range and budget are different questions and both are needed.</b> The range answers "how
@@ -38,8 +38,8 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>
 	/// <b>No other distance rule may share the object.</b> A world or prefab distance rule shorter than this asset's
-	/// range is the range in effect: the trap FishNet's <c>GridCondition</c>
-	/// once set, making a 100 m player range really 35–70 m.
+	/// range is the range in effect, so a 100 m player range can silently
+	/// become a much shorter one.
 	/// </para>
 	/// </remarks>
 	[CreateAssetMenu(menuName = "FishMMO/Observers/Classified Distance Condition", fileName = "NewClassifiedDistanceCondition")]
@@ -95,7 +95,7 @@ namespace FishMMO.Shared
 
 	/// <summary>
 	/// The entry a prefab's <c>NetworkInterestObject</c> lists to gate the object by a <see cref="ClassifiedDistanceCondition"/>
-	/// asset: what referencing the asset from the FishNet <c>NetworkObserver</c> did.
+	/// asset.
 	/// </summary>
 	[Serializable]
 	public sealed class AuthoredClassifiedDistanceCondition : AuthoredInterestCondition
@@ -133,8 +133,8 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>
 	/// The viewer's position is that of the first object it controls (its character), read once a tick. A viewer controlling
-	/// nothing yet (still loading in) is outside every range, as FishNet's <c>DistanceCondition</c> answered a connection with
-	/// no objects; a connection's own character is exempt from every condition whatever this says.
+	/// nothing yet (still loading in) is outside every range;
+	/// a connection's own character is exempt from every condition whatever this says.
 	/// </para>
 	/// </remarks>
 	public sealed class ClassifiedDistanceInterestCondition : IInterestCondition

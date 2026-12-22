@@ -142,6 +142,16 @@
 > game port must be firewalled to the proxy host, because binding all
 > interfaces exposes the server directly.
 
+> **On Linux, sharing a port with NGINX needs the Nucleus Quic build of MsQuic.**
+> Stock MsQuic takes a listener's UDP port on every address, even when told
+> `127.0.0.1`, so a game server fails with `EADDRINUSE` while NGINX holds the
+> same port on the LAN address. The Nucleus Quic release ships a patched
+> `libmsquic.so` (the `nucleus-quic-linux-x64-*.tar.gz` archive) that binds only
+> the address it is given. Put its directory first on the server's
+> `LD_LIBRARY_PATH` and check the loaded copy with `grep libmsquic /proc/<pid>/maps`.
+> Without it, the servers must listen on other ports: `ListenPortOffset` in each
+> `.cfg`, with NGINX generated using the same `BACKEND_PORT_OFFSET`.
+
 > For a full port listing see the [Port Reference](#port-reference) table below.
 
 ---
@@ -1369,7 +1379,7 @@ Suspicion: a user reports unauthorized access, or an anomaly detection alert fir
 Suspicion: the TLS private key for `game.fishmmo.com` (or `api.fishmmo.com`) has been exposed.
 
 1. **Replace the key, not just the certificate.** The certificates are issued with `--reuse-key` so that client pins survive renewal, which also means a plain `certbot renew --force-renewal` re-issues the *compromised* key. Issue for the offline backup key instead (its SPKI is the second pin every release client already carries — see the README's *Client TLS Certificate Pinning*), or, without one, `certbot renew --cert-name <domain> --force-renewal --new-key` (it reuses the saved DNS hooks) and ship a client with new pins. The deploy hook (`/etc/letsencrypt/renewal-hooks/deploy/fishmmo-certificates`) copies the new files to `/etc/fishmmo/certs/`; revoke the old certificate with `certbot revoke`.
-2. **Restart all game servers** that terminate QUIC/TLS (LoginServer, WorldServer, SceneServer) — each reads certificate paths from `.cfg` files (`CertificatePath` / `PrivateKeyPath`) at startup.
+2. **Restart all game servers** that terminate QUIC/TLS (LoginServer, WorldServer, SceneServer) — each reads its certificate at startup from `FISHMMO_CERT_PATH`, or else the `.cfg` key `CertificatePath`. Nucleus's QUIC transport reads one PKCS #12 file (certificate and key together), so rebuild it from the new PEM pair first: `openssl pkcs12 -export -in fullchain.pem -inkey privkey.pem -out fishmmo.pfx`.
 3. **Reload NGINX** with `nginx -t && nginx -s reload` to pick up updated web server certificates.
 4. **Verify the new certificate** — check `openssl x509 -in /etc/fishmmo/certs/fullchain.pem -noout -dates` and confirm the private key matches with `openssl pkey -in /etc/fishmmo/certs/privkey.pem -pubout`.
 
@@ -1761,7 +1771,7 @@ Common operational procedures for FishMMO game servers. These procedures assume 
 ### Rotate Certificates
 
 - **Run certbot renewal** with `certbot renew` on the host that manages TLS certificates (the timer does this twice a day). The Installer-generated deploy hook, `/etc/letsencrypt/renewal-hooks/deploy/fishmmo-certificates`, copies renewed certs to `/etc/fishmmo/certs/` and reloads NGINX. The key is reused (`reuse_key = True`), so client pins stay valid.
-- **Restart game servers** (LoginServer, WorldServer, SceneServer) one at a time to minimize downtime. Each reads `CertificatePath` and `PrivateKeyPath` from its `.cfg` file at startup.
+- **Restart game servers** (LoginServer, WorldServer, SceneServer) one at a time to minimize downtime. Each reads its PKCS #12 certificate at startup (`FISHMMO_CERT_PATH`, or the `.cfg` key `CertificatePath`), so rebuild the `.pfx` from the renewed PEM pair before restarting (see [Server certificates](NUCLEUS_PORT.md#server-certificates)).
 - **Verify** certs with `openssl x509 -in /etc/fishmmo/certs/fullchain.pem -noout -dates` and check the private key matches via modulus comparison.
 
 ### Handle a DDoS Attack
@@ -1790,7 +1800,7 @@ reaps its scene rows once `last_pulse` is older than `SceneServerPulseStaleSecon
 
 ### Common Troubleshooting
 
-- **Server fails to start ("Initialization Complete" not logged):** Check the `.cfg` file path and format. Verify `CertificatePath` and `PrivateKeyPath` exist and are readable. Ensure `Address`/`Port` are not already in use.
+- **Server fails to start ("Initialization Complete" not logged):** Check the `.cfg` file path and format. Verify the certificate (`FISHMMO_CERT_PATH` or `CertificatePath`) is a readable PKCS #12 file and `CertificatePassword` matches it. Ensure `Address`/`Port` are not already in use.
 - **Client gets "Token Invalid" on World/Scene connect:** The auth token has expired (default 10 min lifetime) or the signing key was rotated. The client must re-authenticate through the LoginServer. Verify that a `signing_key_kek` row exists in the `deployment_secrets` database table -- all servers load the KEK from the database at startup via `IDeploymentSecretService`.
 - **WebGL client cannot connect:** Verify the browser supports WebTransport (Chromium 97+). Check that CSP headers on `play.fishmmo.com` include `connect-src https://game.fishmmo.com:*`.
 - **TLS handshake fails between client and game server:** Ensure the server's certificate is valid for the `game.fishmmo.com` hostname. If using a self-signed cert for development, the client must skip certificate validation (not supported in production builds due to TLS certificate pinning).
@@ -1837,8 +1847,8 @@ All FishMMO servers read configuration from `.cfg` files in the working director
 | `StaleSceneTimeout` | int | `5` | Scene | Minutes an empty **open-world** scene instance stays loaded before it is unloaded and its scene row deleted. Only the SceneServer reads it (`SceneServerSystem.ResolveStaleTimeoutMinutes`); the templates ship it in all three files. |
 | `StaleInstanceSceneTimeout` | int | `2` | Scene | Minutes an empty **Group/PvP (instanced)** scene stays loaded. Shorter than `StaleSceneTimeout` because a dungeon instance belongs to one character or party and is unlikely to be wanted again once empty. Only the SceneServer reads it (`SceneServerSystem.ResolveStaleTimeoutMinutes`). Code fallback `5`. |
 | `MaxInstanceLifetimeMinutes` | int | `120` (code fallback) | Scene | Minutes an instanced scene may exist before it is closed regardless of who is inside, measured from the scene row's creation. **Not present in any template** — add the key by hand to override the fallback. A dungeon difficulty declaring its own `LifetimeMinutes` overrides it for instances opened at that difficulty. |
-| `CertificatePath` | string | platform-specific | All | PEM certificate path for QUIC/TLS termination. Platform defaults: Linux=`/etc/fishmmo/certs/fullchain.pem`, Windows=`C:\ProgramData\FishMMO\certs\fullchain.pem`, macOS=`/usr/local/share/fishmmo/certs/fullchain.pem`. |
-| `PrivateKeyPath` | string | platform-specific | All | PEM private key path for QUIC/TLS termination. Same platform-specific pattern as `CertificatePath` with `privkey.pem`. |
+| `CertificatePath` | string | platform-specific | All | PKCS #12 (`.pfx`) certificate and key for QUIC/TLS termination. `FISHMMO_CERT_PATH` overrides it. Platform defaults: Linux=`/etc/fishmmo/certs/fishmmo.pfx`, Windows=`C:\ProgramData\FishMMO\certs\fishmmo.pfx`, macOS=`/usr/local/share/fishmmo/certs/fishmmo.pfx`. Without a file the server makes a short-lived certificate of its own that only a pinning client accepts. |
+| `CertificatePassword` | string | empty | All | Password of the `.pfx`. `FISHMMO_CERT_PASSWORD` overrides it. `PrivateKeyPath` is no longer read. |
 
 ### LoginServer-Only Keys
 

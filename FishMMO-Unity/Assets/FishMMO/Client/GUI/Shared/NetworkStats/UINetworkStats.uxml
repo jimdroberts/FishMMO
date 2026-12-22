@@ -3,8 +3,7 @@
     <Style src="UINetworkStats.uss" />
     <!--
         The network statistics overlay: what this client sends and receives, per layer, with a
-        badge per row saying whether the figures were measured, reported by the browser, or
-        estimated. Driven entirely from UITKNetworkStats; every value below is the placeholder a
+        badge per row saying whether the figures were measured or estimated. Driven entirely from UITKNetworkStats; every value below is the placeholder a
         refresh overwrites, and a dash is what an unknown value reads as.
 
         Element names follow one pattern per row, a stem plus a suffix (down, up, down-total,
@@ -19,7 +18,7 @@
                 <ui:Label name="netstats-backend" text="" class="netstats-backend" />
             </ui:VisualElement>
 
-            <!-- On the wire, in bits: the unit a connection is sold in. -->
+            <!-- Game data, in bits: the unit a connection is sold in. -->
             <ui:VisualElement name="netstats-headline" class="netstats-headline">
                 <ui:Label text="Down" class="netstats-arrow netstats-arrow--down" />
                 <ui:Label name="netstats-headline-down" text="-" class="fish-label netstats-headline__value" />
@@ -29,7 +28,7 @@
                 <ui:Label name="netstats-headline-badge" text="..." class="netstats-badge netstats-badge--pending" />
             </ui:VisualElement>
 
-            <!-- The last minute on the wire. The two lines are added in code, beneath the scale label. -->
+            <!-- The last minute of game data. The two lines are added in code, beneath the scale label. -->
             <ui:VisualElement name="netstats-graph" class="netstats-graph">
                 <ui:Label name="netstats-graph-scale" text="" class="netstats-graph__scale" picking-mode="Ignore" />
             </ui:VisualElement>
@@ -55,18 +54,21 @@
                 <ui:Label name="netstats-app-badge" text="..." class="netstats-badge netstats-badge--pending" />
             </ui:VisualElement>
 
-            <ui:VisualElement name="netstats-quic-row" class="netstats-row">
-                <ui:Label text="QUIC/UDP" class="netstats-name" />
+            <!-- The same packets as the transport carries them: after compression. -->
+            <ui:VisualElement name="netstats-transport-row" class="netstats-row">
+                <ui:Label text="Transport" class="netstats-name" />
                 <ui:VisualElement class="netstats-cell">
-                    <ui:Label name="netstats-quic-down" text="-" class="fish-label netstats-value" />
-                    <ui:Label name="netstats-quic-down-total" text="-" class="netstats-total" />
+                    <ui:Label name="netstats-transport-down" text="-" class="fish-label netstats-value" />
+                    <ui:Label name="netstats-transport-down-total" text="-" class="netstats-total" />
                 </ui:VisualElement>
                 <ui:VisualElement class="netstats-cell">
-                    <ui:Label name="netstats-quic-up" text="-" class="fish-label netstats-value" />
-                    <ui:Label name="netstats-quic-up-total" text="-" class="netstats-total" />
+                    <ui:Label name="netstats-transport-up" text="-" class="fish-label netstats-value" />
+                    <ui:Label name="netstats-transport-up-total" text="-" class="netstats-total" />
                 </ui:VisualElement>
-                <ui:Label name="netstats-quic-badge" text="..." class="netstats-badge netstats-badge--pending" />
+                <ui:Label name="netstats-transport-badge" text="..." class="netstats-badge netstats-badge--pending" />
             </ui:VisualElement>
+
+            <!-- An estimate: the transport's bytes plus each datagram's QUIC, UDP and IP headers. -->
 
             <ui:VisualElement name="netstats-wire-row" class="netstats-row">
                 <ui:Label text="Wire (IP)" class="netstats-name" />
@@ -83,33 +85,39 @@
 
             <ui:VisualElement class="netstats-rule" />
 
-            <ui:VisualElement name="netstats-dgram-row" class="netstats-row">
-                <ui:Label text="Datagrams" class="netstats-name" />
+            <!-- Packets per second over the total since launch. -->
+            <ui:VisualElement name="netstats-packets-row" class="netstats-row">
+                <ui:Label text="Packets" class="netstats-name" />
                 <ui:VisualElement class="netstats-cell">
-                    <ui:Label name="netstats-dgram-down" text="-" class="fish-label netstats-value" />
+                    <ui:Label name="netstats-packets-down" text="-" class="fish-label netstats-value" />
+                    <ui:Label name="netstats-packets-down-total" text="-" class="netstats-total" />
                 </ui:VisualElement>
                 <ui:VisualElement class="netstats-cell">
-                    <ui:Label name="netstats-dgram-up" text="-" class="fish-label netstats-value" />
+                    <ui:Label name="netstats-packets-up" text="-" class="fish-label netstats-value" />
+                    <ui:Label name="netstats-packets-up-total" text="-" class="netstats-total" />
                 </ui:VisualElement>
-                <ui:Label name="netstats-dgram-badge" text="..." class="netstats-badge netstats-badge--pending" />
+                <ui:Label name="netstats-packets-badge" text="..." class="netstats-badge netstats-badge--pending" />
             </ui:VisualElement>
 
-            <ui:VisualElement name="netstats-overhead-row" class="netstats-row">
-                <ui:Label text="Overhead" class="netstats-name" />
+            <!-- What compression saves, recently over since launch. -->
+            <ui:VisualElement name="netstats-saved-row" class="netstats-row">
+                <ui:Label text="Saved" class="netstats-name" />
                 <ui:VisualElement class="netstats-cell">
-                    <ui:Label name="netstats-overhead-down" text="-" class="fish-label netstats-value" />
+                    <ui:Label name="netstats-saved-down" text="-" class="fish-label netstats-value" />
+                    <ui:Label name="netstats-saved-down-total" text="-" class="netstats-total" />
                 </ui:VisualElement>
                 <ui:VisualElement class="netstats-cell">
-                    <ui:Label name="netstats-overhead-up" text="-" class="fish-label netstats-value" />
+                    <ui:Label name="netstats-saved-up" text="-" class="fish-label netstats-value" />
+                    <ui:Label name="netstats-saved-up-total" text="-" class="netstats-total" />
                 </ui:VisualElement>
-                <ui:Label name="netstats-overhead-badge" text="..." class="netstats-badge netstats-badge--pending" />
+                <ui:Label name="netstats-saved-badge" text="..." class="netstats-badge netstats-badge--pending" />
             </ui:VisualElement>
 
             <ui:VisualElement class="netstats-rule" />
 
             <!--
                 The current connection. No directions here: the four slots are the round trip,
-                the loss, the path MTU and the congestion window, each over its caption.
+                the loss, the jitter and the largest packet, each over its caption.
             -->
             <ui:VisualElement name="netstats-link-row" class="netstats-link">
                 <ui:VisualElement class="netstats-row">
@@ -128,11 +136,11 @@
                     <ui:Label text="" class="netstats-name" />
                     <ui:VisualElement class="netstats-cell">
                         <ui:Label name="netstats-link-down-total" text="-" class="fish-label netstats-value" />
-                        <ui:Label text="PATH MTU" class="netstats-total" />
+                        <ui:Label text="JITTER" class="netstats-total" />
                     </ui:VisualElement>
                     <ui:VisualElement class="netstats-cell">
                         <ui:Label name="netstats-link-up-total" text="-" class="fish-label netstats-value" />
-                        <ui:Label text="CWND" class="netstats-total" />
+                        <ui:Label text="MTU" class="netstats-total" />
                     </ui:VisualElement>
                     <ui:VisualElement class="netstats-badge-spacer" />
                 </ui:VisualElement>

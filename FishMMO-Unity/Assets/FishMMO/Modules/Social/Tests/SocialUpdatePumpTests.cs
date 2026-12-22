@@ -340,61 +340,36 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void GuildDelivery_ChecksTheRostersGuild_AndMulticastsOncePerAudience()
+		public void GuildDelivery_ChecksTheRostersGuild_AndWritesEachMembersState()
 		{
 			string source = ReadSource(GuildSystemPath);
 			string body = CodeOnly(MethodBody(source, "private void ApplyGuildSnapshot("));
-			string copy = CodeOnly(MethodBody(source, "private void DeliverRosterCopy("));
 
 			LogAssert.IsTrue(body.Contains("guildController.ID != guildID"),
 				"a member is refreshed and told only when their controller names THIS guild (L25)");
 			LogAssert.IsFalse(body.Contains("guildController.ID < 1"),
 				"\"in any guild\" is the wrong question: it reaches somebody who has moved guild");
-			LogAssert.IsFalse(body.Contains("Broadcast(character.Owner") || copy.Contains("Broadcast(character.Owner"),
-				"no per-member unicast of the roster or the rank list (M16)");
-			LogAssert.IsTrue(copy.Contains("Broadcast(delta.Connections, new GuildRosterDeltaBroadcast()"), "a holder of the roster is sent a delta (M16)");
-			LogAssert.IsTrue(copy.Contains("Broadcast(full.Connections, ProjectRoster("), "anybody else is sent the roster whole, once per copy");
-			LogAssert.IsTrue(copy.Contains("guildRecipientBaselines.MarkRoster("), "a full roster sent is recorded as held");
-			LogAssert.IsTrue(body.Contains("guildRecipientBaselines.HasLadder("), "the rank list goes only to a client without the current ladder (M16)");
+			LogAssert.IsFalse(body.Contains("Broadcast("),
+				"no per-member message of the roster or the rank list: each member's guild state carries them (M16)");
+			LogAssert.IsTrue(body.Contains("WriteGuildRoster(guildController, currentByID);") && body.Contains("guildController.WriteRanks(rankEntries);"),
+				"each member of this guild is written the roster and the rank list");
 			LogAssert.IsTrue(body.Contains("RemoveGuildCharacterTracker(guildID, memberID)"),
 				"an evicted member leaves the local tracker, or the guild is polled for ever");
 
-			int ladder = body.IndexOf("AdvanceDeliveredLadder(", StringComparison.Ordinal);
+			int ladder = body.IndexOf("BuildRankEntries(ladder)", StringComparison.Ordinal);
 			int loop = body.IndexOf("foreach (CharacterGuildData member in dbMembers)", StringComparison.Ordinal);
 			LogAssert.IsTrue(ladder >= 0 && loop > ladder,
 				"the ladder's wire array is built once per guild, before the member loop, not inside it (M16)");
-			LogAssert.IsFalse(body.Contains("BuildRankEntries("), "and never again inside the delivery");
-		}
-
-		[Test]
-		public void GuildBaselines_AreForgottenWheneverTheClientMayHaveDroppedWhatTheyRecord()
-		{
-			string source = ReadSource(GuildSystemPath);
-
-			LogAssert.IsTrue(CodeOnly(MethodBody(source, "public void CharacterSystem_OnDisconnect(")).Contains("guildRecipientBaselines.Forget(character.ID)"),
-				"a disconnect forgets both baselines");
-			LogAssert.IsTrue(CodeOnly(MethodBody(source, "private void ClearGuildStanding(")).Contains("guildRecipientBaselines.Forget(member.ID, guildID)"),
-				"a cleared standing forgets this guild's baselines");
-			LogAssert.IsTrue(CodeOnly(MethodBody(source, "public void RemoveGuildCharacterTracker(")).Contains("guildRecipientBaselines.Forget(characterID, guildID)"),
-				"leaving, a kick and an eviction all untrack, and untracking forgets this guild's baselines");
-			LogAssert.IsTrue(CodeOnly(MethodBody(source, "public void AddGuildCharacterTracker(")).Contains("guildRecipientBaselines.Forget(characterID)"),
-				"joining or connecting starts from no baseline");
-			LogAssert.IsTrue(CodeOnly(MethodBody(ReadSource(GuildAuthorityPath), "private void SendGuildRankList(")).Contains("guildRecipientBaselines.ForgetLadder(characterID)"),
-				"a rank list sent by any other path resets that recipient's ladder baseline");
-			LogAssert.IsTrue(CodeOnly(MethodBody(source, "private async Task SendGuildRosterAsync(")).Contains("ForgetGuildDeliveryBaselines(characterID)"),
-				"the login snapshot is a roster sent outside the pump, so it resets both baselines");
+			LogAssert.AreEqual(1, Occurrences(body, "BuildRankEntries("), "and never again inside the delivery");
 		}
 
 		[Test]
 		public void GuildController_AppliesADelta_WithoutRejoining()
 		{
-			string body = CodeOnly(MethodBody(ReadSource(GuildControllerPath), "public void OnClientGuildRosterDeltaBroadcastReceived("));
+			// Roster changes arrive as the guild state's member collection; the client diffs it against what it last read.
+			string body = CodeOnly(MethodBody(ReadSource(GuildControllerPath), "private void ReadMembers(GuildControllerComponent component, bool isChange)"));
 
-			LogAssert.IsTrue(body.Contains("msg.GuildID != ID"), "a delta for another guild is stale and ignored");
-			LogAssert.IsFalse(body.Contains("OnClientGuildAddBroadcastReceived("),
-				"not routed through the add handler, which treats our own row as a join");
 			LogAssert.IsFalse(body.Contains("onGuildJoinTriggers"), "our own row changing is not a join");
-			LogAssert.IsTrue(body.Contains("RankOrder = entry.RankOrder"), "our own row updates our rank order");
 			LogAssert.IsTrue(body.Contains("OnAddGuildMember?.Invoke("), "each upsert is an add-or-update");
 			LogAssert.IsTrue(body.Contains("OnRemoveGuildMember?.Invoke("), "each removal removes the row");
 		}

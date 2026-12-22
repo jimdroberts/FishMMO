@@ -24,13 +24,13 @@ namespace FishMMO.Shared.Celestial
 	}
 
 	/// <summary>
-	/// World time, carried forward by FishNet's synchronised tick and anchored to one reference clock.
+	/// World time, carried forward by the server's tick and anchored to one reference clock.
 	/// </summary>
 	/// <remarks>
 	/// <para>
 	/// Every scene server measures its offset from the database server's clock and publishes an
 	/// anchor. Clients never read their own wall clock: they take the anchor and advance it with
-	/// the server tick FishNet already keeps in step, so every client in a scene agrees to within
+	/// their estimate of the server's tick, so every client in a scene agrees to within
 	/// a tick or two, and every scene server agrees with every other.
 	/// </para>
 	/// <para>
@@ -39,7 +39,7 @@ namespace FishMMO.Shared.Celestial
 	/// computes the same value as one that was there when it began.
 	/// </para>
 	/// <para>
-	/// <b>The tick drives it; the anchor says what time it is.</b> FishNet's tick never changes pace;
+	/// <b>The tick drives it; the anchor says what time it is.</b> The tick never changes pace;
 	/// an admin who sets the time, holds it or races it (the world clock control, adopted by every
 	/// scene server) publishes a new anchor at the tick it happens on — the time it has reached and
 	/// the new pace — so nothing drifts out of line and every client computes the same moment. Such a
@@ -70,7 +70,7 @@ namespace FishMMO.Shared.Celestial
 		public WorldClockAnchor Previous => previous;
 		public uint SlewTicks => slewTicks;
 		public bool HasPrevious => hasPrevious;
-		/// <summary>Seconds per tick. Set from the TimeManager before use.</summary>
+		/// <summary>Seconds per tick. Set from the network loop's tick rate before use.</summary>
 		public double TickDelta { get; set; } = 1.0 / 30.0;
 		/// <summary>The most recent measured error, in seconds (reference − clock). Diagnostics only.</summary>
 		public double LastMeasuredError { get; private set; }

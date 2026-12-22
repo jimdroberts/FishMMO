@@ -8,8 +8,7 @@ using Nucleus.Systems;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Finds networked objects by their system Id, and a connection's own object: what FishNet's spawned-object tables and
-	/// <c>NetworkConnection.FirstObject</c> answered.
+	/// Finds networked objects by their system Id, and a connection's own object.
 	/// </summary>
 	public static class NetworkObjects
 	{

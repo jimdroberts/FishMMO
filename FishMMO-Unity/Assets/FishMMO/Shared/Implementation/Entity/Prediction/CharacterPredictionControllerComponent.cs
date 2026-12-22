@@ -156,7 +156,7 @@ namespace FishMMO.Shared
 		/// <inheritdoc />
 		public MemberWriteAction ValidateMemberWrite(NetworkMember<byte> networkMember, byte proposedValue, Connection writingClientConnection)
 		{
-			// A facing the game does not define would reach the motor as an unhandled mode (FishNet's SetFacing refused it too).
+			// A facing the game does not define would reach the motor as an unhandled mode.
 			if (ReferenceEquals(networkMember, Facing) && proposedValue > MaximumFacing)
 			{
 				return MemberWriteAction.Reject;
@@ -500,8 +500,8 @@ namespace FishMMO.Shared
 
 	/// <summary>
 	/// What observers see of the character every tick: the motor's pose (Validate members, so the controlling client's
-	/// prediction of it is checked too) and its movement mode (<see cref="MovementModeBits"/>, written by the server, once
-	/// FishNet's <c>CharacterMovementModeBroadcast</c>). NPCs write the pose alone, after each server step.
+	/// prediction of it is checked too) and its movement mode (<see cref="MovementModeBits"/>, written by the server). NPCs
+	/// write the pose alone, after each server step.
 	/// </summary>
 	/// <remarks>
 	/// The one prediction component observers receive, which is why the pose is apart from the rest of the motor: an observer
@@ -512,10 +512,17 @@ namespace FishMMO.Shared
 		IMemberWriteValidator<Vector3>, IMemberWriteValidator<Quaternion>, IMemberWriteValidator<byte>
 	{
 		/// <summary>KinematicCharacterMotorState.Position.</summary>
-		public readonly NetworkMember<Vector3> Position = new(role: PredictionRole.Validate, resultTolerance: PositionResultTolerance);
+		/// <remarks>
+		/// Divine where the edition has it (Interval otherwise): a character walking a straight line or standing still costs
+		/// observers nothing on the ticks its path is where they would project it.
+		/// </remarks>
+		public readonly NetworkMember<Vector3> Position = new(role: PredictionRole.Validate, resultTolerance: PositionResultTolerance,
+			transmissionMode: TransmissionModeDefaults.Motion);
 
 		/// <summary>KinematicCharacterMotorState.Rotation.</summary>
-		public readonly NetworkMember<Quaternion> Rotation = new(role: PredictionRole.Validate, resultTolerance: RotationResultTolerance);
+		/// <remarks>Divine where the edition has it, as <see cref="Position"/>.</remarks>
+		public readonly NetworkMember<Quaternion> Rotation = new(role: PredictionRole.Validate, resultTolerance: RotationResultTolerance,
+			transmissionMode: TransmissionModeDefaults.Motion);
 
 		/// <summary>The movement mode observers draw (<see cref="MovementModeBits"/>); the server writes it, nobody predicts it.</summary>
 		public readonly NetworkMember<byte> MovementMode = new(options: MemberOptionPresets.ExtrapolationDisabled);

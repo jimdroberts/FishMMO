@@ -156,14 +156,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 			WeatherTimelines.Clear();
 		}
 
-		/// <summary>A scene this server opened has loaded (<see cref="NetworkScenes.SceneOpened"/>, FishNet's <c>OnLoadEnd</c>).</summary>
+		/// <summary>A scene this server opened has loaded (<see cref="NetworkScenes.SceneOpened"/>).</summary>
 		private void SceneManager_OnLoadEnd(Scene scene, uint sceneHandle)
 		{
 			TryAddScene(scene);
 		}
 
 		/// <summary>
-		/// A scene this server opened has unloaded (<see cref="NetworkScenes.SceneClosed"/>, FishNet's <c>OnUnloadEnd</c>). The
+		/// A scene this server opened has unloaded (<see cref="NetworkScenes.SceneClosed"/>). The
 		/// scene is gone: only its handle is read. Its timeline object went with it.
 		/// </summary>
 		private void SceneManager_OnUnloadEnd(Scene scene, uint sceneHandle)

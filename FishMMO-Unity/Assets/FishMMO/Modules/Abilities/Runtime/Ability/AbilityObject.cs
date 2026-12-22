@@ -640,11 +640,11 @@ namespace FishMMO.Shared
 		 *    ahead of the hand the owner sees by the body's smoothing. The visuals start at the DRAWN hand and blend onto
 		 *    the real path over HandBlendSeconds.
 		 * 3. An observer's clock. A client draws other characters in the past, on one shared playback clock
-		 *    (NetworkTransform.PlaybackDrawTick). An observed projectile drawn at its own present was ahead of everything
+		 *    (AbilityController.ObservedPlaybackTick). An observed projectile drawn at its own present was ahead of everything
 		 *    around it by that delay: it left a caster who had not yet finished the cast, and struck a spot its victim had
 		 *    not yet reached. An observed copy now runs ON the playback clock: its age is the clock less the server tick
 		 *    it spawned on, and a hit, a redirect or an end the server reports is applied when the clock reaches the tick
-		 *    the server wrote it on (the tick every message is read against). Nothing extra is sent.
+		 *    the server wrote it on (as this client estimates it). Nothing extra is sent.
 		 *
 		 * The visuals are the object's children that carry no collider, moved under one holder; the collider stays on the
 		 * root, at the simulated position, and nothing here is read by a sweep, a hit or the server. */
@@ -1308,7 +1308,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Guard flag to prevent double-destroy when lifetime expiry and collision
-		/// occur on the same frame. All Unity callbacks and FishNet tick callbacks
+		/// occur on the same frame. All Unity callbacks and network loop tick steps
 		/// execute on the main thread, so a simple bool suffices.
 		/// </summary>
 		private bool destroyed;
@@ -1330,7 +1330,7 @@ namespace FishMMO.Shared
 		private float tickDelta;
 
 		/// <summary>
-		/// Cached reference to the caster's <see cref="NetworkLoopManager"/> (FishNet's <c>TimeManager</c>), obtained from
+		/// Cached reference to the caster's <see cref="NetworkLoopManager"/>, obtained from
 		/// the caster's system at spawn time. Joins <see cref="AbilityObjectTickList"/> for deterministic tick-aligned
 		/// simulation.
 		/// </summary>
@@ -1389,7 +1389,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// Separated so the truth table can be asserted directly rather than inferred from two
-		/// live NetworkBehaviour facts that only exist on a spawned object. The row that matters is
+		/// live network facts that only exist on a spawned object. The row that matters is
 		/// the last one: before <c>AbilityObjectHitBroadcast</c> existed this answered TRUE for
 		/// every peer, and a third-party observer decided for itself what a projectile had hit.
 		/// </remarks>
@@ -3512,7 +3512,7 @@ namespace FishMMO.Shared
 				AbilityDestroyEventData destroyEvent = new AbilityDestroyEventData(Caster, this);
 				// Thread the raw authoritative destroy tick. TickEventData marks this as
 				// non-replicate, so prediction-domain consumers must use an authoritative fallback.
-				// Only added when a valid TimeManager tick was captured above.
+				// Only added when a valid network loop tick was captured above.
 				if (destroyTick != 0u)
 				{
 					destroyEvent.Add(new TickEventData(Caster, destroyTick));
@@ -3607,7 +3607,7 @@ namespace FishMMO.Shared
 		/// <remarks>
 		/// This used to prefer <see cref="CharacterPredictionController.CurrentLocalTickSnapshot"/>
 		/// but only when it equalled the live tick, which made it the live tick in every case; the
-		/// snapshot is captured from the same <c>LocalTick</c> inside the same <c>OnTick</c>, so
+		/// snapshot is taken from the same <c>NetworkLoopManager.Tick</c> within the same tick, so
 		/// there is no drift to guard against here.
 		/// </remarks>
 		private uint GetCurrentAuthoritativeTick()
@@ -3750,7 +3750,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// The network loop (FishNet's <c>TimeManager</c>) of the CoreManager <paramref name="character"/>'s system belongs to,
+		/// The network loop of the CoreManager <paramref name="character"/>'s system belongs to,
 		/// or null when it has no system or the system has no CoreManager yet.
 		/// </summary>
 		private static NetworkLoopManager NetworkLoopManagerOf(ICharacter character)
@@ -4002,7 +4002,7 @@ namespace FishMMO.Shared
 			 * below is producing the pose (AbilitySpawnTarget.Target reads targetInfo.HitPosition),
 			 * so a reproduction needs nothing from it. Refusing here anyway is what made a
 			 * RequiresTarget cast VANISH for any observer that could not see the victim — a
-			 * character outside that client's streaming budget is not in Objects.Spawned, so the
+			 * character outside that client's streaming budget is not spawned on it, so the
 			 * handler passed a null target and this dropped the whole spawn. The bolt was never
 			 * drawn, and the destroy that ended it referred to an object that had never existed. */
 			if (template.RequiresTarget && targetInfo.Target == null && pose == null)
@@ -4253,11 +4253,10 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// The spawner (AbilitySpawnPoint) is a child of the character's graphical object (Smoothing), which FishNet's tick
-		/// smoother holds behind the simulated root on the owner by the owner interpolation (a tick; two formerly),
-		/// and does not move on the server. During a tick the smoother leaves that lag in place
-		/// (UniversalTickSmoother.OnPreTick caches, OnPostTick restores; the graphical rides along with the root in
-		/// between), so the owner read the hand where it was DRAWN while the server read it where it IS: two predictions
+		/// The spawner (AbilitySpawnPoint) is a child of the character's graphical object (Smoothing), which the character's
+		/// GraphicalSmoother draws behind the simulated root on the owner (up to a tick), and which does not move on the
+		/// server. Read off the drawn graphical, the owner would have the hand where it was DRAWN while the server read it
+		/// where it IS: two predictions
 		/// of the same cast starting that lag's movement apart (20 cm a tick for a running caster), and flying parallel
 		/// lines from there.
 		/// </para>
@@ -4272,7 +4271,7 @@ namespace FishMMO.Shared
 			position = abilitySpawner.position;
 			rotation = abilitySpawner.rotation;
 
-			/* The drawn model's root (FishNet's NetworkObject.GetGraphicalObject): the character's MeshRoot stands for it. Not an
+			/* The drawn model's root: the character's MeshRoot stands for it. Not an
 			 * ancestor of the spawner, it changes nothing. */
 			Transform graphical = caster != null ? caster.MeshRoot : null;
 			SimulatedSpawnerPose(graphical, abilitySpawner, out position, out rotation);

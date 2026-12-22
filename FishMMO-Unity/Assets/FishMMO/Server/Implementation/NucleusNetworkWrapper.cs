@@ -68,8 +68,8 @@ namespace FishMMO.Server.Implementation
 			this.config = config ?? throw new ArgumentNullException(nameof(config));
 			this.coroutineHost = coroutineHost;
 
-			/* The authenticator stays a scene component, as it was on FishNet's NetworkManager object. FishNet initialized it
-			 * when its ServerManager woke; Nucleus takes it as an IClientAuthenticator, so the wrapper initializes it. */
+			/* The authenticator is a scene component. Nucleus takes it as an IClientAuthenticator (ServerManager.SetAuthenticator),
+			 * so the wrapper initializes it and hands it over. */
 			BaseServerAuthenticator authenticator = UnityEngine.Object.FindAnyObjectByType<BaseServerAuthenticator>();
 			if (authenticator != null)
 			{
@@ -106,6 +106,7 @@ namespace FishMMO.Server.Implementation
 				}
 				await unityTransportManager.EnsureAddedAsync();
 				ConfigureTransport();
+				InstallPacketTransform();
 				await unityTransportManager.StartServerAsync();
 			}
 			catch (Exception exception)
@@ -212,10 +213,28 @@ namespace FishMMO.Server.Implementation
 			// Inspector/component overrides take precedence over .cfg file values.
 			bindAddress = !string.IsNullOrWhiteSpace(addressOverride) ? addressOverride : config.GetString("Address", "127.0.0.1");
 			port = portOverride.HasValue && portOverride.Value > 0 ? portOverride.Value : config.GetUShort("Port", 7777);
+
+			/* ListenPortOffset: the server listens that far above the port clients are given (Port, which it still registers).
+			 * MsQuic listens on every interface whatever the bind address, so it cannot share a port number with a UDP proxy
+			 * on this machine that holds the public address (NGINX's stream blocks, gen-fishmmo-stream-config.sh with the
+			 * same BACKEND_PORT_OFFSET). 0 listens on Port itself. */
+			int listenPortOffset = config.GetInt("ListenPortOffset", 0);
+			if (listenPortOffset != 0)
+			{
+				int listenPort = port + listenPortOffset;
+				if (listenPort > 0 && listenPort <= ushort.MaxValue)
+				{
+					port = (ushort)listenPort;
+				}
+				else
+				{
+					Log.Error("NucleusNetworkWrapper", $"ListenPortOffset {listenPortOffset} puts port {port} outside 1-65535; listening on {port}.");
+				}
+			}
 			maximumClients = config.GetInt("MaximumClients", 100);
 
-			/* Per-connection inbound budget, in packets a second (ClientLimits.MaximumPacketsPerSecond). FishNet's WebTransport
-			 * counted messages and allowed a burst above the rate; the broadcast budget below it (BroadcastMaxMessagesPerSecond)
+			/* Per-connection inbound budget, in packets a second (ClientLimits.MaximumPacketsPerSecond). The config key keeps
+			 * its older name (TransportMaxInboundMessagesPerSecond); the broadcast budget below it (BroadcastMaxMessagesPerSecond)
 			 * is the second, per-message line. */
 			int inboundPerSecond = config.GetInt("TransportMaxInboundMessagesPerSecond", 200);
 			ClientLimits clientLimits = NetworkManager.ServerManager.ClientLimits;
@@ -296,6 +315,23 @@ namespace FishMMO.Server.Implementation
 			certificatePassword = password;
 			Log.Debug("NucleusNetworkWrapper", $"WebTransport configured: cert={certificatePath}");
 			return true;
+		}
+
+		/// <summary>
+		/// Installs FishMMO's packet transform before the server listens: packet compression when this build has trained tables
+		/// (every peer of a build agrees), and the packet counts the traffic tools read. See <see cref="GamePacketTransform"/>.
+		/// </summary>
+		private void InstallPacketTransform()
+		{
+			GamePacketTransform transform = GamePacketTransform.TryInstall(NetworkManager.TransportManager, true, out string reason);
+			if (transform == null)
+			{
+				Log.Warning("NucleusNetworkWrapper", $"No packet transform: {reason}. Packets are neither compressed nor counted per connection.");
+				return;
+			}
+			Log.Debug("NucleusNetworkWrapper", transform.Compressing
+				? "Packet compression is on (trained tables in this build)."
+				: "Packet compression is off (no trained tables in this build); packets are counted only.");
 		}
 
 		/// <summary>

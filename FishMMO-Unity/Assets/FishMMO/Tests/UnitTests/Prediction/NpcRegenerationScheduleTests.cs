@@ -218,7 +218,7 @@ namespace FishMMO.UnitTests
 			// Loaded, so the resource clamps at its maximum as it does in the world.
 			int flags = 0;
 			flags.EnableBit(CharacterFlags.IsLoaded);
-			typeof(CharacterBehaviour)
+			typeof(CharacterAttributeController)
 				.GetProperty("Character", BindingFlags.Instance | BindingFlags.Public)
 				.SetValue(controller, new Harness.StubCharacter { Flags = flags });
 

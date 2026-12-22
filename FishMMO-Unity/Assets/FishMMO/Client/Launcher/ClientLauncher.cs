@@ -69,7 +69,7 @@ namespace FishMMO.Client
 		[SerializeField]
 		private string newsFallbackSummary =
 			"Welcome to FishMMO.\n\n" +
-			"FishMMO is an open source MMO framework built on Unity and FishNet. It ships the " +
+			"FishMMO is an open source MMO framework built on Unity and Nucleus. It ships the " +
 			"parts an online world actually needs and leaves the game itself to you: an " +
 			"authoritative server with client-side prediction, a login and world server split " +
 			"that scales to multiple scene servers, and a persistence layer backed by PostgreSQL.\n\n" +

@@ -5,7 +5,7 @@ using FishMMO.Shared.Core;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Rate limited a FishNet <c>NetworkTransform</c>'s unreliable updates <b>per observer</b> by how far
+	/// Authored rules for rate limiting a transform's unreliable updates <b>per observer</b> by how far
 	/// that observer is from the object, so a spectator across the zone stops paying full rate for
 	/// something it can barely see while a spectator standing next to it still gets every tick.
 	/// </summary>
@@ -14,18 +14,18 @@ namespace FishMMO.Shared
 	/// <b>Inert.</b> Nothing bands observers and nothing reads a band: <see cref="GetBanding"/> answers
 	/// full rate, not engaged, for everyone. The component keeps its authored table, and the band rules
 	/// (<see cref="ResolveBand"/>, <see cref="IntervalForBand"/>), so prefabs keep their data and the rules can be
-	/// applied again later. What follows describes the FishNet behaviour.
+	/// applied again later. What follows describes the design the rules were written for.
 	/// </para>
 	/// <para>
-	/// <b>Why per observer and not <c>NetworkTransform.SetInterval</c>.</b> The transform's
-	/// own interval is one value for the whole object, changed through a buffered observers RPC, so
+	/// <b>Why per observer and not one interval per object.</b> A transform's
+	/// own interval is one value for the whole object, so
 	/// the best it could do was follow the <i>nearest</i> observer — useless in a crowd, where
 	/// somebody is always close to everything. It also fought the per-observer streaming filter:
 	/// with the transform sending every Nth tick and the filter passing every Mth tick per
 	/// observer, an observer only heard from the object when both gates coincided, which for
 	/// coprime intervals happens once in N×M ticks. This component therefore never touches the
 	/// transform's interval (it stays at 1) and instead answers, per observer and per send,
-	/// through FishNet's observer send filter hook. Skipping an unreliable update is
+	/// through a per-observer send filter. Skipping an unreliable update is
 	/// indistinguishable from packet loss to the receiver, and reliable sends (the settle after a
 	/// stop, a teleport) are never filtered, so every observer still converges on the true pose.
 	/// </para>
@@ -40,8 +40,7 @@ namespace FishMMO.Shared
 	/// <para>
 	/// <b>Owner.</b> The owner never counts. Its own character is at distance zero from itself and
 	/// would have pinned every object at full rate; more to the point a server-authoritative
-	/// transform with SendToOwner off does not send to its owner at all
-	/// (<c>NetworkBehaviour.ExcludeOwnerFromUnbufferedObserversRpcs</c>, internal to FishNet).
+	/// transform that does not send to its owner has nothing to limit for it.
 	/// </para>
 	/// <para>
 	/// <b>Hysteresis.</b> Bands are evaluated on a slow timer and each observer holds its band
@@ -80,23 +79,16 @@ namespace FishMMO.Shared
 		[Header("Level of detail")]
 		[Tooltip("Ascending distance bands. An observer inside a band receives that band's interval.")]
 		[SerializeField]
-		/* NO INTERVAL HERE MAY EXCEED ObserverStreamingPolicy.MaxSendInterval, which mirrors
-		 * NetworkTransform's `_interpolation` (2 on every prefab). IntervalForBand clamps to it,
-		 * NetworkTransformLodBufferTests pins the prefabs against it, and the policy's own cap
-		 * bands obey the same ceiling — they are the SECOND throttle table (applied beyond the
-		 * 24th character a viewer sees), and the one the first two retunes of this one missed.
+		/* NO INTERVAL HERE MAY EXCEED ObserverStreamingPolicy.MaxSendInterval (2). IntervalForBand
+		 * clamps to it, and the policy's own cap bands obey the same ceiling — they are the SECOND
+		 * throttle table (applied beyond the 24th character a viewer sees), and the one the first
+		 * two retunes of this one missed.
 		 *
-		 * Why the ceiling, precisely. The client queues received goals, each spanning the tick
-		 * difference to the one before it, so a throttled stream does not starve in steady state:
-		 * an N-tick goal takes N ticks to play and the next arrives N ticks later. What scales
-		 * with N is everything around steady state. The client waits for `_interpolation` goals
-		 * before it moves, and again whenever the queue runs dry — up to 2N ticks standing still
-		 * at every restart. When goals pile up after jitter it drops to the newest and snaps — a
-		 * jump of everything skipped, N times larger. And formerly the first packet after a
-		 * reliable settle was played as ONE tick of motion whatever the observer's interval (see
-		 * NetworkBehaviour.SendObserversRpc), an N× lurch at every stop-and-go. Those three, at
-		 * intervals of 4 and 8, are what the live "NPCs teleporting or rubber banding" reports
-		 * were describing.
+		 * Why the ceiling. An observer that buffers received poses before it moves, and again
+		 * whenever its buffer runs dry, stands still longer at every restart the less often it is
+		 * fed; and when poses pile up after jitter and it drops to the newest, the snap is a jump
+		 * of everything skipped. Both scale with the interval. At intervals of 4 and 8 they are
+		 * what the live "NPCs teleporting or rubber banding" reports were describing.
 		 *
 		 * History: 20/1, 40/3, 80/6 originally; 40/1, 80/2, 140/4; the far band
 		 * capped at 2. Bandwidth in the far field is the visibility budget's job
@@ -202,9 +194,9 @@ namespace FishMMO.Shared
 		/// <summary>The pass records are written on: never 0, so a record <see cref="BandObserver"/> wrote holds its band.</summary>
 		private uint pass = 1u;
 
-		/* FishNet's server start and stop hooks, the per-tick evaluation list and the evaluation pass over the object's
-		 * observers are gone: they existed to feed the send filter, which is gone too (see the class remarks), and would
-		 * cost a pass per observed object for answers nothing reads. */
+		/* There are no server start and stop hooks, per-tick evaluation list or evaluation pass over the object's
+		 * observers: nothing reads a band (see the class remarks), and they would cost a pass per observed object for
+		 * answers nothing reads. */
 
 		/// <summary>Empties every record, keeping the array.</summary>
 		private void ClearRecords()
@@ -349,8 +341,8 @@ namespace FishMMO.Shared
 			return lod.Interval < 1 ? (byte)1 : lod.Interval;
 		}
 
-		/* FishNet's send filter (ShouldSend, ShouldSendFramed) and the first-send claim it kept per observer are gone with the
-		 * filter hook; ObserverStreamingPolicy.ShouldSendToObserver keeps the rule. */
+		/* There is no per-observer send filter on this component; ObserverStreamingPolicy.ShouldSendToObserver keeps the
+		 * rule. */
 
 		/// <summary>
 		/// Picks the band for one observer's squared distance, holding <paramref name="currentBand"/>

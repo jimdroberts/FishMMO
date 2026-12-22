@@ -198,8 +198,8 @@ namespace FishMMO.Client
 
 		/// <summary>
 		/// The server tick (fractional) the storm cells are drawn at this frame: the weather's own tick,
-		/// carried on between its ten-a-second arrivals at real time and smoothed over FishNet's
-		/// once-a-second re-estimates (<see cref="WorldMotion.Follow"/>). Cells read at the arrival's tick
+		/// carried on between its ten-a-second arrivals at real time and smoothed over the
+		/// server tick estimate's corrections (<see cref="WorldMotion.Follow"/>). Cells read at the arrival's tick
 		/// stepped ten times a second, a metre and a half at a time. Every player computes the same cell
 		/// at the same tick, so this is shared to within the clocks' agreement.
 		/// </summary>

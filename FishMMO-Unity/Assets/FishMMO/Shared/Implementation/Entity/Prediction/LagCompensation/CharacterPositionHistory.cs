@@ -452,7 +452,7 @@ namespace FishMMO.Shared
 		/// <remarks>
 		/// The registry buckets by scene handle at registration time because each scene runs its
 		/// own PhysicsScene. Every current spawn flow places a character in its final scene before
-		/// <c>OnStartServer</c> runs — pets are moved before <c>ServerManager.Spawn</c>, players
+		/// <c>OnStartServer</c> runs — pets are moved before they are spawned, players
 		/// load into their scene first, and cross-scene teleports despawn and respawn — but that
 		/// is a property of today's call graph, not of the data structure. A future path that
 		/// moves a live spawned character between scenes would leave it rewindable in the wrong
@@ -461,7 +461,7 @@ namespace FishMMO.Shared
 		/// </remarks>
 		internal void EnsureSceneRegistration()
 		{
-			// FishNet's per-tick SceneThisTick cache (a FishMMO edit) is gone: the scene is read from the object.
+			// The scene is read from the object.
 			Scene scene = gameObject.scene;
 			SceneHandle handle = scene.handle;
 			if (handle == registeredSceneHandle)
@@ -592,7 +592,7 @@ namespace FishMMO.Shared
 		/// <summary>Writes one snapshot into the ring.</summary>
 		/// <remarks>
 		/// Split out from <see cref="RecordTick"/> so the ring's wrap and eviction behaviour can be
-		/// exercised without standing up a TimeManager, which is what the history tests do.
+		/// exercised without standing up a network loop, which is what the history tests do.
 		/// </remarks>
 		private void Record(uint tick, Vector3 position, Quaternion rotation)
 		{

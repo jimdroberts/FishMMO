@@ -33,6 +33,11 @@ namespace FishMMO.Shared
 			Func<string, Color, Material> material)
 		{
 			PlotFoundation foundation = post.AddComponent<PlotFoundation>();
+			// The plot's replicated state, on the post's own NetworkSystemObject (the foundation requires it; made sure of here).
+			if (post.GetComponent<PlotFoundationState>() == null)
+			{
+				post.AddComponent<PlotFoundationState>();
+			}
 			foundation.EditorConfigure(plotKey, price, size, volumeHeight, volumeOffset);
 			foundation.InteractionRange = InteractionRange;
 			// The post keeps its own name: the required namer would otherwise try to give it a person's.

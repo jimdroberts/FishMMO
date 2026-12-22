@@ -78,6 +78,44 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void Copies_DealTheRunAcrossStackedCopiesOfTheScene()
+		{
+			LogAssert.AreEqual(1, Parse("200 120 connected", out _).Copies, "One scene unless asked.");
+			StaffSystem.SimulatedSettings settings = Parse("2000 120 connected copies:10", out int seconds);
+			LogAssert.AreEqual(120, seconds);
+			LogAssert.IsTrue(settings.Connected);
+			LogAssert.AreEqual(10, settings.Copies);
+			LogAssert.IsTrue(settings.Describe().Contains(", dealt across 10 copies of the scene"), settings.Describe());
+			LogAssert.IsFalse(Parse("2000 120 connected copies:1", out _).Describe().Contains("copies"), "One copy is the scene itself: nothing to say.");
+			AssertRefused("2000 120 connected copies:0");
+			AssertRefused("2000 120 connected copies:99");
+			AssertRefused("2000 120 connected copies:many");
+		}
+
+		[Test]
+		public void ConnectedCombat_SaysThePlayersCast()
+		{
+			StaffSystem.SimulatedSettings settings = Parse("1000 120 connected combat copies:5", out _);
+			LogAssert.IsTrue(settings.Connected);
+			LogAssert.AreEqual(Activity.Combat, settings.Activity);
+			LogAssert.IsTrue(settings.Describe().Contains("connected players, walking and casting at each other"), settings.Describe());
+			string walking = Parse("1000 120 connected copies:5", out _).Describe();
+			LogAssert.IsTrue(walking.Contains("connected players, walking"), walking);
+			LogAssert.IsFalse(walking.Contains("casting"), "A walking run casts nothing.");
+		}
+
+		[Test]
+		public void Connected_KeepsAtAndLean()
+		{
+			StaffSystem.SimulatedSettings settings = Parse("1000 120 connected copies:5 LEAN at:1060.5/17/-824 combat", out _);
+			LogAssert.IsTrue(settings.Connected);
+			LogAssert.IsTrue(settings.Lean);
+			LogAssert.AreEqual(5, settings.Copies);
+			LogAssert.AreEqual(new UnityEngine.Vector3(1060.5f, 17f, -824f), settings.At.Value);
+			AssertRefused("1000 120 connected at:1060/17");
+		}
+
+		[Test]
 		public void TheOldTimedForm_StillWorks()
 		{
 			Parse("50 120", out int seconds);

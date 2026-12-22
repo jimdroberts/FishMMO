@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using FishMMO.Auth.Core;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
+using Nucleus.Integrations.Unity.Managers.Core;
 using Nucleus.Integrations.Unity.Systems;
 using Nucleus.Managers.Messages;
 using Nucleus.Transports;
@@ -193,8 +194,12 @@ namespace FishMMO.Bot
 
 			if (options.World == BotWorldMode.Empty)
 			{
-				// Not available: BotSceneProcessor is gone, so the bot loads the real world scenes through the client's loader.
-				Say("empty world scenes are unavailable; loading the real world scenes.");
+				// World scenes load empty, with a flat ground (BotSceneProcessor replaces the client's scene loader).
+				UnityCoreManager unityCoreManager = Object.FindAnyObjectByType<UnityCoreManager>();
+				if (BotSceneProcessor.Install(unityCoreManager) == null)
+				{
+					Say("could not install the empty world loader; loading the real world scenes.");
+				}
 			}
 
 			RegisterHandlers();

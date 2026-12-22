@@ -51,17 +51,14 @@ namespace FishMMO.Shared
 	/// why instead of simply finding themselves back on the login screen.
 	/// </summary>
 	/// <remarks>
-	/// FishNet does not carry a kick reason to the client, and nothing else in the pipeline did
-	/// either outside the two queue systems — so every deliberate disconnect (failed character
-	/// claim, unroutable client, scene handshake timeout, lease lost to another server) landed
-	/// the player back at login with no explanation and no way to tell a transient fault from a
-	/// permanent one.
+	/// Outside the two queue systems nothing else tells the client why, so without it every
+	/// deliberate disconnect (failed character claim, unroutable client, scene handshake timeout,
+	/// lease lost to another server) would land the player back at login with no explanation and
+	/// no way to tell a transient fault from a permanent one.
 	/// <para>
-	/// This must be sent with <c>NetworkConnection.Disconnect(false)</c> rather than
-	/// <c>Kick</c>. <c>Kick</c> stops the transport immediately, which discards everything still
-	/// in the outgoing bundle — including this message. <c>Disconnect(false)</c> flushes the
-	/// tick's data first and only then closes, which is the whole reason the notice arrives at
-	/// all.
+	/// It is sent as the kick's own notice: <c>ServerBehaviour.DisconnectWithNotice</c> calls
+	/// <c>Connection.Kick</c> with it, which sends the notice first and closes the connection
+	/// after it.
 	/// </para>
 	/// </remarks>
 	[NetworkType]

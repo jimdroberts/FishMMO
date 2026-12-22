@@ -97,7 +97,7 @@ MonoBehaviour:
   _contactKind: 1
   _contactLayers:
     serializedVersion: 2
-    m_Bits: 65
+    m_Bits: 64
   _solidContactMargin: 0.01
   _triggerContactMargin: 0.1
   _initialHitBufferCapacity: 16

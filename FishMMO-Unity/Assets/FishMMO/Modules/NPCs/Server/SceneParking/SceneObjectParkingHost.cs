@@ -35,23 +35,23 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 	/// </para>
 	/// <para>
 	/// <b>How.</b> Parking deactivates the object's GameObject on the server and leaves its systems started: a scene object
-	/// is never despawned or culled to park it. So a parked object stays streamed to every client in its scene. At rest it
+	/// is never despawned or culled to park it. So a parked object stays spawned for every client in its scene, and stays
+	/// started for any player within the reach of <see cref="SceneObjectInterest"/>. At rest it
 	/// changes nothing, so it sends nothing, and each client keeps showing it as it stood.
-	/// Deactivating drops its behaviours' frame steps, tick poses and loop steps (their <c>OnDisable</c>), as
-	/// FishNet's despawn of a scene object did; activating it again puts them back. Nothing is reset: the behaviours' fields
+	/// Deactivating drops its behaviours' frame steps, tick poses and loop steps (their <c>OnDisable</c>);
+	/// activating it again puts them back. Nothing is reset: the behaviours' fields
 	/// and the component members stay as they were. The state a late arrival needs is still captured into the parked row and
 	/// checked as the object wakes, counted when it had to be put back.
 	/// </para>
 	/// <para>
-	/// <b>When.</b> In grid cells, not metres, worked out as FishNet's observer hash grid worked them out
+	/// <b>When.</b> In grid cells, not metres, of <see cref="SceneObjectParkingSettings.GridCellSize"/>
 	/// (<see cref="SceneObjectParkingRules"/>). One wakes a full cell of lead before a player can reach it and parks after a
 	/// while with no player near (<see cref="SceneObjectParkingSettings"/>). The players come from the shared
 	/// <see cref="ViewerFeed"/>, the same refresh slot parking and the AI LOD pass read.
 	/// </para>
 	/// <para>
-	/// What FishNet's despawn did that this cannot: a client deactivated its own copy of a parked object, and the object left
-	/// FishNet's observer pass. Now every client in the scene keeps every door active (at rest, they sleep), and the object's
-	/// interest conditions still run for each of them.
+	/// Clients are not told an object parked: every client in the scene keeps every door active (at rest, they sleep), and
+	/// the object's interest conditions still run for each of them.
 	/// </para>
 	/// <para>
 	/// Fixed memory: the two tables, the cell indexes and the per-slot arrays are sized once from the slot capacity. An
@@ -413,7 +413,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 			State.PassDue = true;
 		}
 
-		/// <summary>The server opened a scene (<see cref="NetworkScenes.SceneOpened"/>, FishNet's <c>OnLoadEnd</c> as server).</summary>
+		/// <summary>The server opened a scene (<see cref="NetworkScenes.SceneOpened"/>).</summary>
 		private void OnLoadEnd(Scene scene, uint sceneHandle)
 		{
 			QueueScene(scene);
@@ -425,7 +425,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 			pendingSince.Add(Time.frameCount);
 		}
 
-		/// <summary>The server closed a scene (FishNet's <c>OnUnloadEnd</c>): the scene is gone, so only its handle is read.</summary>
+		/// <summary>The server closed a scene (<c>NetworkScenes.SceneClosed</c>): the scene is gone, so only its handle is read.</summary>
 		private void OnUnloadEnd(Scene scene, uint sceneHandle)
 		{
 			ForgetScene(scene.handle);
@@ -490,8 +490,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 
 		/// <summary>What is on <paramref name="networkObject"/>, judged by the rules; fills the parkable scratch.</summary>
 		/// <remarks>
-		/// <see cref="SceneObjectTraits.IgnoresManagerConditions"/> is never found: it stood for FishNet's <c>IgnoreManager</c>,
-		/// and a parked object stays streamed whatever its conditions say.
+		/// <see cref="SceneObjectTraits.IgnoresManagerConditions"/> is never set here: a parked object stays streamed
+		/// whatever its conditions say.
 		/// </remarks>
 		private SceneObjectVerdict Inspect(NetworkSystemObject networkObject, out int parkable)
 		{
@@ -820,8 +820,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 		}
 
 		/// <summary>
-		/// Parks an object: deactivates its GameObject on the server where it stands, as FishNet's despawn of a scene object
-		/// did there, and leaves its systems started: a parked scene object is never despawned.
+		/// Parks an object: deactivates its GameObject on the server where it stands, and leaves its systems
+		/// started: a parked scene object is never despawned.
 		/// </summary>
 		/// <param name="networkObject">The live object.</param>
 		/// <returns>True when it is inactive now.</returns>

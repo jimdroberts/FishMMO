@@ -19,6 +19,7 @@ namespace FishMMO.UnitTests
 	/// never counted at all.
 	/// </remarks>
 	[TestFixture]
+	[NucleusStandInSession]
 	public class NetworkTransformDistanceLodTests
 	{
 		private GameObject go;

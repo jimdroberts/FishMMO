@@ -1,7 +1,7 @@
 # Porting FishMMO to Nucleus
 
-FishMMO's networking is moving from FishNet to the Nucleus networking engine. The port happens on `dev`, one layer at a
-time. FishNet stays in the project until nothing references it.
+FishMMO's networking has moved from FishNet to the Nucleus networking engine. The port was done on `dev`, one layer at
+a time, and FishNet is no longer in the project. This page holds the mapping, the decisions and what is still open.
 
 ## Set up Nucleus locally
 
@@ -116,7 +116,7 @@ FishNet code stubbed out temporarily. There are 882 such places, and the later p
 | Observers, send schedule, prediction, spawn payloads | 15 | 3, 4, 5 |
 | FishNet transport tooling with no Nucleus counterpart yet | 5 | below |
 
-Left for later:
+Left for later at the end of phase 2 (each has since been done; kept as a record of the gaps):
 
 - **Transport tooling.** Connect-failure diagnosis (`ConnectionTrouble`), the bandwidth and traffic tools
   (`ServerBandwidthLedger`, `ServerBandwidthRecorder`, `ServerTrafficBreakdown`, `PacketCompressionSampler`, the
@@ -149,15 +149,49 @@ to the state's own change callback instead.
 | Phase | State |
 |---|---|
 | 0. Local Nucleus install, gitignore | Done |
-| 1. Message types: every broadcast that stays a message is also a Nucleus `IMessage` (`[NetworkType]`), so FishNet keeps running while the Nucleus generator proves each type serializes | Done |
+| 1. Message types: every broadcast that stays a message is also a Nucleus `IMessage` (`[NetworkType]`) | Done |
 | 2. Connection layer: transport, authenticators, server and client bootstrap, `NetworkConnection` to `Connection`, the network wrapper's broadcast calls to messages | Done |
 | 3. Object foundation: `ICharacter`, `BaseCharacter`, `CharacterPart`, `Interactable`, ids, ticks, observers, pools on Nucleus | Done |
-| 4. Every module's object-layer code, and its server-to-client state as replicated components | In progress |
-| 5. Prediction, KCC, lag compensation, interest and the movement LOD | In progress |
-| 6. First full compile, prefabs and scenes converted, FishNet removed, tests, a live run | Not started |
+| 4. Every module's object-layer code, and its server-to-client state as replicated components | Done |
+| 5. Prediction, KCC, lag compensation, interest and the movement LOD | Done |
+| 6. Full compile, prefabs and scenes converted, FishNet removed, tests, first live run | Done, see below |
 
-Phases 2 to 5 are one cutover: from phase 2 until phase 6 compiles, `dev` does not compile, even with Nucleus
-installed, and the game does not run.
+### Done in phase 6
 
-Phase 2 leaves FishMMO's packet compression (`PacketCompression`, a FishNet intermediate layer with trained Huffman
-tables) uninstalled on both server and client. It comes back as a Nucleus packet transform.
+- FishNet removed; every game and test assembly compiles on Nucleus.
+- Prefabs and scenes converted: `NetworkSystemObject` in place of `NetworkObject`, `NetworkInterestObject` with
+  FishMMO's interest conditions, `GraphicalSmoother` and `PredictedContactSensor` on characters, the Nucleus manager
+  object in each bootstrap scene, the four scene state prefabs (world clock, weather timeline, settlement, portal).
+- The network prefab collection and the network scene manifest are Addressables assets, not `Resources`. Nothing moves
+  the manifest while editing; `NetworkContentSetup.PrepareForContentBuild` and the build check move it into place
+  before a build.
+- Each FishMMO assembly that declares networked types has its own `[assembly: NetworkBundle(n)]`.
+- The world generator gives switches and housing plots their own system; the world scenes were regenerated.
+- Features removed with FishNet are back on Nucleus:
+  - Packet compression, as a Nucleus packet transform (`GamePacketTransform`). Its tables were trained on FishNet
+    traffic and should be retrained on Nucleus traffic.
+  - The client's network stats panel and the connection trouble panel, on `TransportManager` statistics.
+  - The per-connection rows of the traffic breakdown.
+  - Staff's simulation harness, now connection-free: simulated players are driven through the prediction
+    controller's server input, so harness runs measure simulation and not sends.
+  - The bots' empty world mode.
+  - The packed hit normal of ability hits.
+- Checked before the first live run: transport timeouts, character smoothing after a teleport (the graphic snaps on a
+  jump over 8 m), region contact layers, scene manager settings, the tick phase clock's phases, observed playback delay
+  for lag compensation, NPC pose replication.
+- EditMode tests ported. The shared PlayMode test harness was removed with FishNet and is to be rebuilt.
+
+### Still open
+
+- **PlayMode test harness.** Rebuild it on Nucleus (the removed one hosted FishNet in-process).
+- **Bandwidth database columns.** `Udp*`, `Refused` and `Handshake` stay 0; Nucleus does not report them.
+- **Compression tables.** Retrain on Nucleus traffic.
+- **Per-observer send intervals.** Worked out per observer but not yet applied to what is sent.
+- **Interest after a teleport.** A teleport does not refresh interest, so nearby objects can appear up to one interest
+  pass late.
+- **Teleport snap on a host.** The host's own character is not covered by the teleport snap.
+- **Message rate limit.** A client over the inbound message limit is kicked rather than having messages dropped.
+- **Scene load timeout.** The scene server's load request timeout is set in the scene, not read from its config.
+- **Gathering nodes** keep a copied prefab id until the prefab collection is rebuilt.
+- **Scene ids.** Regenerated scenes have new hashed scene ids; nothing persists them today, but anything that starts
+  to must expect them to change on a re-cut.

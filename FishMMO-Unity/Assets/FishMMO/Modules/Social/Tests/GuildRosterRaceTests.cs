@@ -77,7 +77,7 @@ namespace FishMMO.UnitTests
 		public void TheFoundersOwnRowIsProjectedFromTheLiveCharacter()
 		{
 			string create = Between(ReadSource(ServerPath),
-				"// tell the character we made their guild successfully", "}, Channel.Reliable);",
+				"// tell the character we made their guild successfully", "AppendGuildLog(",
 				"create path immediate add");
 
 			LogAssert.IsTrue(create.Contains("BuildSelfRosterEntry"),
@@ -90,7 +90,7 @@ namespace FishMMO.UnitTests
 		public void TheNewMembersOwnRowIsProjectedFromTheLiveCharacter()
 		{
 			string join = Between(ReadSource(ServerPath),
-				"// tell the new member they joined immediately", "}, Channel.Reliable);",
+				"// tell the new member they joined immediately", "AppendGuildLog(",
 				"join path immediate add");
 
 			LogAssert.IsTrue(join.Contains("BuildSelfRosterEntry"),

@@ -130,7 +130,7 @@ namespace FishMMO.Shared
 		/// <remarks>
 		/// Mirrored here as well as on each pet so the UI has something to bind to
 		/// between a pet being dismissed and re-summoned. The server's is also written to the component, which carries it
-		/// to the owner (what the stance broadcast did).
+		/// to the owner.
 		/// </remarks>
 		public PetStance Stance
 		{
@@ -150,7 +150,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// The pets' movement order as this peer currently understands it.
 		/// </summary>
-		/// <remarks>The server's is also written to the component (what the movement order broadcast did).</remarks>
+		/// <remarks>The server's is also written to the component, which carries it to the owner.</remarks>
 		public PetMovementOrder MovementOrder
 		{
 			get { return movementOrder; }
@@ -167,7 +167,7 @@ namespace FishMMO.Shared
 		private PetMovementOrder movementOrder = PetMovementOrder.Follow;
 
 		/// <inheritdoc />
-		/// <remarks>The server's is also written to the component (what the attack priority broadcast confirmed).</remarks>
+		/// <remarks>The server's is also written to the component, which carries it to the owner.</remarks>
 		public int AttackPriority
 		{
 			get { return attackPriority; }
@@ -479,8 +479,8 @@ namespace FishMMO.Shared
 		private int readAttackPriority = PetAttackPriority.Default;
 
 		/// <summary>
-		/// Called when the character starts. Reads the owner's roster and orders from here on (the add, remove, stance,
-		/// movement order and attack priority broadcasts' handlers were registered here), and listens for pet events.
+		/// Called when the character starts. Reads the owner's roster and orders from the component from here on, and
+		/// listens for pet events.
 		/// </summary>
 		public override void OnStartCharacter()
 		{
@@ -543,9 +543,8 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Client: applies what the component holds that differs from the last read, as the broadcasts it replaces did: the
-		/// orders first (the add carried them), then every pet gone (the remove), then every pet new or moved to another slot
-		/// (the add).
+		/// Client: applies what the component holds that differs from the last read: the orders first, then every pet gone,
+		/// then every pet new or moved to another slot.
 		/// </summary>
 		/// <remarks>
 		/// Diffed against what was last read rather than taken from the collection's change list, so a whole-state read, which
@@ -647,7 +646,7 @@ namespace FishMMO.Shared
 		private readonly List<long> pendingPetAdds = new List<long>();
 
 		/// <summary>
-		/// A pet joined the owner's roster (what the pet add broadcast did). Lists the pet and invokes the OnPetSummoned event.
+		/// A pet joined the owner's roster. Lists the pet and invokes the OnPetSummoned event.
 		/// </summary>
 		/// <remarks>
 		/// The pet object may not be here yet. After a scene change the server spawns the pet in the new scene and announces
@@ -767,7 +766,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// A pet left the owner's roster (what the pet remove broadcast did). Unlists it and invokes the OnPetDestroyed event.
+		/// A pet left the owner's roster. Unlists it and invokes the OnPetDestroyed event.
 		/// </summary>
 		/// <param name="petID">The pet's ID.</param>
 		private void OnClientPetRemove(long petID)
@@ -851,8 +850,7 @@ namespace FishMMO.Shared
 
 	/// <summary>
 	/// A player's pets as their owner sees them (<see cref="PetController"/>): which pets are out and in which slot, and the
-	/// orders they follow; what the pet add, pet remove and movement order broadcasts, and the stance confirmation, carried.
-	/// The server writes it; only the owner receives it.
+	/// orders they follow. The server writes it; only the owner receives it.
 	/// </summary>
 	/// <remarks>
 	/// On the owner's own character, not on the pets: a pet is server-controlled, so an owner-only layer on it would reach

@@ -3,8 +3,8 @@ using System;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Which kind of tick a part is simulating (<see cref="IPredictableController.OnReplicate"/>): the flags FishNet's prediction
-	/// passed, kept so the parts' tests read as they did. <see cref="CharacterPredictionController"/> makes them from the Nucleus
+	/// Which kind of tick a part is simulating (<see cref="IPredictableController.OnReplicate"/>).
+	/// <see cref="CharacterPredictionController"/> makes these flags from the Nucleus
 	/// step's <c>SimulationContext</c>.
 	/// </summary>
 	[Flags]
@@ -20,7 +20,7 @@ namespace FishMMO.Shared
 		Created = 1 << 2,
 	}
 
-	/// <summary>Tests of <see cref="ReplicateState"/>, under FishNet's names.</summary>
+	/// <summary>Tests of <see cref="ReplicateState"/>.</summary>
 	public static class ReplicateStateExtensions
 	{
 		/// <summary>True for any tick.</summary>
@@ -45,7 +45,7 @@ namespace FishMMO.Shared
 		public static bool IsReplayedCreated(this ReplicateState value) => value == (ReplicateState.Replayed | ReplicateState.Created);
 
 		/// <summary>
-		/// True for a replayed tick with no input: FishNet's observer-forwarded tick beyond the newest input. Never
+		/// True for a replayed tick with no input. Never
 		/// produced; kept so the parts' tests compile unchanged.
 		/// </summary>
 		public static bool IsFuture(this ReplicateState value) => value == ReplicateState.Replayed;

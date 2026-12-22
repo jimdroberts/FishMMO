@@ -16,10 +16,10 @@ namespace FishMMO.Client
 	/// it, and so do the sea, a mill's sails and the modules' own clocks. Nothing here predicts or decides anything.
 	/// </para>
 	/// <para>
-	/// <b>The anchor belongs to one server.</b> It names a tick of the server it came from, and FishNet restarts the tick
-	/// at 0 on a disconnect and counts the next server's ticks after — so a scene hop or a reconnect read the old server's
-	/// anchor against the new server's tick, and the sky (and everything on the world's clock) was off by the two servers'
-	/// difference in uptime, often days, until the new anchor came with the character. It is forgotten the moment the
+	/// <b>The anchor belongs to one server.</b> It names a tick of the server it came from, and the next server's ticks
+	/// count from that server's own start — so a scene hop or a reconnect would read the old server's anchor against the
+	/// new server's tick, and the sky (and everything on the world's clock) would be off by the two servers' difference in
+	/// uptime, often days, until the new anchor came with the character. It is forgotten the moment the
 	/// connection stops (<see cref="Reset"/>); without one the clock is this machine's UTC, a fraction of a second out at
 	/// most, and the next server's anchor arrives with its clock object as the client connects.
 	/// </para>
@@ -36,7 +36,7 @@ namespace FishMMO.Client
 				return;
 			}
 			networkManager.TransportManager.ConnectionLocalStateChanged += OnConnectionState;
-			// The server's tick, as this client estimates it (FishNet's client Tick): the anchor names a tick of the server.
+			// The server's tick, as this client estimates it (TryGetServerTick): the anchor names a tick of the server.
 			WorldTick.Source = () => networkManager != null && networkManager.TryGetServerTick(out uint tick) ? tick : 0u;
 			// The tick the world's motion (waves, wind, fog banks) reads the shared clock at.
 			WorldMotion.NetworkManager = networkManager;

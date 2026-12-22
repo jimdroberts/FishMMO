@@ -33,14 +33,12 @@ namespace FishMMO.UnitTests
 		private const string BroadcastPath =
 			"Assets/FishMMO/Shared/Implementation/Network/Character/AbilityBroadcasts.cs";
 
-		private const string ObserverBroadcastPath =
-			"Assets/FishMMO/Shared/Implementation/Network/Character/Prediction/PredictionObserverBroadcasts.cs";
+		private const string ControllerKnowledgePath =
+			"Assets/FishMMO/Modules/Abilities/Runtime/Ability/AbilityController.Knowledge.cs";
 
 		private const string ControllerNetworkingPath =
 			"Assets/FishMMO/Shared/Implementation/Entity/Prediction/Ability/AbilityController.Networking.cs";
 
-		private const string ControllerActivationPath =
-			"Assets/FishMMO/Shared/Implementation/Entity/Prediction/Ability/AbilityController.Activation.cs";
 
 		/// <summary>The ability delete, which decides whether a forgotten row can be re-crafted.</summary>
 		private const string AbilityServicePath =
@@ -196,22 +194,23 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(broadcasts.Contains("struct AbilityForgetResultBroadcast"),
 				"and a way to be answered, since the server owns the row and may refuse");
 
-			LogAssert.IsTrue(ReadSource(ObserverBroadcastPath).Contains("struct AbilityForgottenObserverBroadcast"),
-				"the learn path tells observers, so the forget must too");
-
-			string networking = ReadSource(ControllerNetworkingPath);
-			LogAssert.IsTrue(networking.Contains("RegisterBroadcast<AbilityForgetResultBroadcast>(OnClientAbilityForgetResultBroadcastReceived)"),
-				"the owner's controller applies the removal, which is what raises the event the panel listens to");
-			LogAssert.IsTrue(networking.Contains("UnregisterBroadcast<AbilityForgetResultBroadcast>"),
-				"and it must be unregistered, or a character change leaves the handler on a dead controller");
-
-			string activation = ReadSource(ControllerActivationPath);
-			LogAssert.IsTrue(activation.Contains("RegisterMessageHandler<AbilityForgottenObserverBroadcast>(OnAbilityForgottenObserverBroadcast)"),
-				"observers apply it through the shared activation registration, beside the learn message");
-
+			/* The known abilities are replicated state that every reader of the character holds, the owner and its
+			 * observers alike, so a forget reaches all of them by leaving that state. */
 			string system = ReadSource(SystemPath);
-			LogAssert.IsTrue(system.Contains("ObserverBroadcastScope.BroadcastToObserversExceptOwner(character.NetworkObject, new AbilityForgottenObserverBroadcast()"),
-				"and the server must actually send it to the observers and not to the owner");
+			LogAssert.IsTrue(system.Contains("abilityController.RemoveAbility(abilityID);"),
+				"the server must take the forgotten ability out of the character's controller");
+
+			string knowledge = ReadSource(ControllerKnowledgePath);
+			LogAssert.IsTrue(knowledge.Contains("component.Abilities.Remove(referenceID);"),
+				"and the removal must leave the replicated ability list");
+
+			string networking = ReadSource(ControllerNetworkingPath).Replace("\r\n", "\n");
+			LogAssert.IsTrue(networking.Contains("\t/// </remarks>\n\tpublic partial class AbilityControllerComponent : AbilityControllerObserverComponent,"),
+				"the list sits on the layer every reader receives, not one limited to the owner or to the observers");
+			LogAssert.IsTrue(networking.Contains("public readonly NetworkDictionaryMember<long, int> Abilities = new();"),
+				"the ability list is that layer's member");
+			LogAssert.IsTrue(networking.Contains("RemoveAbility(removedAbilityIDs[i]);"),
+				"a receiving client drops what the list no longer holds, which raises the event the panel listens to");
 		}
 
 		[Test]

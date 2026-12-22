@@ -432,10 +432,10 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Converts cooldowns created before the first replicate tick from raw LocalTick space into
+		/// Converts cooldowns created before the first replicate tick from the local tick's space into
 		/// the replicate-tick domain used by <see cref="ExpireElapsed"/>.
 		/// </summary>
-		/// <param name="tickOffset">Signed offset from raw LocalTick space to replicate-tick space.</param>
+		/// <param name="tickOffset">Signed offset from the local tick's space to replicate-tick space.</param>
 		private void TranslatePreReplicateCooldownTicks(int tickOffset)
 		{
 			ref CooldownSet set = ref Set;
@@ -551,15 +551,14 @@ namespace FishMMO.Shared
 		/// True when this controller belongs to the local player's own spawned object.
 		/// </summary>
 		/// <remarks>
-		/// Null-safe where <c>base.IsOwner</c> is not. <c>IsOwner</c> resolves through the cached
-		/// <see cref="NetworkObject"/>, which does not exist before the object is spawned or after it
-		/// has been despawned, so reading it throws rather than answering "no".
+		/// Checks <see cref="NetworkObject"/> first: it does not exist before the object is spawned
+		/// or after it has been despawned, and then the answer is "no".
 		/// <para>
 		/// Every use of this gates a LOCAL-UI announcement, and an object with no network identity has
 		/// no local player to announce to — so "not spawned" and "not owner" want the same answer.
-		/// <see cref="RestoreFromReconcile"/> is the one that made this matter: it is a plain
+		/// <see cref="RestoreFromReconcile"/> is the one that makes this matter: it is a plain
 		/// deserialisation entry point, perfectly callable — and unit-testable — without a spawned
-		/// object, until the ownership gate at its end dereferenced a NetworkObject that was not there.
+		/// object, and the ownership gate at its end must answer for it.
 		/// </para>
 		/// </remarks>
 		private bool IsLocalOwner => base.NetworkObject != null && base.IsOwner;

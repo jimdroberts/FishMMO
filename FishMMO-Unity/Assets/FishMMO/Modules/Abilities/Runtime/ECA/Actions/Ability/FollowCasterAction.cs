@@ -63,7 +63,7 @@ namespace FishMMO.Shared
 				Quaternion.LookRotation(forward, Vector3.up));
 
 			/* Not on the first tick: the rush starts in the ability step of the cast's tick, which the object's own first
-			 * tick may run ahead of on this peer (FishNet orders TimeManager.OnTick subscribers freely). */
+			 * tick may run ahead of on this peer. */
 			if (EndWithCasterRush && abilityObject.ElapsedTicks > 1 && abilityObject.ResolvesHitsLocally &&
 				caster is IPlayerCharacter player && player.CharacterController != null && !player.CharacterController.HasMotion)
 			{

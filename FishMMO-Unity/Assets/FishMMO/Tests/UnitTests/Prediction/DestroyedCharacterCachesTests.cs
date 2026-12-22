@@ -41,17 +41,18 @@ namespace FishMMO.UnitTests
 		public void BothLookups_AreToldWhenACharacterIsDestroyed()
 		{
 			string entity = Path.Combine(Application.dataPath, "FishMMO/Shared/Implementation/Entity");
-			LogAssert.IsTrue(OnDestroyOf(Path.Combine(entity, "Prediction/LagCompensation/CharacterPositionHistory.cs")).Contains("RewoundBodies.Forget(transform);"),
+			// The history is a character behaviour: its teardown is OnDestroying, which the behaviour's OnDestroy calls.
+			LogAssert.IsTrue(OnDestroyOf(Path.Combine(entity, "Prediction/LagCompensation/CharacterPositionHistory.cs"), "void OnDestroying()").Contains("RewoundBodies.Forget(transform);"),
 				"the history forgets its caster");
 			LogAssert.IsTrue(OnDestroyOf(Path.Combine(entity, "BaseCharacter.cs")).Contains("Region.Forget(Collider);"),
 				"the character's collider leaves the regions' lookup");
 		}
 
-		private static string OnDestroyOf(string path)
+		private static string OnDestroyOf(string path, string signature = "void OnDestroy()")
 		{
 			string source = File.ReadAllText(path);
-			int start = source.IndexOf("void OnDestroy()", System.StringComparison.Ordinal);
-			LogAssert.IsTrue(start >= 0, path + " has an OnDestroy");
+			int start = source.IndexOf(signature, System.StringComparison.Ordinal);
+			LogAssert.IsTrue(start >= 0, path + " has " + signature);
 			return source.Substring(start, Mathf.Min(400, source.Length - start));
 		}
 	}

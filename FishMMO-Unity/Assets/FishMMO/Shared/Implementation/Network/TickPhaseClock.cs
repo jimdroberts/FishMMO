@@ -12,12 +12,17 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// FishMMO's copy of the clock FishNet's TimeManager stamped (FishNet's own stays in place for FishNet until it is
-	/// removed). The clock stamps from a loop callback registered on every step (<see cref="Register"/>): a phase runs from
-	/// its step's stamp to the next step's, so it holds whatever runs between the two stamps. With Unity's provider the
-	/// variable update's phase runs on to the provider's LateUpdate, so every other script's Update is in it.
+	/// The clock stamps from one loop callback registered on every step (<see cref="Register"/>): a phase runs from its
+	/// step's stamp to the next step's, so it holds whatever runs between the two stamps, the work the network loop does
+	/// around a step's callbacks included (see each <see cref="Phase"/>). The meter registers the clock as the server
+	/// starts, ahead of the game's own step callbacks; a callback on the same step that runs before the clock's stamp
+	/// lands in the phase before. In Unity the variable update's phase runs on to the loop's LateUpdate, so every other
+	/// script's Update is in it.
+	/// </para>
+	/// <para>
 	/// LateVariableUpdate closes a frame's measured span: its own callbacks and everything after it until the next frame
-	/// are not timed.
+	/// are not timed. That is every script's LateUpdate, the server's behaviours among them; what they do that matters
+	/// is timed as spots outside the phases (<see cref="Spot.MainThreadQueue"/>, <see cref="Spot.SceneOpening"/>).
 	/// </para>
 	/// <para>
 	/// Two clocks per phase. Wall time is what the tick took, waits included. Thread CPU time (Linux only, the thread's own
@@ -33,50 +38,49 @@ namespace FishMMO.Shared
 	/// </remarks>
 	public static class TickPhaseClock
 	{
-		/// <summary>The phases of the network loop, one per step it stamps, in the order they run.</summary>
+		/// <summary>
+		/// The phases of the network loop, one per step it stamps, in the order they run. Each runs from its step's stamp to
+		/// the next one, so it also holds what the loop does after that step's callbacks and before the next step's.
+		/// </summary>
 		public enum Phase
 		{
-			/// <summary>Receiving and dispatching incoming data and messages, once per frame.</summary>
+			/// <summary>Once per frame: the step's callbacks and the received messages dispatched (incoming data is read before the stamp).</summary>
 			EarlyVariableUpdate,
-			/// <summary>The first step of a tick.</summary>
+			/// <summary>The tick's first step: the pre-tick callbacks, then the received state applied and the remote calls dispatched.</summary>
 			EarlyStateUpdate,
-			/// <summary>Received state applied; remote calls.</summary>
+			/// <summary>Callbacks reacting to the state applied this tick.</summary>
 			LateStateUpdate,
 			/// <summary>Corrections restored and replayed.</summary>
 			Reconcile,
-			/// <summary>The pre-physics step and the systems' fixed updates: NPC brains, the batched character steps.</summary>
+			/// <summary>The systems' fixed updates: NPC brains, the batched character steps. Twice on a catch-up frame.</summary>
 			EarlyFixedUpdate,
-			/// <summary>After the world integrated: colliders, platforms, the systems' late fixed updates.</summary>
+			/// <summary>The physics step and the late fixed updates: colliders, platforms. Twice on a catch-up frame.</summary>
 			LateFixedUpdate,
-			/// <summary>Once per frame: variable update callbacks (and, under Unity, every other script's Update).</summary>
+			/// <summary>Once per frame: variable update callbacks and, in Unity, every other script's Update.</summary>
 			VariableUpdate,
-			/// <summary>User state writes, then the tick's state sent.</summary>
+			/// <summary>The last state writes of the tick, then the changed state serialized (transforms included).</summary>
 			EarlySerialize,
-			/// <summary>After the state is sent: lag-compensation recording, the observer streaming pass.</summary>
+			/// <summary>After the state is serialized: lag-compensation recording, the observer streaming pass, then the tick's sends.</summary>
 			LateSerialize,
-			/// <summary>The tick's last step: the tick advanced.</summary>
+			/// <summary>The tick's last step: its callbacks, then the tick advanced.</summary>
 			TickAdvance,
 		}
 
 		/// <summary>Named work inside the phases, timed where it runs.</summary>
+		/// <remarks>
+		/// Only work FishMMO runs itself is a spot. Interest (who observes what) and transform serialization are the network
+		/// loop's own work and are counted in the phase they run in.
+		/// </remarks>
 		public enum Spot
 		{
-			/// <summary>Observer rebuilds (timed and on spawn).</summary>
-			Observers,
-			/// <summary>Movement frames written for observers.</summary>
-			Frames,
-			/// <summary>Lag-compensation recording.</summary>
+			/// <summary>Inside LateSerialize: lag-compensation recording.</summary>
 			LagCompensation,
-			/// <summary>Characters' prediction tick (input, movement, reconcile building).</summary>
+			/// <summary>Inside the fixed updates: characters' prediction tick (input, movement, reconcile building).</summary>
 			CharacterPrediction,
 			/// <summary>Inside <see cref="CharacterPrediction"/>: the movement motor's steps (wall time only: per character).</summary>
 			Motor,
 			/// <summary>Inside LateSerialize: the observer streaming pass (visibility ranking).</summary>
 			ObserverPass,
-			/// <summary>The shared transform list (each transform's change check and its sends to observers).</summary>
-			TransformSend,
-			/// <summary>Distance LOD re-banding of observers.</summary>
-			TransformLod,
 			/// <summary>Inside <see cref="CharacterPrediction"/>: the rest of every character's tick after the batched motors.</summary>
 			CharacterFinish,
 			/// <summary>Outside the phases: work other threads handed to the main thread.</summary>

@@ -20,8 +20,8 @@ namespace FishMMO.Shared
 	/// client can make, and the pointer sweeps across everyone else during the fight.
 	/// </para>
 	/// <para>
-	/// <b>Keyed on <c>NetworkObject.ObjectId</c>, not the character id.</b> The ObjectId is
-	/// already replicated to every peer by FishNet (no payload work), it is what the streaming
+	/// <b>Keyed on the character's main <c>NetworkSystem.Id</c>, not the character id.</b> The
+	/// system Id is already known to every peer holding the character (no payload work), it is what the streaming
 	/// pin compares, and targeting is always same-scene so the character id's cross-scene
 	/// stability buys nothing here. The server treats the value as a CLAIM: it must resolve to a
 	/// live character in the sender's own scene or it is stored as no-target, and the pin that
@@ -37,7 +37,7 @@ namespace FishMMO.Shared
 	[NetworkType]
 	public struct TargetSelectionBroadcast : IMessage
 	{
-		/// <summary>NetworkObject id of the targeted character, or 0 for no target.</summary>
+		/// <summary>The targeted character's main <c>NetworkSystem.Id</c> (its bits in an int), or 0 for no target.</summary>
 		public int TargetObjectID;
 	}
 }

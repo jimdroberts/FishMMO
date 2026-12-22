@@ -5,7 +5,7 @@ using System.Collections.Generic;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Broadcast for updating or assigning a name in the naming system.
+	/// Message for updating or assigning a name in the naming system.
 	/// Contains the type, ID, and name to assign.
 	/// </summary>
 	[NetworkType]
@@ -34,8 +34,8 @@ namespace FishMMO.Shared
 	/// the single request, and answers each waiting connection in the form it asked in.
 	/// </para>
 	/// <para>
-	/// A parallel primitive array, not an array of entries: FishNet's codegen writes arrays of
-	/// primitives itself, and a custom element type would need a hand-written array serializer.
+	/// A parallel primitive array, not an array of entries, so the message needs no element type
+	/// of its own.
 	/// </para>
 	/// </remarks>
 	[NetworkType]
@@ -83,7 +83,7 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Broadcast for looking up an entity by name in the naming system.
+	/// Message for looking up an entity by name in the naming system.
 	/// Contains the type, lowercase name, ID, and original name.
 	/// </summary>
 	[NetworkType]

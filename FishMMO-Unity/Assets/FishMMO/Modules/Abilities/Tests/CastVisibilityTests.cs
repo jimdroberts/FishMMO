@@ -143,14 +143,19 @@ namespace FishMMO.UnitTests
 			int sender = source.IndexOf("private void BroadcastCastState", StringComparison.Ordinal);
 			LogAssert.IsTrue(sender >= 0, "the sender must still exist");
 
-			string body = source.Substring(sender, Math.Min(1600, source.Length - sender));
-			LogAssert.IsTrue(body.Contains("BroadcastToObserversExceptOwner"),
-				"the cast message goes to observers only");
+			int senderEnd = source.IndexOf("\n\t\t/// <summary>", sender, StringComparison.Ordinal);
+			string body = senderEnd > sender ? source.Substring(sender, senderEnd - sender) : source.Substring(sender);
+			LogAssert.IsTrue(body.Contains("component.CastStarted.Value = true;"),
+				"the cast is written into the cast members");
 			LogAssert.IsTrue(body.Contains("state.ContainsReplayed()"),
 				"a replayed tick must not re-announce a cast that is already running");
 
+			string networking = ReadSource("Assets/FishMMO/Modules/Abilities/Runtime/Ability/AbilityController.Networking.cs").Replace("\r\n", "\n");
+			LogAssert.IsTrue(networking.Contains("[Audience(ComponentAudience.ObserversExceptController)]\n\tpublic partial class AbilityControllerObserverComponent"),
+				"the cast members go to observers only");
+
 			string display = ReadSource(DisplayPath);
-			LogAssert.IsTrue(display.Contains("caster.IsOwner"),
+			LogAssert.IsTrue(display.Contains("networkSystem.IsController(ControllerType.Client)"),
 				"and the receiver refuses the local character as well");
 		}
 
@@ -171,14 +176,15 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void TheCastMessageIsReliableAndAStopNamesWhatItEnds()
+		public void TheCastStateIsReplicatedAndAStopNamesWhatItEnds()
 		{
-			/* A stop keyed on the caster alone, on an unreliable channel, could reorder behind the
-			 * next cast's start and clear the wrong row at instant-attack cadence. */
+			/* A stop keyed on the caster alone could clear the wrong row at instant-attack cadence: the
+			 * cast travels as replicated members, the start's reference beside the started flag. */
 			string source = ReadSource(ActivationPath);
 			int sender = source.IndexOf("private void BroadcastCastState", StringComparison.Ordinal);
 			string body = source.Substring(sender, Math.Min(2400, source.Length - sender));
-			LogAssert.IsTrue(body.Contains("Channel.Reliable"), "the cast message rides the reliable channel");
+			LogAssert.IsTrue(body.Contains("component.CastReferenceID.Value = referenceID;") && body.Contains("component.CastStarted.Value"),
+				"the cast travels as replicated members, its reference beside the started flag");
 
 			string display = ReadSource(DisplayPath);
 			LogAssert.IsTrue(display.Contains("cast.ReferenceID != referenceID"),

@@ -23,6 +23,12 @@ namespace FishMMO.UnitTests
 	{
 		private const BindingFlags Declared = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
+		/// <summary>
+		/// Where Interactable's own OnDestroy leads back to: it overrides its base's, so a subclass override leads to the same
+		/// root, and an OnDestroy that hides it leads only to itself.
+		/// </summary>
+		private static readonly Type DestroyRoot = typeof(Interactable).GetMethod("OnDestroy", Declared, null, Type.EmptyTypes, null).GetBaseDefinition().DeclaringType;
+
 		[Test]
 		public void NoInteractable_DeclaresItsOwnAwake_OrHidesOnDestroy()
 		{
@@ -51,7 +57,7 @@ namespace FishMMO.UnitTests
 						offenders.Add($"{type.FullName} declares Awake (use OnAwake)");
 					}
 					MethodInfo destroy = type.GetMethod("OnDestroy", Declared, null, Type.EmptyTypes, null);
-					if (destroy != null && destroy.GetBaseDefinition().DeclaringType != typeof(Interactable))
+					if (destroy != null && destroy.GetBaseDefinition().DeclaringType != DestroyRoot)
 					{
 						offenders.Add($"{type.FullName} declares its own OnDestroy (override Interactable.OnDestroy)");
 					}

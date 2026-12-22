@@ -116,7 +116,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// The transform a character's light is parented to: the parent of its mesh root, which is the object FishNet smooths
+		/// The transform a character's light is parented to: the parent of its mesh root, which is the object its GraphicalSmoother glides
 		/// between ticks, so the light glides with the drawn model rather than stepping with the simulated root.
 		/// </summary>
 		/// <param name="character">The character; null gives null.</param>

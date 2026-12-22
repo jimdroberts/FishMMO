@@ -18,7 +18,7 @@ namespace FishMMO.Shared
 	/// and a restore hands the server's back to the parts.
 	/// </para>
 	/// <para>
-	/// <b>No arrays.</b> The cooldown, buff, equipment, attribute and exposure snapshots it once carried left with FishNet:
+	/// <b>No arrays.</b> The cooldown, buff, equipment, attribute and exposure snapshots are not part of it:
 	/// each of those parts keeps its array in a component of its own.
 	/// </para>
 	/// <para>

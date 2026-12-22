@@ -918,7 +918,7 @@ namespace FishMMO.Shared
 		/// <param name="tick">The reconcile tick. Objects spawned after this tick are destroyed.</param>
 		/// <param name="includeTick">
 		/// Also destroy objects spawned exactly ON <paramref name="tick"/>. Off by default, and it
-		/// must stay that way for the ordinary mismatch path: FishNet replays from
+		/// must stay that way for the ordinary mismatch path: a reconcile replays from
 		/// <c>tick + 1</c>, so an object spawned at <c>tick</c> is one the replay cannot recreate,
 		/// and removing a spawn the server actually performed would delete it permanently. Only
 		/// the caller that has established the server did NOT spawn at this tick may pass true —

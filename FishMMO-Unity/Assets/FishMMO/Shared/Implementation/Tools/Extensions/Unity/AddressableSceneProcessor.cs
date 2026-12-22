@@ -14,8 +14,8 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// On the server <see cref="UnitySceneLoader.LocalPhysicsEnabled"/> is on: every instance gets its own physics scene, as
-	/// FishNet's stacked scenes did (<c>LocalPhysicsMode.Physics3D</c>). FishMMO adds one thing: a scene's terrain copies are
+	/// On the server <see cref="UnitySceneLoader.LocalPhysicsEnabled"/> is on: every instance gets its own physics scene
+	/// (<c>LocalPhysicsMode.Physics3D</c>), so stacked copies never collide. FishMMO adds one thing: a scene's terrain copies are
 	/// freed once it unloads.
 	/// </para>
 	/// <para>

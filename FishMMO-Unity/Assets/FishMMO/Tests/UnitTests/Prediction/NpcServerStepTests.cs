@@ -92,18 +92,18 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(SourceScanPins.Body(buffs, "public void OnServerTick()").Contains("PushObservedBuffs();"), "buff pushes run from the hook");
 
 			string controller = SourceScanPins.ReadCode(ControllerPath);
-			string reconcile = SourceScanPins.Body(controller, "public override void CreateReconcile()");
-			LogAssert.IsTrue(reconcile.Contains("RunServerTickHooks();"), "players push from the same hook");
+			string serverTick = SourceScanPins.Body(controller, "protected override void OnLateFixedUpdate(StepDelta stepDelta, SimulationContext simulationContext)");
+			LogAssert.IsNotNull(serverTick, "OnLateFixedUpdate must exist.");
+			LogAssert.IsTrue(serverTick.Contains("RunServerTickHooks();"), "players push from the same hook");
 		}
 
 		[Test]
-		public void AnNpc_HasStateForwardingSwitchedOff()
+		public void AnNpc_IsNeverPredictedByAnObserver()
 		{
-			string onStart = SourceScanPins.Body(SourceScanPins.ReadCode(ControllerPath), "public override void OnStartNetwork()");
-			int off = onStart.IndexOf("SetStateForwarding(false)", StringComparison.Ordinal);
-			int transport = onStart.IndexOf("ApplyObserverTransportMode();", StringComparison.Ordinal);
-			LogAssert.IsTrue(off >= 0 && onStart.Contains("serverDrivenInput"), "an NPC's observers take its state from broadcasts, never a reconcile");
-			LogAssert.IsTrue(transport > off, "before the transport mode is chosen from it");
+			string onStart = SourceScanPins.Body(SourceScanPins.ReadCode(ControllerPath), "public void OnStartNetwork()");
+			LogAssert.IsNotNull(onStart, "OnStartNetwork must exist.");
+			LogAssert.IsTrue(Regex.IsMatch(onStart, @"if \(serverDrivenInput && !IsServerStarted[^)]*ObserverPredictionEnabled\)\s*\{\s*networkSystem\.ObserverPredictionEnabled = false;"),
+				"a client never predicts an NPC: its observers take the pose the server writes, never a replay of their own");
 		}
 	}
 }

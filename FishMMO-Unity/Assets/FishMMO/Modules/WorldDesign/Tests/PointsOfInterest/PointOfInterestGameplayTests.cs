@@ -541,7 +541,7 @@ namespace FishMMO.UnitTests.PointsOfInterest
 			Region region = regions[0];
 			Assert.AreEqual("Testford", region.Name);
 			Assert.AreNotEqual(0, new SerializedObject(region.GetComponent<Nucleus.Integrations.Unity.Physics.PredictedContactSensor>()).FindProperty("_contactLayers").intValue, "a region with no layers detects nothing");
-			Assert.IsTrue(region.GetComponent<NetworkSystemObject>().IsSceneObject);
+			Assert.IsNull(region.GetComponent<NetworkSystemObject>(), "a region is not networked: each peer finds its own contacts");
 			Assert.AreEqual(3, region.GetComponent<PointOfInterestDiscovery>().SiteIndex);
 			Assert.AreEqual(2, region.OnRegionEnter.Count, "the name toast and the discovery trigger");
 		}

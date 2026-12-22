@@ -64,7 +64,7 @@ namespace FishMMO.Shared
 		/// <summary>Replicate tick the ability was spawned on.</summary>
 		public uint SpawnTick;
 
-		/// <summary>Server <c>TimeManager.LocalTick</c> at the moment of the spawn.</summary>
+		/// <summary>The server's <c>NetworkLoopManager.Tick</c> at the moment of the spawn.</summary>
 		/// <remarks>
 		/// <see cref="SpawnTick"/> is in the OWNER's replicate-tick domain, which an observer has no
 		/// way to map. This one is in the server's, so an observer can compare it against its

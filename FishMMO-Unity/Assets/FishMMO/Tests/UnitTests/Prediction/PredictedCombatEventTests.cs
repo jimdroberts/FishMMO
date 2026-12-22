@@ -18,6 +18,7 @@ namespace FishMMO.UnitTests
 	/// rejection signal available — the server never knew a prediction happened.
 	/// </remarks>
 	[TestFixture]
+	[NucleusStandInSession]
 	public class PredictedCombatEventTests
 	{
 		private readonly List<GameObject> gameObjects = new List<GameObject>();
@@ -376,12 +377,12 @@ namespace FishMMO.UnitTests
 		// ── Helpers ──────────────────────────────────────────────────────────────────
 
 		/// <summary>
-		/// A character stand-in whose network system id can be set.
+		/// A character stand-in with a started network system: one per <paramref name="objectId"/> in a test.
 		/// </summary>
 		/// <remarks>
 		/// The tracker pairs on <c>NetworkSystem.Id</c>, which a system no session has started reports as
-		/// 0 — and 0 is the "no identity" case the tracker refuses. A system with its id assigned by
-		/// reflection is what lets the pairing rules be tested at all.
+		/// 0 — and 0 is the "no identity" case the tracker refuses. A system started on the stand-in
+		/// session carries a real id, which is what lets the pairing rules be tested at all.
 		/// </remarks>
 		private ICharacter MakeCharacter(string name, int objectId)
 		{

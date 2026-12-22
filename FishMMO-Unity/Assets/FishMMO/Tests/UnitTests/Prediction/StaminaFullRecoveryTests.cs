@@ -83,7 +83,7 @@ namespace FishMMO.UnitTests
 			hosts.Add(host);
 			CharacterAttributeController controller = host.AddComponent<CharacterAttributeController>();
 			var character = new Harness.StubCharacter { Flags = 1 << (int)CharacterFlags.IsLoaded };
-			typeof(CharacterBehaviour).GetProperty("Character", BindingFlags.Instance | BindingFlags.Public).SetValue(controller, character);
+			typeof(CharacterAttributeController).GetProperty("Character", BindingFlags.Instance | BindingFlags.Public).SetValue(controller, character);
 
 			CharacterResourceAttribute stamina = new CharacterResourceAttribute(controller, staminaTemplate.ID, initialValue: 100, currentValue: 100f, modifier: 0);
 			CharacterAttribute regen = new CharacterAttribute(controller, staminaRegenTemplate.ID, 20, initialModifier: 0);

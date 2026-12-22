@@ -58,6 +58,7 @@ namespace FishMMO.UnitTests.AI
 			BindingFlags flags = BindingFlags.Instance | BindingFlags.Public;
 			typeof(BaseCharacter).GetProperty(nameof(BaseCharacter.GameObject), flags).SetValue(npc, instance);
 			typeof(BaseCharacter).GetProperty(nameof(BaseCharacter.Transform), flags).SetValue(npc, instance.transform);
+			typeof(BaseCharacter).GetProperty(nameof(BaseCharacter.NetworkObject), flags).SetValue(npc, instance.GetComponent<Nucleus.Integrations.Unity.Systems.NetworkSystemObject>());
 			AIController brain = host.Prepare(npc, Vector3.zero);
 			Assert.IsNotNull(brain);
 			Assert.IsNotNull(brain.LodSettings, "the orc's archetype has LOD settings (AILodAssignmentTests)");

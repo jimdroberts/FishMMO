@@ -36,7 +36,8 @@ namespace FishMMO.UnitTests
 		private static Connection Peer(uint id)
 		{
 			Connection connection = new Connection();
-			connection.Initialize(id, false, null, null);
+			// Only a running session assigns ids; these fixtures need distinct, known ones to name who heard each message.
+			typeof(Connection).GetProperty(nameof(Connection.Id)).SetValue(connection, id);
 			return connection;
 		}
 

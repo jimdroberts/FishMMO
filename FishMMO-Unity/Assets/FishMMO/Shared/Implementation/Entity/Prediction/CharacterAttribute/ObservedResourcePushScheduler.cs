@@ -86,7 +86,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// A value type with no behaviour beyond <see cref="ResolveConfirmTick"/>, so the whole
-		/// schedule can be stated in a test without a character, a TimeManager or a regen pulse.
+		/// schedule can be stated in a test without a character, a network loop or a regen pulse.
 		/// </remarks>
 		public readonly struct Schedule
 		{
@@ -359,9 +359,9 @@ namespace FishMMO.Shared
 		/// <remarks>
 		/// <b>A duration, deliberately, not a tick.</b> A caller's periodic schedule is very often
 		/// kept in the REPLICATE tick domain — the owning client's own unsynchronised counter — and
-		/// comparing that against <c>TimeManager.LocalTick</c> is meaningless. A difference taken
+		/// comparing that against this peer's <c>NetworkLoopManager.Tick</c> is meaningless. A difference taken
 		/// inside one domain is a number of ticks and transfers to any other, so this is how a
-		/// replicate-domain pulse is handed to a LocalTick-domain schedule.
+		/// replicate-domain pulse is handed to a local-tick-domain schedule.
 		/// </remarks>
 		public static uint TicksUntil(uint from, uint to)
 		{

@@ -43,6 +43,13 @@ MonoBehaviour:
     - Scene_Client
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 8bae355298234325bb0d0d7d5e3ab890
+    m_Address: BotEmptyWorld
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Scene_Client
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 99c9720ab356a0642a771bea13969a05
     m_Address: ClientPreboot
     m_ReadOnly: 0

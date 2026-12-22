@@ -681,8 +681,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			/* Snapshotted before anything is moved. Releasing a character mutates the very maps
-			 * this walks, and relying on FishNet deferring the disconnect would be relying on its
-			 * scheduling rather than on anything this loop controls. */
+			 * this walks, and relying on the disconnect being deferred would be relying on the
+			 * network's scheduling rather than on anything this loop controls. */
 			List<IPlayerCharacter> occupants = null;
 			foreach (var kvp in data.ConnectionCharacters)
 			{

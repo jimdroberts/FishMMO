@@ -374,7 +374,7 @@ namespace FishMMO.Shared
 			State = ObjectiveState.Neutral;
 		}
 
-		/// <summary>Calls <see cref="CaptureDecayTick"/> on each tick (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>, FishNet's <c>OnTick</c>).</summary>
+		/// <summary>Calls <see cref="CaptureDecayTick"/> on each tick (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>).</summary>
 		private sealed class DecayTickStep : INetworkLoopStepCallback
 		{
 			public CapturePoint CapturePoint;

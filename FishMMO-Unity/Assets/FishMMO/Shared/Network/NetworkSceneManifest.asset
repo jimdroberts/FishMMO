@@ -79,13 +79,13 @@ MonoBehaviour:
     RequiredBundleId: 0
     DeliveryMode: 1
   - SceneId: 14
-    SceneGuid: 99c9720ab356a0642a771bea13969a05
-    ScenePath: Assets/Scenes/Client/ClientPreboot.unity
+    SceneGuid: 8bae355298234325bb0d0d7d5e3ab890
+    ScenePath: Assets/FishMMO/Client/Bot/BotEmptyWorld.unity
     RequiredBundleId: 0
     DeliveryMode: 1
   - SceneId: 15
-    SceneGuid: a47b11ff0cd05e735af9ac470b463348
-    ScenePath: Assets/Scenes/Test/RegionSim.unity
+    SceneGuid: 99c9720ab356a0642a771bea13969a05
+    ScenePath: Assets/Scenes/Client/ClientPreboot.unity
     RequiredBundleId: 0
     DeliveryMode: 1
   - SceneId: 16
@@ -99,31 +99,16 @@ MonoBehaviour:
     RequiredBundleId: 0
     DeliveryMode: 1
   - SceneId: 18
-    SceneGuid: c3f7f35295862928c98a14ef55691e63
-    ScenePath: Assets/Scenes/Test/InteractableSim.unity
-    RequiredBundleId: 0
-    DeliveryMode: 1
-  - SceneId: 19
     SceneGuid: c5c748f123bdc7e41bcb72c4f239ca6b
     ScenePath: Assets/Scenes/Server/WorldServer.unity
     RequiredBundleId: 0
     DeliveryMode: 1
-  - SceneId: 20
-    SceneGuid: dbe5e535a84be2c5bb53ddda0ff50677
-    ScenePath: Assets/Scenes/Test/PlatformSim.unity
-    RequiredBundleId: 0
-    DeliveryMode: 1
-  - SceneId: 21
-    SceneGuid: ddbfc3c417398fc05b32c828a316a13c
-    ScenePath: Assets/Scenes/Test/CombatSim.unity
-    RequiredBundleId: 0
-    DeliveryMode: 1
-  - SceneId: 22
+  - SceneId: 19
     SceneGuid: e4f01a5d084fafb47a77f7552e2af05e
     ScenePath: Assets/Scenes/Server/LoginServer.unity
     RequiredBundleId: 0
     DeliveryMode: 1
-  - SceneId: 23
+  - SceneId: 20
     SceneGuid: ef54e782690c56edaa44747f1b6d820e
     ScenePath: Assets/Scenes/WorldScene/Belron/Belron 1.unity
     RequiredBundleId: 0

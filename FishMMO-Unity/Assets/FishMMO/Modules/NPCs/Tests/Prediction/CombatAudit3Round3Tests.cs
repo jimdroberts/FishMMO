@@ -37,6 +37,7 @@ namespace FishMMO.UnitTests
 	/// </para>
 	/// </remarks>
 	[TestFixture]
+	[NucleusStandInSession]
 	public class CombatAudit3Round3Tests
 	{
 		private readonly List<GameObject> gameObjects = new List<GameObject>();
@@ -436,8 +437,8 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(writeAnchor >= 0 && writeLife > writeAnchor,
 				"The writer must put the pre-redirect life immediately after the leg's start tick.");
 
-			int readAnchor = networking.IndexOf("uint inFlightServerStartTick = reader.ReadUInt32();", StringComparison.Ordinal);
-			int readLife = networking.IndexOf("uint inFlightLifeElapsedBeforeStart = reader.ReadUInt32();", StringComparison.Ordinal);
+			int readAnchor = networking.IndexOf("uint serverStartTick = reader.ReadUInt32();", StringComparison.Ordinal);
+			int readLife = networking.IndexOf("uint lifeElapsedBeforeStartTicks = reader.ReadUInt32();", StringComparison.Ordinal);
 			LogAssert.IsTrue(readAnchor >= 0 && readLife > readAnchor,
 				"The reader must consume it in the same wire position.");
 

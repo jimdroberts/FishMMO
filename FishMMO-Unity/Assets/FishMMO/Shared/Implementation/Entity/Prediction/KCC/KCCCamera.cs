@@ -568,15 +568,14 @@ namespace FishMMO.Shared
 		/// <remarks>
 		/// <para>
 		/// <b>The cast runs in the physics scene the character lives in, not the default one.</b>
-		/// World scenes are loaded with <c>LocalPhysicsMode.Physics3D</c> — the scene server asks for
-		/// it on the connection load and FishNet hands the client the same options — so the terrain,
-		/// the walls and every other collider of the world sit in a private
-		/// <see cref="PhysicsScene"/>. The static <c>Physics.*</c> queries only ever see the default
-		/// scene, so the sphere cast this used to run matched nothing there however close the
-		/// geometry was: the camera kept its full distance and travelled straight through the world,
-		/// which is what "the camera clips through the terrain and walls" was. Resolving the scene
-		/// from <see cref="Anchor"/> is what points the cast at the colliders the player is
-		/// actually standing among.
+		/// Where a world scene has its own physics (<c>LocalPhysicsMode.Physics3D</c>, as each scene
+		/// instance on the server does), the terrain, the walls and every other collider of the world
+		/// sit in a private <see cref="PhysicsScene"/>. The static <c>Physics.*</c> queries only ever
+		/// see the default scene, so a sphere cast through them would match nothing there however
+		/// close the geometry was: the camera would keep its full distance and travel straight
+		/// through the world. The client loads its world scene into the default physics scene.
+		/// Resolving the scene from <see cref="Anchor"/> points the cast at the colliders the player
+		/// is actually standing among either way.
 		/// </para>
 		/// <para>
 		/// <b>The direction is this frame's rotation, not the camera's own position.</b> Deriving it

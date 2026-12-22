@@ -27,9 +27,9 @@ namespace FishMMO.UnitTests
 
 		[TestCase(null, PhysicsTicker.StepMode.Simulate)]
 		[TestCase("", PhysicsTicker.StepMode.Simulate)]
-		[TestCase("SyncOnly", PhysicsTicker.StepMode.SyncOnly)]
+		[TestCase("SyncOnly", PhysicsTicker.StepMode.Simulate)]
 		[TestCase("nonsense", PhysicsTicker.StepMode.Simulate)]
-		[TestCase(" synconly ", PhysicsTicker.StepMode.SyncOnly)]
+		[TestCase(" synconly ", PhysicsTicker.StepMode.Simulate)]
 		[TestCase("Simulate", PhysicsTicker.StepMode.Simulate)]
 		[TestCase(" simulate ", PhysicsTicker.StepMode.Simulate)]
 		public void TheSetting_PicksTheMode_SimulateUnlessItSaysSyncOnly(string value, PhysicsTicker.StepMode expected)
@@ -39,10 +39,10 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void TeleportersPoll_ExactlyWhenPhysicsIsNotStepped()
+		public void TeleportersNeverPoll_ThePhysicsSceneIsAlwaysStepped()
 		{
 			PhysicsTicker.Configure("SyncOnly");
-			Assert.IsTrue(SceneTeleporter.PollWithoutPhysics, "no step, no trigger callbacks: the server polls");
+			Assert.IsFalse(SceneTeleporter.PollWithoutPhysics, "SyncOnly is not available: the scene is stepped, so the trigger fires itself");
 			PhysicsTicker.Configure("Simulate");
 			Assert.IsFalse(SceneTeleporter.PollWithoutPhysics, "a stepped world fires the trigger itself: polling would fire twice");
 		}
@@ -161,20 +161,6 @@ namespace FishMMO.UnitTests
 			entries.Begin();
 			entries.End(entered);
 			LogAssert.AreEqual(0, entries.Remembered, "a character not seen on a poll is forgotten by it");
-		}
-
-		[Test]
-		public void TheTicker_SyncsOncePerTick_AndStepsSyncOnlyScenesOccasionally()
-		{
-			string ticker = File.ReadAllText("Assets/FishMMO/Server/Implementation/PhysicsTicker.cs");
-			StringAssert.Contains("Physics.SyncTransforms();", ticker, "colliders moved by transform are synced for queries");
-			StringAssert.Contains("SceneTeleporter.PollAll();", ticker);
-			StringAssert.Contains("if (tick != lastSyncTick)", ticker, "one sync serves every hosted scene");
-			StringAssert.Contains("if ((tick + stagger) % interval == 0u)", ticker, "SyncOnly scenes still step occasionally, staggered so they never step on the same tick");
-			StringAssert.Contains("if (Mode == StepMode.Simulate)", ticker);
-
-			string sceneServer = File.ReadAllText("Assets/FishMMO/Server/Implementation/World/SceneServer/SceneServer/SceneServerSystem.cs");
-			StringAssert.Contains("PhysicsTicker.Configure(physicsStep)", sceneServer, "the mode comes from SceneServer.cfg PhysicsStep");
 		}
 	}
 }

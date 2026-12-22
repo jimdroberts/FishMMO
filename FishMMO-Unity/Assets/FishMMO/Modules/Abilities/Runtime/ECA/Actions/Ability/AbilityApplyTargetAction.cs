@@ -90,7 +90,7 @@ namespace FishMMO.Shared
 
 			/* Read from the ability object rather than the event, so a DETACHED object — one whose
 			 * caster disconnected and was replaced by a SnapshotCharacter phantom with no
-			 * NetworkObject — answers server-only and stops predicting, exactly as the swept hit
+			 * network object — answers server-only and stops predicting, exactly as the swept hit
 			 * does. The gate is the server or the client owning the caster, matching
 			 * AbilityApplyAreaAction and AbilityApplyHitscanAction; its downstream actions each
 			 * self-gate again, so nothing authoritative leaks either way. */
@@ -140,7 +140,7 @@ namespace FishMMO.Shared
 			abilityObject.PublishActionHit(target, point, normal);
 
 			/* Tick context is lifted from the parent event so the child collision inherits it.
-			 * Without it a downstream ApplyBuffAction falls back to TimeManager.LocalTick and loses
+			 * Without it a downstream ApplyBuffAction falls back to the live local tick and loses
 			 * tick alignment in prediction paths — the same propagation AbilityApplyAreaAction does. */
 			eventData.TryGet(out TickEventData tickToPropagate);
 

@@ -32,7 +32,7 @@ namespace FishMMO.Server.Implementation
 	/// Token-based server authenticator for World and Scene servers.
 	/// Delegates all handshake, channel, worker, and protocol logic to
 	/// <see cref="TokenAuthenticatorCore{TConnection}"/> in FishMMO-Auth.
-	/// This class bridges Nucleus broadcast events to the core and provides Unity/DB callbacks.
+	/// This class bridges incoming Nucleus messages to the core and provides Unity/DB callbacks.
 	/// </summary>
 	public class TokenServerAuthenticator : BaseServerAuthenticator
 	{
@@ -570,7 +570,7 @@ namespace FishMMO.Server.Implementation
 		/// Fetches the latest signing key for renewal token issuance.
 		/// </summary>
 		/// <remarks>
-		/// Nothing here touches Unity or FishNet, so no continuation needs the main thread; see
+		/// Nothing here touches Unity or Nucleus, so no continuation needs the main thread; see
 		/// <see cref="IssueRenewalTokenCoreAsync"/>.
 		/// </remarks>
 		private async Task<(byte[] Key, long KeyId)> FetchCurrentSigningKeyCoreAsync(long loginServerId)

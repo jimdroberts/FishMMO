@@ -409,7 +409,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		/// <remarks>
 		/// <para>Walks scenes, and reads each scene's occupants once per sweep: who is there, from
-		/// FishNet's own per-scene connection set, and where each of them is, read once and reused
+		/// the network wrapper's per-scene connection set, and where each of them is, read once and reused
 		/// for every plot in the scene. The sweep used to walk every character on the server for
 		/// every scene with plots, asking each which scene it was in, and then re-read every
 		/// occupant's position once per plot — on a busy server, tens of thousands of engine calls

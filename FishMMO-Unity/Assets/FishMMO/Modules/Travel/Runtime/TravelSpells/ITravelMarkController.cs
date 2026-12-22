@@ -5,7 +5,7 @@ namespace FishMMO.Shared
 {
 	/// <summary>
 	/// A player's one marked location (issue #241), as <see cref="ICharacter.TryGet{T}"/> finds it: a character's parts are
-	/// looked up by interface only (a class throws "must be an interface").
+	/// looked up by interface (a slot read; a class is found more slowly, with GetComponent).
 	/// </summary>
 	public interface ITravelMarkController : ICharacterBehaviour
 	{

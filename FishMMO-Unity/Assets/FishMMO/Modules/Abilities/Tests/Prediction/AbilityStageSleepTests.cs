@@ -151,9 +151,9 @@ namespace FishMMO.UnitTests
 		/// run (a reset, a reconcile, a spawn payload, a cast or consumable the server queues) are pinned in the source.
 		/// </summary>
 		[TestCase("AbilityController.cs", "public override void ResetState(bool asServer)")]
-		[TestCase("AbilityController.cs", "public void OnReconcile(CharacterReconcileData rd, Channel channel)")]
-		[TestCase("AbilityController.cs", "public void OnReplicate(ref CharacterReplicateData input, ReplicateState state, Channel channel)")]
-		[TestCase("AbilityController.Networking.cs", "public override void ReadPayload(NetworkConnection conn, Reader reader)")]
+		[TestCase("AbilityController.cs", "public void OnReconcile(CharacterReconcileData rd)")]
+		[TestCase("AbilityController.cs", "public void OnReplicate(ref CharacterReplicateData input, ReplicateState state)")]
+		[TestCase("AbilityController.Networking.cs", "private void ReadAbilitySeed(AbilityControllerComponent component)")]
 		[TestCase("AbilityController.Activation.cs", "internal void Cancel(ReplicateState state = ReplicateState.Invalid, bool suppressCancelEvent = false)")]
 		[TestCase("AbilityController.Activation.cs", "public void ActivateConsumable(Item item)")]
 		[TestCase("AbilityController.Activation.cs", "public bool Activate(long referenceID, bool isHeld)")]

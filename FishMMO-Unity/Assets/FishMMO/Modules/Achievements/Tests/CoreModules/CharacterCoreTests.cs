@@ -214,7 +214,7 @@ namespace FishMMO.UnitTests
 			int link = loading.IndexOf("linkable.AttachCoreLink(coreLink);", StringComparison.Ordinal);
 			int mute = loading.IndexOf("character.Component<ChatState>().MutedUntilTicks = ChatMutePolicy.ResolveUntilTicks(", StringComparison.Ordinal);
 			int apply = loading.IndexOf("participant.Apply(character, fetched);", StringComparison.Ordinal);
-			int spawn = loading.IndexOf("ServerManager.Spawn(character.NetworkObject", StringComparison.Ordinal);
+			int spawn = loading.IndexOf("PersistentPool.Spawn(character.NetworkObject", StringComparison.Ordinal);
 			LogAssert.IsTrue(link > 0 && mute > link && apply > link, "the entity exists before any loaded state is put on it");
 			LogAssert.IsTrue(spawn > apply, "and everything is in place before the character spawns");
 			LogAssert.IsTrue(loading.Contains("CharacterFetch fetched = await participant.FetchAsync(this, charData);"), "the participants fetch in the load");

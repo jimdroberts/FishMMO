@@ -184,11 +184,11 @@ namespace FishMMO.UnitTests
 					var results = new List<LagCompensatedQuery.CompensatedHit>();
 					if (n % 2 == 0)
 					{
-						area.Invoke(null, new object[] { live, physics, from, size, (LayerMask)~0, cap, false, results });
+						area.Invoke(null, new object[] { live, physics, from, size, (LayerMask)~0, cap, false, results, null });
 					}
 					else
 					{
-						ray.Invoke(null, new object[] { live, physics, from, direction, size * 3f, (LayerMask)~0, cap, false, results, null, target });
+						ray.Invoke(null, new object[] { live, physics, from, direction, size * 3f, (LayerMask)~0, cap, false, results, null, target, null });
 					}
 					answers.Add(results);
 				});

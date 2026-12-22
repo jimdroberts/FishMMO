@@ -9,12 +9,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 		public const string EnabledKey = "SceneObjectParking";
 
 		/// <summary>
-		/// The observer hash grid's cell size, in metres: half its accuracy, rounded up (the scene server's grid has accuracy
-		/// 250). Scene-placed objects are seen by players in the 3 x 3 cells around theirs, so this is what the reach counts in.
+		/// The scene object interest grid's cell size, in metres (<see cref="FishMMO.Shared.SceneObjectInterest.CellSize"/>).
+		/// Scene-placed objects start for players in the 3 x 3 cells around theirs, so this is what the reach counts in.
 		/// </summary>
 		public int GridCellSize = 125;
 
-		/// <summary>A parked object wakes when a player is this many cells from it: one more than the grid admits, so it is spawned a full cell before anyone can see it.</summary>
+		/// <summary>A parked object wakes when a player is this many cells from it: one more than scene object interest starts it at, so it is awake a full cell before it starts for anyone.</summary>
 		public int WakeCells = 2;
 
 		/// <summary>A live object parks once no player has been within this many cells of it for <see cref="ParkDelaySeconds"/>.</summary>

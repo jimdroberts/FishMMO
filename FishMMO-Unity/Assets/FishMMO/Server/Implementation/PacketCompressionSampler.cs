@@ -5,8 +5,6 @@ using FishMMO.Logging;
 using FishMMO.Shared;
 using Nucleus.Connections;
 using Nucleus.Managers.Core;
-using Nucleus.Managers.Transports;
-using Nucleus.Packets;
 using Nucleus.Transports;
 
 namespace FishMMO.Server.Implementation
@@ -16,20 +14,13 @@ namespace FishMMO.Server.Implementation
 	/// <see cref="PacketCompression"/> would save and to train its tables (<see cref="PacketCompressionTables"/>).
 	/// </summary>
 	/// <remarks>
-	/// <para>
-	/// Observes the server's own packets through Nucleus's packet transform seam (<see cref="TransportManager.PacketTransform"/>):
-	/// while sampling it is the transform, and writes every packet through unchanged with no reserve, counting its bytes on the
-	/// way. So the histogram is exactly what the engine hands the transport and gets from it, the true distribution a table
-	/// must code. The estimate is for a code trained on this same sample, so it is the best a static table could do on it: a
-	/// table trained on one run and used on another does a little worse.
-	/// </para>
-	/// <para>
-	/// Nucleus warns when a transform is set or cleared while the server runs, because one that changed the bytes would leave
-	/// open connections unable to read each other. This one changes nothing, so the two warnings of a sampled run are harmless.
-	/// The seam holds one transform: a server running another one is not sampled.
-	/// </para>
+	/// Watches the server's packets through <see cref="GamePacketTransform"/>, as the network engine built them and before
+	/// any compression, so the histogram is the true distribution a table must code whether this build compresses or not.
+	/// The estimate is for a code trained on this same sample, so it is the best a static table could do on it: a table
+	/// trained on one run and used on another does a little worse. A server without the transform (an engine edition
+	/// without packet transforms) is not sampled.
 	/// </remarks>
-	public sealed class PacketCompressionSampler : IPacketTransform
+	public sealed class PacketCompressionSampler : IPacketObserver
 	{
 		private const string LogCategory = "PacketCompression";
 
@@ -37,13 +28,12 @@ namespace FishMMO.Server.Implementation
 		private readonly long[] toServer = new long[256];
 		private long toClientsPackets, toServerPackets;
 		private long toClientsBytes, toServerBytes;
-		/// <summary>The transport manager this sampler is the transform of while running, or null.</summary>
-		private TransportManager transportManager;
+		/// <summary>The transform this sampler watches while running, or null.</summary>
+		private GamePacketTransform transform;
 
 		/// <summary>
-		/// Starts counting the packets of <paramref name="networkManager"/>. Only one sampler can observe at a time; a second
-		/// start replaces the first. Counts nothing when the server runs a packet transform of its own, or the transport manager
-		/// does not take this one.
+		/// Starts counting the packets of <paramref name="networkManager"/>. Several samplers may run at once; each counts
+		/// every packet. Counts nothing when the server has no <see cref="GamePacketTransform"/>.
 		/// </summary>
 		/// <param name="networkManager">The server's network manager.</param>
 		public void Start(CoreManager networkManager)
@@ -56,40 +46,28 @@ namespace FishMMO.Server.Implementation
 			{
 				return;
 			}
-			TransportManager manager = networkManager.TransportManager;
-			IPacketTransform current = manager.PacketTransform;
-			if (current != null && !(current is PacketCompressionSampler))
+			if (!GamePacketTransform.TryGet(networkManager.TransportManager, out GamePacketTransform installed))
 			{
-				_ = Log.Warning(LogCategory, "Packet compression is not sampled: the server already runs a packet transform.");
+				_ = Log.Warning(LogCategory, "Packet compression is not sampled: the server runs no packet transform.");
 				return;
 			}
-			manager.PacketTransform = this;
-			if (manager.PacketTransform == this)
+			if (installed.AddObserver(this))
 			{
-				transportManager = manager;
+				transform = installed;
 			}
 		}
 
 		/// <summary>Stops counting.</summary>
 		public void Stop()
 		{
-			if (transportManager != null && transportManager.PacketTransform == this)
-			{
-				transportManager.PacketTransform = null;
-			}
-			transportManager = null;
+			transform?.RemoveObserver(this);
+			transform = null;
 		}
 
-		/// <summary>None: every packet is written through unchanged.</summary>
-		uint IPacketTransform.ReservedBytes => 0;
-
-		/// <summary>Counts one packet's bytes and writes it through unchanged.</summary>
-		bool IPacketTransform.TryTransform(PacketTransformDirection packetTransformDirection, Connection connection, Channel channel, ReadOnlySpan<byte> source, Span<byte> destination, out int writtenByteCount)
+		/// <summary>Counts one packet's bytes, as the engine built or reads it.</summary>
+		void IPacketObserver.OnPacket(Connection connection, Channel channel, bool outbound, ReadOnlySpan<byte> gameBytes, int transportByteCount)
 		{
-			Observe(source, packetTransformDirection == PacketTransformDirection.Outbound);
-			source.CopyTo(destination);
-			writtenByteCount = source.Length;
-			return true;
+			Observe(gameBytes, outbound);
 		}
 
 		private void Observe(ReadOnlySpan<byte> packet, bool outbound)

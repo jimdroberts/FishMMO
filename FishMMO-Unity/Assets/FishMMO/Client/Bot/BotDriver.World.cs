@@ -256,6 +256,7 @@ namespace FishMMO.Bot
 			}
 			brainSettings ??= new BotBrainSettings { CastEnabled = options.Cast, ChatEnabled = options.Chat };
 			brain = new BotBrain(options.Seed, brainSettings);
+			BotGround.Target = character.Transform;
 			hotbarFilled = false;
 
 			float now = Time.realtimeSinceStartup;
@@ -283,6 +284,7 @@ namespace FishMMO.Bot
 			abilities = null;
 			knowledge = null;
 			brain = null;
+			BotGround.Target = null;
 			ClearTarget();
 			pendingCast = false;
 			pendingChat = -1;
@@ -314,7 +316,7 @@ namespace FishMMO.Bot
 		{
 			IPlayerCharacter character = boundCharacter;
 			BotBrain mind = brain;
-			if (character == null || mind == null)
+			if (character == null || mind == null || (options != null && options.Idle))
 			{
 				BotIntent idle = default;
 				return new KCCInputReplicateData(0f, 0f, BotInput.MoveFlags(in idle), Vector3.zero, Quaternion.identity);

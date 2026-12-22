@@ -39,7 +39,7 @@ namespace FishMMO.Shared
 		/// site gates replays before it builds this payload — <c>ResolveTargetAndSpawn</c> returns
 		/// before it spawns, <c>BuffController</c> tests its own <c>isReplayingTick</c>, the
 		/// activation triggers test <c>state.ContainsReplayed()</c>, and the hit, tick and destroy
-		/// dispatches run off <c>TimeManager.OnTick</c>, which is not replayed — so nothing sets it
+		/// dispatches run off the ability objects' live-tick loop step, which a reconcile does not replay — so nothing sets it
 		/// today. That is the right place for the gate, not a gap to be plugged here: skipping the
 		/// whole dispatch also skips the RNG draws and the selector fan-out inside it, which a flag
 		/// read by four actions cannot.

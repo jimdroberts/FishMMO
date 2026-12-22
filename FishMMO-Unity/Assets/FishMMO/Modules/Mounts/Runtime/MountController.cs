@@ -281,7 +281,7 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>Calls <see cref="Server_OnTick"/> on each tick (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>, FishNet's <c>OnTick</c>).</summary>
+		/// <summary>Calls <see cref="Server_OnTick"/> on each tick (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>).</summary>
 		private sealed class ServerTickStep : INetworkLoopStepCallback
 		{
 			public MountController Controller;

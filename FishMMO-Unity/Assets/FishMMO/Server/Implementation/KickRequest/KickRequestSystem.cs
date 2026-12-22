@@ -208,7 +208,7 @@ namespace FishMMO.Server.Implementation
 		/// <summary>
 		/// Asynchronously fetches and processes kick requests from the database.
 		/// Fetches new requests since the last poll, then kicks matching connections.
-		/// Kick calls are marshalled to the main thread since FishNet is not thread-safe.
+		/// Kick calls are marshalled to the main thread, where the networking calls must run.
 		/// </summary>
 		private async Task ProcessKickRequestsAsync()
 		{
@@ -300,7 +300,7 @@ namespace FishMMO.Server.Implementation
 						continue;
 					}
 
-					// Marshal Kick to main thread - FishNet is not thread-safe
+					// Marshal Kick to main thread - the networking calls are main-thread only
 					string accountName = kickRequest.AccountName;
 					bool queued = TryEnqueueMainThread(() =>
 					{

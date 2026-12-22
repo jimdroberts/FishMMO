@@ -12,7 +12,7 @@
         #error "URP's Input.hlsl was included before FishDxcDotsCore.hlsl: include it ahead of the first path to Core.hlsl, or DXC reads the wrong DOTS metadata."
     #endif
 
-    // URP 17.6 Core.hlsl, everything ahead of its Input.hlsl include (it repeats these harmlessly afterwards).
+    // URP 17.7 Core.hlsl, everything ahead of its Input.hlsl include (it repeats these harmlessly afterwards).
     #define FORCE_VIRTUAL_TEXTURING_OFF 1
     #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ForwardPlusKeyword.deprecated.hlsl"
     #if defined(_CLUSTER_LIGHT_LOOP)
@@ -24,6 +24,8 @@
         #define _ADDITIONAL_LIGHTS 1
         #undef _ADDITIONAL_LIGHTS_VERTEX
     #endif
+    #undef REQUIRES_WORLD_SPACE_POS_INTERPOLATOR
+    #define REQUIRES_WORLD_SPACE_POS_INTERPOLATOR 1
     #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
     #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Packing.hlsl"
     #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Version.hlsl"

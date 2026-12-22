@@ -311,7 +311,7 @@ namespace FishMMO.TestHarness.World
 			for (int i = 0; i < count; i++)
 			{
 				Collider hit = doorHits[i];
-				// Through the interfaces, not the Switch component itself (a FishNet NetworkBehaviour this bed does not reference).
+				// Through the interfaces, not the Switch component itself (a networked behaviour this bed does not reference).
 				ISwitch use = hit != null ? hit.GetComponentInParent<ISwitch>() : null;
 				ISwitchTarget target = use?.SwitchTarget;
 				if (target == null || !use.InRange(walker.transform))

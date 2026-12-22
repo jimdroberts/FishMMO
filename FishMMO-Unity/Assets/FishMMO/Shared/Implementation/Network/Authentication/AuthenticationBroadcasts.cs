@@ -8,14 +8,13 @@ namespace FishMMO.Shared
 	/// <para>
 	/// <b>Byte Array Ownership Contract:</b> All <c>byte[]</c> fields on broadcast
 	/// structs in this file contain cryptographically sensitive data (public keys,
-	/// salts, verifiers, proofs, tokens). FishNet serializes these broadcasts on
-	/// its network thread. Callers MUST NOT mutate or zeroize any byte array after
-	/// assigning it to a broadcast struct field until the send operation has fully
-	/// completed. The recommended pattern is:
+	/// salts, verifiers, proofs, tokens). Callers MUST NOT mutate or zeroize any
+	/// byte array after assigning it to a broadcast struct field until the send
+	/// operation has fully completed. The recommended pattern is:
 	/// <list type="number">
 	/// <item>Create the byte array.</item>
 	/// <item>Assign it to the broadcast struct field.</item>
-	/// <item>Call the appropriate FishNet send method.</item>
+	/// <item>Send the message.</item>
 	/// <item>Zeroize the source array via <c>CryptographicOperations.ZeroMemory</c>.</item>
 	/// </list>
 	/// For the avoidance of doubt: these structs do <b>not</b> defensively copy
@@ -24,8 +23,8 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>
 	/// <b>Multi-Field Struct Field Order:</b> Structs in this file with multiple fields
-	/// rely on FishNet's declaration-order serialization. <b>Do not reorder fields.</b>
-	/// FishNet's serializer reads and writes fields in declaration order, which is the
+	/// keep their declared field order. <b>Do not reorder fields.</b>
+	/// The generated <c>[NetworkType]</c> serializer decides the wire order, which is the
 	/// actual ordering guarantee — <b>not</b> CLR <c>StructLayout</c>. For non-blittable
 	/// structs (those containing reference-type fields like <c>byte[]</c>), the CLR
 	/// ignores <c>LayoutKind.Sequential</c> entirely and may reorder fields, especially
@@ -117,7 +116,7 @@ namespace FishMMO.Shared
 	/// client decrypted into memory on SrpSuccess). The server hashes the bytes via
 	/// <c>TokenService.HashToken</c> and matches the row in <c>IAuthTokenService</c>.
 	///
-	/// Security note: this broadcast is sent over the FishNet transport without
+	/// Security note: this broadcast is sent over the network transport without
 	/// additional encryption; the server's AES-GCM auth channel has typically been
 	/// torn down by the time the user logs out. Because the only purpose is to
 	/// revoke the token the eavesdropper would have captured anyway, this is safe.
@@ -449,7 +448,7 @@ namespace FishMMO.Shared
 	///
 	/// <para>
 	/// WARNING: The nonce-derivation scheme on both client and server depends on C#
-	/// struct field declaration order matching FishNet serialization order.  The
+	/// struct field declaration order matching the serialization order.  The
 	/// server sends OtpauthUri first, then RecoveryCodes, and the client consumes
 	/// them in that exact sequence via <c>receiveNonceCtx.NextNonce()</c>.  If these
 	/// fields are reordered, the nonce streams desynchronize and TOTP silently breaks.
@@ -457,8 +456,8 @@ namespace FishMMO.Shared
 	/// </para>
 	/// </summary>
 	/// <para><b>WARNING: Wire-protocol-dependent field order.</b>
-	/// FishNet serializes struct fields in declaration order regardless of CLR layout.
-	/// The actual order guarantee comes from FishNet's serializer, not the CLR.
+	/// The generated <c>[NetworkType]</c> serializer decides the wire order regardless of CLR layout.
+	/// The actual order guarantee comes from that serializer, not the CLR.
 	/// <c>[StructLayout(LayoutKind.Sequential)]</c> is present for documentation purposes only:
 	/// for non-blittable structs (those with <c>byte[]</c> fields), the CLR ignores
 	/// Sequential layout and IL2CPP may reorder fields anyway. The attribute
@@ -468,7 +467,7 @@ namespace FishMMO.Shared
 	/// TODO: Migrate to an explicit tagging scheme (e.g., a tagged union or per-field
 	/// nonce labels) to eliminate the declaration-order dependency.
 	/// Reordering these fields WILL break TOTP setup. DO NOT reorder.</para>
-	[StructLayout(LayoutKind.Sequential)] // Documentation only -- actual ordering is enforced by FishNet declaration-order serializer
+	[StructLayout(LayoutKind.Sequential)] // Documentation only -- actual ordering is decided by the generated serializer
 	[NetworkType]
 	public struct TwoFactorSetupBroadcast : IMessage
 	{
@@ -477,7 +476,7 @@ namespace FishMMO.Shared
 		///
 		/// WARNING: FIELD ORDER IS WIRE PROTOCOL -- DO NOT REORDER.
 		/// The nonce-derivation scheme depends on field declaration order
-		/// matching FishNet serialization order. See struct remarks.
+		/// matching the serialization order. See struct remarks.
 		///
 		/// WARNING: Declaration order IS the wire protocol (see struct remarks).
 		/// This field MUST remain declared before <see cref="RecoveryCodes"/>.

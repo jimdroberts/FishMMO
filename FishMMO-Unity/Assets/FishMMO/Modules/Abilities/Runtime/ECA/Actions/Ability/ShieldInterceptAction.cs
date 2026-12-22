@@ -28,8 +28,8 @@ namespace FishMMO.Shared
 	/// stop one that was going to miss.
 	/// </para>
 	/// <para>
-	/// <b>Tick order, stated rather than relied upon.</b> Every <c>AbilityObject</c> subscribes to
-	/// <c>TimeManager.OnTick</c> when it spawns, so an object already in flight ticks BEFORE a shield
+	/// <b>Tick order, stated rather than relied upon.</b> Every <c>AbilityObject</c> joins its clock's
+	/// <c>AbilityObjectTickList</c> when it spawns, so an object already in flight ticks BEFORE a shield
 	/// object spawned this tick — it moves and resolves its own sweep first. A fast projectile can
 	/// therefore reach the body on the same tick this would have caught it. The gate is what makes
 	/// that harmless; this is an accelerator, not the mechanism.

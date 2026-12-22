@@ -51,6 +51,8 @@ namespace FishMMO.Shared
 			"Assets/Plugins/FishNet/Demos",
 			"Assets/Plugins/FishNet/Example",
 			"Assets/Plugins/FishNet/Upgrading",
+			// The networking engine's own folder: gitignored, installed per machine, with demos FishMMO does not use.
+			"Assets/Nucleus",
 			"Assets/FishMMO/Modules/WorldSimulation/Templates/World/Atlas",
 			"Assets/FishMMO/Modules/WorldSimulation/Templates/World/Systems",
 			"Assets/Resources/Prefabs/Shared/WorldSceneDetails",

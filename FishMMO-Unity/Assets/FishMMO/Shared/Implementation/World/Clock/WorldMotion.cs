@@ -17,8 +17,8 @@ namespace FishMMO.Shared.Celestial
 	/// from zero, so its phase was how long that client had been running.
 	/// </para>
 	/// <para>
-	/// <b>Smoothed, never backwards.</b> FishNet re-estimates the server's tick about once a second
-	/// and sets it outright, a tick or a few either way. Read raw, the waves would hitch forward and
+	/// <b>Smoothed, never backwards.</b> A client's estimate of the server's tick is corrected as state
+	/// arrives, a tick or a few either way. Read raw, the waves would hitch forward and
 	/// back with it. Instead this runs at real time and leans onto the world clock by at most a
 	/// quarter, and only a gap too big to lean across (a join, a scene hop, a long stall) is jumped.
 	/// </para>

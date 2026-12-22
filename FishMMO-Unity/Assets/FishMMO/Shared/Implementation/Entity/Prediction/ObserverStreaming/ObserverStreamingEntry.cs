@@ -14,7 +14,7 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Doubled as the object's FishNet observer send filter. The intervals are recorded and read back
+	/// The intervals are recorded and read back
 	/// (<see cref="GetEffectiveInterval"/>, <see cref="ShouldSendFramed"/>) but nothing applies them; see
 	/// <see cref="ObserverStreamingPolicy"/>. The range (<see cref="AppliedRange"/>) is applied: the object's
 	/// <see cref="ClassifiedDistanceInterestCondition"/> measures against it.
@@ -342,8 +342,8 @@ namespace FishMMO.Shared
 		private ClassifiedDistanceCondition classifiedCondition;
 
 		/// <summary>
-		/// The object's classified distance condition asset, or null while it has none: what staff tools read where they read the
-		/// FishNet <c>NetworkObserver</c>'s conditions.
+		/// The object's classified distance condition asset, or null while it has none: what staff tools read for the
+		/// object's interest conditions.
 		/// </summary>
 		public ClassifiedDistanceCondition ClassifiedCondition => classifiedCondition;
 		private readonly NetworkTransformDistanceLod distanceLod;
@@ -384,7 +384,7 @@ namespace FishMMO.Shared
 		/// Gives this entry the object's classified distance condition, which carries its classification, budget and range.
 		/// </summary>
 		/// <remarks>
-		/// The entry does not read the object's conditions, as it read them from the FishNet <c>NetworkObserver</c>; the
+		/// The entry does not look up the object's conditions; the
 		/// condition hands its asset over the
 		/// first time it is evaluated (<see cref="ObserverStreamingRegistry.RegisterObject"/>), before the object reaches any
 		/// viewer. Until then the entry ranks unclassified, at the shared budget.
@@ -423,7 +423,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Whether <paramref name="connection"/> is streamed this object now (FishNet's <c>Observers.Contains</c>): the character's
+		/// Whether <paramref name="connection"/> is streamed this object now: the character's
 		/// <see cref="ICharacter.Observers"/>, otherwise the first system's interest. Touches no Unity object, so the ranking
 		/// threads may ask while the main thread waits on them.
 		/// </summary>
@@ -809,8 +809,8 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// The per-observer send decision for an unreliable update to <paramref name="connection"/>, as FishNet's frame
-		/// writer asked it: the caller tracks the first send per connection and passes the tick the update goes out on.
+		/// The per-observer send decision for an unreliable update to <paramref name="connection"/>:
+		/// the caller tracks the first send per connection and passes the tick the update goes out on.
 		/// Nothing asks it now; kept as the rule one would apply.
 		/// </summary>
 		public bool ShouldSendFramed(Connection connection, bool firstSend, uint tick)

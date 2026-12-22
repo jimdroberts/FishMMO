@@ -31,8 +31,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		public List<SpawnerDefinition> Spawners = new List<SpawnerDefinition>();
 
 		/// <summary>
-		/// Network objects placed in the scene itself (not made by a spawner), counted when the table was baked: each holds a
-		/// FishNet object id for as long as the scene is loaded, so placement counts them against the process's scene object
+		/// Network objects placed in the scene itself (not made by a spawner), counted when the table was baked: each counts in
+		/// the process's object budget for as long as the scene is loaded, so placement counts them against the process's scene object
 		/// budget before it claims the scene (<c>SceneCapacityLedger</c>).
 		/// </summary>
 		public int SceneNetworkObjects;

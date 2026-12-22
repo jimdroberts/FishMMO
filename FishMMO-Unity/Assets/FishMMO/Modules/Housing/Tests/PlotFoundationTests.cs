@@ -35,7 +35,8 @@ namespace FishMMO.UnitTests
 			Assert.That(System.Text.RegularExpressions.Regex.IsMatch(source, @"\bvoid\s+Awake\s*\("), Is.False,
 				"PlotFoundation must not declare Awake: use OnAwake.");
 			System.Reflection.MethodInfo destroy = typeof(PlotFoundation).GetMethod("OnDestroy", declared, null, System.Type.EmptyTypes, null);
-			Assert.That(destroy == null || destroy.GetBaseDefinition().DeclaringType == typeof(Interactable), Is.True,
+			System.Type destroyRoot = typeof(Interactable).GetMethod("OnDestroy", declared, null, System.Type.EmptyTypes, null).GetBaseDefinition().DeclaringType;
+			Assert.That(destroy == null || destroy.GetBaseDefinition().DeclaringType == destroyRoot, Is.True,
 				"PlotFoundation's OnDestroy must override Interactable's.");
 		}
 

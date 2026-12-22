@@ -1211,7 +1211,7 @@ namespace FishMMO.Client
 			// would have put out a storm's aurora over any mild country it reached.
 			float aurora = weather[WeatherChannel.Aurora] * sample.StarVisibility * (1f - overcast);
 			// On the shared motion clock, smoothed and wrapped in double: the raw world clock stepped with
-			// every one of FishNet's re-estimates, and at 100000 s a float stepped 7.8 ms at a time.
+			// every correction of the server-tick estimate, and at 100000 s a float stepped 7.8 ms at a time.
 			Shader.SetGlobalVector(AuroraParamsId, new Vector4(aurora, WorldMotion.Wrapped(WorldMotion.SkyWrapSeconds), 0f, 0f));
 			Shader.SetGlobalVector(AuroraAId, sky.AuroraA);
 			Shader.SetGlobalVector(AuroraBId, sky.AuroraB);
@@ -2776,7 +2776,7 @@ namespace FishMMO.Client
 					/* The storms where they are this frame (PresentTick: the weather's tick carried on between its
 					 * ten-a-second arrivals, where the whole tick stepped them a metre and a half at a time), and
 					 * their motion on the shared sky clock — smoothed, and wrapped in double — not the raw world
-					 * clock, which stepped with FishNet's re-estimates and, at 100000 s, 7.8 ms at a time. */
+					 * clock, which stepped with each server-tick estimate correction and, at 100000 s, 7.8 ms at a time. */
 					float skyClock = WorldMotion.Wrapped(WorldMotion.SkyWrapSeconds);
 					double presentTick = presentation.PresentTick;
 					curtains.Draw(presentation.Context.Timeline, presentTick, camera, profile.CurtainMaterial, profile, tier.Curtains, skyClock,

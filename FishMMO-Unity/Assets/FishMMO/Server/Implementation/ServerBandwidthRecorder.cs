@@ -9,6 +9,7 @@ using FishMMO.Server.Core;
 using Nucleus.Connections;
 using Nucleus.Managers.Core;
 using Nucleus.Managers.Transports;
+using Nucleus.Transports;
 
 namespace FishMMO.Server.Implementation
 {
@@ -28,9 +29,11 @@ namespace FishMMO.Server.Implementation
 	/// <b>The source is the network manager's counters</b> (<see cref="ServerBandwidthSnapshot"/>): the
 	/// bytes the network manager hands its transports and gets from them
 	/// (<see cref="TransportManager.TotalBytesSent"/>, <see cref="TransportManager.TotalBytesReceived"/>,
-	/// every packet header and resend included) and the clients connected. That is the application
-	/// layer only: the UDP payload and datagrams are not counted, so what an operator pays egress
-	/// for (those plus the IP headers) is not recorded, and those columns are zero.
+	/// every packet header and resend included), the clients connected, and the client connections
+	/// that arrived (<see cref="TransportManager.ConnectionRemoteStateChanged"/>, counted here). That is
+	/// the application layer only: the UDP payload and datagrams, refused connections and failed
+	/// handshakes happen inside the QUIC transport, which reports none of them, so what an operator
+	/// pays egress for (the UDP payload plus the IP headers) is not recorded, and those columns are zero.
 	/// </para>
 	/// <para>
 	/// <b>Only the capture and the timer run on the main thread.</b> Every 60 seconds the periodic
@@ -87,6 +90,12 @@ namespace FishMMO.Server.Implementation
 		private long droppedReported;
 		private bool stopped;
 
+		/// <summary>The transport manager whose arrivals <see cref="sessionsOpened"/> counts, or null.</summary>
+		private TransportManager arrivals;
+
+		/// <summary>Client connections that arrived since recording started. Main thread, where the network loop raises them.</summary>
+		private long sessionsOpened;
+
 		private ServerBandwidthRecorder(
 			IServer<INetworkManagerWrapper, Connection, IServerBehaviour> server,
 			IPeriodicUpdateSystem periodic,
@@ -102,6 +111,9 @@ namespace FishMMO.Server.Implementation
 			 * is what keeps a restart's counters (from zero, in a new process) apart from the old
 			 * process's in the same minute. */
 			instanceId = Guid.NewGuid();
+
+			arrivals = server.NetworkWrapper.NetworkManager.TransportManager;
+			arrivals.ConnectionRemoteStateChanged += OnConnectionRemoteStateChanged;
 
 			// TryStart has seen the network manager, so the capture succeeds.
 			TryCapture(out ServerBandwidthSnapshot start);
@@ -193,6 +205,11 @@ namespace FishMMO.Server.Implementation
 			}
 			stopped = true;
 			periodic.UnregisterPeriodicCallback(OnPeriodicSample);
+			if (arrivals != null)
+			{
+				arrivals.ConnectionRemoteStateChanged -= OnConnectionRemoteStateChanged;
+				arrivals = null;
+			}
 
 			int available = UnitySyncOverAsync.ClampToShutdownBudget(ShutdownReserveMs + FinalSampleTimeoutMs);
 			if (available < ShutdownReserveMs + FinalSampleTimeoutMs)
@@ -235,6 +252,16 @@ namespace FishMMO.Server.Implementation
 			}
 		}
 
+		/// <summary>Counts a client connection arriving on this server.</summary>
+		private void OnConnectionRemoteStateChanged(ConnectionStateChange connectionStateChange)
+		{
+			if (connectionStateChange.NetworkRole == NetworkRole.Server && connectionStateChange.Connection != null &&
+				connectionStateChange.Connection.RemoteState == RemoteConnectionState.Connected)
+			{
+				sessionsOpened++;
+			}
+		}
+
 		/// <summary>
 		/// The network manager's counters now, or false when the server has no network manager. Main thread: they are the
 		/// network loop's, which runs there.
@@ -255,6 +282,7 @@ namespace FishMMO.Server.Implementation
 				AppSentBytes = transportManager.TotalBytesSent,
 				AppRecvBytes = transportManager.TotalBytesReceived,
 				SessionsActive = transportManager.ActiveConnections.Count,
+				SessionsOpened = sessionsOpened,
 			};
 			return true;
 		}

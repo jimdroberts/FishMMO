@@ -48,7 +48,7 @@ namespace FishMMO.Shared
 			var log = new List<string>();
 			try
 			{
-				FishMMO.Shared.WorldDesign.BiomeArtGenerator.EnsureCurrentForBuild(log);
+				FishMMO.Shared.WorldDesign.BiomeArtGenerator.EnsureCurrentForBuild(log, context.IsClient);
 			}
 			finally
 			{

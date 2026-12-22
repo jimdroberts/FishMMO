@@ -127,6 +127,8 @@ namespace FishMMO.Shared.WorldDesign
 			moverSerialized.ApplyModifiedPropertiesWithoutUndo();
 
 			Switch door2 = panel.AddComponent<Switch>();
+			// The door's replicated state, on the panel's own NetworkSystemObject (the switch requires it; made sure of here).
+			PointOfInterestFeatureKit.EnsureComponent<SwitchState>(panel);
 			door2.IsToggle = true;
 			var switchSerialized = new SerializedObject(door2);
 			switchSerialized.FindProperty("target").objectReferenceValue = leaf;

@@ -24,7 +24,7 @@ namespace FishMMO.Shared
 	/// </summary>
 	public partial class CharacterDamageController : CharacterPart<CharacterDamageControllerComponent>, ICharacterDamageController
 	{
-		/* A part, not a NetworkBehaviour (the Combat module): the character adds it as it wakes, players and NPCs
+		/* A part, not a behaviour authored on the prefab (the Combat module): the character adds it as it wakes, players and NPCs
 		 * alike, so the module's removal leaves every prefab whole. Its trigger lists are no longer authored per prefab: a
 		 * player's come from the module's PlayerCombatTriggers asset (the race prefabs' achievement counters). */
 
@@ -406,13 +406,12 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Client: applies the combat and death state the component carries, as the combat-state and death-state broadcasts
-		/// did: the flags, then <see cref="ICharacterDamageController.OnCombatStateChanged"/> and the death pose.
+		/// Client: applies the combat and death state the component carries: the flags, then <see cref="ICharacterDamageController.OnCombatStateChanged"/> and the death pose.
 		/// </summary>
 		/// <remarks>
-		/// A spawn (<see cref="ulong.MaxValue"/>) sets the flags and raises nothing, as the spawn payload did: the state is not
+		/// A spawn (<see cref="ulong.MaxValue"/>) sets the flags and raises nothing: the state is not
 		/// a transition there, and the animation controller lays down a character that arrives dead from the flag itself
-		/// (<c>RestorePoseForCurrentState</c>). A change is the transition the broadcast announced.
+		/// (<c>RestorePoseForCurrentState</c>). A change is a transition, and raises it.
 		/// </remarks>
 		/// <param name="memberFlags">The members that changed; <see cref="ulong.MaxValue"/> for all of them (a spawn).</param>
 		private void ReadState(ulong memberFlags)
@@ -1167,10 +1166,10 @@ namespace FishMMO.Shared
 		/// One domain, not "the best available". This used to prefer the replicate-domain snapshot
 		/// and fall back to the local tick, which meant the domain depended on where the call came
 		/// from — <c>EnterCombat</c> reached from inside a replicate (a buff's damage-over-time tick)
-		/// stamped a replicate tick, while the same call from an ability object's own OnTick
-		/// subscription stamped whichever snapshot happened to be set. Worse, the expiry check in
+		/// stamped a replicate tick, while the same call from an ability object's own tick
+		/// callback stamped whichever snapshot happened to be set. Worse, the expiry check in
 		/// the combat tick read the same resolver, so which domain it compared against was
-		/// decided by whether this behaviour's OnTick subscription ran before or after
+		/// decided by whether this behaviour's tick callback ran before or after
 		/// <c>CharacterPredictionController</c>'s — i.e. by component order on the prefab.
 		/// <para>
 		/// The two domains differ on the server by the client's queued-input depth, so mixing them
@@ -2206,12 +2205,11 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// A character's combat and death state (<see cref="CharacterDamageController"/>): what the combat-state and death-state
-	/// broadcasts carried. The server writes it; every peer that observes the character receives it, the owner included.
+	/// A character's combat and death state (<see cref="CharacterDamageController"/>). The server writes it; every peer that observes the character receives it, the owner included.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// <b>One layer for the owner and the observers.</b> Both broadcasts went to every observer, the owner included: the
+	/// <b>One layer for the owner and the observers.</b> It goes to every observer, the owner included: the
 	/// owner's combat UI and regeneration read the flag too, and the server is the authority on when its timer expired.
 	/// </para>
 	/// <para>

@@ -38,7 +38,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>
 	/// Runs one pass every <see cref="ObserverStreamingPolicy.RescheduleIntervalTicks"/> ticks
-	/// from a <see cref="NetworkLoopSteps.LateSerialize"/> callback (FishNet's post tick, <see cref="OnPostTick"/>): after the
+	/// from a <see cref="NetworkLoopSteps.LateSerialize"/> callback (<see cref="OnPostTick"/>): after the
 	/// tick's state was sent, so what a pass decides is evaluated from the next tick. A pass is O(entries) for density (uniform grid)
 	/// plus, for ranking, each viewer against the objects in the grid cells within reach of it
 	/// (the widest admitting range and the AI's declared proximity reach) and every wide-range
@@ -61,7 +61,7 @@ namespace FishMMO.Shared
 		private static readonly Dictionary<NetworkSystem, ObserverStreamingEntry> entriesBySystem = new Dictionary<NetworkSystem, ObserverStreamingEntry>();
 
 		/// <summary>
-		/// An object's id: its first system's Id, the id FishMMO names a networked object by (FishNet's <c>ObjectId</c>).
+		/// An object's id: its first system's Id, the id FishMMO names a networked object by.
 		/// 0 for none.
 		/// </summary>
 		public static int ObjectIdOf(NetworkSystemObject networkObject)
@@ -70,22 +70,22 @@ namespace FishMMO.Shared
 			return networkSystem != null ? (int)networkSystem.Id : 0;
 		}
 
-		/// <summary>The connection controlling an object (FishNet's <c>Owner</c>), or null.</summary>
+		/// <summary>The connection controlling an object (its first system's controller connection), or null.</summary>
 		public static Connection OwnerOf(NetworkSystemObject networkObject)
 		{
 			NetworkSystem networkSystem = networkObject != null ? networkObject.FirstSystem : null;
 			return networkSystem != null ? networkSystem.ControllerConnection : null;
 		}
 
-		/// <summary>A connection's client id, the key the per-viewer state is kept by (FishNet's <c>ClientId</c>).</summary>
+		/// <summary>A connection's client id, the key the per-viewer state is kept by.</summary>
 		private static int ClientIdOf(Connection connection) => (int)connection.Id;
 
-		/// <summary>A connection that is still a client (FishNet's <c>IsValid</c>).</summary>
+		/// <summary>A connection that is still a client (its id is set).</summary>
 		private static bool IsValid(Connection connection) => connection is not null && !connection.IsIdUnset;
 
 		/// <summary>
-		/// Whether <paramref name="connection"/> is streamed <paramref name="networkObject"/> now (FishNet's
-		/// <c>Observers.Contains</c>), registered or not; see <see cref="ObserverStreamingEntry.IsObservedBy"/>.
+		/// Whether <paramref name="connection"/> is streamed <paramref name="networkObject"/> now,
+		/// registered or not; see <see cref="ObserverStreamingEntry.IsObservedBy"/>.
 		/// </summary>
 		internal static bool IsObservedBy(NetworkSystemObject networkObject, Connection connection)
 		{
@@ -339,7 +339,7 @@ namespace FishMMO.Shared
 		/// <summary>(viewer, observed) pairs the byte budget slowed in the last pass.</summary>
 		public static int LastPassByteSlowed { get; private set; }
 
-		/// <summary>The network loop the passes run on (FishNet's <c>TimeManager</c>), while anything is registered.</summary>
+		/// <summary>The network loop the passes run on, while anything is registered.</summary>
 		private static NetworkLoopManager timeManager;
 
 		/// <summary>The server manager whose departing clients <see cref="OnClientDisconnecting"/> forgets, while anything is registered.</summary>
@@ -354,7 +354,7 @@ namespace FishMMO.Shared
 		/// <summary>Cached, so an entry's object takes the entry with it when it leaves the network.</summary>
 		private static readonly NetworkSystemObject.SystemsUnlinkedHandler onSystemsUnlinked = Unregister;
 
-		/// <summary>Runs <see cref="OnPostTick"/> on the loop's <see cref="NetworkLoopSteps.LateSerialize"/> step: FishNet's post tick.</summary>
+		/// <summary>Runs <see cref="OnPostTick"/> on the loop's <see cref="NetworkLoopSteps.LateSerialize"/> step, after the tick's state was sent.</summary>
 		private sealed class PostTickCallback : INetworkLoopStepCallback
 		{
 			public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.LateSerialize;
@@ -494,7 +494,7 @@ namespace FishMMO.Shared
 		private static readonly HashSet<int> batchClientIds = new HashSet<int>();
 		/// <summary>The ranking rules for the batch under way, set on the main thread before it runs and read by the workers.</summary>
 		private static int batchRateCap, batchEngagedBudget, batchTickRate;
-		/// <summary>The tick the batch is ranked on, and the blow clock then (for the workers, which read no TimeManager).</summary>
+		/// <summary>The tick the batch is ranked on, and the blow clock then (for the workers, which read no network loop).</summary>
 		private static uint batchNow, batchBlowTick;
 		private static bool batchHasBlowClock;
 		private static byte batchEngagedOverflow;
@@ -734,8 +734,8 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// A client is leaving: forgets its slot and cached lookup before the pooled connection is used again
-		/// (FishNet reset a connection's fields itself). Its per-viewer state is dropped by the next pass, which no longer
+		/// A client is leaving: forgets its slot and cached lookup before the pooled connection is used again.
+		/// Its per-viewer state is dropped by the next pass, which no longer
 		/// finds it among the viewers.
 		/// </summary>
 		private static void OnClientDisconnecting(Connection connection)
@@ -889,7 +889,7 @@ namespace FishMMO.Shared
 		/// <summary>Unregisters a character or object, restoring its prefab range.</summary>
 		/// <remarks>
 		/// Called by the character's stop callback and, for every entry, as its object's last system unlinks (despawned,
-		/// returned to the pool or destroyed; FishNet's budget condition did this from its <c>Deinitialize</c>). A destroyed
+		/// returned to the pool or destroyed). A destroyed
 		/// object is still looked up by reference: a pass over an empty scene never prunes, so an entry whose object goes away
 		/// there must leave through this.
 		/// </remarks>
@@ -909,7 +909,7 @@ namespace FishMMO.Shared
 		/// <para>
 		/// The single teardown, called from every removal path. It was not: the prune in
 		/// <see cref="RunPass"/> dropped the entry from both collections and stopped there, so an
-		/// object came back out of the pool with its FishNet send filter still pointing at a
+		/// object came back out of the pool still tied to a
 		/// dead entry whose interval map was frozen at the last pass's values, with the density
 		/// scaled range still applied, and with the scheduler still subscribed to
 		/// the post tick after the last entry went.
@@ -1485,8 +1485,8 @@ namespace FishMMO.Shared
 		private static uint BlowClockTick => BlowClockOverride ?? (timeManager != null ? timeManager.Tick : 0u);
 
 		/// <summary>
-		/// Pins each pending (viewer, other) pair and refreshes the other object's interest (FishNet re-tested the one pair at
-		/// once).
+		/// Pins each pending (viewer, other) pair and refreshes the other object's interest
+		/// (<c>InterestManager.RefreshInterest</c>), so the pair is admitted at once.
 		/// </summary>
 		private static void AdmitPendingBlows()
 		{

@@ -185,7 +185,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// Network broadcasts
 			Server.NetworkWrapper.RegisterBroadcast<ClientValidatedSceneBroadcast>(OnClientValidatedSceneBroadcastReceived);
 			Server.NetworkWrapper.RegisterBroadcast<ClientSceneLoadProgressBroadcast>(OnClientSceneLoadProgressBroadcastReceived);
-			// The client's scene loads and unloads, as the authority records them (FishNet's ClientScenesUnloadedBroadcast).
+			// The client's scene loads and unloads, as the authority records them.
 			Server.NetworkWrapper.NetworkManager.SceneManager.ConnectionSceneLoadStateChanged += SceneManager_OnConnectionSceneLoadStateChanged;
 			Server.NetworkWrapper.RegisterBroadcast<RequestLeaveInstanceBroadcast>(OnClientRequestLeaveInstanceBroadcastReceived);
 			Server.NetworkWrapper.RegisterBroadcast<RequestInstanceDetailsBroadcast>(OnClientRequestInstanceDetailsBroadcastReceived);
@@ -217,7 +217,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			});
 
 			// Server manager events. Nucleus raises ClientAuthenticated once the client is placed in its join scenes, which
-			// FishMMO leaves empty, so this is FishNet's start-scene acknowledgement. See startScenesAckedClientIds.
+			// FishMMO leaves empty, so this is the client's start-scene acknowledgement. See startScenesAckedClientIds.
 			ServerManager.ClientAuthenticated += ServerManager_OnClientAuthenticated;
 
 			// Connection state events
@@ -352,7 +352,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			/* Drop every per-connection watchdog map.
 			 *
 			 * This behaviour is a ScriptableObject, so its fields survive a play-session
-			 * restart in the editor while FishNet starts handing out ClientIds from zero again.
+			 * restart in the editor while connection ids are handed out from the start again.
 			 * A stale entry whose id is reissued to a fresh connection is then read as that
 			 * connection's state — and for a deadline map, one that expired long ago, so the
 			 * next sweep disconnects a client that has done nothing wrong. Clearing here is what
@@ -858,7 +858,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// abandons both the rest of the list and the caller — so one exception in a social
 		/// system left a character removed from every mapping but never saved and never
 		/// released, which is the stranded-claim failure the rest of this system works hardest
-		/// to avoid, or left its NetworkObject spawned in the world with no owner.
+		/// to avoid, or left its network object spawned in the world with no controller.
 		/// <para>
 		/// Losing one subscriber's bookkeeping is recoverable. Losing the teardown is not, so
 		/// the exception is logged and the teardown continues. <c>AddressableLoadBatch</c>

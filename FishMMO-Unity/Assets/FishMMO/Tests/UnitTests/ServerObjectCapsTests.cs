@@ -250,9 +250,9 @@ namespace FishMMO.UnitTests
 			string pets = Read("Assets/FishMMO/Modules/Pets/Server/Pet/PetSystem.cs");
 			string spawn = Body(pets, "private bool SpawnAndInitializePet(");
 			AssertBefore(spawn, "MakeRoomForPet(", "ServerObjectCaps.TryAdmitPlayerOwned()", "a replaced pet stops counting before the cap is asked");
-			AssertBefore(spawn, "ServerObjectCaps.TryAdmitPlayerOwned()", "ServerManager.Spawn(", "the cap is asked before the spawn");
+			AssertBefore(spawn, "ServerObjectCaps.TryAdmitPlayerOwned()", "PersistentPool.Spawn(", "the cap is asked before the spawn");
 			StringAssert.Contains("TellPetRefusedAtCap(", spawn);
-			LogAssert.AreEqual(1, Count(pets, "ServerManager.Spawn("), "pets spawn in one place");
+			LogAssert.AreEqual(1, Count(pets, "PersistentPool.Spawn("), "pets spawn in one place");
 		}
 
 		[Test]
@@ -260,7 +260,7 @@ namespace FishMMO.UnitTests
 		{
 			string system = Read("Assets/FishMMO/Modules/Mercenaries/Server/MercenarySystem.cs");
 			string requests = Read("Assets/FishMMO/Modules/Mercenaries/Server/MercenarySystem.Requests.cs");
-			LogAssert.AreEqual(1, Count(system, "ServerManager.Spawn("), "mercenaries spawn in one place (SpawnMercenary)");
+			LogAssert.AreEqual(1, Count(system, "PersistentPool.Spawn("), "mercenaries spawn in one place (SpawnMercenary)");
 
 			AssertBefore(Body(system, "private void OnCharacterSpawned("), "ServerObjectCaps.TryAdmitPlayerOwned()", "SpawnMercenary(",
 				"a restore on arrival asks first");

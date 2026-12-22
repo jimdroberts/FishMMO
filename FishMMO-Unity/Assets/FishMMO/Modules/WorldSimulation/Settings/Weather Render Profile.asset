@@ -92,6 +92,9 @@ MonoBehaviour:
     FarImposterRefreshSeconds: 1.5
     FarImposterKeep: 0.4
     FarImposterStartMetres: 0
+    FarImposterBlendMetres: 0
+    FarImposterStepScale: 1
+    FarImposterMoveMetres: 0
     NearMarchEvery: 1
     FarTailSteps: 24
     FarBandMetres: 5000
@@ -137,6 +140,10 @@ MonoBehaviour:
       HistoryResetChange: 0.1
       FarSideFollowsLight: 1
       DenseCloudEconomy: 1
+      LightDepthVolume: 1
+      LitCloudEdges: 1
+      DistanceGrid: 0
+      FogLeaps: 1
       DebugView: 0
   Performant:
     Particles: 3000

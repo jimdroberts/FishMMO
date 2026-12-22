@@ -20,8 +20,8 @@ namespace FishMMO.Shared
 	/// <see cref="CooldownController"/> for the ability picker to consult (a part every character gets at wake since
 	/// so no longer the prefab's), and a
 	/// <see cref="TargetController"/> for the cast to resolve its target and spawn through. Without all three an NPC
-	/// spawns, ticks its brain, decides to cast — and nothing happens. FishNet also needed <c>EnablePrediction</c> set on
-	/// the NetworkObject; now each component's members declare their own prediction role.
+	/// spawns, ticks its brain, decides to cast — and nothing happens. Prediction needs no
+	/// switch on the network object: each component's members declare their own prediction role.
 	/// </para>
 	/// <para>
 	/// The TargetController was the last one found (issue #232). With the other three in place

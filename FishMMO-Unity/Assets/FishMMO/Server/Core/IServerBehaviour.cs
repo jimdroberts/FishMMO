@@ -14,9 +14,9 @@ namespace FishMMO.Server.Core
 	/// and perform server-side logic (for example FishMMO.Server.Implementation.ServerBehaviour).
 	/// Extends IServerComponent to participate in the unified component initialization lifecycle.
 	/// </summary>
-	/// <typeparam name="TNetworkManager">The concrete network manager or wrapper type exposed by the server (for example FishNet.Managing.NetworkManager for FishNet).</typeparam>
-	/// <typeparam name="TServerManager">The concrete server manager type exposed by the server (for example FishNet.Managing.Server.ServerManager for FishNet).</typeparam>
-	/// <typeparam name="TConnection">The transport's connection representation (for example FishNet.Connection.NetworkConnection for FishNet).</typeparam>
+	/// <typeparam name="TNetworkManager">The concrete network manager or wrapper type exposed by the server (for example FishMMO.Server.Implementation.INetworkManagerWrapper).</typeparam>
+	/// <typeparam name="TServerManager">The concrete server manager type exposed by the server (for example Nucleus.Managers.Server.ServerManager).</typeparam>
+	/// <typeparam name="TConnection">The transport's connection representation (for example Nucleus.Connections.Connection).</typeparam>
 	/// <typeparam name="TServerBehaviour">The concrete server behaviour type (for example FishMMO.Server.Implementation.ServerBehaviour).</typeparam>
 	/// <remarks>
 	/// Implementations should expose the server instance, server manager and lifecycle hooks used by the server runtime

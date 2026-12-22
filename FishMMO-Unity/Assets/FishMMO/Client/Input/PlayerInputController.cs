@@ -20,8 +20,8 @@ namespace FishMMO.Client
 	{
 
 		/// <summary>
-		/// The last orientation method sent to the server, so the per-frame input pass only sends the
-		/// ServerRpc when the value actually changes. Null until the first send.
+		/// The last orientation method set on the character, so the per-frame input pass only calls
+		/// <c>KCCPlayer.SetFacing</c> when the value actually changes. Null until the first set.
 		/// </summary>
 		private FacingMode? lastSentFacing;
 
@@ -713,9 +713,9 @@ namespace FishMMO.Client
 
 				/* Only when it actually changes.
 				 *
-				 * This is a ServerRpc, and it sat in LateUpdate re-sending the value it had just read
-				 * back off the controller — 120 messages per second per player at 120 FPS, every one
-				 * of them carrying an enum the server already had. The orientation method changes
+				 * SetFacing applies the method at once and every tick's input carries it to the server,
+				 * so setting the value it had just read back off the controller every frame does nothing
+				 * the tick does not already do. The orientation method changes
 				 * when the player toggles a camera mode, which is not a per-frame event. */
 				FacingMode facing = Character.KCCPlayer.CharacterController.Facing;
 				if (!lastSentFacing.HasValue ||

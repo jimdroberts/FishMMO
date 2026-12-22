@@ -235,10 +235,6 @@ namespace FishMMO.UnitTests.NPCs
 			Assert.IsNull(created.GetComponent<AbilityController>());
 			Assert.IsNotNull(created.GetComponent<NPC>().CharacterNameplate, "the overhead nameplate must survive the clone");
 
-			// Nothing inside it points at another asset's network object.
-			Assert.IsEmpty(NetworkObjectBindingValidator.Scan(AssetDatabase.GetAssetPath(created)),
-				"a cloned prefab must own every NetworkBehaviour it carries");
-
 			// And the base was not edited in the process.
 			Assert.AreSame(orcBrain, AIBrainCatalogueEditorUtility.GetArchetype(orc));
 			Assert.AreEqual(orcRaceID, SerializedRaceID(orc));

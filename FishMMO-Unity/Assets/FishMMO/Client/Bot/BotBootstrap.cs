@@ -49,7 +49,7 @@ namespace FishMMO.Bot
 
 			Debug.Log($"[Bot] {options.Account} as '{options.CharacterName}', seed {options.Seed}, world {options.World}, " +
 				$"{options.FrameRate} fps, login {(options.LoginHost != null ? options.LoginHost + ":" + options.LoginPort : "from the API host")}, " +
-				$"api {options.ApiHost ?? "the build's"}, cast {(options.Cast ? "on" : "off")}, chat {(options.Chat ? "on" : "off")}.");
+				$"api {options.ApiHost ?? "the build's"}, cast {(options.Cast ? "on" : "off")}, chat {(options.Chat ? "on" : "off")}{(options.Idle ? ", idle (standing still)" : string.Empty)}.");
 		}
 	}
 }

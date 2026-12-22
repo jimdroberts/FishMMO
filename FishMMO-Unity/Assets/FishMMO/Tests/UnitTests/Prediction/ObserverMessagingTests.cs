@@ -17,6 +17,7 @@ namespace FishMMO.UnitTests
 	/// quantisation — are the whole of what a peer can see.
 	/// </remarks>
 	[TestFixture]
+	[NucleusStandInSession]
 	public class ObserverMessagingTests
 	{
 		/// <summary>The confirmation delay of a schedule built without a clock (counted at 30 ticks a second): 15 ticks.</summary>

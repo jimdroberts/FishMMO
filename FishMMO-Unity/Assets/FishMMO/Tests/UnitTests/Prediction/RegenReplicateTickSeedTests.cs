@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Reflection;
 using FishMMO.Shared;
 using NUnit.Framework;
@@ -94,7 +93,7 @@ namespace FishMMO.UnitTests
 		/// <summary>Same arrangement as ResourceRegenerationTests: a real stamina resource, 4/s regen, 60 Hz.</summary>
 		private CharacterResourceAttribute ArmRealStamina()
 		{
-			typeof(CharacterBehaviour)
+			typeof(CharacterAttributeController)
 				.GetProperty("Character", BindingFlags.Instance | BindingFlags.Public)
 				.SetValue(controller, new Harness.StubCharacter());
 
@@ -171,44 +170,6 @@ namespace FishMMO.UnitTests
 
 			LogAssert.IsTrue(Mathf.Abs(stamina.CurrentValue - 4f) < 0.01f,
 				$"default-data ticks after the first real input must keep the schedule moving; got {stamina.CurrentValue}");
-		}
-
-		[Test]
-		public void FishNet_SeedsDefaultReplicates_FromTheOwnersPacketTick()
-		{
-			string path = Path.Combine(
-				Directory.GetCurrentDirectory(),
-				"Assets/Plugins/FishNet/Runtime/Object/NetworkBehaviour/NetworkBehaviour.Prediction.cs");
-			LogAssert.IsTrue(ProjectFiles.Exists(path),
-				$"Vendored FishNet file not found at {path}; the default-data replicate tick is seeded there.");
-
-			/* FishNet 4.7 (upstream) seeds the server's default-data replicates in the local
-			 * function ReplicateDefaultData:
-			 *     if (IsServerStarted)
-			 *         estimatedTick = Owner.ReplicateTick.IsUnset ? Owner.PacketTick.Value() + ... : Owner.ReplicateTick.Value();
-			 * i.e. from the OWNER's connection, which superseded FishMMO's 4.6.12 edit to
-			 * GetDefaultedLastReplicateTick. Pin the server branch to the per-connection ticks. */
-			string source = ProjectFiles.ReadAllText(path);
-			int seedIndex = source.IndexOf("void ReplicateDefaultData()", StringComparison.Ordinal);
-			LogAssert.IsTrue(seedIndex >= 0, "ReplicateDefaultData is missing from the vendored FishNet.");
-
-			int useIndex = source.IndexOf("ReplicateDataContainer<T>.GetDefault(estimatedTick)", seedIndex, StringComparison.Ordinal);
-			LogAssert.IsTrue(useIndex >= 0, "ReplicateDefaultData no longer builds its default data from estimatedTick.");
-
-			string body = source.Substring(seedIndex, useIndex - seedIndex);
-			int serverIndex = body.IndexOf("if (IsServerStarted)", StringComparison.Ordinal);
-			LogAssert.IsTrue(serverIndex >= 0, "ReplicateDefaultData no longer has a server branch.");
-			int elseIndex = body.IndexOf("else", serverIndex, StringComparison.Ordinal);
-			string serverBranch = elseIndex > serverIndex ? body.Substring(serverIndex, elseIndex - serverIndex) : body.Substring(serverIndex);
-
-			LogAssert.IsTrue(serverBranch.Contains("Owner.ReplicateTick") && serverBranch.Contains("Owner.PacketTick.Value("),
-				"FishNet's server-side default-data replicate tick no longer comes from the owner's per-connection " +
-				"ReplicateTick/PacketTick. TimeManager.LastPacketTick keeps the highest tick any connection ever sent, so every " +
-				"login after a server's first (relog, character switch, scene transfer, second player) would be stamped " +
-				"with an earlier session's clock: regeneration stops for the session and pre-replicate " +
-				"buff/cooldown ticks are translated by a garbage offset.");
-			LogAssert.IsFalse(serverBranch.Contains("LastPacketTick"),
-				"The server branch must not seed from the TimeManager-wide LastPacketTick (any connection's clock).");
 		}
 	}
 }

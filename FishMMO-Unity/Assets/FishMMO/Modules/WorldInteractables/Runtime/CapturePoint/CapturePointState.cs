@@ -17,8 +17,8 @@ namespace FishMMO.Shared
 	/// whatever this is doing; this writes them on the server and hands them back to the capture point on a client.
 	/// </para>
 	/// <para>
-	/// It replaces both FishNet paths: the point's spawn payload (progress included, so a client that starts observing a
-	/// point mid-capture does not draw it at zero while its state says Capturing) and <c>CapturePointUpdateBroadcast</c>.
+	/// It carries both what a client reads on arrival (progress included, so a client that starts observing a
+	/// point mid-capture does not draw it at zero while its state says Capturing) and every later change.
 	/// </para>
 	/// </remarks>
 	public class CapturePointState : NucleusBehaviour<CapturePointComponent>

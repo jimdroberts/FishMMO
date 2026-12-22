@@ -91,7 +91,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// <remarks>
 		/// Awaits here deliberately capture Unity's SynchronizationContext (no
 		/// <c>ConfigureAwait(false)</c>), so execution resumes on the main thread and the Unity
-		/// and FishNet APIs used below stay legal.
+		/// and Nucleus APIs used below stay legal.
 		/// </remarks>
 		public override async Task<ServerComponentInitializationStatus> InitializeOnceAsync(CancellationToken cancellationToken)
 		{

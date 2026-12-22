@@ -239,9 +239,9 @@ namespace FishMMO.Client
 		/// </summary>
 		/// <remarks>
 		/// Reference-counted. Until something registers a handler for
-		/// <see cref="ItemOperationFailedBroadcast"/>, FishNet logs an unregistered-broadcast
-		/// warning on the client for every refused item operation — and, worse, the refusal that
-		/// was added precisely so the UI could unlock itself goes unheard.
+		/// <see cref="ItemOperationFailedBroadcast"/>, the client has nothing to receive a refused
+		/// item operation with, and the refusal that was added precisely so the UI could unlock
+		/// itself goes unheard.
 		/// </remarks>
 		public static void Attach()
 		{

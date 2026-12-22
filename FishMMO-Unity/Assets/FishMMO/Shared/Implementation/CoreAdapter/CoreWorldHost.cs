@@ -17,8 +17,8 @@ namespace FishMMO.Shared
 	/// <remarks>
 	/// <para>
 	/// Its systems come from every installed <see cref="GameModule"/>'s side; the host names none.
-	/// One registration on the network loop's tick step (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>, FishNet's
-	/// <c>OnTick</c>) ticks every Core system, in phase order, instead of each object subscribing for itself. Simulation
+	/// One registration on the network loop's tick step (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>) ticks every
+	/// Core system, in phase order, instead of each object subscribing for itself. Simulation
 	/// time is the tick times the tick length, so it is a pure function of the shared clock.
 	/// </para>
 	/// <para>
@@ -141,8 +141,8 @@ namespace FishMMO.Shared
 			side == SimulationSide.Client && coreManager.TransportManager.IsClientStarted;
 
 		/// <summary>
-		/// The tick this side's world runs on: the server's tick, which a client estimates from the state it receives (FishNet's
-		/// <c>TimeManager.Tick</c>), or the client's own tick until it has an estimate.
+		/// The tick this side's world runs on: the server's tick, which a client estimates from the state it receives, or the
+		/// client's own tick until it has an estimate.
 		/// </summary>
 		private uint CurrentTick()
 		{

@@ -18,7 +18,7 @@ namespace FishMMO.Shared
 	{
 		/// <summary>
 		/// Static RNG for generating player ability seeds (server-side).
-		/// All FishNet callbacks (WritePayload, ResetState, Replicate, etc.)
+		/// All network callbacks (ResetState, the step, etc.)
 		/// run on Unity's main thread, so no lock is needed.
 		/// </summary>
 		/// <summary>
@@ -131,33 +131,28 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// The replicate tick on which the server completed an activation that produced no ability
 		/// object, so the reconcile can tell the owner to take back the object it spawned for that
-		/// tick. <see cref="TimeManager.UNSET_TICK"/> when there is nothing to report.
+		/// tick. <see cref="NetworkLoopManager.UnsetTick"/> when there is nothing to report.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <b>A tick rather than a bool, because the pairing it relied on is a project setting.</b>
-		/// It was a plain flag set during the replicate and consumed by the next
-		/// <see cref="OnCreateReconcile"/>, which is exact only while the server runs exactly one
-		/// replicate per tick. FishNet's <c>Replicate_NonAuthoritative</c> has a catch-up path that
-		/// runs a SECOND replicate body in the same tick (<c>consumeExcess &amp;&amp; count &gt;
-		/// leaveInBuffer</c>), and then two replicates share one reconcile — so a flag raised at tick
-		/// T would be stamped onto the reconcile for T+1, and
-		/// <see cref="ShouldDestroySpawnsAtReconcileTick"/> would destroy an owner-predicted object
+		/// <b>A tick rather than a bool, so the pairing does not rest on one step per tick.</b> A
+		/// plain flag set during the step and consumed by the next <see cref="OnCreateReconcile"/> is
+		/// exact only while the server runs exactly one step of the character per tick. Were two steps
+		/// ever to share one record, a flag raised at tick T would be stamped onto the record for T+1,
+		/// and <see cref="ShouldDestroySpawnsAtReconcileTick"/> would destroy an owner-predicted object
 		/// the server really did spawn. That is the one case its truth table calls unrecoverable,
 		/// because the replay starts at T+1 and never re-creates it.
 		/// </para>
 		/// <para>
-		/// That path is disabled today: every shipped scene sets
-		/// <c>PredictionManager._dropExcessiveReplicates: 1</c> and a dedicated server is not
-		/// client-only, so <c>consumeExcess</c> is false. Carrying the tick means the guarantee no
-		/// longer depends on an inspector checkbox nobody knew was load-bearing — see
-		/// <see cref="ShouldFlagNoSpawn"/> for what happens when the ticks disagree.
+		/// The server steps a client-driven character once per server tick, on one of the client's
+		/// ticks, so today the two agree. Carrying the tick means the guarantee does not depend on
+		/// that — see <see cref="ShouldFlagNoSpawn"/> for what happens when the ticks disagree.
 		/// </para>
 		/// </remarks>
 		internal ref uint serverSpawnedNothingTick => ref activation.SpawnedNothingTick;
 
 		/// <summary>
-		/// The server tick the running activation was ANNOUNCED on, or <see cref="TimeManager.UNSET_TICK"/>
+		/// The server tick the running activation was ANNOUNCED on, or <see cref="NetworkLoopManager.UnsetTick"/>
 		/// when nothing is running.
 		/// </summary>
 		/// <remarks>
@@ -456,7 +451,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// FishNet OnStartNetwork callback. Resolves component caches and initialises the
+		/// Called as the character's network object starts. Resolves component caches and initialises the
 		/// ability seed generator.
 		/// </summary>
 		public override void OnStartNetwork()
@@ -493,7 +488,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// FishNet OnStopNetwork callback. Releases component caches and clears events.
+		/// Called as the character's network object stops. Releases component caches and clears events.
 		/// </summary>
 		public override void OnStopNetwork()
 		{
@@ -1234,8 +1229,8 @@ namespace FishMMO.Shared
 		/// character's clock.
 		/// </summary>
 		/// <remarks>
-		/// FishNet added its replicate queue's start delay here. Nothing is added now: a server step that has no input for a
-		/// tick says so.
+		/// Nothing is added for input delay: a server step that has no input for a tick says so
+		/// (<see cref="StepDelta.IsClientStateMissing"/>).
 		/// </remarks>
 		internal int BlankTicksAllowedInCast
 		{
@@ -1301,8 +1296,8 @@ namespace FishMMO.Shared
 
 			bool hasActualData = activationData.ActivationFlags.IsFlagged(AbilityActivationFlags.IsActualData);
 
-			/* A tick the server ran with NO input (its queue for this player was empty: FishNet hands the body a blank
-			 * one) does nothing to a cast. The countdown is counted in the owner's inputs, because the owner predicts it
+			/* A tick the server ran with NO input (the client's state for it never arrived; the activation flags are never
+			 * carried onto such a tick) does nothing to a cast. The countdown is counted in the owner's inputs, because the owner predicts it
 			 * that way: N inputs after the one that started the cast, it finishes, with the aim of that input. A blank
 			 * tick used to count as well, so every tick the queue ran dry during a cast finished it one input EARLIER on
 			 * the server than the owner predicted. The owner was then corrected to "already finished" and never spawned
@@ -1560,9 +1555,9 @@ namespace FishMMO.Shared
 			}
 			// Include server-authoritative denial flag if the last tick denied an activation.
 			int flags = replicatedFlags;
-			/* A one-shot report rides every reconcile until an input runs after it. The reconcile of a tick with no input is
-			 * stamped with the last input's tick too (PredictionManager.SendStateUpdate), so the owner can receive both in one
-			 * state and keeps the later: a report that rode only the first was lost. */
+			/* A one-shot report rides every reconcile record until an input runs after it: the record it first rode may be
+			 * one the owner never compares (a step with no input runs on an estimated tick), and a report that rode only
+			 * that one would be lost. */
 			bool freshReport = false;
 			if (wasDenied)
 			{
@@ -1634,12 +1629,10 @@ namespace FishMMO.Shared
 
 			/* The generator travels whole, to whoever this reconcile reaches.
 			 *
-			 * That audience is a project setting, not a choice made here: FishNet writes one
-			 * reconcile buffer per send (Server_SendReconcileRpc) — to the owner alone with state
-			 * forwarding off, and to every observer with it on. There is no per-connection shape to
-			 * write, which is why the gate lives at the CONSUMER instead; see
-			 * InstallsReconciledRngState, which also explains why zeroing these words here would
-			 * blind the owner in one mode and every simulating observer in the other. */
+			 * That audience is the reconcile members' (CharacterReconcileDataComponent, controller
+			 * only), not a choice made here. One value serves the whole audience, so the gate lives
+			 * at the CONSUMER instead; see InstallsReconciledRngState, which also explains why zeroing
+			 * these words here would blind the owner's own replay. */
 			abilitySeedGenerator.CaptureState(out uint rngS0, out uint rngS1, out uint rngS2, out uint rngS3);
 
 			reconcileData.AbilityID = currentAbilityID;
@@ -1698,8 +1691,8 @@ namespace FishMMO.Shared
 
 			/* Compare like with like. This reconcile describes the server's state AFTER tick
 			 * reconcileTick; the client's live fields describe its state after its latest local
-			 * tick, which is always several ticks later (FishNet applies a reconcile only once it
-			 * is stateInterpolation+1 ticks behind local). Any cast predicted in between had
+			 * tick, which is always several ticks later (the server's values for a tick arrive at
+			 * least a round trip after the client ran it). Any cast predicted in between had
 			 * advanced currentSeed, so comparing against the live value declared a mismatch on
 			 * every cast and destroyed every owner-predicted projectile a tick after it spawned.
 			 * The history holds what the client had at reconcileTick itself. Without an entry
@@ -1887,8 +1880,9 @@ namespace FishMMO.Shared
 		/// lifetime.
 		/// </para>
 		/// <para>
-		/// <b>Why it cannot simply be "destroy at T on any mismatch".</b> FishNet replays from
-		/// <c>T + 1</c>, so an object spawned at T is never re-created by the replay. Deleting one
+		/// <b>Why it cannot simply be "destroy at T on any mismatch".</b> The replay restores the
+		/// state after T and runs from <c>T + 1</c>, and a replayed tick spawns nothing, so an object
+		/// spawned at T is never re-created by the replay. Deleting one
 		/// the server really did spawn removes it permanently. The seed is what distinguishes the
 		/// cases: <c>ResolveTargetAndSpawn</c> advances the seed exactly once per spawn attempt on
 		/// every peer, so "did this peer spawn at T" is readable as "did its seed advance at T".
@@ -2009,21 +2003,17 @@ namespace FishMMO.Shared
 			 *
 			 * The rule below is the same question every other consumer asks. In the shipped
 			 * interpolated mode it is exactly `IsOwner`, and no non-owner can reach it anyway —
-			 * FishNet writes the reconcile to the owner alone when forwarding is off — so this
-			 * costs the owner's replay nothing and closes the path if the gate above it is ever
-			 * relaxed. In the forwarded mode the answer is TRUE for a non-owner, because there an
+			 * the reconcile members reach the controlling client alone — so this costs the
+			 * owner's replay nothing and closes the path if the gate above it is ever relaxed. In the forwarded mode the answer is TRUE for a non-owner, because there an
 			 * observer runs the caster's replicate from the relayed input and spawns the objects
 			 * itself: currentSeed is what ResolveTargetAndSpawn hands to AbilityObject.Spawn, the
 			 * generator is what advances it, and BroadcastAbilityActivated is deliberately silent
 			 * in that mode. So the state is not a disclosure there, it is the authority the mode
 			 * runs on.
 			 *
-			 * This is why the words are NOT zeroed at the sender instead. One writer serves the
-			 * whole audience (NetworkBehaviour.Server_SendReconcileRpc writes once, to the owner
-			 * when forwarding is off and to every observer when it is on), so a sender-side zero
-			 * cannot be aimed: with forwarding off it would blind the owner's own replay, and with
-			 * forwarding on it would blind the very peers that simulate from it. Shaping the
-			 * reconcile per connection is not possible without changing FishNet. */
+			 * This is why the words are NOT zeroed at the sender instead. One member value serves
+			 * the whole audience, so a sender-side zero cannot be aimed: it would blind the owner's
+			 * own replay, and in the forwarded mode the very peers that simulate from it. */
 			if (InstallsReconciledRngState(base.IsOwner, ObserverSyncMode.ObserversConsumeReconcile(Host)))
 			{
 				currentSeed = rd.Seed;

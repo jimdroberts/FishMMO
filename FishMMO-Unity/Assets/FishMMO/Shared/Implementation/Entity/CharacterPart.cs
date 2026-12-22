@@ -4,11 +4,13 @@ using System.Reflection;
 using UnityEngine;
 using Nucleus.Components;
 using Nucleus.Connections;
+using Nucleus.Integrations.Unity;
 using Nucleus.Integrations.Unity.Systems;
 using Nucleus.Managers.Client;
 using Nucleus.Managers.Core;
 using Nucleus.Managers.NetworkLoop;
 using Nucleus.Managers.Server;
+using Nucleus.Systems;
 using FishMMO.Logging;
 using FishMMO.Shared.Core;
 
@@ -187,10 +189,10 @@ namespace FishMMO.Shared
 		/// <summary>Client: the character is stopping.</summary>
 		public virtual void OnStopCharacter() { }
 
-		/// <summary>Both peers: the character's network object started (a NetworkBehaviour's OnStartNetwork).</summary>
+		/// <summary>Both peers: the character's network object started.</summary>
 		public virtual void OnStartNetwork() { }
 
-		/// <summary>Both peers: the character's network object is stopping (a NetworkBehaviour's OnStopNetwork).</summary>
+		/// <summary>Both peers: the character's network object is stopping.</summary>
 		public virtual void OnStopNetwork() { }
 
 		/// <summary>Client: the character started on this client (forwarded by the character, after its own start).</summary>
@@ -214,13 +216,15 @@ namespace FishMMO.Shared
 
 	/// <summary>
 	/// A <see cref="CharacterPart"/> with replicated state: a module's piece of a character whose state lives in its own
-	/// component, <typeparamref name="TComponent"/>, on a system of its own in the character's group.
+	/// component, <typeparamref name="TComponent"/>, normally on the character's own system.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Added at wake like every part (<see cref="CharacterParts.Attach"/>), after the character's own system exists, so it links
-	/// <see cref="SystemLink.Self"/> (set before its base <c>Awake</c>, so every peer chooses alike). The character forwards it the
-	/// same lifecycle as a <see cref="CharacterPart"/>, and it has the same proxies onto the character.
+	/// Added before the character wakes (<see cref="CharacterParts.Attach"/>, from the pool), it joins the character's system
+	/// (<see cref="SystemLink.First"/>) while that system has room, and takes a system of its own past it; added any other way
+	/// (a character placed in a scene, or one authored with the part), it takes a system of its own
+	/// (<see cref="SystemLink.Self"/>, set before its base <c>Awake</c>). The character forwards it the same lifecycle as a <see cref="CharacterPart"/>, and it has the
+	/// same proxies onto the character.
 	/// </para>
 	/// <para>
 	/// <b>State.</b> The server writes the component's members; a client reacts to its own component's
@@ -276,12 +280,16 @@ namespace FishMMO.Shared
 		protected override bool CanStartSystem => !PersistentPool.IsStartHeld;
 
 		/// <summary>
-		/// Unity Awake: runs as the character adds the part (in its own Awake), before InitializeOnce. Chooses a system of the
-		/// part's own before its base declares it.
+		/// Unity Awake: runs as the character wakes (or as its Awake adds the part), before InitializeOnce. A part the pool
+		/// added has its system chosen already (<see cref="CharacterParts.Attach"/>); any other takes a system of its own,
+		/// chosen before its base declares it, so every peer chooses alike.
 		/// </summary>
 		protected override void Awake()
 		{
-			TrySetSystemLink(SystemLink.Self);
+			if (SystemLink == SystemLink.ProjectDefault)
+			{
+				TrySetSystemLink(SystemLink.Self);
+			}
 			base.Awake();
 			OnAwake();
 		}
@@ -405,20 +413,140 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>Adds the parts <paramref name="character"/> should have and does not (called from its Awake).</summary>
+		/// <summary>
+		/// Adds the parts <paramref name="character"/> should have and does not: from the pool before the character wakes
+		/// (<see cref="PersistentPool"/>), and again from its Awake for a character made any other way.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Before the character wakes, a part with state joins the character's own system (<see cref="SystemLink.First"/>) while
+		/// that system has room for its components (<see cref="NetworkSystem.MaximumComponentCount"/>), and takes a system of its
+		/// own past that. One system per character, not one per part, is what keeps a crowd's spawn, interest and per-tick state
+		/// cheap. The order is fixed (<see cref="PartsFor"/>) and the prefab is shared, so every peer makes the same choice.
+		/// </para>
+		/// <para>
+		/// A part added once the character is awake, or one authored on the prefab, takes a system of its own
+		/// (<see cref="CharacterPart{TComponent}"/>'s Awake), so it is not counted here.
+		/// </para>
+		/// </remarks>
 		public static void Attach(BaseCharacter character)
 		{
 			if (character == null)
 			{
 				return;
 			}
+			bool beforeWake = !character.gameObject.activeInHierarchy;
+			int firstSystemComponents = beforeWake ? CountFirstSystemComponents(character) : 0;
 			foreach (Type part in PartsFor(character.GetType()))
 			{
-				if (character.GetComponent(part) == null)
+				if (character.GetComponent(part) != null)
 				{
-					character.gameObject.AddComponent(part);
+					continue;
+				}
+				Component added = character.gameObject.AddComponent(part);
+				if (!beforeWake || added is not NucleusBehaviourBase behaviour)
+				{
+					continue;
+				}
+				int components = DeclaredComponentCount(part);
+				if (components == 0)
+				{
+					continue;
+				}
+				if (firstSystemComponents + components <= NetworkSystem.MaximumComponentCount)
+				{
+					behaviour.TrySetSystemLink(SystemLink.First);
+					firstSystemComponents += components;
+				}
+				else
+				{
+					behaviour.TrySetSystemLink(SystemLink.Self);
 				}
 			}
+		}
+
+		/// <summary>The components the scripts already on <paramref name="character"/> add to its first system.</summary>
+		private static int CountFirstSystemComponents(BaseCharacter character)
+		{
+			int total = 0;
+			List<NucleusBehaviourBase> behaviours = new List<NucleusBehaviourBase>();
+			character.GetComponents(behaviours);
+			foreach (NucleusBehaviourBase behaviour in behaviours)
+			{
+				if (behaviour.SystemLink == SystemLink.ProjectDefault && IsStatefulPart(behaviour.GetType()))
+				{
+					continue;
+				}
+				SystemLink link = behaviour.SystemLink == SystemLink.ProjectDefault ? NucleusProjectSettings.GetDefaultSystemLink(true) : behaviour.SystemLink;
+				if (link == SystemLink.First && !NamesOwnSystemType(behaviour.GetType()))
+				{
+					total += DeclaredComponentCount(behaviour.GetType());
+				}
+			}
+			return total;
+		}
+
+		/// <summary>Component counts by behaviour type, read once per type.</summary>
+		private static readonly Dictionary<Type, int> declaredComponentCounts = new Dictionary<Type, int>();
+
+		/// <summary>How many NetworkComponents a behaviour type declares through its <c>NucleusBehaviour</c> base.</summary>
+		private static int DeclaredComponentCount(Type behaviourType)
+		{
+			if (declaredComponentCounts.TryGetValue(behaviourType, out int count))
+			{
+				return count;
+			}
+			Type declaring = NucleusBehaviourBaseOf(behaviourType);
+			if (declaring != null)
+			{
+				foreach (Type argument in declaring.GetGenericArguments())
+				{
+					if (typeof(NetworkComponent).IsAssignableFrom(argument))
+					{
+						++count;
+					}
+				}
+			}
+			declaredComponentCounts[behaviourType] = count;
+			return count;
+		}
+
+		/// <summary>Whether a behaviour type names a system type other than <see cref="NetworkSystem"/>, which never joins another script's system.</summary>
+		private static bool NamesOwnSystemType(Type behaviourType)
+		{
+			Type declaring = NucleusBehaviourBaseOf(behaviourType);
+			if (declaring == null)
+			{
+				return false;
+			}
+			Type[] arguments = declaring.GetGenericArguments();
+			return arguments.Length > 0 && typeof(NetworkSystem).IsAssignableFrom(arguments[0]) && arguments[0] != typeof(NetworkSystem);
+		}
+
+		/// <summary>Whether a behaviour type is a <see cref="CharacterPart{TComponent}"/>.</summary>
+		private static bool IsStatefulPart(Type behaviourType)
+		{
+			for (Type type = behaviourType; type != null; type = type.BaseType)
+			{
+				if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(CharacterPart<>))
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/// <summary>The generic <c>NucleusBehaviour</c> base a behaviour type derives from, or null.</summary>
+		private static Type NucleusBehaviourBaseOf(Type behaviourType)
+		{
+			for (Type type = behaviourType; type != null && type != typeof(NucleusBehaviourBase); type = type.BaseType)
+			{
+				if (type.IsGenericType && type.Namespace == typeof(NucleusBehaviourBase).Namespace && type.Name.StartsWith("NucleusBehaviour`", StringComparison.Ordinal))
+				{
+					return type;
+				}
+			}
+			return null;
 		}
 
 		/// <summary>The character's parts, in the order they were added.</summary>

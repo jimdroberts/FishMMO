@@ -330,7 +330,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <remarks>
 		/// Awaits here deliberately capture Unity's SynchronizationContext (no
 		/// <c>ConfigureAwait(false)</c>), so execution resumes on the main thread and the Unity
-		/// and FishNet APIs used below stay legal.
+		/// and Nucleus APIs used below stay legal.
 		/// </remarks>
 		public override async Task<ServerComponentInitializationStatus> InitializeOnceAsync(CancellationToken cancellationToken)
 		{
@@ -343,6 +343,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			ApplyObserverStreamingConfiguration();
 			ApplyPlacementConfiguration();
 			ApplyNetworkScheduleConfiguration();
+			// Scene-placed objects replicate only to players near them; see SceneObjectInterest.
+			SceneObjectInterest.Install(Server.NetworkWrapper?.NetworkManager);
 			// The first chunk of prop collision sets up its types and methods here, not in the frame the first player arrives.
 			PropColliderStreamer.WarmUp();
 
@@ -559,8 +561,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.Configuration?.TryGetString("MotorStepMode", out motorStepMode);
 			MotorStepBatch.Mode = string.IsNullOrWhiteSpace(motorStepMode) ? MotorStepMode.Parallel : MotorStepBatch.Parse(motorStepMode);
 			_ = Log.Info("SceneServerSystem", $"Player motors step {MotorStepBatch.Mode}.");
-			// The workers begin on the motors already prepared while the main thread prepares the rest. (FishNet's timed observer
-			// slice ran beside them through MotorStepBatch.WhileStepping.)
+			// The workers begin on the motors already prepared while the main thread prepares the rest.
 			MotorStepBatch.StartEvery = 64;
 			// Other ways of doing the same work, each a key of SceneServer.cfg by its name; a load test can compare two values.
 			// Off: it changes one read (a buff tick's attack direction from a later-finishing attacker), see BatchPoseWrites.
@@ -685,6 +686,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			tickPhaseMeter?.Stop();
 			tickPhaseMeter = null;
 			NetworkSendSchedule.Reset(Server?.NetworkWrapper?.NetworkManager, asServer: true);
+			SceneObjectInterest.Uninstall(Server?.NetworkWrapper?.NetworkManager);
 			bandwidthRecorder?.Stop();
 			bandwidthRecorder = null;
 		}
@@ -1771,7 +1773,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		/// <summary>
 		/// Opens an instance of a scene on the server and hands the outcome to <see cref="SceneManager_OnLoadEnd"/>: the load
-		/// is matched to its scene row by this await, as FishNet's ServerParams did.
+		/// is matched to its scene row by this await.
 		/// </summary>
 		/// <param name="sceneDataKey">The scene row the load is for.</param>
 		/// <param name="sceneName">The scene to load.</param>
@@ -1889,7 +1891,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				long readySceneId = sceneData.ID;
 
 				/* Live-vs-baked waypoint check, deferred one main-thread turn so it runs after
-				 * every scene NetworkObject's OnStartServer regardless of where the load's
+				 * every scene-placed network object's OnStartServer regardless of where the load's
 				 * completion lands relative to scene-object setup. Refusal to enqueue just skips the
 				 * audit; it is a diagnostic, not a gate. */
 				WorldSceneDetailsCache auditCache = WorldSceneDetailsCache;
@@ -2358,8 +2360,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Scene scene = GetScene(instance.Handle);
 			if (scene.IsValid() && scene.isLoaded && NetworkScenes.TryGetSceneHandle(scene, out uint networkSceneHandle))
 			{
-				/* False when the client already holds the scene or is on its way in, which FishNet's load did not report
-				 * either. The request does not make the scene the client's active one (FishNet's PreferredActiveScene). */
+				/* The request is refused when the client already holds the scene or is on its way in; that is not reported
+				 * either. The request does not make the scene the client's active one. */
 				Server.NetworkWrapper.NetworkManager.SceneManager.TryRequestSceneLoad(connection, networkSceneHandle);
 				return true;
 			}
@@ -2392,7 +2394,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// The loaded Unity scene with this handle, or an invalid scene when none is (FishNet's <c>SceneManager.GetScene</c>).
+		/// The loaded Unity scene with this handle, or an invalid scene when none is.
 		/// </summary>
 		/// <param name="sceneHandle">This process's scene handle.</param>
 		/// <returns>The scene, or default.</returns>

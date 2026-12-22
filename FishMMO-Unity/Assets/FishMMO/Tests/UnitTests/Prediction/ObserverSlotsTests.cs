@@ -13,6 +13,7 @@ namespace FishMMO.UnitTests
 	/// instance's table. A slot freed and taken again, or a connection gone to another scene instance, must never hand the
 	/// new holder what was recorded for the old one.
 	/// </summary>
+	[NucleusStandInSession]
 	public class ObserverSlotsTests
 	{
 		private readonly List<GameObject> created = new List<GameObject>();

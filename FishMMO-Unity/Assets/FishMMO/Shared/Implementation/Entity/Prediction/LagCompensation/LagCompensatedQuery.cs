@@ -140,7 +140,7 @@ namespace FishMMO.Shared
 		/// <para>
 		/// <b>Ordered by distance, not by identity.</b> A cap is only meaningful over an ordered set,
 		/// and the order a blast radius means is "nearest first". Identity order is equally
-		/// reproducible and gameplay nonsense: truncating it keeps the lowest ObjectIds, so a
+		/// reproducible and gameplay nonsense: truncating it keeps the lowest object ids, so a
 		/// three-target AoE in a crowd hit the same three earliest-spawned characters every time and
 		/// never the ones standing on the impact point. Ties fall through to
 		/// <see cref="TargetOrdering.CompareStable"/>, which every peer computes identically.

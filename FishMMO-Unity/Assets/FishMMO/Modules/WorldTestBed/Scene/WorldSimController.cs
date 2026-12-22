@@ -75,7 +75,7 @@ namespace FishMMO.TestHarness.World
 		private WeatherSample lastSample;
 
 		/// <summary>
-		/// The bed's tick: FishNet's stand-in offline, counting at <see cref="TickRate"/> a real second
+		/// The bed's tick: the network tick's stand-in offline, counting at <see cref="TickRate"/> a real second
 		/// whatever the world's pace, and driving the shared world clock as a scene server does.
 		/// </summary>
 		private LocalWorldClock clock;
@@ -1304,7 +1304,7 @@ namespace FishMMO.TestHarness.World
 				return;
 			}
 			Cache();
-			/* The bed's own tick, standing in for FishNet's: it drives the shared world clock, so the sky,
+			/* The bed's own tick, standing in for the network tick: it drives the shared world clock, so the sky,
 			 * the weather, the sea and the storms all read the time down the game's own path. Held at
 			 * the start, as the bed always was. */
 			// Arrived from another scene (Travel): at the moment it left, not at this scene's own start.
@@ -1499,7 +1499,7 @@ namespace FishMMO.TestHarness.World
 
 		private void Update()
 		{
-			/* The tick counts on at its own fixed rate, held or not, as FishNet's does; the world's pace
+			/* The tick counts on at its own fixed rate, held or not, as the network tick does; the world's pace
 			 * (held, real time, raced) is the clock's anchor, set by the panel. One clock for everything:
 			 * the sky, the weather, the storms and the sea all read it, and the world's motion (waves,
 			 * wind, what falls) follows its pace — stopped when held, slowed when slowed, but never faster

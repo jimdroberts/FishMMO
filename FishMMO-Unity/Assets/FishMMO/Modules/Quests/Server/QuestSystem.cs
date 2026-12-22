@@ -741,7 +741,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// The liveness test matters for the same reason it does in
 		/// <c>InteractableSystem.ValidateSceneObject</c>: a despawned interactable stays registered
 		/// and stays in its scene, so its ID keeps resolving long after it has gone back to the
-		/// pool. FishNet's pool deactivates what it stores, which is what this checks.
+		/// pool. <c>PersistentPool</c> deactivates what it stores, which is what this checks.
 		/// </remarks>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private static bool ValidateSceneObject(long sceneObjectID, SceneHandle characterSceneHandle, out ISceneObject sceneObject)

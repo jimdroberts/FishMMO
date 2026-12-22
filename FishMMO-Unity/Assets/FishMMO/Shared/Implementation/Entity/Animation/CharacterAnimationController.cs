@@ -17,7 +17,7 @@ namespace FishMMO.Shared
 	/// never runs here: another player is placed by its NetworkTransform (state forwarding is off) and an NPC moves on the
 	/// server alone. So a character nothing has told anything lately is read from what this client can see
 	/// (<see cref="ObservedMotion"/>: the ground under it, the water round it, the climbable it is on), its casts and attacks
-	/// come from the cast broadcast every observer already receives (<see cref="AbilityController.AnimateObservedCast"/>),
+	/// come from the cast state every observer already receives (<see cref="AbilityController.AnimateObservedCast"/>),
 	/// and its death from the death broadcast (<see cref="TriggerDeath"/>). Nothing extra goes on the wire.
 	/// </para>
 	/// <para>

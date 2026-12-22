@@ -358,7 +358,7 @@ namespace FishMMO.UnitTests
 			 * the refusal kinds (Evade, Immune) to the source owner alone. The pin anchors on the call
 			 * keying it on ownership, and checks the rule itself for every kind: the owner is always
 			 * reliable, and nobody else ever is. */
-			LogAssert.IsTrue(damage.Contains("CombatEventRules.ResolveDelivery(entry.Kind, sourceOwner != null && conn == sourceOwner)"),
+			LogAssert.IsTrue(damage.Contains("CombatEventRules.ResolveDelivery(entry.Kind, sourceOwner != null && conn.Id == sourceOwner.Id)"),
 				"The channel partition must key on owning the entry's source.");
 			foreach (CombatEventKind kind in (CombatEventKind[])Enum.GetValues(typeof(CombatEventKind)))
 			{
@@ -367,21 +367,21 @@ namespace FishMMO.UnitTests
 				LogAssert.IsTrue(CombatEventRules.ResolveDelivery(kind, false) != CombatEventRules.Delivery.Reliable,
 					$"Nobody but the source owner gets {kind} reliably.");
 			}
-			LogAssert.IsTrue(damage.Contains("combatEventReliableRecipients, message, true, Channel.Reliable"),
+			LogAssert.IsTrue(damage.Contains("SendMessage(Channel.Reliable, message, combatEventReliableRecipients);"),
 				"Reliable for the caster whose predictions this report settles.");
-			LogAssert.IsTrue(damage.Contains("combatEventUnreliableRecipients, message, true, Channel.Unreliable"),
+			LogAssert.IsTrue(damage.Contains("SendMessage(Channel.Unreliable, message, combatEventUnreliableRecipients);"),
 				"Unreliable for everyone else, as before.");
 
 			/* The source owner is resolved per entry, not per flush: one flush can carry entries
 			 * from different casters, and settling the wrong one is the bug this whole test exists
 			 * to keep closed. */
-			LogAssert.IsTrue(damage.Contains("sourceOwner = sourceNob.Owner;"),
+			LogAssert.IsTrue(damage.Contains("sourceOwner = sourceNob.FirstSystem.ControllerConnection;"),
 				"The owning connection must be resolved from the entry's own source object.");
 
 			/* The reliable half holds at most one connection, so a set broadcast there is not the
 			 * saving — the unreliable half is. Both must go through the set overload anyway, or the
 			 * per-observer re-serialisation this replaced creeps back in one branch at a time. */
-			LogAssert.IsFalse(damage.Contains("ServerManager.Broadcast(conn, message"),
+			LogAssert.IsFalse(damage.Contains("SendMessage(Channel.Reliable, message, conn)") || damage.Contains("SendMessage(Channel.Unreliable, message, conn)") || damage.Contains("conn.SendMessage("),
 				"No per-connection send may remain on the hottest path in combat.");
 		}
 
@@ -416,7 +416,7 @@ namespace FishMMO.UnitTests
 
 			string registry = ReadSource(
 				"Assets/FishMMO/Shared/Implementation/Entity/Prediction/ObserverStreaming/ObserverStreamingRegistry.cs");
-			int targetClause = registry.IndexOf("observed.NetworkObject.ObjectId == viewerTargetId &&", StringComparison.Ordinal);
+			int targetClause = registry.IndexOf("observed.ObjectId == viewerTargetId &&", StringComparison.Ordinal);
 			LogAssert.IsTrue(targetClause >= 0, "The target pin clause must exist.");
 			int bound = registry.IndexOf("distance <= ObserverStreamingPolicy.EngagementRangeCeiling", targetClause, StringComparison.Ordinal);
 			LogAssert.IsTrue(bound >= 0 && bound - targetClause < 200,

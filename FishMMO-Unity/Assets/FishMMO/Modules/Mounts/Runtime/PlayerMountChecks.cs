@@ -14,7 +14,7 @@ namespace FishMMO.Shared
 	/// on every tick to do nothing on seven of eight. Here a player stands in one of <see cref="MountController.ServerCheckTicks"/>
 	/// buckets and a tick visits one bucket. Each player is checked on the same ticks as its own countdown gave: first
 	/// <see cref="MountController.ServerStartGraceTicks"/> after it joined, then every <see cref="MountController.ServerCheckTicks"/>.
-	/// The tick is <see cref="NetworkLoopSteps.EarlyFixedUpdate"/> (FishNet's <c>OnTick</c>).
+	/// The tick is <see cref="NetworkLoopSteps.EarlyFixedUpdate"/>.
 	/// </remarks>
 	internal sealed class PlayerMountChecks : INetworkLoopStepCallback
 	{

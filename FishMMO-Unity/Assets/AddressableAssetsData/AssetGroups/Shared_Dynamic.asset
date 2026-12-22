@@ -15,6 +15,12 @@ MonoBehaviour:
   m_GroupName: Shared_Dynamic
   m_GUID: c49c5cb7ebcee532e8ae3cf39921d60b
   m_SerializeEntries:
+  - m_GUID: 03c0e3578b1d8713a90d74fb256e57d1
+    m_Address: Network/NetworkSceneManifest
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 1d234ea97070a47a5a82e57050746c40
     m_Address: WorldSimPanel
     m_ReadOnly: 0
@@ -55,12 +61,6 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 5c2d23be0cbdd4048a53de5b3b050809
     m_Address: StartScene A Background
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
-  - m_GUID: 8d21796f0779b292480288c7964474a7
-    m_Address: Network/NetworkSceneManifest
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

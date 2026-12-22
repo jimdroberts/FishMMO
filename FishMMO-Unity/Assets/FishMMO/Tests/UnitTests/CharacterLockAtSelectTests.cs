@@ -99,11 +99,11 @@ namespace FishMMO.UnitTests
 						return "a failed lock read must be tested";
 					}
 					string branch = SourceScanPins.Braced(body, open.Index + open.Length - 1);
-					return branch != null && Regex.IsMatch(branch, @"SendSelectFailure\(conn\);\s*return;\s*\}$")
+					return branch != null && Regex.IsMatch(branch, @"SendSelectFailure\(conn, connId\);\s*return;\s*\}$")
 						? null
 						: "a failed lock read must send the select failure and return";
 				},
-				SourceScanPins.RegexReplaceFirst(@"(if \(!lockResult\.IsSuccess\)\s*\{[\s\S]*?SendSelectFailure\(conn\);\s*)return;", "$1"),
+				SourceScanPins.RegexReplaceFirst(@"(if \(!lockResult\.IsSuccess\)\s*\{[\s\S]*?SendSelectFailure\(conn, connId\);\s*)return;", "$1"),
 				"a failed read falls through to selection");
 		}
 

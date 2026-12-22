@@ -62,7 +62,7 @@ namespace FishMMO.UnitTests
 		public void GroundLootWithNoSpawner_PoolsOutOfTheWorldScene()
 		{
 			string body = MethodBody(ReadSource($"{Scripts}/Shared/Implementation/Entity/Interactable/Interactable.cs"),
-				"public void Despawn()", "public override void ResetState(bool asServer)");
+				"public void Despawn()", "public virtual void ResetState(bool asServer)");
 
 			LogAssert.IsTrue(body.Contains("PersistentPool.Despawn(NetworkManager, NetworkObject);"),
 				"Interactable.Despawn's fallback must pool through PersistentPool");

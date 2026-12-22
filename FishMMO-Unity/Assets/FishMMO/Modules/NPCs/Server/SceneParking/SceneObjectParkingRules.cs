@@ -24,13 +24,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 		HoldsNetworkObjects,
 
 		/// <summary>
-		/// Its observer ignores the manager's conditions, so it is not seen through the hash grid and the grid reach says
-		/// nothing about who can see it (a Titan seen across the world).
+		/// Its interest ignores the scene server's default conditions, so the grid reach says nothing about who can see it
+		/// (a Titan seen across the world).
 		/// </summary>
 		OwnObserverRules,
 
 		/// <summary>
-		/// Something on it has not agreed to parking (no <c>IParkableSceneBehaviour</c>): state in sync types, read from
+		/// Something on it has not agreed to parking (no <c>IParkableSceneBehaviour</c>): state in network members, read from
 		/// afar, or per-tick work that must go on. A region, a plot, a waypoint, a dungeon entrance.
 		/// </summary>
 		NotOptedIn,
@@ -57,7 +57,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 		/// <summary>Holds other network objects beneath it.</summary>
 		public bool HoldsNetworkObjects;
 
-		/// <summary>Its observer is set to ignore the manager's conditions.</summary>
+		/// <summary>Its interest is set to ignore the scene server's default conditions.</summary>
 		public bool IgnoresManagerConditions;
 
 		/// <summary>Behaviours in its hierarchy, its NetworkSystemObject marker and NetworkInterestObject aside.</summary>
@@ -68,32 +68,30 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 	}
 
 	/// <summary>
-	/// The pure rules of scene object parking: which objects park, and the observer grid cells the wake and park reach are
+	/// The pure rules of scene object parking: which objects park, and the grid cells the wake and park reach are
 	/// counted in.
 	/// </summary>
 	/// <remarks>
 	/// <para>
 	/// <b>Why cells and not metres.</b> Spawner occupants carry a distance condition (100 m, hidden past 125 m), so they wake
-	/// at 110 m and park beyond 125 m. Scene-placed objects carry none: the scene server's default observer conditions are
-	/// the scene, the hash grid and the visibility budget (which admits anything unclassified). They are therefore seen by
-	/// every player whose grid cell is next to theirs: FishNet's <c>HashGrid</c> with accuracy 250 makes 125 m cells and
-	/// admits the 3 x 3 block around a player, from 125 m to 250 m away along each axis (375 m beside an axis, where the
-	/// cell either side of zero is twice as wide). Waking at 110 m would leave doors missing from screens that show them
-	/// today, so the reach is counted in those same cells, worked out the same way.
+	/// at 110 m and park beyond 125 m. Scene-placed objects start for players on the scene object
+	/// interest grid (<see cref="FishMMO.Shared.SceneObjectInterest"/>), so their reach is counted in its 125 m cells (<see cref="SceneObjectParkingSettings.GridCellSize"/>):
+	/// each coordinate truncated to whole metres and divided toward zero, so the cell either side of zero is twice as wide.
+	/// The 3 x 3 block around a player reaches from 125 m to 250 m away along each axis (375 m beside an axis).
 	/// </para>
 	/// <para>
 	/// An object wakes when a player is within <see cref="SceneObjectParkingSettings.WakeCells"/> cells of it (2: a full
-	/// cell of lead, at least 125 m, before the grid admits the player), and parks after
+	/// cell of lead, at least 125 m), and parks after
 	/// <see cref="SceneObjectParkingSettings.ParkDelaySeconds"/> with no player within
-	/// <see cref="SceneObjectParkingSettings.ParkCells"/> cells, by which time no observer holds it. FishNet refreshes a
-	/// player's cell at most once a second; a cell of lead is far more than a second of any travel.
+	/// <see cref="SceneObjectParkingSettings.ParkCells"/> cells. A cell of lead is far more than one proximity pass
+	/// (<see cref="SceneObjectParkingSettings.PassIntervalSeconds"/>) of any travel.
 	/// </para>
 	/// </remarks>
 	public static class SceneObjectParkingRules
 	{
-		/// <summary>The cell FishNet's hash grid puts a coordinate in: truncated to whole metres, then divided, toward zero.</summary>
+		/// <summary>The grid cell a coordinate is in: truncated to whole metres, then divided, toward zero.</summary>
 		/// <param name="value">A world coordinate on one ground axis.</param>
-		/// <param name="cellSize">Half the hash grid's accuracy, rounded up.</param>
+		/// <param name="cellSize">The cell size, in metres.</param>
 		/// <returns>The cell index on that axis.</returns>
 		public static int GridCell(float value, int cellSize) => (int)value / cellSize;
 
@@ -105,8 +103,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 		/// <returns>The cell distance.</returns>
 		public static int CellDistance(int ax, int az, int bx, int bz) => Math.Max(Math.Abs(ax - bx), Math.Abs(az - bz));
 
-		/// <summary>The hash grid's cell size from its accuracy, as FishNet works it out.</summary>
-		/// <param name="accuracy">The <c>HashGrid</c> accuracy, in metres.</param>
+		/// <summary>A grid's cell size from its accuracy: half of it, rounded up.</summary>
+		/// <param name="accuracy">The grid accuracy, in metres.</param>
 		/// <returns>The cell size, in metres.</returns>
 		public static int CellSizeForAccuracy(int accuracy) => Math.Max(1, (accuracy + 1) / 2);
 
@@ -164,7 +162,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 			return SceneObjectVerdict.Parkable;
 		}
 
-		/// <summary>Keeps the settings usable: at least one cell of lead before the grid admits a player, and a park reach no shorter than the wake reach.</summary>
+		/// <summary>Keeps the settings usable: at least one cell of lead before scene object interest starts an object for a player, and a park reach no shorter than the wake reach.</summary>
 		/// <param name="settings">The settings, changed in place.</param>
 		public static void Sanitize(SceneObjectParkingSettings settings)
 		{

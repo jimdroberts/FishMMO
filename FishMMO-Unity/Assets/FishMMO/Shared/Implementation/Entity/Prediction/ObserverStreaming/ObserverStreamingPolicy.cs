@@ -22,7 +22,7 @@ namespace FishMMO.Shared
 	/// combat, then party and guild members, then proximity.
 	/// </para>
 	/// <para>
-	/// <b>The cap is inert.</b> FishNet asked a per-object send filter before every unreliable update to every observer.
+	/// <b>The cap is inert.</b> There is no per-observer send filter for it to act through.
 	/// The cap's intervals are still decided and recorded per observer (<see cref="ObserverStreamingEntry.GetEffectiveInterval"/>),
 	/// but nothing applies them: every observer receives every update. The range and the visibility budget, which decide
 	/// existence, are applied in full.
@@ -31,7 +31,7 @@ namespace FishMMO.Shared
 	/// Everything here is pure and static so it can be unit-tested without a network, and so the
 	/// scene server can override the numbers from its configuration at startup
 	/// (<see cref="ApplySetting"/>). Reliable sends are never rate limited — see
-	/// <c>IObserverSendFilter</c>.
+	/// <see cref="ShouldSendToObserver"/>.
 	/// </para>
 	/// </remarks>
 	public static class ObserverStreamingPolicy
@@ -89,14 +89,13 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Mirrors <c>NetworkTransform._interpolation</c>, which is 2 on every prefab. The client
+		/// Mirrors the client's observed playback delay (<c>LagCompensationTick.SpectatorInterpolationTicks</c>, 2). The client
 		/// buffers that many received goals before it starts moving and waits for that many again
 		/// whenever the buffer runs dry, so an observer fed every Nth tick stands still for up to
 		/// 2N ticks at every restart; and when the buffer overflows the client drops to the newest
 		/// goals and snaps, a jump of everything it skipped. Both scale with the interval, which is
 		/// how the 4- and 8-tick bands this table used to carry rendered as characters "teleporting"
 		/// beyond the near field while the distance LOD's own table was being retuned to no effect.
-		/// <c>NetworkTransformLodBufferTests</c> pins this value against the prefabs.
 		/// </para>
 		/// <para>
 		/// Every interval read out of this class is clamped to it. Raise it only together with the
@@ -629,10 +628,10 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// The whole per-observer send decision, as a pure function of its inputs. Both send
-		/// filters — <c>ObserverStreamingEntry</c> and <c>NetworkTransformDistanceLod</c> — answer
-		/// <c>IObserverSendFilter.ShouldSend</c> with this, so there is one rule rather than two
-		/// copies of it that can drift.
+		/// The whole per-observer send decision, as a pure function of its inputs. It is the rule
+		/// <see cref="ObserverStreamingEntry.ShouldSendFramed"/> answers with, kept in one place
+		/// for <c>ObserverStreamingEntry</c> and <c>NetworkTransformDistanceLod</c> alike, so there
+		/// is one rule rather than two copies of it that can drift.
 		/// </summary>
 		/// <remarks>
 		/// <para>
@@ -643,13 +642,10 @@ namespace FishMMO.Shared
 		/// <item><description>owner → send. A transform its owner would discard is excluded before
 		/// the filter runs; anything else the owner is entitled to.</description></item>
 		/// <item><description>first send since this connection became an observer → send. The
-		/// receiver's previous goal is the reliable spawn baseline, whose tick is 0, and
-		/// <c>NetworkTransform.GetTickDifference</c> reads a zero predecessor as exactly ONE tick of
-		/// motion — so a skipped first packet makes the next one carry N ticks of motion and play
-		/// them in one, an N× lurch on every spawn into observation, every range entry and every
-		/// budget re-admit. (FishNet's own latch, <c>_observersRpcSettled</c>, covers the
-		/// reliable→unreliable transition but is per behaviour and knows nothing about an observer
-		/// being ADDED.)</description></item>
+		/// receiver's previous goal is the reliable spawn baseline, so a skipped first packet
+		/// would make the next one carry N ticks of motion and play them in one, an N× lurch on
+		/// every spawn into observation, every range entry and every budget re-admit. The rule is
+		/// per observer, so it also covers an observer being ADDED.</description></item>
 		/// <item><description>interval of 1 or 0 → send. Nothing is throttling this observer.</description></item>
 		/// <item><description>otherwise → every <paramref name="interval"/>th tick, phase-shifted by
 		/// <paramref name="clientId"/>.</description></item>

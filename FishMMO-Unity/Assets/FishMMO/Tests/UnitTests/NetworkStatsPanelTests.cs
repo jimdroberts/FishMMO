@@ -223,9 +223,62 @@ namespace FishMMO.UnitTests
 
 			LogAssert.AreEqual("38 ms", Text("netstats-link-down"), "round trip");
 			LogAssert.AreEqual("0.20%", Text("netstats-link-up"), "loss");
-			LogAssert.AreEqual(Dash, Text("netstats-link-down-total"), "no path MTU from Nucleus");
-			LogAssert.AreEqual(Dash, Text("netstats-link-up-total"), "no congestion window from Nucleus");
+			LogAssert.AreEqual("4.0 ms", Text("netstats-link-down-total"), "jitter, while the link is up");
+			LogAssert.AreEqual(Dash, Text("netstats-link-up-total"), "the largest packet, unknown in these snapshots");
 			AssertBadge("netstats-link", "MEASURED", "netstats-badge--measured");
+
+			/* These snapshots carry no packet transform figures, so nothing counts the transport's bytes or packets:
+			 * those rows say N/A rather than zero. */
+			foreach (string stem in new[] { "netstats-transport", "netstats-wire", "netstats-packets", "netstats-saved" })
+			{
+				AssertBadge(stem, "N/A", "netstats-badge--unavailable");
+				LogAssert.AreEqual(Dash, Text(stem + "-down"), $"{stem} down");
+				LogAssert.AreEqual(Dash, Text(stem + "-down-total"), $"{stem} down total");
+			}
+		}
+
+		[Test]
+		public void ACountedClient_ShowsThePacketRows_AndTheWireAsAnEstimate()
+		{
+			Mount();
+			for (int t = 0; t < 3; ++t)
+			{
+				NetworkStatsSnapshot s = NetworkStatsPresentationTests.Connected(300.0 + t, 1_000_000 + 40_000L * t, 200_000 + 8_000L * t);
+				s.HasPackets = true;
+				s.Compressing = true;
+				s.TransmissionUnitBytes = 1_200;
+				s.RecvPackets = 1_000 + 20L * t;
+				s.SentPackets = 500 + 20L * t;
+				s.RecvGameBytes = s.AppRecvBytes;
+				s.SentGameBytes = s.AppSentBytes;
+				s.RecvTransportBytes = 900_000 + 36_000L * t;
+				s.SentTransportBytes = 180_000 + 7_200L * t;
+				panel.Ingest(in s);
+			}
+			panel.Refresh();
+
+			AssertBadge("netstats-transport", "MEASURED", "netstats-badge--measured");
+			LogAssert.AreEqual("36.0 kB/s", Text("netstats-transport-down"), "the transport's bytes after compression");
+			AssertBadge("netstats-wire", "ESTIMATE", "netstats-badge--estimated");
+			AssertBadge("netstats-packets", "MEASURED", "netstats-badge--measured");
+			LogAssert.AreEqual("20.0/s", Text("netstats-packets-down"), "packets a second");
+			AssertBadge("netstats-saved", "MEASURED", "netstats-badge--measured");
+			LogAssert.AreEqual("10%", Text("netstats-saved-down"), "compression's share of the game data");
+			LogAssert.AreEqual("1.20 kB", Text("netstats-link-up-total"), "the largest packet, once the transport says it");
+		}
+
+		[Test]
+		public void TheRowStems_FollowTheRowOrder()
+		{
+			/* The panel writes row i into RowStems[i], so the two orders must agree. */
+			string[] expected = { "netstats-app", "netstats-transport", "netstats-wire", "netstats-packets", "netstats-saved", "netstats-link" };
+			LogAssert.AreEqual(expected.Length, UITKNetworkStats.RowStems.Length, "one stem per row");
+			LogAssert.AreEqual(System.Enum.GetValues(typeof(NetworkStatsRow)).Length, UITKNetworkStats.RowStems.Length, "and one row per stem");
+			for (int i = 0; i < expected.Length; ++i)
+			{
+				LogAssert.AreEqual(expected[i], UITKNetworkStats.RowStems[i], $"row {(NetworkStatsRow)i}");
+			}
+			LogAssert.AreEqual("netstats-link", UITKNetworkStats.RowStems[(int)NetworkStatsRow.Link], "the link row's stem");
 		}
 
 		[Test]

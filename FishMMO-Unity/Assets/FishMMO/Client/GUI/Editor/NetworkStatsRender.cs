@@ -532,6 +532,8 @@ namespace FishMMO.Client.Editor
 		private struct AppTraffic
 		{
 			public long RecvBytes, SentBytes;
+			public long RecvPackets, SentPackets;
+			public long RecvTransportBytes, SentTransportBytes;
 
 			public void Advance(int second, double scale)
 			{
@@ -539,14 +541,32 @@ namespace FishMMO.Client.Editor
 				bool burst = second >= 40 && second < 44;
 
 				// State and messages from the server, then inputs and acknowledgements to it; the burst is the zone change's spawns.
-				RecvBytes += (long)((40500 + 9200 * wave + (burst ? 74000 : 0)) * scale);
-				SentBytes += (long)((6500 + 500 * wave + (burst ? 1400 : 0)) * scale);
+				long recv = (long)((40500 + 9200 * wave + (burst ? 74000 : 0)) * scale);
+				long sent = (long)((6500 + 500 * wave + (burst ? 1400 : 0)) * scale);
+				RecvBytes += recv;
+				SentBytes += sent;
+
+				// A packet a tick each way at 20 Hz, more in the burst; compression saves about 7% down and 35% up.
+				RecvPackets += (long)((20 + (burst ? 70 : 0)) * scale);
+				SentPackets += (long)(20 * scale);
+				RecvTransportBytes += (long)(recv * 0.93);
+				SentTransportBytes += (long)(sent * 0.65);
 			}
 
 			public void WriteTo(ref NetworkStatsSnapshot s)
 			{
 				s.AppRecvBytes = RecvBytes;
 				s.AppSentBytes = SentBytes;
+				s.HasPackets = true;
+				s.Compressing = true;
+				s.RecvPackets = RecvPackets;
+				s.SentPackets = SentPackets;
+				s.RecvGameBytes = RecvBytes;
+				s.SentGameBytes = SentBytes;
+				s.RecvTransportBytes = RecvTransportBytes;
+				s.SentTransportBytes = SentTransportBytes;
+				s.DatagramOverheadBytes = 64;
+				s.TransmissionUnitBytes = 936;
 			}
 
 			/// <summary>A session already twenty-five minutes old, so the totals read like one.</summary>

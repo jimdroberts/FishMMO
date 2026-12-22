@@ -95,14 +95,12 @@ namespace FishMMO.Shared
 	/// A prefab is produced by copying <see cref="NPCRecipe.BasePrefab"/> as an asset and then
 	/// rewriting the designer-facing fields in prefab contents. Copying rather than building from
 	/// components keeps the parts nobody should have to think about — the label sub-prefabs, the
-	/// spawn and follow points, the placeholder model under the mesh root, the NetworkObject's
+	/// spawn and follow points, the placeholder model under the mesh root, the networked object's
 	/// prediction settings, the distance LOD bands — identical to a prefab that is known to work.
 	/// </para>
 	/// <para>
-	/// The copy has its own asset guid, so the NetworkBehaviour owner caches inside it stay local
-	/// file references; <see cref="NetworkObjectBindingValidator"/> is still run over the result
-	/// and repairs it if a base prefab was already carrying a foreign reference. FishNet's prefab
-	/// collection picks the new prefab up through its own asset postprocessor.
+	/// The copy has its own asset guid. The network prefab collection is rebuilt before every
+	/// content build, which gives the new prefab its own entry.
 	/// </para>
 	/// </remarks>
 	public static class NPCPrefabFactory
@@ -493,13 +491,6 @@ namespace FishMMO.Shared
 				PrefabUtility.UnloadPrefabContents(root);
 			}
 
-			/* The copy carries its own guid, so the NetworkBehaviour owner caches stay local; this
-			 * catches a base prefab that was already broken, rather than propagating it. */
-			if (NetworkObjectBindingValidator.Scan(targetPath).Count > 0)
-			{
-				int repaired = NetworkObjectBindingValidator.Repair(targetPath);
-				Debug.LogWarning($"[{LOG}] '{targetPath}' inherited {repaired} foreign NetworkObject binding(s) from '{basePath}' and was repaired. Repair the base prefab too.");
-			}
 
 			if (recipe.RegisterAddressable)
 			{

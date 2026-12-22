@@ -27,7 +27,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 	/// </para>
 	/// <para>
 	/// <b>Two ways in.</b> A spawn path that places the NPC — a spawner, the pet system — calls
-	/// <see cref="Prepare"/> before <c>ServerManager.Spawn</c>, so the agent is warped onto the mesh
+	/// <see cref="Prepare"/> before <c>PersistentPool.Spawn</c>, so the agent is warped onto the mesh
 	/// while the object is active and in its final scene. Anything else that spawns an NPC (a boss
 	/// calling in adds, a harness) is caught by <see cref="NPC.OnServerSpawned"/> and prepared where
 	/// it stands.
@@ -56,7 +56,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 	/// </para>
 	/// <para>
 	/// A plain class rather than a server behaviour so a simulation can host brains on a bare
-	/// FishNet server; <see cref="AISystem"/> is the production wrapper.
+	/// server; <see cref="AISystem"/> is the production wrapper.
 	/// </para>
 	/// </remarks>
 	public sealed partial class AIBrainHost : INetworkLoopStepCallback
@@ -425,7 +425,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// </summary>
 		/// <remarks>
 		/// Call after the NPC is active and in its final scene, and before
-		/// <c>ServerManager.Spawn</c>: initialising warps the agent onto the NavMesh at
+		/// <c>PersistentPool.Spawn</c>: initialising warps the agent onto the NavMesh at
 		/// <paramref name="home"/> and enters the archetype's first state, both of which need a live
 		/// agent. Safe to call again for the same spawn; the latest call wins.
 		/// </remarks>
@@ -562,7 +562,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// </summary>
 		/// <remarks>
 		/// A spawn rolled back before the network spawn stores its instance straight back in the
-		/// pool, and FishNet raises no despawn for an object that was never spawned — so the brain
+		/// pool, and an object that was never spawned raises no despawn — so the brain
 		/// prepared for it stayed on the tick, stepping an inactive pooled body, until it faulted
 		/// its way into quarantine. The rollbacks call this instead. Safe for a brain not on the
 		/// tick.
@@ -1480,7 +1480,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		}
 
 		/// <inheritdoc/>
-		/// <remarks>FishNet's <c>OnTick</c>: the brains think before the step's physics and movement prediction.</remarks>
+		/// <remarks>The tick step: the brains think before the step's physics and movement prediction.</remarks>
 		NetworkLoopSteps INetworkLoopStepCallback.GetNetworkLoopSteps() => NetworkLoopSteps.EarlyFixedUpdate;
 
 		/// <inheritdoc/>

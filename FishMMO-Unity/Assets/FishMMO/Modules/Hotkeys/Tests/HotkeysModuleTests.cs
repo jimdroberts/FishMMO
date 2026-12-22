@@ -123,7 +123,7 @@ namespace FishMMO.UnitTests
 				"a clear must be the same clear the login prune writes, or the client cannot recognise it as empty");
 			LogAssert.IsTrue(body.Contains("StageHotkeyPersist(playerCharacter)"),
 				"the correction has to reach the database row, not just the session");
-			LogAssert.IsTrue(body.Contains("AcknowledgeAllHotkeys(conn, playerCharacter)"),
+			LogAssert.IsTrue(body.Contains("WriteBar(playerCharacter)"),
 				"and the client's bar has to be told, or it draws the dead binding for the rest of the session");
 			LogAssert.IsTrue(body.Contains("if (!changed)"),
 				"a forget that cleared nothing must not write the bar back");
@@ -149,7 +149,7 @@ namespace FishMMO.UnitTests
 			/* Sent by the core's login data it went out before the prune, so the client's first bar could name what the
 			 * prune then cleared. */
 			string code = CodeOnly(ReadSource(SystemPath));
-			AssertOrdered(code, "StageHotkeyPersist(character);", "SendBar(character);", "the bar is sent after the prune staged its corrections");
+			AssertOrdered(code, "StageHotkeyPersist(character);", "WriteBar(character);", "the bar is sent after the prune staged its corrections");
 			string social = ReadSource("Assets/FishMMO/Server/Implementation/World/SceneServer/Character/CharacterSystem.Social.cs");
 			LogAssert.IsFalse(social.Contains("HotkeySetMultipleBroadcast"), "the core login send names nothing of hotkeys");
 		}

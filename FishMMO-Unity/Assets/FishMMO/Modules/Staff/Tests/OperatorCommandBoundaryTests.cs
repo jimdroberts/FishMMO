@@ -392,7 +392,7 @@ namespace FishMMO.UnitTests
 			/* The mute lives on the character's Core entity (ChatState), which the base character ends when the
 			 * object goes back to its pool; the next spawn's entity starts from the chat module's value, which
 			 * carries no mute. */
-			string reset = MethodBody(CodeOnly(ReadSource(BaseCharacterPath)), "public override void ResetState(");
+			string reset = MethodBody(CodeOnly(ReadSource(BaseCharacterPath)), "public virtual void ResetState(");
 			StringAssert.Contains("ReleaseCoreLink();", reset);
 			string module = MethodBody(CodeOnly(ReadSource(ChatStatePath)), "public override void Install(");
 			StringAssert.Contains("new ChatState {", module);

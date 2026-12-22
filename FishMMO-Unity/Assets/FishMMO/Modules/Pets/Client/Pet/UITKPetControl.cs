@@ -460,7 +460,7 @@ namespace FishMMO.Client
 					return;
 				}
 				/* The same object back from the pool (the pet "lost" on the panel after interest management
-				 * dropped it). FishNet re-spawns a pooled object in place, so the pet stays listed and is the same
+				 * dropped it). The pool can hand the same instance back for the re-spawn, so the pet stays listed and is the same
 				 * reference, but its state was reset and its health is a new attribute: the row was still bound to the old
 				 * one and heard nothing. Rebind the row whenever the pet's health is no longer the one it holds. */
 				if (bound.Pet.TryGet(out ICharacterAttributeController attributes) &&

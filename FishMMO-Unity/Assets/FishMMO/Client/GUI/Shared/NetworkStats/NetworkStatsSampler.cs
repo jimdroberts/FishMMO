@@ -1,4 +1,5 @@
 using System;
+using FishMMO.Shared;
 using Nucleus.Connections;
 using Nucleus.Managers.Core;
 
@@ -11,8 +12,10 @@ namespace FishMMO.Client
 	/// <remarks>
 	/// The totals are <c>TransportManager.TotalBytesSent</c> and <c>TotalBytesReceived</c>: every
 	/// packet this client's network manager handed its transport and got from it, packet headers,
-	/// acknowledgements and resends included, and nothing the transport puts around them. The link
-	/// figures are the ones on the server connection. The overlay shows no layer beneath these.
+	/// acknowledgements and resends included, and nothing the transport puts around them. The packet
+	/// figures are <see cref="GamePacketTransform"/>'s: how many packets, and their bytes before and
+	/// after compression. The link figures are the ones on the server connection. Nothing beneath the
+	/// transport (QUIC, UDP, IP) is measured; the overlay estimates the wire from these.
 	/// </remarks>
 	public struct NetworkStatsSnapshot
 	{
@@ -43,6 +46,42 @@ namespace FishMMO.Client
 		/// </summary>
 		public float PacketLossPercentage;
 
+		/// <summary>
+		/// The largest packet the network manager builds for the server's transport, bytes: the
+		/// transport's transmission unit less what the packet transform reserves. Zero when unknown.
+		/// </summary>
+		public long TransmissionUnitBytes;
+
+		/// <summary>
+		/// The bytes the server's transport says it adds to each datagram it sends, for the wire
+		/// estimate. Zero when unknown.
+		/// </summary>
+		public int DatagramOverheadBytes;
+
+		/// <summary>True when the client runs <see cref="GamePacketTransform"/>, so the packet figures below are counted.</summary>
+		public bool HasPackets;
+
+		/// <summary>True when the packets are compressed. Meaningful only when <see cref="HasPackets"/> is true.</summary>
+		public bool Compressing;
+
+		/// <summary>Packets sent since the transform was installed.</summary>
+		public long SentPackets;
+
+		/// <summary>Packets received since the transform was installed.</summary>
+		public long RecvPackets;
+
+		/// <summary>Sent packet bytes as the network manager built them: before compression.</summary>
+		public long SentGameBytes;
+
+		/// <summary>Received packet bytes as the network manager reads them: after decompression.</summary>
+		public long RecvGameBytes;
+
+		/// <summary>Sent packet bytes as the transport carries them: after compression.</summary>
+		public long SentTransportBytes;
+
+		/// <summary>Received packet bytes as the transport delivered them: before decompression.</summary>
+		public long RecvTransportBytes;
+
 		/// <summary>Reads the byte totals and the server link of <paramref name="coreManager"/>.</summary>
 		/// <param name="coreManager">
 		/// The client's network manager, or null before there is one: the snapshot then holds zero
@@ -59,12 +98,33 @@ namespace FishMMO.Client
 			}
 			snapshot.AppSentBytes = coreManager.TransportManager.TotalBytesSent;
 			snapshot.AppRecvBytes = coreManager.TransportManager.TotalBytesReceived;
-			if (coreManager.TransportManager.TryGetServerConnection(out Connection serverConnection) && !serverConnection.IsRoundTripTimeUnset)
+			if (coreManager.TransportManager.TryGetServerConnection(out Connection serverConnection))
 			{
-				snapshot.HasLink = true;
-				snapshot.RoundTripTimeMilliseconds = serverConnection.RoundTripTimeMilliseconds;
-				snapshot.RoundTripTimeDeviationMilliseconds = serverConnection.RoundTripTimeDeviationMilliseconds;
-				snapshot.PacketLossPercentage = serverConnection.PacketLossPercentage;
+				if (!serverConnection.IsRoundTripTimeUnset)
+				{
+					snapshot.HasLink = true;
+					snapshot.RoundTripTimeMilliseconds = serverConnection.RoundTripTimeMilliseconds;
+					snapshot.RoundTripTimeDeviationMilliseconds = serverConnection.RoundTripTimeDeviationMilliseconds;
+					snapshot.PacketLossPercentage = serverConnection.PacketLossPercentage;
+				}
+				if (serverConnection.Transport != null)
+				{
+					snapshot.TransmissionUnitBytes = coreManager.TransportManager.ResolveMaximumTransmissionUnit(serverConnection.Transport);
+					snapshot.DatagramOverheadBytes = (int)serverConnection.Transport.DatagramOverheadBytes;
+				}
+			}
+			if (GamePacketTransform.TryGet(coreManager.TransportManager, out GamePacketTransform transform))
+			{
+				PacketTrafficTotals sent = transform.Sent;
+				PacketTrafficTotals received = transform.Received;
+				snapshot.HasPackets = true;
+				snapshot.Compressing = transform.Compressing;
+				snapshot.SentPackets = sent.Packets;
+				snapshot.RecvPackets = received.Packets;
+				snapshot.SentGameBytes = sent.GameBytes;
+				snapshot.RecvGameBytes = received.GameBytes;
+				snapshot.SentTransportBytes = sent.TransportBytes;
+				snapshot.RecvTransportBytes = received.TransportBytes;
 			}
 			return snapshot;
 		}
@@ -99,8 +159,31 @@ namespace FishMMO.Client
 		/// <summary>Packet bytes sent per second over the smoothing window. Meaningful only when <see cref="HasRates"/> is true.</summary>
 		public double AppSentBytesPerSecond;
 
+		/// <summary>True when <see cref="Packets"/> spans a real interval.</summary>
+		public bool HasPacketRates;
+
+		/// <summary>The packet transform's figures per second over the smoothing window. Meaningful only when <see cref="HasPacketRates"/> is true.</summary>
+		public NetworkStatsPacketRates Packets;
+
 		/// <summary>A readout with nothing in it: the state before the first sample.</summary>
 		public static NetworkStatsReadout Empty => default;
+	}
+
+	/// <summary>The packet transform's figures per second between two snapshots.</summary>
+	public struct NetworkStatsPacketRates
+	{
+		/// <summary>Packets received per second.</summary>
+		public double RecvPackets;
+		/// <summary>Packets sent per second.</summary>
+		public double SentPackets;
+		/// <summary>Received bytes per second, after decompression.</summary>
+		public double RecvGameBytes;
+		/// <summary>Sent bytes per second, before compression.</summary>
+		public double SentGameBytes;
+		/// <summary>Received bytes per second, as the transport delivered them.</summary>
+		public double RecvTransportBytes;
+		/// <summary>Sent bytes per second, as the transport carries them.</summary>
+		public double SentTransportBytes;
 	}
 
 	/// <summary>
@@ -195,6 +278,9 @@ namespace FishMMO.Client
 			{
 				ref readonly NetworkStatsSnapshot previous = ref snapshots[newestIndex];
 				bool comparable = TryComputeRates(in previous, in snapshot, out _, out double down, out double up);
+				// A packet transform that appeared, went or restarted counts from a different start: no window spans that.
+				comparable &= previous.HasPackets == snapshot.HasPackets &&
+					(!snapshot.HasPackets || TryComputePacketRates(in previous, in snapshot, out _));
 
 				/* The graph point is this last second, whatever happens to the window: NaN when the
 				 * second could not be measured, so the line breaks rather than dips. */
@@ -241,6 +327,34 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
+		/// The packet transform's rates between two snapshots, when both carry its figures and
+		/// <paramref name="later"/> is later with no total lower.
+		/// </summary>
+		/// <param name="earlier">The snapshot the interval starts at.</param>
+		/// <param name="later">The snapshot the interval ends at.</param>
+		/// <param name="rates">The rates, or default when the two cannot be compared.</param>
+		/// <returns>True when the two snapshots could be compared.</returns>
+		public static bool TryComputePacketRates(in NetworkStatsSnapshot earlier, in NetworkStatsSnapshot later, out NetworkStatsPacketRates rates)
+		{
+			rates = default;
+			double interval = later.TimestampSeconds - earlier.TimestampSeconds;
+			if (!(interval > 0.0) || !earlier.HasPackets || !later.HasPackets ||
+				later.SentPackets < earlier.SentPackets || later.RecvPackets < earlier.RecvPackets ||
+				later.SentGameBytes < earlier.SentGameBytes || later.RecvGameBytes < earlier.RecvGameBytes ||
+				later.SentTransportBytes < earlier.SentTransportBytes || later.RecvTransportBytes < earlier.RecvTransportBytes)
+			{
+				return false;
+			}
+			rates.RecvPackets = (later.RecvPackets - earlier.RecvPackets) / interval;
+			rates.SentPackets = (later.SentPackets - earlier.SentPackets) / interval;
+			rates.RecvGameBytes = (later.RecvGameBytes - earlier.RecvGameBytes) / interval;
+			rates.SentGameBytes = (later.SentGameBytes - earlier.SentGameBytes) / interval;
+			rates.RecvTransportBytes = (later.RecvTransportBytes - earlier.RecvTransportBytes) / interval;
+			rates.SentTransportBytes = (later.SentTransportBytes - earlier.SentTransportBytes) / interval;
+			return true;
+		}
+
+		/// <summary>
 		/// The traffic between the oldest snapshot inside the smoothing window and the newest.
 		/// </summary>
 		/// <remarks>
@@ -263,6 +377,31 @@ namespace FishMMO.Client
 				return false;
 			}
 
+			return TryComputeRates(in snapshots[OldestInWindow()], in snapshots[newestIndex], out seconds, out recvBytesPerSecond, out sentBytesPerSecond);
+		}
+
+		/// <summary>
+		/// The packet transform's figures between the oldest snapshot inside the smoothing window and
+		/// the newest, chosen as <see cref="TryGetSmoothedRates"/> chooses it.
+		/// </summary>
+		/// <param name="rates">The rates, or default.</param>
+		/// <returns>True when the window holds two snapshots carrying the transform's figures.</returns>
+		public bool TryGetSmoothedPacketRates(out NetworkStatsPacketRates rates)
+		{
+			if (snapshotCount < 2)
+			{
+				rates = default;
+				return false;
+			}
+			return TryComputePacketRates(in snapshots[OldestInWindow()], in snapshots[newestIndex], out rates);
+		}
+
+		/// <summary>
+		/// The oldest snapshot still inside the smoothing window, or the one before the newest when
+		/// none older is. Needs two snapshots.
+		/// </summary>
+		private int OldestInWindow()
+		{
 			ref readonly NetworkStatsSnapshot newest = ref snapshots[newestIndex];
 
 			// Walk back from the previous snapshot to the oldest held; keep the furthest in range.
@@ -277,8 +416,7 @@ namespace FishMMO.Client
 				}
 				chosen = index;
 			}
-
-			return TryComputeRates(in snapshots[chosen], in newest, out seconds, out recvBytesPerSecond, out sentBytesPerSecond);
+			return chosen;
 		}
 
 		/// <summary>The newest snapshot and the smoothed rates, as one value.</summary>
@@ -288,6 +426,7 @@ namespace FishMMO.Client
 			readout.HasSnapshot = TryGetLatest(out readout.Latest);
 			readout.HasRates = readout.HasSnapshot &&
 				TryGetSmoothedRates(out readout.RateSeconds, out readout.AppRecvBytesPerSecond, out readout.AppSentBytesPerSecond);
+			readout.HasPacketRates = readout.HasSnapshot && TryGetSmoothedPacketRates(out readout.Packets);
 			return readout;
 		}
 

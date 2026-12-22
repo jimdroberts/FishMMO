@@ -25,8 +25,8 @@ namespace FishMMO.Shared
 	/// empty, so nothing has to visit every object to clear a column when a player leaves.
 	/// </para>
 	/// <para>
-	/// What a connection holds is a <see cref="Holder"/> kept here by connection: FishMMO's FishNet fork kept these fields on
-	/// <c>NetworkConnection</c>. Connections are pooled, so the registry releases one as the client disconnects
+	/// What a connection holds is a <see cref="Holder"/> kept here by connection, not on the connection
+	/// itself. Connections are pooled, so the registry releases one as the client disconnects
 	/// (<see cref="Release"/>).
 	/// </para>
 	/// <para>
@@ -210,8 +210,8 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Frees the slot <paramref name="connection"/> holds, if any, and forgets its holding: what FishNet's connection reset
-		/// did. The registry calls it as the client disconnects, before the pooled connection is used again.
+		/// Frees the slot <paramref name="connection"/> holds, if any, and forgets its holding.
+		/// The registry calls it as the client disconnects, before the pooled connection is used again.
 		/// </summary>
 		public static void Release(Connection connection)
 		{

@@ -41,6 +41,9 @@ namespace FishMMO.Server.Core
 
 		/// <summary>Clients connected when it was taken (a gauge).</summary>
 		public long SessionsActive;
+
+		/// <summary>Client connections that arrived since recording started (a running total).</summary>
+		public long SessionsOpened;
 	}
 
 	/// <summary>
@@ -50,10 +53,11 @@ namespace FishMMO.Server.Core
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// <b>Only what is counted.</b> The application bytes each way and the connected clients
-	/// (<see cref="ServerBandwidthSnapshot"/>). The UDP payload, datagrams, refused connections,
-	/// handshake failures and sessions opened are not counted, so those columns are written as
-	/// zero: the table has no way to say unknown, and they are not measurements.
+	/// <b>Only what is counted.</b> The application bytes each way, the connected clients and the
+	/// client connections that arrived (<see cref="ServerBandwidthSnapshot"/>). The UDP payload,
+	/// datagrams, refused connections and handshake failures happen inside the QUIC transport, where
+	/// no counter reaches, so those columns are written as zero: the table has no way to say
+	/// unknown, and they are not measurements.
 	/// </para>
 	/// <para>
 	/// <b>A minute row holds its minute's running total, and is written as a SET.</b> Each
@@ -171,7 +175,7 @@ namespace FishMMO.Server.Core
 			last = now;
 			openSessionsMax = Math.Max(openSessionsMax, Math.Max(0, now.SessionsActive));
 
-			// The UDP, datagram and connection-event columns stay zero: they are not counted (see the remarks).
+			// The UDP, datagram, refused and handshake columns stay zero: they are not counted (see the remarks).
 			pending[minute] = new ServerBandwidthSample
 			{
 				BucketStartUtc = minute,
@@ -179,6 +183,7 @@ namespace FishMMO.Server.Core
 				AppSentBytes = now.AppSentBytes - openBase.AppSentBytes,
 				AppRecvBytes = now.AppRecvBytes - openBase.AppRecvBytes,
 				SessionsActive = openSessionsMax,
+				SessionsOpened = Math.Max(0, now.SessionsOpened - openBase.SessionsOpened),
 			};
 
 			while (pending.Count > maxPending)

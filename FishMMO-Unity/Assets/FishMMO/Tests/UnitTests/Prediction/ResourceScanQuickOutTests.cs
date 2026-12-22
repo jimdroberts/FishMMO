@@ -9,6 +9,7 @@ namespace FishMMO.UnitTests.Prediction
 	/// itself short when they are known empty (CharacterAttributeController.ResourceScanQuickOut).
 	/// </summary>
 	[TestFixture]
+	[NucleusStandInSession]
 	public class ResourceScanQuickOutTests
 	{
 		private const int ObjectId = 434343;

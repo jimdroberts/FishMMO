@@ -22,7 +22,7 @@ namespace FishMMO.Shared.WorldDesign
 
 	/// <summary>
 	/// What the gameplay features share: names that stay unique in a scene, networked scene objects with a stable
-	/// SceneId, spawners, and the shipped assets they point at.
+	/// SceneObjectId, spawners, and the shipped assets they point at.
 	/// </summary>
 	public static class PointOfInterestFeatureKit
 	{
@@ -118,14 +118,18 @@ namespace FishMMO.Shared.WorldDesign
 		}
 
 		/// <summary>
-		/// Adds a NetworkSystemObject (first, so behaviours added after bind to it) and its interest rules to a new scene
-		/// object.
+		/// Adds a NetworkSystemObject to a new scene object, first, so the networked behaviours added after it (an
+		/// <see cref="Interactable"/> and the state sibling it requires: <see cref="SwitchState"/> beside a
+		/// <see cref="Switch"/>, a plot's or capture point's state beside its interactable) bind to it. Each of those
+		/// behaviours links a system of its own on this one object.
 		/// </summary>
 		/// <remarks>
-		/// The NetworkInterestObject is added with no rules of its own, as FishNet gave these objects no observer conditions
-		/// of their own: the scene server's world conditions (its interest manager's list, the
-		/// <see cref="AuthoredObserverBudgetCondition"/> among them) still filter it. A feature whose object belongs to an
-		/// <see cref="ObserverClassification"/> lists an <see cref="AuthoredClassifiedDistanceCondition"/> on it itself.
+		/// <para>No <see cref="NetworkInterestObject"/>: a placed scene object (a door, a deed post, a dungeon entrance, a
+		/// portal) has no interest rules of its own, only the scene server's world conditions (its interest manager's list,
+		/// the <see cref="AuthoredObserverBudgetCondition"/> among them), the same as every scene object already in the world
+		/// scenes. Rules belong on spawned prefabs (NPCs, nodes, chests), which author their own.</para>
+		/// <para>The object's SceneObjectId is written by <see cref="AssignSceneId(NetworkSystemObject, uint)"/>; one left
+		/// unset is stamped when the scene is saved through <see cref="UnityEditor.SceneManagement.EditorSceneManager.SaveScene(Scene)"/>.</para>
 		/// </remarks>
 		public static NetworkSystemObject AddNetworkObject(GameObject gameObject)
 		{
@@ -134,11 +138,21 @@ namespace FishMMO.Shared.WorldDesign
 			{
 				networkObject = gameObject.AddComponent<NetworkSystemObject>();
 			}
-			if (gameObject.GetComponent<NetworkInterestObject>() == null)
-			{
-				gameObject.AddComponent<NetworkInterestObject>();
-			}
 			return networkObject;
+		}
+
+		/// <summary>
+		/// The <typeparamref name="T"/> on <paramref name="gameObject"/>, added when it is missing. For a networked
+		/// interactable's state sibling, which the interactable requires and so is normally there already.
+		/// </summary>
+		public static T EnsureComponent<T>(GameObject gameObject) where T : Component
+		{
+			T component = gameObject.GetComponent<T>();
+			if (component == null)
+			{
+				component = gameObject.AddComponent<T>();
+			}
+			return component;
 		}
 
 		/// <summary>Sets an interactable's ECA interaction list (a private serialized field).</summary>

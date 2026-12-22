@@ -32,8 +32,11 @@ namespace FishMMO.UnitTests
 			string loading = ProjectFiles.ReadAllText("Assets/FishMMO/Server/Implementation/World/SceneServer/Character/CharacterSystem.Loading.cs");
 			string social = ProjectFiles.ReadAllText("Assets/FishMMO/Server/Implementation/World/SceneServer/Character/CharacterSystem.Social.cs");
 			LogAssert.IsFalse(loading.Contains("CharacterQuestData") || social.Contains("QuestUpdateBroadcast"), "the core load and login send name nothing of quests");
-			LogAssert.IsTrue(ProjectFiles.ReadAllText(ModuleFolder + "/Server/QuestSystem.cs").Contains("characterSystem.OnSpawnCharacter += CharacterSystem_OnSpawnCharacter;"),
-				"the quest system sends a spawned player its quests");
+			string controller = ProjectFiles.ReadAllText(ModuleFolder + "/Runtime/QuestController.cs");
+			int start = controller.IndexOf("public override void OnStartServer()", System.StringComparison.Ordinal);
+			LogAssert.IsTrue(start >= 0 && controller.IndexOf("WriteQuest(quest);", start, System.StringComparison.Ordinal) > start,
+				"the module's controller hands a spawned player the quest log it loaded with");
+			LogAssert.IsTrue(controller.Contains("[Audience(ComponentAudience.ControllerOnly)]"), "and only that player receives it");
 		}
 
 		[Test]

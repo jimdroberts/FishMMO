@@ -308,7 +308,7 @@ namespace FishMMO.Client
 			base.OnPostSetCharacter();
 
 			UnsubscribeCommerce();
-			if (Character != null && Character.TryGet(out CommerceController controller))
+			if (Character != null && Character.GameObject.TryGetComponent(out CommerceController controller))
 			{
 				commerceController = controller;
 				// Opens before this point are not this panel's to replay; the next one is a change from here.

@@ -70,7 +70,7 @@ namespace FishMMO.Client
 		private const float AdvanceStep = 0.005f;
 
 		/// <summary>
-		/// The bar's share for the Addressable batches and the FishNet scene load: what they report fills 0 to this. The
+		/// The bar's share for the Addressable batches and the network scene load: what they report fills 0 to this. The
 		/// scene's own content follows them on the same bar, so a stage never starts again from 0 (the bar ran to 100% for the
 		/// scene and then fell back to 0 for its biomes).
 		/// </summary>
@@ -294,7 +294,7 @@ namespace FishMMO.Client
 		/// </summary>
 		private bool addressableLoadActive;
 		/// <summary>
-		/// True while a FishNet scene load/unload or a reconnect attempt is driving the overlay.
+		/// True while a network scene load/unload or a reconnect attempt is driving the overlay.
 		/// </summary>
 		private bool sceneTransitionActive;
 		/// <summary>
@@ -322,7 +322,7 @@ namespace FishMMO.Client
 		/// </summary>
 		/// <remarks>
 		/// World entry is three separate waits with gaps between them, and the other drivers
-		/// only cover the waits. The FishNet scene load ends before the server has been told
+		/// only cover the waits. The network scene load ends before the server has been told
 		/// the client is in it, and the Addressable world preload ends before the server has
 		/// spawned the character — so on each of those boundaries every driver was momentarily
 		/// clear and the overlay came down over a half-built world with no player in it, for a
@@ -345,7 +345,7 @@ namespace FishMMO.Client
 		/// (<see cref="SceneContentLoads"/>: terrain arrays, biome art, river flow) have finished.
 		/// </summary>
 		/// <remarks>
-		/// Those loads start from the scene's components once it is live, outside the FishNet scene load and the
+		/// Those loads start from the scene's components once it is live, outside the network scene load and the
 		/// Addressable preload, so neither driver above sees them and the overlay came down while the ground was still
 		/// arriving from the cache or the web server. This driver only ever keeps a showing overlay up (it is set
 		/// only while visible, by <see cref="FinishWorldEntry"/>), so a load started later in play never raises it.
@@ -367,7 +367,7 @@ namespace FishMMO.Client
 		/// </summary>
 		/// <remarks>
 		/// The two drivers are independent and overlap constantly — entering the world runs
-		/// an Addressable preload and a FishNet scene load at the same time. Letting either
+		/// an Addressable preload and a network scene load at the same time. Letting either
 		/// one call Hide() directly meant whichever finished first pulled the overlay out
 		/// from under the other, exposing a half-built scene.
 		/// </remarks>
@@ -629,7 +629,7 @@ namespace FishMMO.Client
 		/// <remarks>
 		/// The character can spawn before the client has finished activating the world scene (its content is large,
 		/// and on the web it may still be downloading). The scene's content loads only start once it has, so the
-		/// running FishNet load (<see cref="sceneTransitionActive"/>, cleared by <see cref="OnSceneEndLoad"/>) is kept
+		/// running network scene load (<see cref="sceneTransitionActive"/>, cleared by <see cref="OnSceneEndLoad"/>) is kept
 		/// rather than cleared here, and the hold lasts until it ends and the content it started has arrived.
 		/// </remarks>
 		public void FinishWorldEntry()
@@ -720,7 +720,7 @@ namespace FishMMO.Client
 			}
 		}
 
-		/// <summary>True between a FishNet scene load's start and end: its own percentage owns the bar.</summary>
+		/// <summary>True between a network scene load's start and end: its own percentage owns the bar.</summary>
 		private bool sceneLoadReporting;
 
 		/// <summary>
@@ -906,7 +906,7 @@ namespace FishMMO.Client
 			}
 		}
 
-		/// <summary>"Entering ..." for the FishNet scene load in flight; null when none is.</summary>
+		/// <summary>"Entering ..." for the network scene load in flight; null when none is.</summary>
 		private string sceneLoadHint;
 		/// <summary>The content stage's line (<see cref="SceneContentLoads.TryDescribe"/>); null when it is not reporting.</summary>
 		private string contentHint;
@@ -963,11 +963,11 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Writes the line under the bar: one row per load running at once (the FishNet scene load, the Addressable item in
+		/// Writes the line under the bar: one row per load running at once (the network scene load, the Addressable item in
 		/// flight, and the scene's own content once those are done), each with its download where it has one.
 		/// </summary>
 		/// <remarks>
-		/// World entry runs an Addressable batch and a FishNet scene load together, so a single "currently loading" would
+		/// World entry runs an Addressable batch and a network scene load together, so a single "currently loading" would
 		/// name one and hide the other; each gets its own row instead. Composed only when an input changes (downloads are
 		/// compared in tenths of a MB), so a steady load costs no string work per frame.
 		/// </remarks>

@@ -528,11 +528,12 @@ namespace FishMMO.UnitTests
 		/// restore reads them back; a tick that changes only the ticks leaves the rest as it was.
 		/// </summary>
 		[Test]
+		[NucleusStandInSession]
 		public void TheClimbRidesTheReconcile()
 		{
 			KinematicCharacterMotorState climbing = Climber(43, ClimbPhase.SteppingOff, 61);
 			climbing.IsCrouching = true;
-			KinematicCharacterMotorStateComponent component = new KinematicCharacterMotorStateComponent();
+			KinematicCharacterMotorStateComponent component = NucleusStandIns.Component<KinematicCharacterMotorStateComponent>();
 			component.Write(climbing);
 			KinematicCharacterMotorState back = Climber(0, ClimbPhase.None, 0);
 			component.Read(ref back);

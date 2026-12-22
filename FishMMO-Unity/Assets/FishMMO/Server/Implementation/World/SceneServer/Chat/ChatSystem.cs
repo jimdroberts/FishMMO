@@ -238,18 +238,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 
 				/* Resolve the sender from the server's own connection map, not from
-				 * conn.FirstObject.
+				 * conn.FirstObject().
 				 *
 				 * ConnectionCharacters is populated by the character load pipeline from the
 				 * database row, so the character it yields — and in particular its AccessLevel —
-				 * is server-authoritative by construction. FirstObject is whatever NetworkObject
-				 * happens to be first on the connection, and IPlayerCharacter.ReadPayload
-				 * deserializes AccessLevel straight off the wire. That payload is only ever read
-				 * server-side on FishNet's predicted-spawn path, which this project disables
-				 * globally (_allowPredictedSpawning is false on all three server scenes) and
-				 * which additionally requires a PredictedSpawn component no prefab here has — so
-				 * it is unreachable today. It is one project setting away from not being, and
-				 * this path now decides whether /admin commands run.
+				 * is server-authoritative by construction. FirstObject is whatever network object
+				 * happens to be first on the connection, and this path decides whether /admin
+				 * commands run, so the sender comes from the server's own bookkeeping rather than
+				 * from whatever object the connection holds.
 				 *
 				 * The map is populated at the same moment the object is spawned, so nothing is
 				 * lost by preferring it. */

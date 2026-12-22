@@ -173,11 +173,11 @@ namespace FishMMO.UnitTests
 			Ordered(code, "#define FISH_LOOK_ARRAYS 1", "#define FISH_MOSS_SAMPLER sampler_FishLookColour", "#define FISH_CAVE_SAMPLER sampler_FishLookColour");
 			// Cave rock's empty albedo and normal slots read its own 2D maps (an inner wall over the shell).
 			string albedo = SourceScanPins.Body(code, "half4 FishLookAlbedo(float2 uv)");
-			Ordered(albedo, "#if defined(_FISH_CAVE_ROCK)", "SampleAlbedoAlpha(uv, TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap))", "FISH_LOOK_SAMPLE(_FishLookColour, uv, FISH_LOOK_SLICES.x, own)");
-			string normal = SourceScanPins.Body(code, "half3 FishLookNormal(float2 uv, half scale)");
+			Ordered(albedo, "#if defined(_FISH_CAVE_ROCK)", "SampleBaseMap(uv)", "FISH_LOOK_SAMPLE(_FishLookColour, uv, FISH_LOOK_SLICES.x, own)");
+			string normal = SourceScanPins.Body(code, "half4 SampleBumpMap(float2 uv)");
 			Ordered(normal, "#if defined(_FISH_CAVE_ROCK)", "FISH_LOOK_SLICES.y < 0.0 ? (half4)SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv) : n");
-			// URP's stock depth-normals pass reads the normal map through SampleNormal: redirected to the look in look variants.
-			StringAssert.Contains("#define SampleNormal(uv, bumpMap, scale) FishLookNormal(uv, scale)", code);
+			// URP's passes read the normal map through SampleBumpMap: the look variants define it over the look's normal array.
+			Ordered(code, "#define FISH_LOOK_ARRAYS 1", "SAMPLE_TEXTURE2D_ARRAY(_FishLookNormal, sampler_FishLookNormal, uv", "half4 SampleBumpMap(float2 uv)          { return SAMPLE_TEXTURE2D(_BumpMap");
 		}
 
 		[Test]

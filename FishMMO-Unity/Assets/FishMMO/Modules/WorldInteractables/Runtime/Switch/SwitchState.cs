@@ -14,13 +14,18 @@ namespace FishMMO.Shared
 	/// <remarks>
 	/// <para>
 	/// A sibling of the switch, because an <see cref="Interactable"/>'s component is fixed
-	/// (<see cref="InteractableComponent"/>). It links a system of its own (<see cref="SystemLink.Self"/>, set before its base
-	/// <c>Awake</c>, so every peer chooses alike). The target keeps the state; this writes it on the server and drives the
-	/// target with it on a client.
+	/// (<see cref="InteractableComponent"/>). The target keeps the state; this writes it on the server and drives the target
+	/// with it on a client.
 	/// </para>
 	/// <para>
-	/// It replaces both FishNet paths: the switch's spawn payload (a client arriving later reads the values the spawn
-	/// carried, so a door opened an hour ago is open on its screen too) and <c>SwitchStateBroadcast</c> (an observer reads
+	/// It joins its object's first system (<see cref="SystemLink.First"/>, the project default) beside the switch's
+	/// component, chosen by the inspector rather than in <c>Awake</c>: the first script on the object to wake builds that system
+	/// from every script's choice as it stands then, so a choice made in this script's own <c>Awake</c> came too late on one peer
+	/// and not on another. The server then spawned a second system that clients never expected and discarded.
+	/// </para>
+	/// <para>
+	/// It carries both what a client reads on arrival (a client arriving later reads the values the spawn
+	/// carried, so a door opened an hour ago is open on its screen too) and every later change (an observer reads
 	/// each change as the server writes it, <see cref="Switch.BroadcastState"/>).
 	/// </para>
 	/// <para>
@@ -40,7 +45,7 @@ namespace FishMMO.Shared
 		protected override bool CanStartSystem => !PersistentPool.IsStartHeld;
 
 		/// <summary>
-		/// Finds the switch and links this behaviour's own system.
+		/// Finds the switch.
 		/// </summary>
 		/// <remarks>
 		/// <c>base.Awake</c> runs last, so the start hooks find the switch set.
@@ -48,7 +53,6 @@ namespace FishMMO.Shared
 		protected override void Awake()
 		{
 			switchInteractable = GetComponent<Switch>();
-			TrySetSystemLink(SystemLink.Self);
 			base.Awake();
 		}
 

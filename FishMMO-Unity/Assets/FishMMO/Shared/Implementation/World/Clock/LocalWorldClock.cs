@@ -3,25 +3,25 @@ using System;
 namespace FishMMO.Shared.Celestial
 {
 	/// <summary>
-	/// The world's tick when there is no server: a stand-in for FishNet's synchronised tick that the
+	/// The world's tick when there is no server: a stand-in for the server's tick that the
 	/// World Sim bed (or any offline tool) runs, and drives the shared <see cref="WorldClock"/> exactly as
 	/// a scene server does — so everything in the editor reads time down the same path as the game.
 	/// </summary>
 	/// <remarks>
 	/// <para>
 	/// <b>The tick never changes pace.</b> It counts at <see cref="TickRate"/> a real second, paused or
-	/// not, as FishNet's does. Setting the time, holding it or racing it publishes a new anchor at the
+	/// not, as the server's does. Setting the time, holding it or racing it publishes a new anchor at the
 	/// current tick (<see cref="WorldClock.Override"/>) — the same thing an admin's command does on a live
 	/// server — so the editor exercises the game's own behaviour, not a copy of it.
 	/// </para>
 	/// <para>
-	/// While one is <see cref="Active"/>, <see cref="WorldTime.CurrentHours"/> reads it in place of a
-	/// TimeManager, and <see cref="WorldMotion"/> follows its pace.
+	/// While one is <see cref="Active"/>, <see cref="WorldTime.CurrentHours"/> reads it in place of the
+	/// network loop's tick, and <see cref="WorldMotion"/> follows its pace.
 	/// </para>
 	/// </remarks>
 	public sealed class LocalWorldClock
 	{
-		/// <summary>The clock in use offline, or null (a live game, where FishNet's tick is used).</summary>
+		/// <summary>The clock in use offline, or null (a live game, where the server's tick is used).</summary>
 		public static LocalWorldClock Active { get; private set; }
 
 		/// <summary>Ticks a real second. Fixed, as the server's is.</summary>

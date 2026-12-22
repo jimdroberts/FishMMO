@@ -243,7 +243,7 @@ namespace FishMMO.Shared
 			{
 				secondaryKey = StablePositionKey(candidate.transform.position);
 				// GetComponentInParent so a hit on a child collider still resolves to the character's
-				// own NetworkObject — otherwise two colliders on the same character would sort as if
+				// own NetworkSystemObject — otherwise two colliders on the same character would sort as if
 				// they were unrelated objects. The group's id where there is one: which of an object's
 				// systems is first may differ between peers, its group's id does not.
 				NetworkSystemObject networkObject = candidate.GetComponentInParent<NetworkSystemObject>();
@@ -846,7 +846,7 @@ namespace FishMMO.Shared
 		/// candidates share both an ObjectId and a name, so anything networked is separated long before
 		/// it gets here. Two un-networked candidates that share a name AND move independently would
 		/// order differently on two peers; nothing in the project does that today, and a candidate that
-		/// needs a reproducible identity should carry a NetworkObject rather than rely on this.
+		/// needs a reproducible identity should carry a NetworkSystemObject rather than rely on this.
 		/// </remarks>
 		public static int StablePositionKey(Vector3 position)
 		{

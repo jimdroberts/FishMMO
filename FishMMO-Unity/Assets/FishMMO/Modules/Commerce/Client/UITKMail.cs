@@ -171,7 +171,7 @@ namespace FishMMO.Client
 			base.OnPostSetCharacter();
 
 			UnsubscribeCommerce();
-			if (Character != null && Character.TryGet(out CommerceController controller))
+			if (Character != null && Character.GameObject.TryGetComponent(out CommerceController controller))
 			{
 				commerceController = controller;
 				controller.OnMailEntriesChanged += CommerceController_OnMailEntriesChanged;

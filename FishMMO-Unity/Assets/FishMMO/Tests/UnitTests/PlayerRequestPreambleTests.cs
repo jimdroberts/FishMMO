@@ -44,7 +44,7 @@ namespace FishMMO.UnitTests
 			"Implementation/ServerBehaviour.PlayerRequests.cs";
 
 		/// <summary>The resolution the shared entry point replaces.</summary>
-		private const string Resolution = "conn.FirstObject.GetComponent<IPlayerCharacter>()";
+		private const string Resolution = "conn.FirstObject().GetComponent<IPlayerCharacter>()";
 
 		/// <summary>Where modules live; each module's server code is in its <c>Server</c> folder.</summary>
 		private const string ModulesRoot = "Assets/FishMMO/Modules";
@@ -85,7 +85,9 @@ namespace FishMMO.UnitTests
 
 				// Earlier consolidations, each with live callers. Candidates for a later pass.
 				{ "Modules/Social/Server/GuildSystem.Ranks.cs", 1 },
-				{ "Modules/Housing/Server/HousingSystem.Network.cs", 1 },
+				/* Two: the acting player (CanAct-gated) and the housing part an answer is written to, which a character in
+				 * any state still has. */
+				{ "Modules/Housing/Server/HousingSystem.Network.cs", 2 },
 				{ "Modules/Commerce/Server/CommerceSystem.CorpseLoot.cs", 2 },
 				{ "Modules/Matchmaking/Server/MatchmakingSystem.DungeonFinder.cs", 2 },
 				{ "Modules/Matchmaking/Server/MatchmakingSystem.Arena.cs", 1 },
@@ -202,7 +204,7 @@ namespace FishMMO.UnitTests
 
 			string body = source.Substring(start);
 
-			LogAssert.IsTrue(body.Contains("if (conn == null || conn.FirstObject == null)"),
+			LogAssert.IsTrue(body.Contains("if (conn == null || conn.FirstObject() == null)"),
 				"a request with no connection, or none spawned yet, must still be refused");
 			LogAssert.IsTrue(body.Contains(Resolution),
 				"the acting player must still be resolved from the connection's first object");

@@ -19,7 +19,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 	/// spawner produces, where, or how often.
 	/// </para>
 	/// <para>
-	/// It used to be a <c>NetworkBehaviour</c> that ran itself on the server and disabled itself
+	/// It used to be a networked behaviour that ran itself on the server and disabled itself
 	/// everywhere else, which shipped every spawner's configuration to every player and spent a
 	/// scene network object on each one.
 	/// </para>

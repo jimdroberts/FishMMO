@@ -8,13 +8,10 @@ namespace FishMMO.Bot
 	public enum BotWorldMode : byte
 	{
 		/// <summary>
-		/// The default. Each world scene the server sends was created empty, with a flat ground that followed the character,
-		/// so a bot spent tens of megabytes instead of a world's worth.
+		/// The default. Each world scene the server sends is loaded as an empty scene, with a flat ground that follows the
+		/// character (BotSceneProcessor, BotGround). The server sees exactly what a player sends; the bot spends tens of
+		/// megabytes instead of a world's worth, and its own prediction mispredicts on slopes (the server corrects it).
 		/// </summary>
-		/// <remarks>
-		/// Unavailable: the empty-scene loader and its ground are gone, so the bot loads the real world scenes (BotDriver
-		/// says so at start).
-		/// </remarks>
 		Empty = 0,
 		/// <summary>The real world scenes (stripped like the server's): faithful prediction, hundreds of megabytes a bot.</summary>
 		Full = 1,
@@ -56,6 +53,12 @@ namespace FishMMO.Bot
 		/// <summary>Says a line in local chat now and then.</summary>
 		public bool Chat = true;
 
+		/// <summary>
+		/// Stands still in the world: no movement input and no casts. Measures what the netcode sends for a player who does
+		/// nothing.
+		/// </summary>
+		public bool Idle;
+
 		/// <summary>Race to create the character as (by name), or null for a seeded choice.</summary>
 		public string Race;
 
@@ -70,7 +73,7 @@ namespace FishMMO.Bot
 	/// Reads a bot's command line:
 	/// <c>-bot -botAccount &lt;name&gt; -botPassword &lt;pw&gt; -botSeed &lt;n&gt; -botCharacter &lt;name&gt; -loginHost &lt;host:port&gt;</c>
 	/// and the optional <c>-apiHost &lt;url&gt;</c>, <c>-botWorld empty|full</c>, <c>-botFps &lt;n&gt;</c>, <c>-botNoCast</c>,
-	/// <c>-botNoChat</c>, <c>-botRace &lt;name&gt;</c>, <c>-botSpawner &lt;name&gt;</c>, <c>-botQuitAfter &lt;seconds&gt;</c>.
+	/// <c>-botNoChat</c>, <c>-botIdle</c>, <c>-botRace &lt;name&gt;</c>, <c>-botSpawner &lt;name&gt;</c>, <c>-botQuitAfter &lt;seconds&gt;</c>.
 	/// </summary>
 	/// <remarks>
 	/// Pure: no Unity, no environment read except through the password fallback the caller passes in, so it is tested
@@ -141,6 +144,12 @@ namespace FishMMO.Bot
 				if (Is(arg, "-botNoChat"))
 				{
 					parsed.Chat = false;
+					continue;
+				}
+				if (Is(arg, "-botIdle"))
+				{
+					parsed.Idle = true;
+					parsed.Cast = false;
 					continue;
 				}
 				if (!TakesValue(arg))

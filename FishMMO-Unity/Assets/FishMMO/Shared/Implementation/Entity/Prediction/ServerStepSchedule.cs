@@ -74,7 +74,7 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// <b>Why.</b> Every NPC used to hold its own <c>OnPreTick</c> and <c>OnTick</c> subscriptions, so a loaded scene with
+	/// <b>Why.</b> With a pre-tick and a tick subscription of its own per NPC, a loaded scene with
 	/// nobody in it still called into every NPC twice a tick only to find it idle and unseen. With two world scenes
 	/// loaded and empty, that plumbing was most of the scene server's main thread. Then every NPC a player could see was
 	/// stepped every tick even when nothing about it changed (standing in town at full health).
@@ -191,8 +191,8 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// The schedule for <paramref name="networkLoopManager"/>, registered on its tick steps on first use: the pre-tick on
-		/// <see cref="NetworkLoopSteps.EarlyStateUpdate"/> (FishNet's <c>OnPreTick</c>), the tick on
-		/// <see cref="NetworkLoopSteps.EarlyFixedUpdate"/> (<c>OnTick</c>).
+		/// <see cref="NetworkLoopSteps.EarlyStateUpdate"/>, the tick on
+		/// <see cref="NetworkLoopSteps.EarlyFixedUpdate"/>.
 		/// </summary>
 		public static ServerStepSchedule For(NetworkLoopManager networkLoopManager)
 		{

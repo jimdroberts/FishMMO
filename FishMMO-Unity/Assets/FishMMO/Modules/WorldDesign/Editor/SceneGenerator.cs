@@ -673,11 +673,13 @@ namespace FishMMO.Shared.WorldDesign
 
 				SceneLookArrayBaker.Bake(scene, terrainFolder, result.Wrote);
 				clock.Lap("World systems and dressing");
+				// Saved through the editor's scene save, which stamps a SceneObjectId on every networked object the cut left unset.
 				if (!EditorSceneManager.SaveScene(scene, scenePath))
 				{
 					return SceneGenerationResult.Failed($"'{scenePath}' could not be saved.");
 				}
 				result.Wrote.Add(scenePath);
+				NetworkedSceneFinish.Verify(scene, result.Notes);
 				clock.Lap("Saving the scene");
 
 				// Portal surfaces in its teleporters, and the views of its destinations (what portals elsewhere show of this
@@ -719,9 +721,10 @@ namespace FishMMO.Shared.WorldDesign
 				UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.Settings, scenePath, result.Wrote);
 			AssetDatabase.SaveAssets();
 			result.Notes.Add($"Registered {registered} scene asset(s) in Addressables.");
-			/* Nucleus opens a scene by its id in the scene manifest. A batch-mode cut can quit before the manifest is next
-			 * rebuilt, so the new scene is mapped now. */
-			Nucleus.Integrations.Unity.Editor.NetworkSceneManifestBuilder.Rebuild();
+			/* Nucleus opens a scene by its id in the scene manifest, and spawns a prefab by its id in the prefab collection (the
+			 * cut can add generated NPCs). A batch-mode cut can quit before either is next rebuilt, so both are brought up to
+			 * date now, as before a content build. */
+			NetworkedSceneFinish.FinishCut(result.Notes);
 			WorldAtlasScene.EditorLookup.Invalidate();
 
 			clock.Lap("Finishing: atlas entry, climate, asset refresh");

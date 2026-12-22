@@ -210,8 +210,11 @@ namespace FishMMO.UnitTests
 			}
 			string social = ProjectFiles.ReadAllText("Assets/FishMMO/Server/Implementation/World/SceneServer/Character/CharacterSystem.Social.cs");
 			LogAssert.IsFalse(social.Contains("AchievementUpdate"), "the core login send names nothing of achievements");
-			LogAssert.IsTrue(ProjectFiles.ReadAllText(ModuleFolder + "/Server/AchievementSystem.cs").Contains("characterSystem.OnSpawnCharacter += CharacterSystem_OnSpawnCharacter;"),
-				"the achievement system sends a spawned player its achievements");
+			string controller = ProjectFiles.ReadAllText(ModuleFolder + "/Runtime/AchievementController.cs");
+			int start = controller.IndexOf("public override void OnStartServer()", StringComparison.Ordinal);
+			LogAssert.IsTrue(start >= 0 && controller.IndexOf("WriteAchievement(achievement);", start, StringComparison.Ordinal) > start,
+				"the module's controller hands a spawned player the achievements it loaded with");
+			LogAssert.IsTrue(controller.Contains("[Audience(ComponentAudience.ControllerOnly)]"), "and only that player receives them");
 		}
 
 		[Test]

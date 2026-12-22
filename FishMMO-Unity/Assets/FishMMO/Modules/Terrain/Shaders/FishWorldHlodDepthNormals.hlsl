@@ -133,7 +133,8 @@ void DepthNormalsFragment(
         #if defined(_NORMALMAP) || defined(_DETAIL)
             float sgn = input.tangentWS.w;      // should be either +1 or -1
             float3 bitangent = sgn * cross(input.normalWS.xyz, input.tangentWS.xyz);
-            float3 normalTS = SampleNormal(input.uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale);
+            // FishMMO edit: the material input's normal (FishWeatherLitInput.hlsl: the look's slice), at its _BumpScale.
+            float3 normalTS = SampleNormal(input.uv);
 
             #if defined(_DETAIL)
                 half detailMask = SAMPLE_TEXTURE2D(_DetailMask, sampler_DetailMask, input.uv).a;

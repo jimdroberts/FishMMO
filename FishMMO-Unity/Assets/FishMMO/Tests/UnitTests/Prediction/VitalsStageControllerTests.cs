@@ -102,7 +102,7 @@ namespace FishMMO.UnitTests
 			int flags = 0;
 			flags.EnableBit(CharacterFlags.IsLoaded);
 			var character = new Harness.StubCharacter { Flags = flags };
-			typeof(CharacterBehaviour)
+			typeof(CharacterAttributeController)
 				.GetProperty("Character", BindingFlags.Instance | BindingFlags.Public)
 				.SetValue(controller, character);
 

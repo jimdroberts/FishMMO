@@ -383,7 +383,7 @@ MonoBehaviour:
       Radius: 0
       Duty: 0
     PatrolRoute: []
-  SceneNetworkObjects: 5
+  SceneNetworkObjects: 2
   references:
     version: 2
     RefIds:
@@ -430,7 +430,7 @@ MonoBehaviour:
     - rid: 6
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+        NetworkObject: {fileID: -4468559157413045786, guid: 3fa8d95c6f154af129a6634aff2f02c6, type: 3}
         MinimumRespawnTime: 0
         MaximumRespawnTime: 0
         SpawnChance: 1
@@ -442,7 +442,7 @@ MonoBehaviour:
         ArchetypeOverride: {fileID: 0}
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 0}
+        FactionOverride: {fileID: 11400000, guid: 34c406c0db334cf2915acea7df6aa769, type: 2}
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}

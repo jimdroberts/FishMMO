@@ -2,7 +2,7 @@
 #define FISHMMO_LIGHT_TABLE_LAYOUT_INCLUDED
 // The light table's rows (AdditionalLightTable.cs, which sizes the buffer from the same numbers; WebGpuLightTableTests pins
 // them). One uint4 per row, the floats as their bits, so a light-layer mask or cookie bit word (a uint URP stores as a float)
-// arrives unchanged. Filled each camera by FishLightTableGather (FishLightTableGather.hlsl) from URP's own globals; read by
+// arrives unchanged. Filled each camera by FishLightTableGather (FishLightTableGather.hlsl) from URP's own buffers; read by
 // the lit passes on WebGPU (FishLightTable.hlsl).
 //
 // Sizes: URP's limits on WebGPU (UniversalRenderPipeline.maxVisibleAdditionalLights is the mobile count there, and
@@ -27,12 +27,13 @@
 #define FISH_LIGHT_TABLE_SLICES_BEGIN (FISH_LIGHT_TABLE_LIGHTS * FISH_LIGHT_TABLE_LIGHT_ROWS)
 
 // Per Forward+ reflection probe (urp_ReflProbes_*), after the slices.
-#define FISH_LIGHT_TABLE_PROBE_ROWS 11
+#define FISH_LIGHT_TABLE_PROBE_ROWS 12
 #define FISH_PROBE_ROW_BOX_MAX 0
 #define FISH_PROBE_ROW_BOX_MIN 1
 #define FISH_PROBE_ROW_POSITION 2
 #define FISH_PROBE_ROW_ROTATION 3
-#define FISH_PROBE_ROW_MIP_SCALE_OFFSET 4 // seven rows, one per mip
+#define FISH_PROBE_ROW_EXPOSURE 4         // urp_ReflProbes_ExposureMultipliers
+#define FISH_PROBE_ROW_MIP_SCALE_OFFSET 5 // seven rows, one per mip
 #define FISH_LIGHT_TABLE_PROBES_BEGIN (FISH_LIGHT_TABLE_SLICES_BEGIN + FISH_LIGHT_TABLE_LIGHTS * FISH_LIGHT_TABLE_SLICE_ROWS)
 
 // The last row: x _AdditionalLightsCookieEnableBits (one word holds all 32 lights).

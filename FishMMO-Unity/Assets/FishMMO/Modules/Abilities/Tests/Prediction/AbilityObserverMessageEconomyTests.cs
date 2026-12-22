@@ -709,8 +709,8 @@ namespace FishMMO.UnitTests
 			int grace = display.IndexOf("ExpiryGraceSeconds = 1.5f", StringComparison.Ordinal);
 			LogAssert.IsTrue(grace >= 0, "The grace must still exist.");
 			string graceRemarks = display.Substring(Math.Max(0, grace - 1400), Math.Min(1400, grace));
-			LogAssert.IsTrue(graceRemarks.Contains("Channel.Reliable"),
-				"...and the remarks must now say which channel it actually is.");
+			LogAssert.IsTrue(graceRemarks.Contains("replicated in tick order"),
+				"...and the remarks must now say how the stop actually travels.");
 			LogAssert.IsTrue(graceRemarks.Contains("disconnects"),
 				"The grace survives for the case that really has no stop: a caster that goes away " +
 				"mid-cast.");

@@ -1,5 +1,6 @@
 ﻿using FishMMO.Shared.Core;
 using Nucleus.Integrations.Unity.Systems;
+using Nucleus.Managers.Core;
 using Nucleus.Managers.NetworkLoop;
 using Nucleus.Systems;
 using UnityEngine;
@@ -24,8 +25,7 @@ namespace FishMMO.Shared
 	/// the full round trip (the state being looked at left the server one way ago, and the input built from it takes
 	/// another one way to come back) and the interpolation buffer the client renders its peers behind
 	/// (<see cref="SpectatorInterpolationTicks"/>). <see cref="KCCPlayer.ResolveViewOffset"/> adds them up from the
-	/// connection's round trip time and stamps the sum into the input, to a 1/256 of a tick. FishNet's third term, its
-	/// replicate queue, is gone.
+	/// connection's round trip time and stamps the sum into the input, to a 1/256 of a tick.
 	/// </para>
 	/// <para>
 	/// <b>The anchor is a server tick.</b> This is the distinction the whole file turns on, so it lives in one place —
@@ -55,15 +55,49 @@ namespace FishMMO.Shared
 	public static class LagCompensationTick
 	{
 		/// <summary>
-		/// Ticks a non-owned character is rendered behind the server, mirroring the interpolation authored on the playable
-		/// prefabs. Only the estimate uses it; the exact claim reads the tick drawn.
+		/// Ticks a client holds observed state before applying it: how far a non-owned character is rendered behind the
+		/// server, before its graphic's one-tick slide. The estimate uses it directly; the exact claim reads the tick drawn.
 		/// </summary>
 		/// <remarks>
-		/// Must be kept in step with the prefab setting by hand. If they diverge, compensation is
-		/// wrong by the difference — which shows up as hits landing consistently ahead of or behind
-		/// where the shooter aimed, rather than as an obvious failure.
+		/// A client runs Nucleus's <c>SystemManager.StateInterpolationTicks</c> at this value
+		/// (<see cref="EnforceObservedPlaybackDelay"/>), so the playback delay and the delay the estimate assumes are one
+		/// number rather than two kept in step by hand. Had they diverged, compensation would have been wrong by the
+		/// difference — which shows up as hits landing consistently ahead of or behind where the shooter aimed, rather than
+		/// as an obvious failure.
 		/// </remarks>
 		public const uint SpectatorInterpolationTicks = 2;
+
+		/// <summary>
+		/// Client: holds observed state <see cref="SpectatorInterpolationTicks"/> ticks before applying it
+		/// (<c>SystemManager.StateInterpolationTicks</c>), whatever the scene's system manager was authored with.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The server rewinds a shot by the tick the shooter drew, and the shooter draws its peers this many ticks behind the
+		/// newest state it has, so the setting is part of lag compensation rather than a free tuning knob: the estimate
+		/// (<see cref="ResolveViewOffset"/>), the history's window (<c>CharacterPositionHistory</c>) and the observed
+		/// ability objects' catch-up (<c>AbilityController.ComputeObserverCatchUpTicks</c>) all assume it.
+		/// </para>
+		/// <para>
+		/// Not on a server or a host: a server applies no observed state, and the setting there is the wait on a client's
+		/// own states, which the exact claim measures rather than assumes. Idempotent, so every character start on a client
+		/// may call it.
+		/// </para>
+		/// </remarks>
+		/// <param name="coreManager">This client's core manager.</param>
+		public static void EnforceObservedPlaybackDelay(CoreManager coreManager)
+		{
+			if (coreManager == null || coreManager.SystemManager == null || coreManager.TransportManager == null ||
+				coreManager.TransportManager.IsServerStarted)
+			{
+				return;
+			}
+			byte ticks = (byte)SpectatorInterpolationTicks;
+			if (coreManager.SystemManager.StateInterpolationTicks != ticks)
+			{
+				coreManager.SystemManager.StateInterpolationTicks = ticks;
+			}
+		}
 
 		/// <summary>
 		/// Hard ceiling on the client-claimed view offset, in ticks.
@@ -347,7 +381,7 @@ namespace FishMMO.Shared
 		/// <para>
 		/// <paramref name="claimedTicks"/>/<paramref name="claimedFraction"/> are the client's measured full round trip plus
 		/// its interpolation buffer, capped at <see cref="MaximumCompensationTicks"/> because it is a claim rather than a
-		/// fact; <paramref name="anchorTick"/> is the SERVER's tick. FishNet's replicate queue term is gone.
+		/// fact; <paramref name="anchorTick"/> is the SERVER's tick.
 		/// </para>
 		/// </remarks>
 		/// <param name="anchorTick">The server tick the input is run on.</param>

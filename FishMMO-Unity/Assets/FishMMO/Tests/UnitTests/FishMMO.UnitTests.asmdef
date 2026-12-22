@@ -46,6 +46,7 @@
         "Otp.NET.dll",
         "Nucleus.dll",
         "CodeBoost.dll",
+        "Nucleus.Testing.dll",
         ""
     ],
     "autoReferenced": false,

@@ -131,8 +131,8 @@ namespace FishMMO.Shared
 		public static bool BatchPoseWrites;
 
 		/// <summary>
-		/// Main-thread work run while the job workers step a parallel pass, instead of waiting on them (the server: FishNet's
-		/// timed observer pass). It must not touch what a step reads or writes: the steps' characters' motor state, and the
+		/// Main-thread work run while the job workers step a parallel pass, instead of waiting on them (nothing in the game
+		/// sets it at present). It must not touch what a step reads or writes: the steps' characters' motor state, and the
 		/// collision worlds. Transforms are safe: a step's pose reaches its transform only after the pass is over, on the
 		/// main thread or in the pose job (<see cref="BatchPoseWrites"/>), which runs after this returns.
 		/// </summary>

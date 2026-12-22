@@ -7,11 +7,11 @@ namespace FishMMO.Shared
 {
 	/// <summary>
 	/// The ability objects in flight on one <see cref="NetworkLoopManager"/>, stepped from a single step callback
-	/// (<see cref="NetworkLoopSteps.LateFixedUpdate"/>, FishNet's <c>OnLateTick</c>).
+	/// (<see cref="NetworkLoopSteps.LateFixedUpdate"/>).
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Each object used to subscribe to OnTick itself. With hundreds in flight, every spawn and every end copied the whole
+	/// Each object used to subscribe to the tick itself. With hundreds in flight, every spawn and every end copied the whole
 	/// subscriber list, a cost and an amount of garbage that grew with the square of the fight. Joining and leaving this list
 	/// allocate nothing once it has grown.
 	/// </para>
@@ -174,7 +174,7 @@ namespace FishMMO.Shared
 		/// <summary>Puts an object at the end of its copy's lane on its clock's list; one already on a list leaves that first.</summary>
 		/// <remarks>
 		/// One joining while systems run their fixed updates (<see cref="NetworkLoopManager.SimulationType"/> is not
-		/// <see cref="SimulationType.None"/>: the characters running their tick, FishNet's <c>IsInvokingOnTick</c>) waits one walk.
+		/// <see cref="SimulationType.None"/>: the characters running their tick) waits one walk.
 		/// </remarks>
 		internal static void Join(NetworkLoopManager networkLoopManager, AbilityObject abilityObject)
 		{
@@ -188,7 +188,7 @@ namespace FishMMO.Shared
 		/// <inheritdoc />
 		public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.LateFixedUpdate;
 
-		/// <summary>Steps every object on the list once the tick's fixed updates have run (FishNet's <c>OnLateTick</c>).</summary>
+		/// <summary>Steps every object on the list once the tick's fixed updates have run.</summary>
 		public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => Walk();
 
 		internal void Add(AbilityObject abilityObject, bool duringOnTick)
@@ -304,7 +304,7 @@ namespace FishMMO.Shared
 		/// <summary>Nothing in flight: off the clock.</summary>
 		/// <remarks>
 		/// Kept for the clock's next object. A <see cref="NetworkLoopManager"/> is not an engine object, so it has no destroyed state
-		/// to forget the list on (FishNet's TimeManager did); an empty list holds no object.
+		/// to forget the list on; an empty list holds no object.
 		/// </remarks>
 		private void RetireIfEmpty()
 		{

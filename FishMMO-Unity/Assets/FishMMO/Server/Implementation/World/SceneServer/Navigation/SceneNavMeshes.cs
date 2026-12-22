@@ -31,7 +31,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 	/// wait, and the server lets nobody in.
 	/// </para>
 	/// <para>
-	/// A plain class rather than part of <see cref="NavMeshSystem"/>, so tests can drive it without FishNet.
+	/// A plain class rather than part of <see cref="NavMeshSystem"/>, so tests can drive it without a network server.
 	/// </para>
 	/// </remarks>
 	public sealed class SceneNavMeshes

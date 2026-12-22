@@ -7,8 +7,8 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// FishNet only applies a reconcile once its tick is at least <c>stateInterpolation + 1</c>
-	/// ticks behind the client's local tick, and the client has already simulated every tick in
+	/// A reconcile describes a tick some way behind the client's local tick (the client runs
+	/// ahead of the server), and the client has already simulated every tick in
 	/// between. The server's seed and ability ID in that reconcile therefore describe an older
 	/// tick than the client's live <c>currentSeed</c> / <c>currentAbilityID</c>. Comparing the two
 	/// directly declared a "mismatch" on every cast — the client had advanced its seed for a cast

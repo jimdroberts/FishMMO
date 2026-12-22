@@ -95,8 +95,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>
 	/// It links a system of its own (<see cref="SystemLink.Self"/>), as the interactables' state siblings do.
-	/// TODO: <see cref="Region"/> is still a FishNet <c>NetworkBehaviour</c> (prediction, phase 5); this needs nothing from it
-	/// but its trigger lists.
+	/// It needs nothing from <see cref="Region"/> but its trigger lists.
 	/// </para>
 	/// </remarks>
 	[RequireComponent(typeof(Region))]

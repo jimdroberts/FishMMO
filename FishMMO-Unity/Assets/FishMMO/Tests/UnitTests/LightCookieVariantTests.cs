@@ -47,6 +47,7 @@ namespace FishMMO.UnitTests
 			var types = Shader.GetGlobalFloatArray("_AdditionalLightsLightTypes");
 			var bits = Shader.GetGlobalFloatArray("_AdditionalLightsCookieEnableBits");
 			Material material = null;
+			GraphicsBuffer cookieBuffer = null;
 			Texture2D cookie = null;
 			RenderTexture target = null;
 			try
@@ -101,6 +102,18 @@ float4 Frag(V i):SV_Target {
 				Shader.SetGlobalMatrixArray("_AdditionalLightsWorldToLights", testMatrices);
 				Shader.SetGlobalVectorArray("_AdditionalLightsCookieAtlasUVRects", testRects);
 				Shader.SetGlobalFloatArray("_AdditionalLightsLightTypes", testTypes);
+				/* URP reads the additional lights' cookie data from its LightCookies constant buffer on every graphics API but
+				 * GLES3, where the loose arrays above are used. The same values go into that buffer in its layout, a float4 each:
+				 * the matrices (four each), the atlas rects, the light types, then the enable bits. */
+				const int lights = 256;
+				var cookieData = new Vector4[lights * 6 + (lights + 31) / 32];
+				for (int i = 0; i < lights; i++)
+				{
+					for (int column = 0; column < 4; column++) cookieData[i * 4 + column] = testMatrices[i].GetColumn(column);
+					cookieData[lights * 4 + i] = testRects[i];
+					cookieData[lights * 5 + i] = new Vector4(testTypes[i], 0, 0, 0);
+				}
+				cookieBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Constant, cookieData.Length, 16);
 				target = new RenderTexture(8, 8, 0, RenderTextureFormat.ARGBFloat);
 				target.Create();
 				foreach (bool additional in new[] { false, true })
@@ -109,6 +122,9 @@ float4 Frag(V i):SV_Target {
 				{
 					Shader.SetGlobalFloat("_CookieTestAdditional", additional ? 1 : 0);
 					Shader.SetGlobalFloatArray("_AdditionalLightsCookieEnableBits", new[] { format == 0 ? BitConverter.Int32BitsToSingle(1) : 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f });
+					cookieData[lights * 6] = new Vector4(format == 0 ? BitConverter.Int32BitsToSingle(1) : 0f, 0f, 0f, 0f);
+					cookieBuffer.SetData(cookieData);
+					Shader.SetGlobalConstantBuffer("LightCookies", cookieBuffer, 0, cookieData.Length * 16);
 					Shader.SetGlobalFloat("_MainLightCookieTextureFormat", format);
 					if (enabled) Shader.EnableKeyword("_LIGHT_COOKIES"); else Shader.DisableKeyword("_LIGHT_COOKIES");
 					var expected = Capture(material, target, enabled ? 1 : 0);
@@ -135,6 +151,11 @@ float4 Frag(V i):SV_Target {
 				Shader.SetGlobalVectorArray("_AdditionalLightsCookieAtlasUVRects", rects != null && rects.Length > 0 ? rects : new Vector4[256]);
 				Shader.SetGlobalFloatArray("_AdditionalLightsLightTypes", types != null && types.Length > 0 ? types : new float[256]);
 				Shader.SetGlobalFloatArray("_AdditionalLightsCookieEnableBits", bits != null && bits.Length > 0 ? bits : new float[8]);
+				if (cookieBuffer != null)
+				{
+					Shader.SetGlobalConstantBuffer("LightCookies", (ComputeBuffer)null, 0, 0);
+					cookieBuffer.Dispose();
+				}
 				if (material != null) UnityEngine.Object.DestroyImmediate(material);
 				if (cookie != null) UnityEngine.Object.DestroyImmediate(cookie);
 				if (target != null) { target.Release(); UnityEngine.Object.DestroyImmediate(target); }

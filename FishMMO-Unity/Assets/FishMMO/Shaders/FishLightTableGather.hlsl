@@ -1,29 +1,44 @@
 #ifndef FISHMMO_LIGHT_TABLE_GATHER_INCLUDED
 #define FISHMMO_LIGHT_TABLE_GATHER_INCLUDED
-// FishLightTableGather: URP's per-light arrays into the light table (FishLightTableLayout.hlsl), one thread per row, once per
-// camera after URP has set them (AdditionalLightTable.cs: after the shadow passes, which set the last of them). The arrays
-// are declared here by URP's own names and sizes (Input.hlsl, Shadows.hlsl, LightCookieInput.hlsl), so the kernel's
-// $Globals is filled from the very global properties URP sets for its lit passes: a copy, bit for bit, whatever URP put
-// there (stale entries past the visible count included), with no second account of URP's light setup to keep in step.
+// FishLightTableGather: URP's per-light data into the light table (FishLightTableLayout.hlsl), one thread per row, once per
+// camera after URP has set it (AdditionalLightTable.cs: after the shadow passes, which set the last of it). URP binds its
+// light, shadow, cookie and reflection-probe data as persistent constant buffers on every API but GLES3 (WebGPU included);
+// they are declared here by URP's own buffer names, member order and sizes (Input.hlsl, Shadows.hlsl,
+// LightCookieInput.hlsl), so the kernel reads the very buffers URP binds for its lit passes, and the light-layer masks
+// (still a plain global array) from its $Globals: a copy, bit for bit, whatever URP put there (stale entries past the
+// visible count included), with no second account of URP's light setup to keep in step.
 #include "Assets/FishMMO/Shaders/FishLightTableLayout.hlsl"
 
-float4 _AdditionalLightsPosition[FISH_LIGHT_TABLE_LIGHTS];
-float4 _AdditionalLightsColor[FISH_LIGHT_TABLE_LIGHTS];
-float4 _AdditionalLightsAttenuation[FISH_LIGHT_TABLE_LIGHTS];
-float4 _AdditionalLightsSpotDir[FISH_LIGHT_TABLE_LIGHTS];
-float4 _AdditionalLightsOcclusionProbes[FISH_LIGHT_TABLE_LIGHTS];
+cbuffer AdditionalLights
+{
+    float4 _AdditionalLightsPosition[FISH_LIGHT_TABLE_LIGHTS];
+    float4 _AdditionalLightsColor[FISH_LIGHT_TABLE_LIGHTS];
+    float4 _AdditionalLightsAttenuation[FISH_LIGHT_TABLE_LIGHTS];
+    float4 _AdditionalLightsSpotDir[FISH_LIGHT_TABLE_LIGHTS];
+    float4 _AdditionalLightsOcclusionProbes[FISH_LIGHT_TABLE_LIGHTS];
+};
+cbuffer AdditionalLightShadows
+{
+    float4x4 _AdditionalLightsWorldToShadow[FISH_LIGHT_TABLE_LIGHTS];
+    float4 _AdditionalShadowParams[FISH_LIGHT_TABLE_LIGHTS];
+};
+cbuffer LightCookies
+{
+    float4x4 _AdditionalLightsWorldToLights[FISH_LIGHT_TABLE_LIGHTS];
+    float4 _AdditionalLightsCookieAtlasUVRects[FISH_LIGHT_TABLE_LIGHTS];
+    float4 _AdditionalLightsLightTypes[FISH_LIGHT_TABLE_LIGHTS];                  // x; yzw padding
+    float4 _AdditionalLightsCookieEnableBits[(FISH_LIGHT_TABLE_LIGHTS + 31) / 32]; // x; yzw padding
+};
+cbuffer urp_ReflectionProbeBuffer
+{
+    float4 urp_ReflProbes_BoxMax[FISH_LIGHT_TABLE_PROBES];
+    float4 urp_ReflProbes_BoxMin[FISH_LIGHT_TABLE_PROBES];
+    float4 urp_ReflProbes_ProbePosition[FISH_LIGHT_TABLE_PROBES];
+    float4 urp_ReflProbes_MipScaleOffset[FISH_LIGHT_TABLE_PROBES * 7];
+    float4 urp_ReflProbes_Rotation[FISH_LIGHT_TABLE_PROBES];
+    float4 urp_ReflProbes_ExposureMultipliers[FISH_LIGHT_TABLE_PROBES];
+};
 float _AdditionalLightsLayerMasks[FISH_LIGHT_TABLE_LIGHTS];
-float4 _AdditionalShadowParams[FISH_LIGHT_TABLE_LIGHTS];
-float4x4 _AdditionalLightsWorldToShadow[FISH_LIGHT_TABLE_LIGHTS];
-float _AdditionalLightsCookieEnableBits[(FISH_LIGHT_TABLE_LIGHTS + 31) / 32];
-float4x4 _AdditionalLightsWorldToLights[FISH_LIGHT_TABLE_LIGHTS];
-float4 _AdditionalLightsCookieAtlasUVRects[FISH_LIGHT_TABLE_LIGHTS];
-float _AdditionalLightsLightTypes[FISH_LIGHT_TABLE_LIGHTS];
-float4 urp_ReflProbes_BoxMax[FISH_LIGHT_TABLE_PROBES];
-float4 urp_ReflProbes_BoxMin[FISH_LIGHT_TABLE_PROBES];
-float4 urp_ReflProbes_ProbePosition[FISH_LIGHT_TABLE_PROBES];
-float4 urp_ReflProbes_MipScaleOffset[FISH_LIGHT_TABLE_PROBES * 7];
-float4 urp_ReflProbes_Rotation[FISH_LIGHT_TABLE_PROBES];
 
 RWStructuredBuffer<uint4> _FishLightTableOut;
 
@@ -54,7 +69,7 @@ void FishLightTableGather(uint3 id : SV_DispatchThreadID)
             case FISH_LIGHT_ROW_OCCLUSION: bits = asuint(_AdditionalLightsOcclusionProbes[light]); break;
             case FISH_LIGHT_ROW_SHADOW: bits = asuint(_AdditionalShadowParams[light]); break;
             case FISH_LIGHT_ROW_COOKIE_RECT: bits = asuint(_AdditionalLightsCookieAtlasUVRects[light]); break;
-            case FISH_LIGHT_ROW_MISC: bits = uint4(asuint(_AdditionalLightsLayerMasks[light]), asuint(_AdditionalLightsLightTypes[light]), 0u, 0u); break;
+            case FISH_LIGHT_ROW_MISC: bits = uint4(asuint(_AdditionalLightsLayerMasks[light]), asuint(_AdditionalLightsLightTypes[light].x), 0u, 0u); break;
             default: bits = FishLightTableMatrixRow(_AdditionalLightsWorldToLights[light], field - FISH_LIGHT_ROW_WORLD_TO_LIGHT); break;
         }
     }
@@ -75,12 +90,13 @@ void FishLightTableGather(uint3 id : SV_DispatchThreadID)
             case FISH_PROBE_ROW_BOX_MIN: bits = asuint(urp_ReflProbes_BoxMin[probe]); break;
             case FISH_PROBE_ROW_POSITION: bits = asuint(urp_ReflProbes_ProbePosition[probe]); break;
             case FISH_PROBE_ROW_ROTATION: bits = asuint(urp_ReflProbes_Rotation[probe]); break;
+            case FISH_PROBE_ROW_EXPOSURE: bits = asuint(urp_ReflProbes_ExposureMultipliers[probe]); break;
             default: bits = asuint(urp_ReflProbes_MipScaleOffset[probe * 7u + (field - FISH_PROBE_ROW_MIP_SCALE_OFFSET)]); break;
         }
     }
     else
     {
-        bits = uint4(asuint(_AdditionalLightsCookieEnableBits[0]), 0u, 0u, 0u);
+        bits = uint4(asuint(_AdditionalLightsCookieEnableBits[0].x), 0u, 0u, 0u);
     }
     _FishLightTableOut[row] = bits;
 }

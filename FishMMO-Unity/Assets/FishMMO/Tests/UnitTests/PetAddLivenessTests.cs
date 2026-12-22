@@ -21,17 +21,20 @@ namespace FishMMO.UnitTests
 		public void TheAnnouncementResolvesOnlyALivePet_AndReplacesAStaleEntry()
 		{
 			string code = ProjectFiles.ReadAllText(PetControllerPath).Replace("\r\n", "\n");
-			int handler = code.IndexOf("public void OnClientPetAddBroadcastReceived(", StringComparison.Ordinal);
-			int found = code.IndexOf("SceneObject.Objects.TryGetValue(msg.ID", handler, StringComparison.Ordinal);
+			int handler = code.IndexOf("private void OnClientPetAdd(long petID)", StringComparison.Ordinal);
+			LogAssert.IsTrue(handler >= 0, "the roster's pet-added handler is where it was");
+			int found = code.IndexOf("SceneObject.Objects.TryGetValue(petID", handler, StringComparison.Ordinal);
+			LogAssert.IsTrue(found > handler, "the handler looks the pet up by its ID");
 			int live = code.IndexOf("IsLive(pet))", found, StringComparison.Ordinal);
-			int apply = code.IndexOf("ApplyPetAdd(msg, pet);", found, StringComparison.Ordinal);
+			int apply = code.IndexOf("ApplyPetAdd(petID, pet);", found, StringComparison.Ordinal);
 			LogAssert.IsTrue(found > handler && live > found && apply > live,
 				"a registered object is the pet only when it is live; a pooled copy waits for the live one's registration");
-			LogAssert.IsTrue(code.Contains("pet.NetworkObject.IsSpawned") && code.Contains("activeInHierarchy"),
+			LogAssert.IsTrue(code.Contains("pet.IsSpawned") && code.Contains("activeInHierarchy"),
 				"live means spawned and active");
 
 			int add = code.IndexOf("private void ApplyPetAdd(", StringComparison.Ordinal);
-			int replace = code.IndexOf("pets[i].ID == msg.ID", add, StringComparison.Ordinal);
+			LogAssert.IsTrue(add >= 0, "ApplyPetAdd is where it was");
+			int replace = code.IndexOf("pets[i].ID == petID", add, StringComparison.Ordinal);
 			int addPet = code.IndexOf("AddPet(pet);", add, StringComparison.Ordinal);
 			LogAssert.IsTrue(replace > add && addPet > replace, "a stale entry with the same ID is removed before the live pet is listed");
 		}

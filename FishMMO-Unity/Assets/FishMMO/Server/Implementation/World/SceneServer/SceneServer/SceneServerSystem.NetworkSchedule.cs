@@ -17,18 +17,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	/// </summary>
 	/// <remarks>
 	/// Configuration: <c>NetworkSendInterval</c> (this server's flush interval) and <c>ClientNetworkSendInterval</c> (its
-	/// clients'), each 1 or 2, default 1 (FishNet's own every-tick behaviour). The queue depth follows the CLIENT interval and
+	/// clients'), each 1 or 2, default 1 (every tick). The queue depth follows the CLIENT interval and
 	/// is applied before any client connects, so a client that has not yet been told (it is told on arrival, before anything
 	/// else) only ever sends more often than the depth assumes, never less.
+	/// <para>
+	/// <c>ClientRedundancy</c> (0..<see cref="NetworkSendSchedule.MaximumClientRedundancy"/>, default
+	/// <see cref="NetworkSendSchedule.DefaultClientRedundancy"/>): the resends each client adds to what it sends, told on arrival.
+	/// </para>
 	/// <para>
 	/// <c>IdleNetworkSendInterval</c> (0 = off, up to <see cref="NetworkSendSchedule.MaximumIdleInterval"/>): a player who is
 	/// nowhere near a fight has its unreliable data flushed this often instead (fewer packets, one tick later), while
 	/// reliable data still leaves on the normal interval so replies are never slower. See <see cref="NetworkSendSchedule.IsEngaged"/>.
 	/// </para>
 	/// <para>
-	/// The idle interval is decided and counted per player but not applied: every player is flushed on every tick
-	/// (FishNet's <c>NetworkConnection.SetSendInterval</c> and <c>TransportManager.HoldReliableToConnectionInterval</c>
-	/// were FishMMO edits). FishNet's <c>TransformFrames</c>, <c>ReconcileAcknowledgements</c>,
+	/// The idle interval is decided and counted per player but not applied: every player is flushed on every tick.
+	/// The <c>TransformFrames</c>, <c>ReconcileAcknowledgements</c>,
 	/// <c>IdleIntervalHoldsReliable</c> and <c>NetworkTransformRotationSensitivity</c> keys are no longer read.
 	/// </para>
 	/// </remarks>
@@ -37,14 +40,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private byte networkSendInterval = 1;
 		private byte clientNetworkSendInterval = 1;
 		private byte idleNetworkSendInterval;
+		private byte clientRedundancy = NetworkSendSchedule.DefaultClientRedundancy;
 		private ICharacterSystem<Connection, Scene> scheduleCharacterSystem;
 		private NetworkLoopManager scheduleNetworkLoopManager;
 		/// <summary>Players on this server and the last tick each was engaged, for the idle send interval.</summary>
 		/// <remarks>
-		/// Keyed by the connection OBJECT, not its value: FishNet resets a connection's ClientId to -1 when it disconnects, and
-		/// NetworkConnection's hash and equality follow the ClientId, so a disconnected entry could no longer be found by its
-		/// own key — not read, not removed — and every tick threw KeyNotFoundException for 'Id [-1]' from then on (live,
-		/// after a client closed its session). Identity keeps the entry reachable until it is removed.
+		/// Keyed by the connection OBJECT, not its value, so nothing rests on a connection's value equality once it disconnects.
+		/// Keyed by value, a disconnected entry once could no longer be found by its own key — not read, not removed — and
+		/// every tick threw KeyNotFoundException from then on (live, after a client closed its session). Identity keeps the
+		/// entry reachable until it is removed.
 		/// </remarks>
 		private readonly Dictionary<Connection, (IPlayerCharacter Character, uint EngagedTick)> scheduledPlayers =
 			new Dictionary<Connection, (IPlayerCharacter, uint)>(ConnectionIdentityComparer.Instance);
@@ -74,12 +78,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					idleNetworkSendInterval = NetworkSendSchedule.ClampIdle(idleInterval, networkSendInterval);
 				}
+				if (Server.Configuration.TryGetInt("ClientRedundancy", out int redundancy))
+				{
+					clientRedundancy = NetworkSendSchedule.ClampRedundancy(redundancy);
+				}
 			}
 			NetworkSendSchedule.Apply(Server?.NetworkWrapper?.NetworkManager, networkSendInterval, clientNetworkSendInterval, asServer: true);
 			_ = Log.Info("SceneServerSystem",
 				$"Network schedule: this server flushes every {networkSendInterval} tick(s), clients every {clientNetworkSendInterval}; " +
 				$"replicate queue depth {NetworkSendSchedule.CurrentStateInterpolation(Server?.NetworkWrapper?.NetworkManager)}; " +
-				$"players away from any fight {(idleNetworkSendInterval > 0 ? $"every {idleNetworkSendInterval} (counted only, not applied)" : "off")}.");
+				$"players away from any fight {(idleNetworkSendInterval > 0 ? $"every {idleNetworkSendInterval} (counted only, not applied)" : "off")}; " +
+				$"clients add {clientRedundancy} redundant resend(s).");
 		}
 
 		private void InitializeNetworkSchedule(ICharacterSystem<Connection, Scene> characterSystem)
@@ -179,6 +188,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				ServerSendInterval = networkSendInterval,
 				ClientSendInterval = clientNetworkSendInterval,
 				ServerTickRate = Server.NetworkWrapper.NetworkManager != null ? (ushort)Server.NetworkWrapper.NetworkManager.NetworkLoopManager.TickRate : (ushort)0,
+				ClientRedundancy = clientRedundancy,
 			}, Channel.Reliable);
 			if (idleNetworkSendInterval > 0 && character != null && scheduleNetworkLoopManager != null)
 			{
@@ -189,8 +199,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	}
 
 	/// <summary>
-	/// Compares connections by reference. A NetworkConnection's own equality follows its ClientId, which FishNet resets to -1
-	/// on disconnect, so a dictionary keyed by value loses a connection that disconnects while it is a key.
+	/// Compares connections by reference, so a dictionary keyed by connection keeps finding a connection that disconnects
+	/// while it is a key.
 	/// </summary>
 	internal sealed class ConnectionIdentityComparer : IEqualityComparer<Connection>
 	{

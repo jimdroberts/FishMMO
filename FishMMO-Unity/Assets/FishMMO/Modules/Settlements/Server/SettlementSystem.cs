@@ -260,14 +260,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		// ── Copies ──────────────────────────────────────────────────────────────────────
 
-		/// <summary>A copy this server opened has loaded (<see cref="NetworkScenes.SceneOpened"/>, FishNet's <c>OnLoadEnd</c> as server).</summary>
+		/// <summary>A copy this server opened has loaded (<see cref="NetworkScenes.SceneOpened"/>).</summary>
 		private void SceneManager_OnLoadEnd(Scene scene, uint sceneHandle)
 		{
 			AddCopy(scene);
 		}
 
 		/// <summary>
-		/// A copy this server opened has unloaded (<see cref="NetworkScenes.SceneClosed"/>, FishNet's <c>OnUnloadEnd</c> as server).
+		/// A copy this server opened has unloaded (<see cref="NetworkScenes.SceneClosed"/>).
 		/// The scene is gone: only its handle is read.
 		/// </summary>
 		private void SceneManager_OnUnloadEnd(Scene scene, uint sceneHandle)

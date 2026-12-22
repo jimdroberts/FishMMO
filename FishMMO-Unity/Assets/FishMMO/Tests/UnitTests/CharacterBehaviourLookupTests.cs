@@ -13,10 +13,9 @@ namespace FishMMO.UnitTests
 	/// A character's behaviours and parts are looked up by INTERFACE: <c>character.TryGet(out IPetController pets)</c>.
 	/// </summary>
 	/// <remarks>
-	/// <c>TryGet&lt;T&gt;</c>/<c>Get&lt;T&gt;</c> throw "must be an interface" for a class, and only at run time: the compiler
-	/// accepts any <see cref="ICharacterBehaviour"/>. The travel mark was fetched by its class, so every save of
-	/// every player threw, Mark and Recall threw, and a portal's hand-off died half done (the player left under Moron 2's sea
-	/// at Moron 1's arrival point). This scan finds such a lookup anywhere in the project's code.
+	/// An interface is a slot read; a class is found with GetComponent on the character, which is slower and was once an
+	/// exception (the travel mark fetched by its class broke every save and portal hand-off). This scan keeps lookups that
+	/// name a type in the call on interfaces; a lookup into a field typed as a class is not seen here and still works.
 	/// </remarks>
 	[TestFixture]
 	public class CharacterBehaviourLookupTests

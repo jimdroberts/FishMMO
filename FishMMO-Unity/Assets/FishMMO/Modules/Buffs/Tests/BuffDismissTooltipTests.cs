@@ -472,7 +472,7 @@ namespace FishMMO.UnitTests
 			 * keyed by template ID already — an index into the strip's own dictionary would have to
 			 * survive a round trip it cannot. */
 			string source = ReadSource(DismissBroadcastPath);
-			LogAssert.IsTrue(source.Contains("struct DismissBuffBroadcast : IBroadcast"),
+			LogAssert.IsTrue(source.Contains("struct DismissBuffBroadcast : IMessage"),
 				"the request must be a broadcast the server can register");
 			LogAssert.IsTrue(source.Contains("public int TemplateID;"),
 				"the payload is the buff's template ID");

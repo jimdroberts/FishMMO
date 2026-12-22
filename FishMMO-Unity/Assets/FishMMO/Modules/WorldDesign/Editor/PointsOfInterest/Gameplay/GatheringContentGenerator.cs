@@ -17,7 +17,7 @@ namespace FishMMO.Shared.WorldDesign
 	/// change rewrites values without new guids, and a designer's later edits to an asset this tool does not set (an icon,
 	/// an achievement) survive.</para>
 	/// <para><b>Prefabs are cloned, not built.</b> A node prefab is a copy of the shipped <c>Dungeon Chest</c> — the
-	/// project's known-good networked interactable (NetworkObject, observer conditions, authored naming) — with its
+	/// project's known-good networked interactable (NetworkSystemObject, interest rules, authored naming) — with its
 	/// container swapped for a <see cref="GatheringNode"/> and its model swapped for the resource's mesh. The same reasoning
 	/// as <see cref="NPCPrefabFactory"/>: the boilerplate is never authored by hand and never drifts.</para>
 	/// <para>Run headless with
@@ -234,10 +234,6 @@ namespace FishMMO.Shared.WorldDesign
 				PrefabUtility.UnloadPrefabContents(root);
 			}
 
-			if (NetworkObjectBindingValidator.Scan(path).Count > 0)
-			{
-				NetworkObjectBindingValidator.Repair(path);
-			}
 			// Same group and labels as the chest: servers and clients both resolve the spawnable through addressables.
 			NPCPrefabFactory.RegisterAddressableLike(path, BasePrefabPath);
 			return true;

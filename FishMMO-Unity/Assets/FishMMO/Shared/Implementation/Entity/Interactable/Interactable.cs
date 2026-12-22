@@ -15,7 +15,7 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// Its spawn state is <see cref="InteractableComponent"/>, on the object's first system (a character's main system when it
-	/// is on one). Nucleus's hooks are forwarded to the FishNet-named virtuals subclasses override: <see cref="OnStartServer"/>,
+	/// is on one). Nucleus's hooks are forwarded to the virtuals subclasses override: <see cref="OnStartServer"/>,
 	/// <see cref="OnStopServer"/>, <see cref="OnStartClient"/>, <see cref="OnStopClient"/>, and <see cref="ResetState"/> at the
 	/// unlink (the pool's reset).
 	/// </remarks>
@@ -408,10 +408,10 @@ namespace FishMMO.Shared
 			component.ID.Value = ID;
 		}
 
-		/// <summary>The marker of the networked object this interactable is on (FishNet's <c>NetworkObject</c>).</summary>
+		/// <summary>The marker of the networked object this interactable is on.</summary>
 		public NetworkSystemObject NetworkObject { get; private set; }
 
-		/// <summary>The CoreManager this interactable's system runs on (FishNet's <c>NetworkManager</c>; name kept).</summary>
+		/// <summary>The CoreManager this interactable's system runs on.</summary>
 		public CoreManager NetworkManager => base.CoreManager;
 
 		/// <summary>True when the object is started on the server.</summary>

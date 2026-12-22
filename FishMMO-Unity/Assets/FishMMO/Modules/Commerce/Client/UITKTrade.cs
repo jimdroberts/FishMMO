@@ -279,7 +279,7 @@ namespace FishMMO.Client
 			base.OnPostSetCharacter();
 
 			UnsubscribeCommerce();
-			if (Character != null && Character.TryGet(out CommerceController controller))
+			if (Character != null && Character.GameObject.TryGetComponent(out CommerceController controller))
 			{
 				commerceController = controller;
 				// A session already open is this window's already (a tree rebuild); the next one is a change from here.

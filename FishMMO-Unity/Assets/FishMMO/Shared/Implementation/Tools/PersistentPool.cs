@@ -21,8 +21,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>
 	/// A returned instance is parked inactive under a root kept in <c>DontDestroyOnLoad</c>, so no scene's unload can destroy
-	/// it while the pool still counts it (on FishNet a despawned object stayed in its world scene and died with it; hot-path
-	/// audit finding L15). A rent moves it out to the active scene, places it, then reactivates it. A recycled instance runs
+	/// it while the pool still counts it (hot-path audit finding L15). A rent moves it out to the active scene, places it, then reactivates it. A recycled instance runs
 	/// no <c>Awake</c>; its <see cref="NetworkSystemObject"/> rents its systems again.
 	/// </para>
 	/// <para>
@@ -72,7 +71,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Finds a registered networked prefab by its identity (FishNet's <c>SpawnablePrefabs.GetObject</c>).
+		/// Finds a registered networked prefab by its identity.
 		/// </summary>
 		/// <param name="prefabBundleId">The prefab's bundle (<see cref="NetworkSystemObject.PrefabBundleId"/>).</param>
 		/// <param name="prefabId">The prefab's id in its bundle (<see cref="NetworkSystemObject.PrefabId"/>).</param>
@@ -106,7 +105,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Takes an instance of a networked prefab from the pool (FishNet's <c>NetworkManager.GetPooledInstantiated</c>), its
+		/// Takes an instance of a networked prefab from the pool, its
 		/// systems held unstarted until <see cref="Spawn"/>. Server only.
 		/// </summary>
 		/// <remarks>
@@ -137,7 +136,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Spawns an instance (FishNet's <c>ServerManager.Spawn(nob, conn, scene)</c>): moves it into <paramref name="scene"/>,
+		/// Spawns an instance: moves it into <paramref name="scene"/>,
 		/// gives it to <paramref name="controllerConnection"/>, then starts every held system, so observers receive the opening
 		/// values with the spawn. Server only.
 		/// </summary>
@@ -201,8 +200,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Gives back an instance that was taken from the pool and never spawned (FishNet's
-		/// <c>NetworkManager.StorePooledInstantiated</c>). Server only.
+		/// Gives back an instance that was taken from the pool and never spawned. Server only.
 		/// </summary>
 		/// <remarks>
 		/// Its held systems are linked, and its link hooks ran, so it cannot wait in the pool as it is: it is destroyed, which
@@ -226,8 +224,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Makes instances of a prefab ahead of their spawns and parks them in the pool (FishNet's
-		/// <c>DefaultObjectPool.StorePrefabObjects</c>), so a spawner's first wave instantiates nothing.
+		/// Makes instances of a prefab ahead of their spawns and parks them in the pool, so a spawner's first wave instantiates nothing.
 		/// </summary>
 		/// <remarks>
 		/// A prewarmed instance is created under the inactive pool root and never wakes there: its <c>Awake</c> runs at its
@@ -247,13 +244,16 @@ namespace FishMMO.Shared
 			Queue<GameObject> parked = pool.GetParked(prefab.PrefabBundleId, prefab.PrefabId);
 			for (int i = 0; i < count; ++i)
 			{
-				GameObject instance = Object.Instantiate(prefab.gameObject, pool.poolRoot, false);
-				parked.Enqueue(instance);
+				parked.Enqueue(pool.InstantiateAssembled(prefab.gameObject));
 			}
 			return count;
 		}
 
 		/// <inheritdoc/>
+		/// <remarks>
+		/// A new instance is made under the inactive pool root and assembled there (<see cref="InstantiateAssembled"/>), then
+		/// placed and woken like a parked one, so every peer wakes it with the same scripts.
+		/// </remarks>
 		public GameObject Rent(GameObject prefabGameObject, ushort prefabBundleId, ushort prefabLocalId, Vector3 position, Quaternion rotation, Vector3 scale)
 		{
 			if (parkedInstances.TryGetValue((prefabBundleId, prefabLocalId), out Queue<GameObject> parked))
@@ -266,27 +266,52 @@ namespace FishMMO.Shared
 						continue;
 					}
 
-					/* Deactivated first: a prewarmed instance is active under the inactive root, and would wake as it is
-					 * unparented, before it is placed. */
-					pooledGameObject.SetActive(false);
-					pooledGameObject.transform.SetParent(null, false);
-
-					Scene activeScene = SceneManager.GetActiveScene();
-					if (pooledGameObject.scene != activeScene)
-					{
-						SceneManager.MoveGameObjectToScene(pooledGameObject, activeScene);
-					}
-
-					pooledGameObject.transform.SetPositionAndRotation(position, rotation);
-					pooledGameObject.transform.localScale = scale;
-					pooledGameObject.SetActive(true);
-					return pooledGameObject;
+					return Wake(pooledGameObject, position, rotation, scale);
 				}
 			}
 
-			GameObject instantiatedGameObject = Object.Instantiate(prefabGameObject, position, rotation);
-			instantiatedGameObject.transform.localScale = scale;
-			return instantiatedGameObject;
+			return Wake(InstantiateAssembled(prefabGameObject), position, rotation, scale);
+		}
+
+		/// <summary>
+		/// Makes an instance under the inactive pool root, where it does not wake, and adds a character's parts to it there.
+		/// </summary>
+		/// <remarks>
+		/// The script that wakes first builds the object's first system from every script on the object at that moment, so parts
+		/// added before any script wakes join the character's system (<see cref="CharacterParts.Attach"/>) rather than each
+		/// declaring one of its own.
+		/// </remarks>
+		/// <param name="prefabGameObject">The networked prefab.</param>
+		/// <returns>The inactive, assembled instance.</returns>
+		private GameObject InstantiateAssembled(GameObject prefabGameObject)
+		{
+			EnsurePoolRoot();
+			GameObject instance = Object.Instantiate(prefabGameObject, poolRoot, false);
+			if (instance.TryGetComponent(out BaseCharacter character))
+			{
+				CharacterParts.Attach(character);
+			}
+			return instance;
+		}
+
+		/// <summary>Moves an instance from the pool root to the active scene, places it, then activates it.</summary>
+		private static GameObject Wake(GameObject pooledGameObject, Vector3 position, Quaternion rotation, Vector3 scale)
+		{
+			/* Deactivated first: an instance is active under the inactive root, and would wake as it is unparented, before it is
+			 * placed. */
+			pooledGameObject.SetActive(false);
+			pooledGameObject.transform.SetParent(null, false);
+
+			Scene activeScene = SceneManager.GetActiveScene();
+			if (pooledGameObject.scene != activeScene)
+			{
+				SceneManager.MoveGameObjectToScene(pooledGameObject, activeScene);
+			}
+
+			pooledGameObject.transform.SetPositionAndRotation(position, rotation);
+			pooledGameObject.transform.localScale = scale;
+			pooledGameObject.SetActive(true);
+			return pooledGameObject;
 		}
 
 		/// <inheritdoc/>
@@ -303,7 +328,7 @@ namespace FishMMO.Shared
 			GetParked(prefabBundleId, prefabLocalId).Enqueue(pooledGameObject);
 		}
 
-		/// <summary>Whether <paramref name="instance"/>'s first system is started (FishNet's <c>NetworkObject.IsSpawned</c>).</summary>
+		/// <summary>Whether <paramref name="instance"/>'s first system is started.</summary>
 		private static bool IsSpawned(NetworkSystemObject instance) => instance.FirstSystem != null && instance.FirstSystem.IsStarted;
 
 		/// <summary>Moves a spawned instance's systems, and with them its GameObject, to <paramref name="scene"/>.</summary>

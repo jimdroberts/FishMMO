@@ -363,12 +363,11 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Sets the guild ID. On the server the change is written to every observer, the owner included; a change of guild
-		/// also empties the guild state the owner receives, which described the guild the character was in, as the leave
-		/// broadcast emptied the client's panel.
+		/// also empties the guild state the owner receives, which described the guild the character was in, so the
+		/// client's panel empties.
 		/// </summary>
 		/// <remarks>
-		/// This was a SyncVar (ExcludeOwner) while the controller was a NetworkBehaviour on the player prefab, then a payload
-		/// field and an identity broadcast. It is a member now, which the owner receives too: its change is the join and the
+		/// A replicated member, which the owner receives too: its change is the join and the
 		/// leave.
 		/// </remarks>
 		private void SetGuildID(long value)
@@ -581,8 +580,8 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Client: raises what changed in the guild state, as the identity, roster, rank list, info, recruitment, log and
-		/// creation cost broadcasts did: the guild ID first (every observer's), then the owner's state.
+		/// Client: raises what changed in the guild state (identity, roster, rank list, info, recruitment, log and
+		/// creation cost): the guild ID first (every observer's), then the owner's state.
 		/// </summary>
 		/// <param name="memberFlags">The members that changed; <see cref="ulong.MaxValue"/> for all of them (a spawn).</param>
 		private void ReadGuild(ulong memberFlags)
@@ -646,7 +645,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Client: takes the guild ID, re-reading the nameplate's guild, and for the owner raises <see cref="OnLeaveGuild"/> and
-		/// the triggers as the add and leave broadcasts did.
+		/// the join and leave triggers.
 		/// </summary>
 		/// <param name="component">The component read.</param>
 		/// <param name="isChange">True for a change the server made after the spawn; the spawn's state raises no trigger.</param>
@@ -714,8 +713,8 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Client: raises the roster. A whole roster (the spawn, or the panel binding late) raises
-		/// <see cref="OnValidateGuildMembers"/> with every row, as the roster broadcast did; a change raises
-		/// <see cref="OnRemoveGuildMember"/> for each row gone, as the delta did. Each new or changed row then raises
+		/// <see cref="OnValidateGuildMembers"/> with every row; a change raises
+		/// <see cref="OnRemoveGuildMember"/> for each row gone. Each new or changed row then raises
 		/// <see cref="OnAddGuildMember"/> and <see cref="OnGuildMemberAdded"/>.
 		/// </summary>
 		/// <remarks>
@@ -794,7 +793,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Client: raises the guild's descriptive text, as the info broadcast did, once the server has written it.
+		/// Client: raises the guild's descriptive text once the server has written it.
 		/// </summary>
 		/// <remarks>
 		/// Kept on the controller as well as raised (<see cref="InfoGuildID"/>, <see cref="MessageOfTheDay"/>): the chat panel
@@ -812,7 +811,7 @@ namespace FishMMO.Shared
 			OnReceiveGuildInfo?.Invoke(infoGuildID, component.Name.Value ?? string.Empty, component.Notice.Value ?? string.Empty, MessageOfTheDay);
 		}
 
-		/// <summary>Client: raises the guild's activity log, newest first, as the log broadcast did.</summary>
+		/// <summary>Client: raises the guild's activity log, newest first.</summary>
 		private void ReadLog(GuildControllerComponent component)
 		{
 			IReadOnlyList<GuildLogEntry> log = component.Log.Values;

@@ -94,10 +94,6 @@ namespace FishMMO.Shared
 			{
 				PrefabUtility.UnloadPrefabContents(root);
 			}
-			if (NetworkObjectBindingValidator.Scan(targetPath).Count > 0)
-			{
-				NetworkObjectBindingValidator.Repair(targetPath);
-			}
 			NPCPrefabFactory.RegisterAddressableLike(targetPath, basePath);
 			AssetDatabase.SaveAssets();
 			AssetDatabase.Refresh();

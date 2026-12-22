@@ -119,18 +119,20 @@ namespace FishMMO.UnitTests.AI
 		public void ThePriorityFlowsFromPanelToServerAndBack()
 		{
 			string controller = ProjectFiles.ReadAllText(Path.Combine(Scripts, "Shared/Implementation/Entity/NPC/Pet/PetController.cs"));
-			LogAssert.IsTrue(controller.Contains("public int AttackPriority { get; set; } = PetAttackPriority.Default;") &&
-				controller.Contains("RegisterBroadcast<PetAttackPriorityBroadcast>(OnClientPetAttackPriorityBroadcastReceived)") &&
-				controller.Contains("AttackPriority = PetAttackPriority.Normalize(msg.AttackPriority);"),
-				"the controller must hold the order, take the server's confirmation, and read it from the add message");
+			LogAssert.IsTrue(controller.Contains("private int attackPriority = PetAttackPriority.Default;") &&
+				controller.Contains("component.AttackPriority.Value = value;") &&
+				controller.Contains("OnClientPetAttackPriority(readValueAttackPriority);") &&
+				controller.Contains("RegisterMessageHandler<PetAttackPriorityBroadcast>(OnClientPetAttackPriorityBroadcastReceived)") &&
+				controller.Contains("AttackPriority = PetAttackPriority.Normalize(priority);"),
+				"the controller must hold the order, carry the server's to its owner in its replicated state, and take a refusal's correction");
 
 			string pets = ProjectFiles.ReadAllText(Path.Combine(Scripts, "Server/Implementation/World/SceneServer/Pet/PetSystem.cs"));
 			LogAssert.IsTrue(pets.Contains("RegisterBroadcast<PetAttackPriorityBroadcast>(OnPetAttackPriorityBroadcastReceived)") &&
-				pets.Contains("if (PetAttackPriority.IsValid(msg.Priority))") &&
+				pets.Contains("if (!PetAttackPriority.IsValid(msg.Priority))") &&
 				pets.Contains("new PetAttackPriorityBroadcast() { Priority = petController.AttackPriority }") &&
-				pets.Contains("pet.AttackPriority = petController.AttackPriority;") &&
-				pets.Contains("AttackPriority = pet.AttackPriority,"),
-				"the server must validate a request, confirm what it holds, apply the order at summon and send it with the add message");
+				pets.Contains("petController.AttackPriority = msg.Priority;") &&
+				pets.Contains("pet.AttackPriority = petController.AttackPriority;"),
+				"the server must validate a request, correct a refused one, hold an accepted one and apply the order at summon");
 
 			string panel = ProjectFiles.ReadAllText(Path.Combine(Scripts, "Client/GUI/World/Pet/UITKPetControl.cs"));
 			LogAssert.IsTrue(panel.Contains("priority.clicked += OnTogglePriorityPanel;") &&

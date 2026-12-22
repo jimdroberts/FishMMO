@@ -184,9 +184,10 @@ namespace FishMMO.UnitTests
 			int dismiss = system.IndexOf("DismissPet(character, petController, pet, conn);", killed, StringComparison.Ordinal);
 			LogAssert.IsTrue(killed >= 0 && dismiss > killed, "a pet's death dismisses that pet, not its owner's others");
 
-			string broadcasts = Read(Scripts + "Shared/Implementation/Network/Character/PetBroadcasts.cs");
-			int remove = broadcasts.IndexOf("public struct PetRemoveBroadcast", StringComparison.Ordinal);
-			LogAssert.IsTrue(broadcasts.IndexOf("public long ID;", remove, StringComparison.Ordinal) > remove,
+			// The owner's roster is keyed by pet ID, so a removal names WHICH pet left.
+			string controller = Read(Scripts + "Modules/Pets/Runtime/Pet/PetController.cs");
+			LogAssert.IsTrue(controller.Contains("public readonly NetworkDictionaryMember<long, byte> Pets = new();") &&
+				controller.Contains("component.Pets.Remove(petID);"),
 				"the owner is told WHICH pet left");
 		}
 

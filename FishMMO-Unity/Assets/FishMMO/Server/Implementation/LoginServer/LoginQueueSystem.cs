@@ -32,7 +32,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 	/// needs it, so the system has to be listed in the LoginServer scene's behaviours for the
 	/// queue to exist at all.</para>
 	///
-	/// <para><b>Threading:</b> main thread only. Every entry point is reached from a FishNet
+	/// <para><b>Threading:</b> main thread only. Every entry point is reached from a network
 	/// callback, the authenticator's handshake path or its per-frame sweep, all of which run on
 	/// the main thread.</para>
 	/// </summary>
@@ -144,7 +144,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// fast-pass window has lapsed) re-enters at the tail with a fresh arrival stamp.
 		/// Without remembering the original, <see cref="queueTimeoutSeconds"/> restarts on
 		/// every cycle and a client can be recycled indefinitely while later arrivals get
-		/// in ahead of it. Keyed by ClientId so the entry survives the connection object
+		/// in ahead of it. Keyed by client id so the entry survives the connection object
 		/// leaving and re-entering the queue.
 		/// <para>
 		/// Monotonic because the timeout is a local duration: on the wall clock, a step forward

@@ -48,13 +48,9 @@ namespace FishMMO.Shared
 		/// practical sense and running the menus of a fresh install as fast as the panel allows.
 		/// A player who chooses a cap gets theirs instead; the applied value is bounded below by
 		/// the network tick rate and above by the display's fastest mode.</para>
-		/// <para>FishNet is deliberately <em>not</em> part of that chain any more. Its
-		/// <c>NetworkManager.UpdateFramerate</c> overwrites <c>Application.targetFrameRate</c>
-		/// from <c>ClientManager.FrameRate</c> on every connection-state change, so with
-		/// <c>ChangeFrameRate</c> enabled the scene's value silently became a hard ceiling on
-		/// what a player could render at. The client scene now ships with that flag off, leaving
-		/// the render rate entirely to this default and the player's preference. Simulation is
-		/// unaffected either way: gameplay runs on the fixed 30 Hz TimeManager tick.</para>
+		/// <para>The networking layer is deliberately <em>not</em> part of that chain: the
+		/// render rate is left entirely to this default and the player's preference. Simulation is
+		/// unaffected either way: gameplay runs on the fixed network loop tick.</para>
 		/// </remarks>
 		/// <remarks>
 		/// Public because it is the client's no-preference default as well as its boot-time one,
@@ -427,8 +423,7 @@ namespace FishMMO.Shared
 #if !UNITY_SERVER
 			/* Cap the client before anything renders. See BootstrapTargetFrameRate:
 			 * without this the launcher and login screens run uncapped.
-			 * Headless servers are excluded — they do not render, and FishNet
-			 * derives the server frame rate from the tick rate instead.
+			 * Headless servers are excluded — they do not render.
 			 *
 			 * vSyncCount is forced to 0 first: Application.targetFrameRate is ignored entirely
 			 * whenever the active QualitySettings level has vSync enabled, so the cap silently
@@ -439,11 +434,9 @@ namespace FishMMO.Shared
 			QualitySettings.vSyncCount = 0;
 			// On the web, on the browser's animation frames rather than a setTimeout loop (WebFrameLoop).
 			WebFrameLoop.SetCap(BootstrapTargetFrameRate);
-			/* "FishNet raises it on connect" used to follow this, and has been wrong since the
-			 * client scene turned ChangeFrameRate off: nothing raises the cap but the player's own
-			 * preference, applied immediately below. A log line that describes a mechanism which no
-			 * longer exists is worse than none — it is where somebody debugging a frame-rate report
-			 * starts looking. */
+			/* Nothing raises the cap on connect: only the player's own preference, applied immediately
+			 * below, replaces it. The log line says exactly that, because it is where somebody debugging
+			 * a frame-rate report starts looking. */
 			Debug.Log($"[MainBootstrapSystem] Client frame rate capped to {BootstrapTargetFrameRate} for bootstrap and menus; a saved preference replaces it below.");
 
 			/* And immediately after, the player's own preferences — so a saved cap, VSync choice,

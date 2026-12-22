@@ -25,6 +25,8 @@ namespace FishMMO.UnitTests.WorldDesign
 			"VegetationVariationRender.cs", "WorldEditorPhotoImport.cs", "VineBiomes.cs", "StructureInteriors.cs", "CaveArt.cs", "ProceduralArtOrphans.cs",
 			// A cut's own compacted look arrays: written into the scene's folder at the cut, never into the shared art.
 			"SceneLookArrayBaker.cs",
+			// Each ground's grass limit: biome art authoring writes it onto the terrain layers, never into the art.
+			"GroundGrassCarry.cs",
 		};
 
 		/// <summary>The sources every family is made with: a change to one rebuilds everything.</summary>

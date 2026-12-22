@@ -9,6 +9,7 @@ namespace FishMMO.UnitTests
 	/// The streaming registry's resource-want records (ObserverStreamingRegistry.ResourceWants): what a character's
 	/// interest scan looks at instead of walking every observer.
 	/// </summary>
+	[NucleusStandInSession]
 	public class ResourceWantRecordsTests
 	{
 		private const int ObjectId = 424242;

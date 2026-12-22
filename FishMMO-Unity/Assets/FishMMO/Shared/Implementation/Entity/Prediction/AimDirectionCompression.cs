@@ -10,11 +10,10 @@ namespace FishMMO.Shared
 	/// <para>
 	/// <b>Why this exists.</b> The ability system is deterministic: every peer replays the same
 	/// input stream through the same simulation and derives the same ability objects locally, so
-	/// the inputs must be bit-identical everywhere. Aim used to travel as a
-	/// <see cref="Quaternion"/> through FishNet's <c>WriteQuaternion32</c>, which is lossy. The
-	/// owning client simulated with its exact camera rotation while the server and every observer
+	/// the inputs must be bit-identical everywhere. Sent through any lossy encoding without this, the
+	/// owning client would simulate with its exact camera rotation while the server and every observer
 	/// simulated with the decoded one — so an owner's predicted shot and the server's authoritative
-	/// shot diverged by the quantisation error on every single cast.
+	/// shot would diverge by the quantisation error on every single cast.
 	/// </para>
 	/// <para>
 	/// <b>The rule this type enforces.</b> Quantise before you predict, never after. A producer

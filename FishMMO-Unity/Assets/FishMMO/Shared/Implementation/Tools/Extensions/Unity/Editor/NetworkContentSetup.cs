@@ -18,10 +18,14 @@ namespace FishMMO.Shared
 	/// (<see cref="NetworkContent"/>), and fails a build that would ship anything from a runtime <c>Resources</c> folder.
 	/// </summary>
 	/// <remarks>
-	/// FishMMO loads no content from <c>Resources</c>. Whenever either asset turns up under <c>Assets/Resources</c> (the editor's
-	/// default place for them), <see cref="Apply"/> moves it to its <see cref="NetworkContent"/> path, keeping its GUID and every
-	/// id in it, deletes the emptied folder, and makes it an entry of <see cref="GroupName"/>. Addressables changes are made
-	/// without their modification events, so they do not set off another rebuild of the manifest.
+	/// FishMMO loads no content from <c>Resources</c>. While editing, the editor tooling keeps the scene manifest under
+	/// <c>Assets/Resources</c> (its default place) and puts it back there whenever it rebuilds it, so nothing here moves it
+	/// while editing: doing so would start a move-and-rebuild loop. Before a content build (<see cref="PrepareForContentBuild"/>)
+	/// and before every player build (<see cref="NetworkContentBuildCheck"/>), <see cref="Apply"/> moves both assets to their
+	/// <see cref="NetworkContent"/> paths, keeping their GUIDs and every id in them, deletes the emptied folder, and makes them
+	/// entries of <see cref="GroupName"/>. Addressables changes are made without their modification events, so they do not
+	/// set off another rebuild of the manifest. Run <see cref="PrepareForContentBuild"/> before committing as well, so the
+	/// manifest is committed at its own path.
 	/// </remarks>
 	public static class NetworkContentSetup
 	{
@@ -252,48 +256,6 @@ namespace FishMMO.Shared
 			{
 				AssetDatabase.DeleteAsset(folder);
 			}
-		}
-	}
-
-	/// <summary>
-	/// Moves either asset out of <c>Resources</c> as soon as it appears there, so the editor's own play sessions load it from
-	/// Addressables too.
-	/// </summary>
-	internal sealed class NetworkContentPostprocessor : AssetPostprocessor
-	{
-		private static bool isQueued;
-
-		private static void OnPostprocessAllAssets(string[] importedAssets, string[] deletedAssets, string[] movedAssets, string[] movedFromAssetPaths)
-		{
-			if (isQueued || (!Lists(importedAssets) && !Lists(movedAssets)))
-			{
-				return;
-			}
-			isQueued = true;
-			EditorApplication.delayCall += () =>
-			{
-				isQueued = false;
-				if (BuildPipeline.isBuildingPlayer)
-				{
-					return;
-				}
-				foreach (string problem in NetworkContentSetup.Apply())
-				{
-					Debug.LogError($"[NetworkContent] {problem}");
-				}
-			};
-		}
-
-		private static bool Lists(string[] paths)
-		{
-			foreach (string path in paths)
-			{
-				if (path == NetworkContentSetup.NucleusManifestPath || path == NetworkContentSetup.NucleusCollectionPath)
-				{
-					return true;
-				}
-			}
-			return false;
 		}
 	}
 

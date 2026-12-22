@@ -106,7 +106,7 @@ namespace FishMMO.Shared
 				 * The query, the distance ranking, the per-character dedupe and the cap all
 				 * happen inside one rewind scope in there. This method used to do the last three
 				 * itself, out here, and got all three wrong: it capped a buffer that
-				 * LagCompensatedQuery had sorted by ObjectId — so the cap kept the characters
+				 * LagCompensatedQuery had sorted by object id — so the cap kept the characters
 				 * the server spawned earliest rather than the ones nearest the blast — it sized
 				 * its buffer once and never grew it, so a crowd past the buffer was truncated by
 				 * the broadphase before any of that ran, and it resolved characters with a bare
@@ -139,7 +139,7 @@ namespace FishMMO.Shared
 
 					// Extract tick context once from the parent event so each child collision
 					// event inherits it. Without this, downstream ApplyBuffAction falls back
-					// to TimeManager.LocalTick and loses tick alignment in prediction paths.
+					// to the live local tick and loses tick alignment in prediction paths.
 					eventData.TryGet(out TickEventData tickToPropagate);
 
 					for (int i = 0; i < hitCount; i++)

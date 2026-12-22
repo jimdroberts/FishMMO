@@ -212,13 +212,13 @@ namespace FishMMO.UnitTests.Weather
 			// Pinned in the source: a reset needs a spawned object.
 			string source = ProjectFiles.ReadAllText("Assets/FishMMO/Shared/Implementation/Entity/Prediction/Weather/WeatherExposureController.cs")
 				.Replace("\r\n", "\n");
-			int start = source.IndexOf("public override void ResetState(bool asServer)", System.StringComparison.Ordinal);
+			int start = source.IndexOf("public virtual void ResetState(bool asServer)", System.StringComparison.Ordinal);
 			LogAssert.IsTrue(start >= 0, "ResetState is where it was");
 			int end = source.IndexOf("\n\t\t}\n", start, System.StringComparison.Ordinal);
 			string body = source.Substring(start, end - start);
 			LogAssert.IsTrue(body.Contains("LeaveWakeSchedule();") && body.Contains("stageWake?.Wake();"), "a reset leaves the schedule and wakes it");
 
-			int stop = source.IndexOf("public override void OnStopNetwork()", System.StringComparison.Ordinal);
+			int stop = source.IndexOf("public virtual void OnStopNetwork()", System.StringComparison.Ordinal);
 			LogAssert.IsTrue(stop >= 0 && source.IndexOf("LeaveWakeSchedule();", stop, System.StringComparison.Ordinal) > stop,
 				"and so does a stop");
 		}

@@ -587,7 +587,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (ids.Count == 0 || !TryEnqueueAsyncWork(() => SendAccessListWithNamesAsync(conn, connId, plotID, entries, ids), player.ID))
 			{
 				// Nobody to name, or the worker is full: the list goes out as it is rather than not at all.
-				if (player.TryGet(out HousingController housingController))
+				if (player.GameObject.TryGetComponent(out HousingController housingController))
 				{
 					housingController.SetAccessList(plotID, entries);
 				}

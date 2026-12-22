@@ -561,6 +561,7 @@ namespace FishMMO.UnitTests.AI
 			BindingFlags flags = BindingFlags.Instance | BindingFlags.Public;
 			typeof(BaseCharacter).GetProperty(nameof(BaseCharacter.GameObject), flags).SetValue(npc, instance);
 			typeof(BaseCharacter).GetProperty(nameof(BaseCharacter.Transform), flags).SetValue(npc, instance.transform);
+			typeof(BaseCharacter).GetProperty(nameof(BaseCharacter.NetworkObject), flags).SetValue(npc, instance.GetComponent<Nucleus.Integrations.Unity.Systems.NetworkSystemObject>());
 			body = new LivingBody { OwningCharacter = npc };
 			npc.RegisterCharacterBehaviour(body);
 			AIController brain = host.Prepare(npc, Vector3.zero);

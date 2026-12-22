@@ -422,7 +422,8 @@ namespace FishMMO.UnitTests
 			string body = registry.Substring(registry.IndexOf("public static ObserverStreamingEntry RegisterObject", StringComparison.Ordinal));
 			body = body.Substring(0, body.IndexOf("\n\t\t}", StringComparison.Ordinal));
 
-			int probe = body.IndexOf("FindClassifiedCondition", StringComparison.Ordinal);
+			// The evaluating condition hands its classification in; an object without one is refused before any entry is built.
+			int probe = body.IndexOf("if (classified == null", StringComparison.Ordinal);
 			int build = body.IndexOf("new ObserverStreamingEntry", StringComparison.Ordinal);
 			LogAssert.IsTrue(probe >= 0 && build > probe,
 				"RegisterObject must probe for a classification before it constructs an entry.");

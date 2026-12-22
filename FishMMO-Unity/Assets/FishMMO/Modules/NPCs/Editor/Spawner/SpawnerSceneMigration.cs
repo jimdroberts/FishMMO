@@ -20,8 +20,8 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// The one-shot migration for the move of the spawner to the server assembly. A spawner used to
-	/// be a FishNet <c>NetworkBehaviour</c> on its own scene network object (a <see cref="NetworkSystemObject"/>
-	/// once converted); now it is baked into a server-only table, so the network object is dead weight that
+	/// be a networked behaviour on its own scene network object (a <see cref="NetworkSystemObject"/>);
+	/// now it is baked into a server-only table, so the network object is dead weight that
 	/// would still be spawned for every client, and the untagged GameObject would ship its configuration to them.
 	/// </remarks>
 	public static class SpawnerSceneMigration

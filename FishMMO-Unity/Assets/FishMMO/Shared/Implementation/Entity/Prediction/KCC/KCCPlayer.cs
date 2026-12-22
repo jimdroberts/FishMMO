@@ -345,13 +345,16 @@ namespace FishMMO.Shared
 			}
 			base.OnStartClient();
 
+			// Peers are drawn the ticks behind that lag compensation rewinds by (LagCompensationTick.SpectatorInterpolationTicks).
+			LagCompensationTick.EnforceObservedPlaybackDelay(base.NetworkManager);
+
 			/* Re-assert the motor's physics scene PER SPAWN, not per pooled instance.
 			 *
 			 * Awake captures it once from whatever scene the instance sat in at instantiation,
-			 * and Awake runs once per POOLED instance — but world scenes are loaded with
-			 * LocalPhysicsMode.Physics3D (SceneServerSystem's connection load, which the client
-			 * mirrors), so each world scene has its own physics world. A pooled character reused
-			 * across a scene transfer therefore kept querying the PREVIOUS scene's physics — a
+			 * and Awake runs once per POOLED instance — but a world scene loaded with
+			 * LocalPhysicsMode.Physics3D has its own physics world (every scene instance on the server
+			 * does; the client loads its world scene into the default one). A pooled character reused
+			 * across a scene transfer would therefore keep querying the PREVIOUS scene's physics — a
 			 * scene that may since have unloaded — and a motor whose queries return nothing
 			 * collides with nothing: the client copy falls through the ground and through moving
 			 * platforms while the server, which re-assigns per spawn in its loading path
@@ -488,14 +491,26 @@ namespace FishMMO.Shared
 		private double lastViewTickOffset = double.NaN;
 
 		/// <summary>
-		/// The exact server tick this client draws its peers at: the server tick of the state it applied for this step
-		/// (<see cref="CharacterPredictionController.CurrentRemoteTick"/>) plus the frame's place inside the tick
+		/// The exact server tick this client draws its peers at: one tick before the server tick of the state it applied for
+		/// this step (<see cref="CharacterPredictionController.CurrentRemoteTick"/>), plus the frame's place inside the tick
 		/// (<see cref="NetworkLoopManager.SubtickPercentage"/>), as an absolute server tick: whole ticks (low 16 bits) and an
 		/// encoded fraction. False before the client has applied a state.
 		/// </summary>
 		/// <remarks>
+		/// <para>
+		/// <b>One tick back, because that is what is on screen.</b> An observed character is placed at the pose of the state
+		/// applied on a tick (<c>CharacterPredictionController.OnLateFixedUpdate</c>), but its <c>GraphicalSmoother</c> child
+		/// (a one-tick slide on the playable prefabs) draws it sliding from the previous tick's pose toward that one over the
+		/// following tick, so between ticks the screen shows <c>applied - 1 + SubtickPercentage</c>. Nucleus describes a
+		/// client's view the same way (<c>LagCompensationManager.CaptureView</c>: the tick before the newest one applied, and
+		/// the blend toward it). The server's history keys tick N's sample by the pose tick N's state carried
+		/// (<see cref="LagCompensationTick.ServerTickDomain"/>), so claiming the applied tick itself rewound every target a
+		/// whole tick less than the shooter saw, and hits landed a tick's movement ahead of where it aimed.
+		/// </para>
+		/// <para>
 		/// The fraction is held while the drawn tick keeps its distance from this client's own tick to within
 		/// <see cref="ViewTickResendTicks"/>, so the claim moves on with the ticks rather than jittering with the frame.
+		/// </para>
 		/// </remarks>
 		private bool ResolveViewTick(out ushort wholeLow, out byte fraction)
 		{
@@ -508,7 +523,7 @@ namespace FishMMO.Shared
 				lastViewTickOffset = double.NaN;
 				return false;
 			}
-			double drawn = controller.CurrentRemoteTick + (double)networkLoopManager.SubtickPercentage;
+			double drawn = controller.CurrentRemoteTick - (double)ObservedSmoothingTicks + networkLoopManager.SubtickPercentage;
 			// Measured from this client's own tick, which advances with the server's, so a steady view holds one offset.
 			uint tick = networkLoopManager.Tick;
 			double offset = drawn - tick;
@@ -523,6 +538,12 @@ namespace FishMMO.Shared
 
 		/// <summary>How far the drawn tick may move before the exact claim is resent, in ticks (2 ms at 30 Hz).</summary>
 		private const double ViewTickResendTicks = 1d / 16d;
+
+		/// <summary>
+		/// How many ticks an observed character's graphic trails the state applied for it: the one-tick slide of the
+		/// <c>GraphicalSmoother</c> on the playable prefabs. See <see cref="ResolveViewTick"/>.
+		/// </summary>
+		internal const uint ObservedSmoothingTicks = 1;
 
 		public void PopulateInput(ref CharacterReplicateData input)
 		{

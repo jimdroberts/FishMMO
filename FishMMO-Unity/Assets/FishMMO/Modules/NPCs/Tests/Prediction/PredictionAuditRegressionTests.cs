@@ -18,6 +18,7 @@ namespace FishMMO.UnitTests
 	/// test names the defect it pins and failed against the code as it was before the fix.
 	/// </summary>
 	[TestFixture]
+	[NucleusStandInSession]
 	public class PredictionAuditRegressionTests
 	{
 		private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -922,7 +923,7 @@ namespace FishMMO.UnitTests
 				"client's unsynchronised counter and cannot index a history keyed by the server's, so " +
 				"using it disables compensation outright.");
 
-			int anchorAssign = body.IndexOf("anchorTick = ServerTickDomain(timeManager)", StringComparison.Ordinal);
+			int anchorAssign = body.IndexOf("anchorTick = ServerTickDomain(networkLoopManager)", StringComparison.Ordinal);
 			int rewindBuild = body.IndexOf("new RewindTarget(anchorTick", StringComparison.Ordinal);
 			LogAssert.IsTrue(anchorAssign >= 0,
 				"The anchor must come from LagCompensationTick.ServerTickDomain, the one function that " +
@@ -1368,127 +1369,41 @@ namespace FishMMO.UnitTests
 				$"The asset's m_Script must point at the condition script ({scriptGuid}); a mismatch loads as null and disables the cap.");
 		}
 
-		/// <summary>The condition has to be installed, and installed LAST.</summary>
+		/// <summary>
+		/// The condition has to be installed, and installed LAST: every prefab gated by a classified distance condition also
+		/// lists the budget, after its other conditions.
+		/// </summary>
 		[Test]
 		public void ObserverBudgetCondition_IsInstalledLastOnTheSceneServer()
 		{
-			string scenePath = Path.Combine(Application.dataPath, "Scenes/Server/SceneServer.unity");
-			LogAssert.IsTrue(ProjectFiles.Exists(scenePath), "The SceneServer scene must exist.");
-			string scene = ProjectFiles.ReadAllText(scenePath);
-
-			string budgetGuid = GuidFromMeta(Path.Combine(Application.dataPath,
-				"Settings/ObserverConditions/ObserverBudgetCondition.asset.meta"));
-
-			int defaults = scene.IndexOf("_defaultConditions:", StringComparison.Ordinal);
-			LogAssert.IsTrue(defaults >= 0, "The ObserverManager must declare default conditions.");
-			int blockEnd = scene.IndexOf("--- !u!", defaults, StringComparison.Ordinal);
-			string block = scene.Substring(defaults, blockEnd - defaults);
-
-			LogAssert.IsTrue(block.Contains(budgetGuid),
-				"The budget condition must be in the SceneServer's default conditions, or nothing is capped.");
-
-			int gridIndex = block.IndexOf("cc503f7541ebd424c94541e6a767efee", StringComparison.Ordinal);
-			int budgetIndex = block.IndexOf(budgetGuid, StringComparison.Ordinal);
-			LogAssert.IsTrue(gridIndex >= 0 && budgetIndex > gridIndex,
-				"The budget must be evaluated after the cheap conditions — it is the only one needing a global ranking.");
-		}
-
-		/// <summary>
-		/// The grid is ANDed with the distance conditions, so an accuracy below twice a condition's
-		/// reach silently clips it. This is what made 100 m player visibility actually 35–70 m.
-		/// </summary>
-		/// <remarks>
-		/// Measured per PREFAB rather than across every condition asset, because not every object takes
-		/// the grid: a prefab set to <c>IgnoreManager</c> carries only the conditions it declares, which
-		/// is how a Titan reaches 1000 m without demanding a 2500-unit accuracy that would make the grid
-		/// a no-op for everything else. The invariant is "if you take the grid, the grid must reach you".
-		/// </remarks>
-		[Test]
-		public void HashGridAccuracy_CannotClipTheDistanceConditions()
-		{
-			string scene = ProjectFiles.ReadAllText(Path.Combine(Application.dataPath, "Scenes/Server/SceneServer.unity"));
-			Match accuracy = Regex.Match(scene, @"_accuracy: (\d+)");
-			LogAssert.IsTrue(accuracy.Success, "The SceneServer must configure a HashGrid accuracy.");
-			int accuracyValue = int.Parse(accuracy.Groups[1].Value);
-
-			const string gridGuid = "cc503f7541ebd424c94541e6a767efee";
-
-			// Does the ObserverManager hand the grid to every prefab that does not opt out?
-			int defaults = scene.IndexOf("_defaultConditions:", StringComparison.Ordinal);
-			LogAssert.IsTrue(defaults >= 0, "The ObserverManager must declare default conditions.");
-			string defaultBlock = scene.Substring(defaults, scene.IndexOf("--- !u!", defaults, StringComparison.Ordinal) - defaults);
-			bool gridIsADefault = defaultBlock.Contains(gridGuid);
-
-			/* Condition assets by guid, with the furthest distance each one ever answers true from.
-			 * The HIDE distance, not the base distance: checking the base alone left the whole
-			 * hysteresis band outside the grid's reach, so an observed object at 100–125 m was held by
-			 * the distance condition and dropped by the grid depending on which side of a cell boundary
-			 * it sat on — precisely the flicker the hysteresis exists to prevent. */
-			Dictionary<string, (string Name, float Reach)> byGuid = new Dictionary<string, (string, float)>();
-			foreach (string path in Directory.GetFiles(
-				ProjectFiles.Folder(Path.Combine(Application.dataPath, "Settings/ObserverConditions")), "*DistanceCondition.asset"))
+			int gated = 0;
+			List<string> problems = new List<string>();
+			foreach (string path in Directory.GetFiles(ProjectFiles.Folder(Path.Combine(Application.dataPath, "Prefabs")), "*.prefab", SearchOption.AllDirectories))
 			{
-				string text = ProjectFiles.ReadAllText(path);
-				Match m = Regex.Match(text, @"_maximumDistance: ([0-9.]+)");
-				if (!m.Success)
+				string text = ProjectFiles.ReadAllText(path).Replace("\r\n", "\n");
+				foreach (Match list in Regex.Matches(text, @"\n  _conditions:\n((?:  - rid: -?\d+\n)+)"))
 				{
-					continue;
-				}
-				float reach = float.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
-				Match hide = Regex.Match(text, @"_hideDistancePercent: ([0-9.]+)");
-				if (hide.Success)
-				{
-					reach *= 1f + float.Parse(hide.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
-				}
-				string guid = Regex.Match(ProjectFiles.ReadAllText(path + ".meta"), @"guid: ([0-9a-f]{32})").Groups[1].Value;
-				byGuid[guid] = (Path.GetFileNameWithoutExtension(path), reach);
-			}
-			LogAssert.IsTrue(byGuid.Count > 0, "At least one distance condition must be authored.");
-
-			List<string> clipped = new List<string>();
-			foreach (string prefab in Directory.GetFiles(
-				ProjectFiles.Folder(Path.Combine(Application.dataPath, "Prefabs")), "*.prefab", SearchOption.AllDirectories))
-			{
-				string text = ProjectFiles.ReadAllText(prefab);
-				int conditions = text.IndexOf("_observerConditions:", StringComparison.Ordinal);
-				if (conditions < 0)
-				{
-					continue;
-				}
-
-				Match overrideType = Regex.Match(text, @"_overrideType: (\d+)");
-				bool ignoresManager = overrideType.Success && overrideType.Groups[1].Value == "3";
-
-				string block = text.Substring(conditions);
-				int blockEnd = block.IndexOf("\n  m_", StringComparison.Ordinal);
-				if (blockEnd > 0)
-				{
-					block = block.Substring(0, blockEnd);
-				}
-
-				bool takesGrid = ignoresManager ? block.Contains(gridGuid) : gridIsADefault;
-				if (!takesGrid)
-				{
-					continue;
-				}
-
-				foreach (Match reference in Regex.Matches(block, @"guid: ([0-9a-f]{32})"))
-				{
-					if (byGuid.TryGetValue(reference.Groups[1].Value, out (string Name, float Reach) condition) &&
-						accuracyValue < condition.Reach * 2f)
+					List<string> kinds = new List<string>();
+					foreach (Match rid in Regex.Matches(list.Groups[1].Value, @"rid: (-?\d+)"))
 					{
-						clipped.Add($"{Path.GetFileNameWithoutExtension(prefab)} via {condition.Name} ({condition.Reach} m)");
+						Match kind = Regex.Match(text, @"- rid: " + rid.Groups[1].Value + @"\n\s+type: \{class: (\w+)");
+						kinds.Add(kind.Success ? kind.Groups[1].Value : "?");
+					}
+					if (!kinds.Contains("AuthoredClassifiedDistanceCondition"))
+					{
+						continue;
+					}
+					gated++;
+					if (kinds[kinds.Count - 1] != "AuthoredObserverBudgetCondition")
+					{
+						problems.Add($"{Path.GetFileName(path)}: {string.Join(", ", kinds)}");
 					}
 				}
 			}
-
-			/* Cells are ceil(accuracy/2) and "nearby" is the 3x3 block, so anything beyond accuracy on
-			 * an axis is always rejected. The grid must therefore reach at least as far as any condition
-			 * it is ANDed with, or it is the real visibility limit. */
-			LogAssert.AreEqual(0, clipped.Count,
-				$"HashGrid accuracy {accuracyValue} clips: {string.Join(", ", clipped)}. Cells are accuracy/2, " +
-				$"so visibility would really be {accuracyValue / 2}–{accuracyValue} m depending on cell alignment. " +
-				"Either raise the accuracy or wire the prefab to IgnoreManager without the grid.");
+			LogAssert.IsTrue(gated > 0, "No prefab lists a classified distance condition; this guard is checking nothing.");
+			LogAssert.IsTrue(problems.Count == 0,
+				"The budget condition must be listed, and listed last, wherever a distance condition gates an object — it is the only one needing a global ranking:\n" +
+				string.Join("\n", problems));
 		}
 
 		/// <summary>

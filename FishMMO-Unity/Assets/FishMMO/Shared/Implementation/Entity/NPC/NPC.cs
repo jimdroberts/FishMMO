@@ -17,9 +17,9 @@ namespace FishMMO.Shared
 	/// Represents a non-player character (NPC) in the game. Handles attribute generation, network payloads, and spawning logic.
 	/// </summary>
 	/// <remarks>
-	/// Observers are chosen by its <see cref="NetworkInterestObject"/> (FishNet's <c>NetworkObserver</c>). It carries no
+	/// Observers are chosen by its <see cref="NetworkInterestObject"/>. It carries no
 	/// transform sync: its pose reaches observers through <see cref="CharacterMotorPoseComponent"/>, written after each
-	/// server step, as FishNet's <c>NetworkTransform</c> once carried it.
+	/// server step.
 	/// </remarks>
 	[RequireComponent(typeof(CharacterPredictionController))]
 	[RequireComponent(typeof(TargetController))]
@@ -398,7 +398,7 @@ namespace FishMMO.Shared
 		/// Spawner overrides (AttributeBonuses, CorpseDecayDuration) are injected before this runs.
 		/// </summary>
 		/// <remarks>
-		/// Deliberately not wrapped in <c>#if UNITY_SERVER</c>. FishNet only calls this on a peer
+		/// Deliberately not wrapped in <c>#if UNITY_SERVER</c>. This is only called on a peer
 		/// that is actually running a server, so the compile-time gate bought nothing — and it cost
 		/// a great deal: in an editor or host build (where UNITY_SERVER is undefined) the override
 		/// did not exist, so no NPC ever rolled its RNG, applied its attribute bonuses, or learned
@@ -480,7 +480,7 @@ namespace FishMMO.Shared
 		/// The server start comes as a pooled object is rented (<see cref="PersistentPool.GetPooledInstantiated(NetworkSystemObject, Vector3, Quaternion)"/>),
 		/// before the spawner writes its values and before <see cref="PersistentPool.Spawn"/> moves it into its scene. The
 		/// NPC's start reads those values (attribute bonuses, abilities, the seed override, the scene's difficulty, the
-		/// brain the spawner prepared), so it runs when the system starts instead, as FishNet's did, and the payload is
+		/// brain the spawner prepared), so it runs when the system starts instead, and the payload is
 		/// written again after it.
 		/// </para>
 		/// <para>
@@ -934,7 +934,7 @@ namespace FishMMO.Shared
 		/// <summary>The fallback decay's tick registration (<see cref="CorpseDecayTick"/>), made on first use.</summary>
 		private CorpseDecayStep corpseDecayStep;
 
-		/// <summary>Calls <see cref="CorpseDecayTick"/> on each tick (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>, FishNet's <c>OnTick</c>).</summary>
+		/// <summary>Calls <see cref="CorpseDecayTick"/> on each tick (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>).</summary>
 		private sealed class CorpseDecayStep : INetworkLoopStepCallback
 		{
 			public NPC Npc;

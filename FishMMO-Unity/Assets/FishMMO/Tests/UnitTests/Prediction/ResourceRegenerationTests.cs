@@ -165,7 +165,7 @@ namespace FishMMO.UnitTests
 			 * any attribute can be constructed against it. Assigned through the property's backing
 			 * field rather than InitializeOnce so the controller's own initialisation — which
 			 * resolves templates off a live character — stays out of this fixture. */
-			typeof(CharacterBehaviour)
+			typeof(CharacterAttributeController)
 				.GetProperty("Character", BindingFlags.Instance | BindingFlags.Public)
 				.SetValue(controller, new Harness.StubCharacter());
 

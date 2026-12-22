@@ -656,7 +656,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			/* The window's state closes with it, before the corpse is resolved: a corpse that no longer
 			 * resolves has no window left to keep open. Only a window still on this corpse: the client also
 			 * sends this for the corpse it leaves when the server opens another. */
-			if (character.TryGet(out CommerceController commerceController))
+			if (character.GameObject.TryGetComponent(out CommerceController commerceController))
 			{
 				commerceController.CloseCorpseLoot(msg.InteractableID);
 			}

@@ -44,10 +44,10 @@ namespace FishMMO.Shared
 	/// registry and can never be evicted, however dense the crowd gets.
 	/// </para>
 	/// <para>
-	/// The asset is kept for the one FishNet's observer manager listed; it carries nothing now. The rule is
+	/// The asset is kept so existing references to it still resolve; it carries nothing now. The rule is
 	/// <see cref="ObserverBudgetInterestCondition"/>, listed as an <see cref="AuthoredObserverBudgetCondition"/> on the scene
-	/// server's interest manager, whose conditions Nucleus re-evaluates every evaluation interval as FishNet's timed
-	/// conditions were.
+	/// server's interest manager, whose conditions Nucleus re-evaluates every evaluation
+	/// interval.
 	/// </para>
 	/// </remarks>
 	[CreateAssetMenu(menuName = "FishMMO/Observers/Observer Budget Condition", fileName = "ObserverBudgetCondition")]
@@ -57,7 +57,7 @@ namespace FishMMO.Shared
 
 	/// <summary>
 	/// The entry the scene server's interest manager lists to run <see cref="ObserverBudgetInterestCondition"/> over every
-	/// object: the default observer condition FishNet's observer manager carried.
+	/// object: the world's default observer condition.
 	/// </summary>
 	/// <remarks>
 	/// One instance serves the world, so it keeps nothing per object: what it needs per object (the entry, the companion
@@ -82,7 +82,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>
 	/// A viewer no pass has ranked yet (it has just connected, or the scheduler has not reached it) keeps what it has: an
-	/// object it observes stays, one it does not stays away, which is what FishNet's "not processed" answer did. A pair never
+	/// object it observes stays, one it does not stays away. A pair never
 	/// resolved reads as observed, so the first seconds of a session are not spent with an empty world that pops in all at
 	/// once.
 	/// </para>

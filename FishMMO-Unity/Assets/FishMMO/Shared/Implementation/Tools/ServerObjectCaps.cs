@@ -7,28 +7,28 @@ using UnityEngine;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// The scene server's hard caps on two kinds of FishNet object, process-wide: player-owned objects (pets and
+	/// The scene server's hard caps on two kinds of networked object, process-wide: player-owned objects (pets and
 	/// mercenaries), refused at the cap, and transient objects (ground loot and containers that no spawner owns), where
 	/// the oldest loot is despawned to make room.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// FishNet object ids are one pool of 65,534 per process, and the budget under it is: 5,000 players, 10,000
+	/// The objects a process holds are budgeted within 65,534 in all: 5,000 players, 10,000
 	/// player-owned objects, 8,000 transient objects, the scene objects counted when a scene is baked, and 30,000 live
 	/// NPCs. Players, scene objects and NPCs are bounded where they are admitted (a character's placement, a scene's
 	/// bake, a spawn slot); these two kinds are made by players at will, so they are bounded here.
 	/// </para>
 	/// <para>
-	/// Each object counts itself in its own server start and stop (<c>OnStartServer</c>, <c>OnStopServer</c>). FishNet
-	/// calls the stop for every way an object leaves the server: a despawn to the pool, a destroy, the scene unloading
+	/// Each object counts itself in its own server start and stop (<c>OnStartServer</c>, <c>OnStopServer</c>). The
+	/// stop is where every way an object leaves the server ends: a despawn to the pool, a destroy, the scene unloading
 	/// under it, an object destroyed without a despawn, the server stopping. So a dismissal, a death, an owner's logout,
 	/// a scene unload and a pool return all end the count in one place, and a path added later is counted without a
 	/// hook of its own. Each object keeps a <see cref="CapMembership"/> so its stop undoes exactly its start.
 	/// </para>
 	/// <para>
 	/// Not counted: ability objects and projectiles. They are plain GameObjects each peer simulates from the caster's
-	/// replicated input (the owner predicts its own, an observer reproduces them from the server's broadcast), and hold no
-	/// FishNet object id, so the id budget has nothing to protect from them; refusing one on the server would only make
+	/// replicated input (the owner predicts its own, an observer reproduces them from the caster's observer state), and
+	/// are not networked objects, so the budget has nothing to protect from them; refusing one on the server would only make
 	/// the server disagree with the client that already predicted it. Not counted either: loot or a container that a
 	/// spawner owns (its slots are its bound) or that a scene placed (counted at bake).
 	/// </para>
@@ -180,7 +180,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Makes room for one more transient object before it is spawned: at the cap the oldest loot is despawned. A path
-		/// that drops loot calls this before <c>ServerManager.Spawn</c>, so the eviction never runs inside the new
+		/// that drops loot calls this before spawning it (<c>PersistentPool.Spawn</c>), so the eviction never runs inside the new
 		/// object's own start; the start evicts anyway for a path that did not.
 		/// </summary>
 		/// <returns>True when there is room.</returns>

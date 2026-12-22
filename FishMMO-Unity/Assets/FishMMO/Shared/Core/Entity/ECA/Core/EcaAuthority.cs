@@ -18,8 +18,8 @@ namespace FishMMO.Shared.Core
 	/// <para>
 	/// <b>What it asks.</b> The identities the event carries, in the order they are most likely to be
 	/// networked: the explicit initiator, the event's initiator, then the event's target character.
-	/// The first one with a live <see cref="NetworkObject"/> decides, by way of
-	/// <see cref="NetworkObject.IsServerInitialized"/> — the same question
+	/// The first one with a live <see cref="NetworkSystem"/> decides, by way of
+	/// <see cref="NetworkSystem.IsServerStarted"/> — the same question
 	/// <c>BaseAction.IsServer</c> asks, so a client-hosted process answers for the peer the
 	/// character actually belongs to rather than for the process.
 	/// </para>
@@ -27,8 +27,8 @@ namespace FishMMO.Shared.Core
 	/// <b>What it does when nothing is networked.</b> It allows. A trigger fired by a scene object,
 	/// an edit-mode test, or a character that has not spawned yet has no peer to be wrong about;
 	/// refusing there would silently disable every scene-authored trigger in the project. On a real
-	/// client the characters involved always carry a NetworkObject, and that object reports
-	/// <c>IsServerInitialized == false</c>, so the case this gate exists for is always decided by
+	/// client the characters involved always carry a network system, and that system reports
+	/// <c>IsServerStarted == false</c>, so the case this gate exists for is always decided by
 	/// evidence rather than by the fallback.
 	/// </para>
 	/// </remarks>
@@ -155,8 +155,8 @@ namespace FishMMO.Shared.Core
 				return true;
 			}
 
-			/* IsOwner, not "is a client". An observer watching somebody else's fireball must not
-			 * apply its effects locally — it would be guessing, and the server's broadcast is
+			/* The controller, not "is a client". An observer watching somebody else's fireball must not
+			 * apply its effects locally — it would be guessing, and the server's result is
 			 * already on its way. */
 			return networkSystem.IsController(ControllerType.Client);
 		}

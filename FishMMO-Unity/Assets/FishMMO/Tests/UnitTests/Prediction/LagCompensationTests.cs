@@ -710,6 +710,91 @@ namespace FishMMO.UnitTests
 				"A claim above the cap must buy exactly what a claim at the cap buys, and no more.");
 		}
 
+		/// <summary>
+		/// The exact claim names the tick on screen: one tick before the state applied, plus the frame's place in the tick.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// An observed character's graphic slides from the previous tick's pose toward the applied one over the following
+		/// tick, so between ticks the screen shows <c>applied - 1 + SubtickPercentage</c>. Claiming the applied tick itself
+		/// rewound every target a whole tick less than the shooter saw.
+		/// </para>
+		/// <para>
+		/// <c>KCCPlayer.ResolveViewTick</c> is a private instance method that reads the session's loop and the controller's
+		/// applied tick, so its one line of arithmetic is pinned against the source and the rest is checked through the pure
+		/// wire halves it feeds (<see cref="LagCompensationTick.EncodeViewTick"/> and the server's resolve).
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void ExactViewClaim_IsTheTickBeforeTheAppliedState_PlusTheSubtick()
+		{
+			LogAssert.AreEqual(1u, KCCPlayer.ObservedSmoothingTicks, "the playable prefabs' graphical smoother slides over one tick");
+
+			string source = ReadSource("Assets/FishMMO/Shared/Implementation/Entity/Prediction/KCC/KCCPlayer.cs").Replace("\r\n", "\n");
+			LogAssert.IsTrue(source.Contains(
+					"double drawn = controller.CurrentRemoteTick - (double)ObservedSmoothingTicks + networkLoopManager.SubtickPercentage;"),
+				"ResolveViewTick claims the applied tick less the smoothing ticks, plus the frame's place in the tick.");
+
+			// A client whose newest applied state is tick `applied`, a quarter of the way into the next tick.
+			const uint serverNow = 5_000_000u;
+			const uint applied = serverNow - 3u;
+			const double subtick = 0.25;
+			double drawn = applied - (double)KCCPlayer.ObservedSmoothingTicks + subtick;
+			LagCompensationTick.EncodeViewTick(drawn, out ushort whole, out byte fraction);
+			LogAssert.IsTrue(LagCompensationTick.ResolveExactViewTick(serverNow, whole, fraction, out RewindTarget target), "the claim resolves");
+			LogAssert.IsTrue(Math.Abs(target.AsFractionalTick - drawn) < 1d / 254d,
+				$"the server rewinds to the tick on screen ({target.AsFractionalTick}, drawn {drawn})");
+			LogAssert.IsTrue(target.AsFractionalTick < applied - 0.5,
+				"which is behind the applied state's tick, by the smoothing tick less the subtick");
+		}
+
+		/// <summary>
+		/// A client holds observed state for exactly the ticks lag compensation assumes it does.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Run against an idle session (no transport started, so not a server): its system manager's playback delay is set
+		/// to <see cref="LagCompensationTick.SpectatorInterpolationTicks"/>, whatever it was authored with, and setting it
+		/// again changes nothing. The server and host case leaves the setting alone; that needs a started server and is
+		/// pinned against the source instead.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void APureClient_HoldsObservedStateForTheTicksCompensationAssumes()
+		{
+			Assert.DoesNotThrow(() => LagCompensationTick.EnforceObservedPlaybackDelay(null), "no session is nothing to do");
+
+			Nucleus.Managers.Core.CoreManager session = NucleusStandIns.IdleCoreManager();
+			try
+			{
+				LogAssert.IsFalse(session.TransportManager.IsServerStarted, "an idle session is not a server");
+				session.SystemManager.StateInterpolationTicks = 5;
+				LagCompensationTick.EnforceObservedPlaybackDelay(session);
+				LogAssert.AreEqual((byte)LagCompensationTick.SpectatorInterpolationTicks, session.SystemManager.StateInterpolationTicks,
+					"a client draws its peers the ticks behind that the estimate and the history assume");
+				LagCompensationTick.EnforceObservedPlaybackDelay(session);
+				LogAssert.AreEqual((byte)LagCompensationTick.SpectatorInterpolationTicks, session.SystemManager.StateInterpolationTicks,
+					"and calling it again, as every character start does, keeps it there");
+			}
+			finally
+			{
+				session.Deinitialize();
+			}
+
+			string tick = ReadSource("Assets/FishMMO/Shared/Implementation/Entity/Prediction/LagCompensation/LagCompensationTick.cs").Replace("\r\n", "\n");
+			int enforce = tick.IndexOf("public static void EnforceObservedPlaybackDelay(CoreManager coreManager)", StringComparison.Ordinal);
+			LogAssert.IsTrue(enforce > 0, "LagCompensationTick.EnforceObservedPlaybackDelay must exist");
+			int guard = tick.IndexOf("coreManager.TransportManager.IsServerStarted", enforce, StringComparison.Ordinal);
+			int write = tick.IndexOf("coreManager.SystemManager.StateInterpolationTicks = ticks;", enforce, StringComparison.Ordinal);
+			LogAssert.IsTrue(guard > enforce && write > guard,
+				"A server or host returns before the write: there the setting is the wait on a client's own states, which the exact claim measures.");
+
+			string player = ReadSource("Assets/FishMMO/Shared/Implementation/Entity/Prediction/KCC/KCCPlayer.cs").Replace("\r\n", "\n");
+			int start = player.IndexOf("public override void OnStartClient()", StringComparison.Ordinal);
+			LogAssert.IsTrue(start > 0 && player.IndexOf("LagCompensationTick.EnforceObservedPlaybackDelay(base.NetworkManager);", start, StringComparison.Ordinal) > start,
+				"every character start on a client enforces it");
+		}
+
 		private static string ReadSource(string relativePath)
 		{
 			string path = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), relativePath);

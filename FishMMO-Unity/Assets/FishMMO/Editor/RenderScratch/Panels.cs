@@ -294,8 +294,8 @@ namespace FishMMO.RenderScratch
 		/// <remarks>
 		/// These panels are driven entirely by server broadcasts, and the handlers are private —
 		/// the same shape as Chat. A Nucleus message handler takes <c>(in MessageContext, T)</c> and a
-		/// FishNet broadcast handler <c>(T, Channel)</c>; the MessageContext or Channel argument is built
-		/// from the method's own signature so this assembly needs no Nucleus or FishNet reference for it.
+		/// FishMMO broadcast handler <c>(T, Channel)</c>; the MessageContext or Channel argument is built
+		/// from the method's own signature so this assembly needs no network reference for it.
 		/// </remarks>
 		public static void Broadcast(object panel, string handler, object message)
 		{
@@ -319,7 +319,7 @@ namespace FishMMO.RenderScratch
 		/// Invokes a handler that answers by sending a broadcast of its own.
 		/// </summary>
 		/// <remarks>
-		/// <c>Client.Broadcast</c> is static and goes straight to <c>NetworkManager.ClientManager</c>,
+		/// <c>Client.Broadcast</c> is static and goes straight to <c>NetworkManager.TransportManager</c>,
 		/// which no edit-mode process has. The handler's own work — state, layout, the calls into
 		/// ApplyList/ApplyControls — has all run by the time it reaches that line, so the send is
 		/// swallowed and nothing else is. <paramref name="sendSite"/> names the method expected to

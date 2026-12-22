@@ -27,6 +27,7 @@ namespace FishMMO.UnitTests
 	/// </para>
 	/// </remarks>
 	[TestFixture]
+	[NucleusStandInSession]
 	public class ObserverSendShapingTests
 	{
 		private static Connection Viewer(uint id) => NucleusStandIns.Peer(id);

@@ -142,8 +142,11 @@ namespace FishMMO.UnitTests
         /// dedicated buffer re-created on each pass application .
         /// </summary>
         const int WebGpuDynamicUniformBuffersPerPipeline = 10;
-        /// <summary>The cbuffers URP's LIGHT_SHADOWS_NO_CBUFFER turns into plain globals (FishShadowVariants.hlsl on WebGPU).</summary>
-        static readonly string[] LightingCbuffers = {"LightShadows","LightCookies","AdditionalLights","urp_ReflectionProbeBuffer"};
+        /// <summary>
+        /// URP's lighting cbuffers: those its LIGHT_SHADOWS_NO_CBUFFER turns into plain globals (FishShadowVariants.hlsl on
+        /// WebGPU), and LightCookies, which it declares either way (the table passes read none of its members there).
+        /// </summary>
+        static readonly string[] LightingCbuffers = {"AdditionalLightShadows","LightCookies","AdditionalLights","urp_ReflectionProbeBuffer"};
 
         // The hot browser forward pipelines (ranked by the uniform audit, Scripts/Rendering/audit_webgpu_uniforms.mjs): every
         // uniform binding of the pipeline (vertex ∪ fragment, which is what Unity reports for WebGPU) within the dynamic limit.

@@ -26,6 +26,7 @@ namespace FishMMO.UnitTests
 			"_AdditionalLightsOcclusionProbes","_AdditionalLightsLayerMasks","_AdditionalShadowParams","_AdditionalLightsWorldToShadow",
 			"_AdditionalLightsWorldToLights","_AdditionalLightsCookieAtlasUVRects","_AdditionalLightsLightTypes","_AdditionalLightsCookieEnableBits",
 			"urp_ReflProbes_BoxMax","urp_ReflProbes_BoxMin","urp_ReflProbes_ProbePosition","urp_ReflProbes_MipScaleOffset","urp_ReflProbes_Rotation",
+			"urp_ReflProbes_ExposureMultipliers",
 		};
 
 		/// <summary>WebGPU's default maxStorageBuffersPerShaderStage.</summary>
@@ -163,7 +164,7 @@ namespace FishMMO.UnitTests
 			Assert.That(Define(layout,"FISH_LIGHT_TABLE_LIGHT_ROWS"),Is.EqualTo(AdditionalLightTable.LightRows));
 			Assert.That(Define(layout,"FISH_LIGHT_TABLE_SLICE_ROWS"),Is.EqualTo(AdditionalLightTable.SliceRows));
 			Assert.That(Define(layout,"FISH_LIGHT_TABLE_PROBE_ROWS"),Is.EqualTo(AdditionalLightTable.ProbeRows));
-			// The rows of a light: eight vectors and the four of its cookie matrix; of a probe: four and seven mip rects.
+			// The rows of a light: eight vectors and the four of its cookie matrix; of a probe: five and seven mip rects.
 			Assert.That(Define(layout,"FISH_LIGHT_ROW_WORLD_TO_LIGHT")+4,Is.EqualTo(AdditionalLightTable.LightRows));
 			Assert.That(Define(layout,"FISH_PROBE_ROW_MIP_SCALE_OFFSET")+7,Is.EqualTo(AdditionalLightTable.ProbeRows));
 			Assert.That(AdditionalLightTable.Rows,Is.EqualTo(AdditionalLightTable.Lights*(AdditionalLightTable.LightRows+AdditionalLightTable.SliceRows)+AdditionalLightTable.Probes*AdditionalLightTable.ProbeRows+1));
@@ -177,10 +178,13 @@ namespace FishMMO.UnitTests
 		/// <summary>The URP sources the table's copies come from (FishLightTableLighting.hlsl, FishLightTable.hlsl, the gather's declarations).</summary>
 		static readonly (string file,string sha)[] UrpSources =
 		{
-			// URP 17.6 (editor 6000.6); the copies were re-checked against it (SSR in the glossy reflection).
-			("Input.hlsl","de458480e1b73f20"),("RealtimeLights.hlsl","53bb9d68a177dc59"),("Shadows.hlsl","41dbe5965ef3f3cd"),
-			("GlobalIllumination.hlsl","23938dcb7faf56b4"),("LightCookie/LightCookie.hlsl","2660a79e9653764b"),
-			("LightCookie/LightCookieInput.hlsl","b223f4665570d9e5"),("Lighting.hlsl","73021044223c60c2"),
+			// URP 17.7 (editor 6000.7); the copies were re-checked against it, the keyword-reading overloads its
+			// *.deprecated.hlsl files hold included.
+			("Input.hlsl","6f31dda46ad89170"),("RealtimeLights.hlsl","8c7a6c2c2d4d0cd8"),("RealtimeLights.deprecated.hlsl","196c6af753950e6d"),
+			("Shadows.hlsl","8a9f5f743a703b52"),("Shadows.deprecated.hlsl","084c7d9d1b87956b"),
+			("GlobalIllumination.hlsl","348a1d3c338eb72a"),("GlobalIllumination.deprecated.hlsl","a37faaf2558ffba0"),
+			("LightCookie/LightCookie.hlsl","4439a2f4305a006f"),("LightCookie/LightCookieInput.hlsl","cd51b8e001e1fad7"),
+			("Lighting.hlsl","302063ce7442893d"),
 		};
 
 		// A URP upgrade that touches any of them must re-copy the table's versions (and check no new reader of an array appeared).
@@ -197,9 +201,10 @@ namespace FishMMO.UnitTests
 			}
 		}
 
-		// The kernel copies URP's globals bit for bit, light-layer masks that are not valid floats included.
+		// The kernel copies what URP binds bit for bit: its persistent constant buffers (URP's layouts: each array in turn, at
+		// URP's WebGPU sizes) and the light-layer mask global, masks that are not valid floats included.
 		[Test]
-		public void GatherCopiesUrpGlobalsBitForBit()
+		public void GatherCopiesUrpBuffersBitForBit()
 		{
 			if(!SystemInfo.supportsComputeShaders)Assert.Ignore("GPU required");
 			Assert.That(AdditionalLightTable.EnsureCompute(),Is.True,"no gather kernel");
@@ -210,53 +215,78 @@ namespace FishMMO.UnitTests
 			var vectors=new Dictionary<string,Vector4[]>();
 			foreach(string name in new[]{"_AdditionalLightsPosition","_AdditionalLightsColor","_AdditionalLightsAttenuation","_AdditionalLightsSpotDir","_AdditionalLightsOcclusionProbes","_AdditionalShadowParams","_AdditionalLightsCookieAtlasUVRects"})
 				vectors[name]=Enumerable.Range(0,L).Select(_=>V()).ToArray();
-			foreach(string name in new[]{"urp_ReflProbes_BoxMax","urp_ReflProbes_BoxMin","urp_ReflProbes_ProbePosition","urp_ReflProbes_Rotation"})
+			foreach(string name in new[]{"urp_ReflProbes_BoxMax","urp_ReflProbes_BoxMin","urp_ReflProbes_ProbePosition","urp_ReflProbes_Rotation","urp_ReflProbes_ExposureMultipliers"})
 				vectors[name]=Enumerable.Range(0,P).Select(_=>V()).ToArray();
 			vectors["urp_ReflProbes_MipScaleOffset"]=Enumerable.Range(0,P*7).Select(_=>V()).ToArray();
 			// Layer masks and the cookie word are uint bit patterns in floats: denormals (1, 0x7f) and an all-layers word.
 			float[] masks=Enumerable.Range(0,L).Select(i=>BitConverter.Int32BitsToSingle(i==0?1:i==1?0x7f:i==2?unchecked((int)0xffffffffu)>>1:1<<(i%31))).ToArray();
 			float[] types=Enumerable.Range(0,L).Select(i=>(float)(i%3)).ToArray();
-			float[] cookieBits={BitConverter.Int32BitsToSingle(0x00a5005a)};
+			float cookieBits=BitConverter.Int32BitsToSingle(0x00a5005a);
 			var slices=Enumerable.Range(0,L).Select(_=>M()).ToArray();
 			var worldToLights=Enumerable.Range(0,L).Select(_=>M()).ToArray();
-			foreach(var pair in vectors)Shader.SetGlobalVectorArray(pair.Key,pair.Value);
-			Shader.SetGlobalFloatArray("_AdditionalLightsLayerMasks",masks);
-			Shader.SetGlobalFloatArray("_AdditionalLightsLightTypes",types);
-			Shader.SetGlobalFloatArray("_AdditionalLightsCookieEnableBits",cookieBits);
-			Shader.SetGlobalMatrixArray("_AdditionalLightsWorldToShadow",slices);
-			Shader.SetGlobalMatrixArray("_AdditionalLightsWorldToLights",worldToLights);
-			using var table=new GraphicsBuffer(GraphicsBuffer.Target.Structured,AdditionalLightTable.Rows,AdditionalLightTable.RowStride);
-			using(var cmd=new CommandBuffer())
+			// URP packs each buffer as consecutive float4 channels in the order its cbuffer declares them, a matrix as its four
+			// columns (Matrix4x4's memory order): ForwardLights, AdditionalLightsShadowCasterPass, LightCookieManager and
+			// ReflectionProbeManager.
+			var data=new List<Vector4>();
+			void Matrices(Matrix4x4[] m){foreach(var x in m)for(int c=0;c<4;c++)data.Add(x.GetColumn(c));}
+			Vector4[] Pack(Action fill){data.Clear();fill();return data.ToArray();}
+			var buffers=new Dictionary<string,Vector4[]>
 			{
-				AdditionalLightTable.Gather(cmd,table);
-				Graphics.ExecuteCommandBuffer(cmd);
-			}
-			var rows=new uint[AdditionalLightTable.Rows*4];
-			table.GetData(rows);
-			uint Bits(float f)=>unchecked((uint)BitConverter.SingleToInt32Bits(f));
-			void Row(int row,Vector4 v,string what){for(int c=0;c<4;c++)Assert.That(rows[row*4+c],Is.EqualTo(Bits(v[c])),what+" component "+c);}
-			string[] lightRows={"_AdditionalLightsPosition","_AdditionalLightsColor","_AdditionalLightsAttenuation","_AdditionalLightsSpotDir","_AdditionalLightsOcclusionProbes","_AdditionalShadowParams","_AdditionalLightsCookieAtlasUVRects"};
-			for(int i=0;i<L;i++)
+				["AdditionalLights"]=Pack(()=>{foreach(string n in new[]{"_AdditionalLightsPosition","_AdditionalLightsColor","_AdditionalLightsAttenuation","_AdditionalLightsSpotDir","_AdditionalLightsOcclusionProbes"})data.AddRange(vectors[n]);}),
+				["AdditionalLightShadows"]=Pack(()=>{Matrices(slices);data.AddRange(vectors["_AdditionalShadowParams"]);}),
+				["LightCookies"]=Pack(()=>{Matrices(worldToLights);data.AddRange(vectors["_AdditionalLightsCookieAtlasUVRects"]);data.AddRange(types.Select(t=>new Vector4(t,0,0,0)));data.Add(new Vector4(cookieBits,0,0,0));}),
+				["urp_ReflectionProbeBuffer"]=Pack(()=>{foreach(string n in new[]{"urp_ReflProbes_BoxMax","urp_ReflProbes_BoxMin","urp_ReflProbes_ProbePosition","urp_ReflProbes_MipScaleOffset","urp_ReflProbes_Rotation","urp_ReflProbes_ExposureMultipliers"})data.AddRange(vectors[n]);}),
+			};
+			var bound=new List<GraphicsBuffer>();
+			try
 			{
-				int at=i*AdditionalLightTable.LightRows;
-				for(int f=0;f<lightRows.Length;f++)Row(at+f,vectors[lightRows[f]][i],lightRows[f]+"["+i+"]");
-				Assert.That(rows[(at+7)*4],Is.EqualTo(Bits(masks[i])),"layer mask "+i);
-				Assert.That(rows[(at+7)*4+1],Is.EqualTo(Bits(types[i])),"light type "+i);
-				for(int r=0;r<4;r++)Row(at+8+r,worldToLights[i].GetRow(r),"world to light "+i+" row "+r);
-				int slice=L*AdditionalLightTable.LightRows+i*AdditionalLightTable.SliceRows;
-				for(int r=0;r<4;r++)Row(slice+r,slices[i].GetRow(r),"world to shadow "+i+" row "+r);
+				foreach(var pair in buffers)
+				{
+					var buffer=new GraphicsBuffer(GraphicsBuffer.Target.Constant,pair.Value.Length,16);
+					bound.Add(buffer);
+					buffer.SetData(pair.Value);
+					Shader.SetGlobalConstantBuffer(pair.Key,buffer,0,pair.Value.Length*16);
+				}
+				Shader.SetGlobalFloatArray("_AdditionalLightsLayerMasks",masks);
+				using var table=new GraphicsBuffer(GraphicsBuffer.Target.Structured,AdditionalLightTable.Rows,AdditionalLightTable.RowStride);
+				using(var cmd=new CommandBuffer())
+				{
+					AdditionalLightTable.Gather(cmd,table);
+					Graphics.ExecuteCommandBuffer(cmd);
+				}
+				var rows=new uint[AdditionalLightTable.Rows*4];
+				table.GetData(rows);
+				uint Bits(float f)=>unchecked((uint)BitConverter.SingleToInt32Bits(f));
+				void Row(int row,Vector4 v,string what){for(int c=0;c<4;c++)Assert.That(rows[row*4+c],Is.EqualTo(Bits(v[c])),what+" component "+c);}
+				string[] lightRows={"_AdditionalLightsPosition","_AdditionalLightsColor","_AdditionalLightsAttenuation","_AdditionalLightsSpotDir","_AdditionalLightsOcclusionProbes","_AdditionalShadowParams","_AdditionalLightsCookieAtlasUVRects"};
+				for(int i=0;i<L;i++)
+				{
+					int at=i*AdditionalLightTable.LightRows;
+					for(int f=0;f<lightRows.Length;f++)Row(at+f,vectors[lightRows[f]][i],lightRows[f]+"["+i+"]");
+					Assert.That(rows[(at+7)*4],Is.EqualTo(Bits(masks[i])),"layer mask "+i);
+					Assert.That(rows[(at+7)*4+1],Is.EqualTo(Bits(types[i])),"light type "+i);
+					for(int r=0;r<4;r++)Row(at+8+r,worldToLights[i].GetRow(r),"world to light "+i+" row "+r);
+					int slice=L*AdditionalLightTable.LightRows+i*AdditionalLightTable.SliceRows;
+					for(int r=0;r<4;r++)Row(slice+r,slices[i].GetRow(r),"world to shadow "+i+" row "+r);
+				}
+				int probes=L*(AdditionalLightTable.LightRows+AdditionalLightTable.SliceRows);
+				for(int p=0;p<P;p++)
+				{
+					int at=probes+p*AdditionalLightTable.ProbeRows;
+					Row(at,vectors["urp_ReflProbes_BoxMax"][p],"box max "+p);
+					Row(at+1,vectors["urp_ReflProbes_BoxMin"][p],"box min "+p);
+					Row(at+2,vectors["urp_ReflProbes_ProbePosition"][p],"position "+p);
+					Row(at+3,vectors["urp_ReflProbes_Rotation"][p],"rotation "+p);
+					Row(at+4,vectors["urp_ReflProbes_ExposureMultipliers"][p],"exposure "+p);
+					for(int m=0;m<7;m++)Row(at+5+m,vectors["urp_ReflProbes_MipScaleOffset"][p*7+m],"mip "+p+"/"+m);
+				}
+				Assert.That(rows[(AdditionalLightTable.Rows-1)*4],Is.EqualTo(Bits(cookieBits)),"cookie enable word");
 			}
-			int probes=L*(AdditionalLightTable.LightRows+AdditionalLightTable.SliceRows);
-			for(int p=0;p<P;p++)
+			finally
 			{
-				int at=probes+p*AdditionalLightTable.ProbeRows;
-				Row(at,vectors["urp_ReflProbes_BoxMax"][p],"box max "+p);
-				Row(at+1,vectors["urp_ReflProbes_BoxMin"][p],"box min "+p);
-				Row(at+2,vectors["urp_ReflProbes_ProbePosition"][p],"position "+p);
-				Row(at+3,vectors["urp_ReflProbes_Rotation"][p],"rotation "+p);
-				for(int m=0;m<7;m++)Row(at+4+m,vectors["urp_ReflProbes_MipScaleOffset"][p*7+m],"mip "+p+"/"+m);
+				foreach(string name in buffers.Keys)Shader.SetGlobalConstantBuffer(name,(GraphicsBuffer)null,0,0);
+				foreach(var buffer in bound)buffer.Dispose();
 			}
-			Assert.That(rows[(AdditionalLightTable.Rows-1)*4],Is.EqualTo(Bits(cookieBits[0])),"cookie enable word");
 		}
 
 		// Native is untouched: the table exists only under SHADER_API_WEBGPU, and native programs keep URP's own arrays.

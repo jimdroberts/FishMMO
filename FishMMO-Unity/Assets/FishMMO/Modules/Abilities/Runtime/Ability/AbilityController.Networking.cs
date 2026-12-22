@@ -99,8 +99,8 @@ namespace FishMMO.Shared
 		/// </para>
 		/// <para>
 		/// <c>OnStartClient</c> is the hook that actually means "a client finished spawning this
-		/// character": FishNet reads every behaviour's payload during <c>InitializeEarly</c> and
-		/// only then runs the start callbacks, so <see cref="KnownAbilities"/> — which
+		/// character": the character reads its spawn payload (<c>ReadPayload</c>) as it links, before
+		/// any start callback runs, so <see cref="KnownAbilities"/> — which
 		/// <see cref="MaterializePendingInFlightObjects"/> resolves each entry through, and which
 		/// every receiver gets, not just the owner — is populated by the time this runs. It fires
 		/// once per client per spawn, for the owner and observers alike, which is exactly the

@@ -157,11 +157,13 @@ namespace FishMMO.UnitTests
 		{
 			string source = CodeOnly(ReadSource(RecorderPath));
 			string sample = MethodBody(source, "private async Task SampleAndWriteAsync(");
+			// The counters are captured on the main thread and handed in; their moment is carried onto the database clock.
 			int clock = sample.IndexOf("FetchDatabaseUtcNowAsync", StringComparison.Ordinal);
-			int capture = sample.IndexOf("TransportTraffic.Capture", StringComparison.Ordinal);
+			int carry = sample.IndexOf("snapshot.TimestampSeconds - answeredAt", StringComparison.Ordinal);
+			int record = sample.IndexOf("ledger.Record(", StringComparison.Ordinal);
 			int write = sample.IndexOf("RecordAsync(", StringComparison.Ordinal);
-			LogAssert.IsTrue(clock >= 0 && capture > clock && write > capture,
-				"clock, then capture, then write: the minute is fixed before the write's retry loop runs");
+			LogAssert.IsTrue(clock >= 0 && carry > clock && record > carry && write > record,
+				"clock, then the capture's minute, then write: the minute is fixed before the write's retry loop runs");
 			LogAssert.IsFalse(source.Contains("DateTime.UtcNow"), "the host's clock never keys a row");
 			LogAssert.AreEqual(1, Regex.Matches(source, @"instanceId\s*=\s*Guid\.NewGuid\(\)").Count, "one instance id, taken once");
 			LogAssert.IsTrue(source.Contains("RegisterPeriodicCallback(SampleIntervalSeconds"), "sampled on the periodic system");

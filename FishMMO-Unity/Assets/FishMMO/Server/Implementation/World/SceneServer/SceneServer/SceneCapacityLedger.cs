@@ -11,7 +11,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Spawner occupant slots (parked and live together) its spawn table holds.</summary>
 		public readonly int SpawnSlots;
 
-		/// <summary>Network objects placed in the scene itself, each holding a FishNet object id while the scene is loaded.</summary>
+		/// <summary>Network objects placed in the scene itself, each counted in the process's object budget while the scene is loaded.</summary>
 		public readonly int SceneObjects;
 
 		/// <summary>Live NPCs set aside for it alone: an instance's whole population, so its NPCs always wake.</summary>
@@ -27,7 +27,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 	/// <summary>
 	/// The process-wide account of what the scenes a scene server hosts take from its fixed capacities: spawner slots, the
-	/// FishNet object ids of scene-placed objects, and the live NPCs instances set aside. Placement asks it before claiming
+	/// object budget of scene-placed objects, and the live NPCs instances set aside. Placement asks it before claiming
 	/// another scene; slot parking asks it whose NPCs may wake.
 	/// </summary>
 	/// <remarks>
@@ -62,7 +62,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		public const int DefaultLiveBudget = 30000;
 
 		/// <summary>
-		/// FishNet object ids left for scene-placed objects: the 65,534 ids a process has, less 5,000 players, 10,000
+		/// Objects left for scene-placed objects: the 65,534 a process's objects are budgeted within, less 5,000 players, 10,000
 		/// player-owned objects, 8,000 transient objects and the 30,000 live NPCs.
 		/// </summary>
 		public const int DefaultSceneObjectBudget = 65534 - 5000 - 10000 - 8000 - 30000;

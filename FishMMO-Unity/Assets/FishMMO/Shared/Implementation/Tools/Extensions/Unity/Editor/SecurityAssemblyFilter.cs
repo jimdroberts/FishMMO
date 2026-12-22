@@ -31,10 +31,11 @@ namespace FishMMO.Shared
 	///     OTP/2FA, OpenAI, etc.). These are stripped from client builds only.</description>
 	///   </item>
 	///   <item>
-	///     <description>A case-insensitive substring fallback that strips assembly names
-	///     containing <c>"Server"</c> from client builds and <c>"Client"</c> from server
-	///     builds. This covers FishMMO-internal assemblies whose role is encoded in the
-	///     name (e.g. <c>FishMMO.Server</c>, <c>FishMMO-ClientAuth</c>).</description>
+	///     <description>A case-insensitive substring fallback that strips FishMMO assembly names
+	///     (those starting with <c>FishMMO</c>) containing <c>"Server"</c> from client builds and
+	///     <c>"Client"</c> from server builds, since their role is encoded in the name (e.g.
+	///     <c>FishMMO.Server</c>, <c>FishMMO-ClientAuth</c>). Third-party names are never matched:
+	///     Nucleus's <c>Newfarm.Client</c> is needed by the server too.</description>
 	///   </item>
 	/// </list>
 	///
@@ -59,6 +60,11 @@ namespace FishMMO.Shared
 		/// server-only assemblies that must not ship in a client build.
 		/// </summary>
 		private const string ServerToken = "Server";
+
+		/// <summary>
+		/// Prefix (case-insensitive) of the assembly file names the token fallback applies to.
+		/// </summary>
+		private const string FishMMOAssemblyPrefix = "FishMMO";
 
 		/// <summary>
 		/// Curated list of assembly file name prefixes (case-insensitive) for third-party
@@ -157,8 +163,9 @@ namespace FishMMO.Shared
 					continue;
 				}
 
-				// Token-based fallback (Client/Server) for FishMMO-named assemblies.
-				if (fileName.IndexOf(strippedToken, StringComparison.OrdinalIgnoreCase) >= 0)
+				// Token-based fallback (Client/Server) for FishMMO-named assemblies only.
+				if (fileName.StartsWith(FishMMOAssemblyPrefix, StringComparison.OrdinalIgnoreCase) &&
+					fileName.IndexOf(strippedToken, StringComparison.OrdinalIgnoreCase) >= 0)
 				{
 					removedByToken.Add(fileName);
 					continue;

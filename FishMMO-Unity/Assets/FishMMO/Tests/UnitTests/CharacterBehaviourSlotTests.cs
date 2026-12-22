@@ -124,7 +124,7 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void AClassType_StillThrows()
 		{
-			Assert.Throws<UnityException>(() => character.TryGet(out Probe _),
+			Assert.Catch<Exception>(() => character.TryGet(out Probe _),
 				"a class is never a behaviour key; the call is a bug, as before");
 		}
 	}

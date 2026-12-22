@@ -75,7 +75,7 @@ namespace FishMMO.UnitTests
 
 			LogAssert.IsTrue(body.Contains("IsServer(initiator, eventData)"),
 				"MayPredict must return true whenever IsServer does. It is a widening, not a replacement.");
-			LogAssert.IsTrue(body.Contains("IsOwner"),
+			LogAssert.IsTrue(body.Contains("cause.NetworkSystem") && body.Contains("IsController(ControllerType.Client)"),
 				"The client branch must be keyed on ownership of the INITIATOR. Allowing any client to " +
 				"predict would let an observer invent effects for a cast it has no input for.");
 		}

@@ -13,17 +13,22 @@
 # Environment (all optional):
 #   STREAM_DIR     /etc/nginx/stream.d   output directory, included by nginx.conf
 #   BACKEND_IP     127.0.0.1             where the game servers listen (their .cfg Address)
+#   BACKEND_PORT_OFFSET 0                the game servers listen this far above the port players use
+#                                        (each .cfg's ListenPortOffset, which must match). A game
+#                                        server's QUIC listener takes its port on every address of the
+#                                        host whatever its .cfg Address says, so it cannot share a
+#                                        port number with NGINX's listener on the LAN address; with
+#                                        the offset NGINX forwards 7770 to 127.0.0.1:9770 and so on.
+#                                        0 forwards to the same port (a backend on another machine).
 #   LISTEN_IP      auto                  the address NGINX listens on. auto = this host's IPv4
 #                                        source address for the default route (the LAN address
 #                                        the router forwards to), which therefore must not change:
 #                                        give the host a static address or DHCP reservation.
-#                                        NGINX must NOT listen on 0.0.0.0 while the game servers
-#                                        are on this host: the game servers use the same ports on
-#                                        127.0.0.1, and 0.0.0.0:PORT includes 127.0.0.1:PORT, so
-#                                        NGINX would forward every datagram back to itself in a
-#                                        loop ("worker_connections are not enough") and the game
-#                                        servers could not bind at all. 0.0.0.0 is accepted only
-#                                        for a BACKEND_IP on another machine.
+#                                        NGINX must NOT listen on 0.0.0.0 with BACKEND_PORT_OFFSET 0
+#                                        while the game servers are on this host: 0.0.0.0:PORT
+#                                        includes 127.0.0.1:PORT, so NGINX would forward every
+#                                        datagram back to itself in a loop ("worker_connections are
+#                                        not enough") and the game servers could not bind at all.
 #   LOGIN_START    7770  LOGIN_END 7779
 #   WORLD_START    7780  WORLD_END 7789
 #   SCENE_START    7790  SCENE_END 7999
@@ -48,6 +53,7 @@ set -euo pipefail
 
 STREAM_DIR=${STREAM_DIR:-/etc/nginx/stream.d}
 BACKEND_IP=${BACKEND_IP:-127.0.0.1}
+BACKEND_PORT_OFFSET=${BACKEND_PORT_OFFSET:-0}
 LISTEN_IP=${LISTEN_IP:-auto}
 LOGIN_START=${LOGIN_START:-7770}; LOGIN_END=${LOGIN_END:-7779}
 WORLD_START=${WORLD_START:-7780}; WORLD_END=${WORLD_END:-7789}
@@ -64,6 +70,7 @@ command -v nginx >/dev/null || die "nginx is not installed"
 [[ $BACKEND_IP =~ ^[0-9A-Fa-f:.]+$ ]] || die "BACKEND_IP '$BACKEND_IP' is not an IP address"
 [[ $PROXY_TIMEOUT =~ ^[0-9]+(ms|s|m|h)?$ ]] || die "PROXY_TIMEOUT '$PROXY_TIMEOUT' is not an nginx time"
 [[ $MAX_SESSIONS_PER_IP =~ ^[0-9]+$ ]] || die "MAX_SESSIONS_PER_IP '$MAX_SESSIONS_PER_IP' is not a number"
+[[ $BACKEND_PORT_OFFSET =~ ^[0-9]+$ ]] || die "BACKEND_PORT_OFFSET '$BACKEND_PORT_OFFSET' is not a number"
 
 check_range() {
     local name=$1 start=$2 end=$3
@@ -73,6 +80,13 @@ check_range() {
 check_range LOGIN "$LOGIN_START" "$LOGIN_END"
 check_range WORLD "$WORLD_START" "$WORLD_END"
 check_range SCENE "$SCENE_START" "$SCENE_END"
+# The backend ports must fit and must not land on a port NGINX itself listens on.
+low=$(( LOGIN_START < WORLD_START ? LOGIN_START : WORLD_START )); low=$(( low < SCENE_START ? low : SCENE_START ))
+high=$(( LOGIN_END > WORLD_END ? LOGIN_END : WORLD_END )); high=$(( high > SCENE_END ? high : SCENE_END ))
+(( high + BACKEND_PORT_OFFSET <= 65535 )) || die "BACKEND_PORT_OFFSET $BACKEND_PORT_OFFSET puts port $high past 65535"
+if (( BACKEND_PORT_OFFSET > 0 && low + BACKEND_PORT_OFFSET <= high )); then
+    die "BACKEND_PORT_OFFSET $BACKEND_PORT_OFFSET moves ports $low-$high onto that same range; use at least $(( high - low + 1 ))"
+fi
 
 # An IPv6 backend must be bracketed in proxy_pass.
 backend=$BACKEND_IP
@@ -88,10 +102,10 @@ backend_is_local=0
 if [[ $BACKEND_IP == 127.* || $BACKEND_IP == ::1 ]] || ip -o addr show 2>/dev/null | grep -qw -- "$BACKEND_IP"; then
     backend_is_local=1
 fi
-if [[ $LISTEN_IP == "$BACKEND_IP" ]]; then
+if [[ $LISTEN_IP == "$BACKEND_IP" && $BACKEND_PORT_OFFSET == 0 ]]; then
     die "LISTEN_IP and BACKEND_IP are both $LISTEN_IP: NGINX would forward to itself"
 fi
-if [[ $LISTEN_IP == 0.0.0.0 && $backend_is_local == 1 ]]; then
+if [[ $LISTEN_IP == 0.0.0.0 && $backend_is_local == 1 && $BACKEND_PORT_OFFSET == 0 ]]; then
     die "LISTEN_IP 0.0.0.0 includes the local backend $BACKEND_IP on the same ports, so NGINX would forward to itself; use this host's LAN address"
 fi
 if [[ $LISTEN_IP == 127.* ]]; then
@@ -123,7 +137,7 @@ write_range() {
             if [[ $ENABLE_IPV6 == 1 ]]; then
                 echo "    listen [::]:$port udp reuseport;"
             fi
-            echo "    proxy_pass $backend:$port;"
+            echo "    proxy_pass $backend:$(( port + BACKEND_PORT_OFFSET ));"
             echo "    proxy_timeout $PROXY_TIMEOUT;"
             echo "    proxy_upload_rate 100m;"
             echo "    proxy_download_rate 100m;"
@@ -163,7 +177,7 @@ fi
 if [[ -n $previous ]]; then rm -rf "$previous"; fi
 
 count=$(( LOGIN_END - LOGIN_START + WORLD_END - WORLD_START + SCENE_END - SCENE_START + 3 ))
-echo "Wrote $count UDP stream blocks to $STREAM_DIR (listen ${LISTEN_IP}, backend $BACKEND_IP, proxy_timeout $PROXY_TIMEOUT)."
+echo "Wrote $count UDP stream blocks to $STREAM_DIR (listen ${LISTEN_IP}, backend $BACKEND_IP port +$BACKEND_PORT_OFFSET, proxy_timeout $PROXY_TIMEOUT)."
 
 if [[ $NO_RELOAD != 1 ]] && command -v systemctl >/dev/null && systemctl is-active --quiet nginx; then
     systemctl reload nginx

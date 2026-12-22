@@ -26,7 +26,7 @@ namespace FishMMO.UnitTests
 		private static DateTime At(int minute, int second) => Noon.AddMinutes(minute).AddSeconds(second);
 
 		/// <summary>The transport totals at <paramref name="seconds"/>: bytes sent, half as many received.</summary>
-		private static ServerBandwidthSnapshot Snap(double seconds, long sent, int sessionsActive = 0)
+		private static ServerBandwidthSnapshot Snap(double seconds, long sent, int sessionsActive = 0, long sessionsOpened = 0)
 		{
 			return new ServerBandwidthSnapshot
 			{
@@ -34,6 +34,7 @@ namespace FishMMO.UnitTests
 				AppSentBytes = sent,
 				AppRecvBytes = sent / 2,
 				SessionsActive = sessionsActive,
+				SessionsOpened = sessionsOpened,
 			};
 		}
 
@@ -100,10 +101,40 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(3L, row.SessionsActive, "the session gauge");
 			LogAssert.AreEqual(0L, row.UdpSentBytes, "nothing on Nucleus counts the UDP payload");
 			LogAssert.AreEqual(0L, row.UdpSentDatagrams, "or datagrams");
-			LogAssert.AreEqual(0L, row.SessionsOpened, "or sessions opened");
+			LogAssert.AreEqual(0L, row.SessionsOpened, "no connection arrived in the snapshot, so none opened");
 			LogAssert.AreEqual(0L, row.ConnectionsRefused, "or refusals");
 			LogAssert.AreEqual(0L, row.HandshakeFailures, "or handshake failures");
 			LogAssert.IsNull(row.Invalid(), "a recorded row is always writable");
+		}
+
+		[Test]
+		public void SessionsOpened_IsEachMinutesOwnDelta_OfTheRunningTotal()
+		{
+			/* The snapshot carries the connections that arrived since recording began; each row holds the ones that
+			 * arrived in its minute, so the rows add back up to the running total. */
+			var ledger = new ServerBandwidthLedger(Snap(0, 0));
+			ledger.Record(Snap(60, 2000, sessionsOpened: 4), At(1, 0));
+			ledger.Record(Snap(90, 2500, sessionsOpened: 6), At(2, 0));
+			ledger.Record(Snap(119, 3000, sessionsOpened: 9), At(2, 59));
+			ledger.Record(Snap(180, 3500, sessionsOpened: 9), At(3, 0));
+
+			var rows = ledger.Pending();
+			LogAssert.AreEqual(3, rows.Count, "one row per minute");
+			LogAssert.AreEqual(4L, rows[0].SessionsOpened, "the first minute counts from the start");
+			LogAssert.AreEqual(5L, rows[1].SessionsOpened, "two samples in one minute: its running total, 9 - 4");
+			LogAssert.AreEqual(0L, rows[2].SessionsOpened, "a minute nobody arrived in");
+			LogAssert.AreEqual(9L, rows.Sum(r => r.SessionsOpened), "every arrival lands in exactly one minute");
+		}
+
+		[Test]
+		public void SessionsOpened_NeverGoesNegative()
+		{
+			// A running total that reads lower (a recorder restarted under the same ledger) files no arrivals, not a negative count.
+			var ledger = new ServerBandwidthLedger(Snap(0, 0, sessionsOpened: 10));
+			ledger.Record(Snap(60, 2000, sessionsOpened: 3), At(1, 0));
+			var row = ledger.Pending().Single();
+			LogAssert.AreEqual(0L, row.SessionsOpened, "clamped at zero");
+			LogAssert.IsNull(row.Invalid(), "and the row is still writable");
 		}
 
 		[Test]

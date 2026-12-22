@@ -3,10 +3,13 @@ using System.Collections.Generic;
 using System.Text;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
+using FishMMO.Shared;
+using FishMMO.Shared.Core;
 using Nucleus.Connections;
 using Nucleus.Managers.Core;
 using Nucleus.Managers.NetworkLoop;
 using Nucleus.Managers.Transports;
+using Nucleus.Transports;
 
 namespace FishMMO.Server.Implementation
 {
@@ -24,21 +27,29 @@ namespace FishMMO.Server.Implementation
 	/// IP) is not counted.
 	/// </para>
 	/// <para>
-	/// <b>All connections together.</b> The report is by type, not by recipient, so it has no rows per connection or player (the
-	/// FishNet version had); a per-player figure is the total over the average number of connected clients. It has no split by
-	/// channel either, so the reliable share is gone too.
+	/// <b>Types for all connections together, totals per connection.</b> The type rows are summed over every recipient. The
+	/// per-connection rows come from <see cref="GamePacketTransform"/>, which sees every packet with the connection it is for:
+	/// each connection's packets and bytes each way, as the engine built them and after compression as the transport carries
+	/// them, the reliable share of its packets, and the round trip and loss on its link. A connection that leaves during the
+	/// window is counted in the totals of the departed. Without the transform (an engine edition without packet transforms)
+	/// the report has no per-connection rows.
 	/// </para>
 	/// <para>
 	/// <b>Cost when on.</b> The recording, and once a second the ticks that ended since are added up here, on the network loop
-	/// thread. <see cref="TrafficStatistics.HistorySeconds"/> of ticks are kept, so a harvest a second never misses one. Off,
-	/// nothing is registered.
+	/// thread; per packet, one dictionary lookup on its connection. <see cref="TrafficStatistics.HistorySeconds"/> of ticks are
+	/// kept, so a harvest a second never misses one. Off, nothing is registered.
 	/// </para>
 	/// </remarks>
-	public sealed class ServerTrafficBreakdown : INetworkLoopStepCallback
+	public sealed class ServerTrafficBreakdown : INetworkLoopStepCallback, IPacketObserver
 	{
 		private const string LogCategory = "TrafficBreakdown";
 		private const string ConfigKey = "TrafficBreakdownSeconds";
 		private const int TopRows = 14;
+		/// <summary>
+		/// Connections a report or summary lists one by one, busiest first; the rest are only in its totals. A report listing a
+		/// thousand connections would take long enough to write to stall the server.
+		/// </summary>
+		internal const int MaximumListedConnections = 16;
 
 		/// <summary>One row of the report: what was counted, and its type.</summary>
 		private readonly struct Category : IEquatable<Category>
@@ -63,6 +74,31 @@ namespace FishMMO.Server.Implementation
 			public long Count;
 		}
 
+		/// <summary>One connection's packets over the window, as <see cref="GamePacketTransform"/> passed them.</summary>
+		private sealed class ConnectionTally
+		{
+			/// <summary>Who it is, as the report names it; set when the tally is made and when the connection leaves.</summary>
+			public string Name;
+			public long SentPackets;
+			public long SentReliablePackets;
+			public long SentGameBytes;
+			public long SentTransportBytes;
+			public long ReceivedPackets;
+			public long ReceivedGameBytes;
+			public long ReceivedTransportBytes;
+
+			public void Add(ConnectionTally other)
+			{
+				SentPackets += other.SentPackets;
+				SentReliablePackets += other.SentReliablePackets;
+				SentGameBytes += other.SentGameBytes;
+				SentTransportBytes += other.SentTransportBytes;
+				ReceivedPackets += other.ReceivedPackets;
+				ReceivedGameBytes += other.ReceivedGameBytes;
+				ReceivedTransportBytes += other.ReceivedTransportBytes;
+			}
+		}
+
 		private readonly CoreManager networkManager;
 		private readonly TrafficStatistics trafficStatistics;
 		private readonly float intervalSeconds;
@@ -72,6 +108,16 @@ namespace FishMMO.Server.Implementation
 		private readonly List<TrafficTick> ticks = new List<TrafficTick>();
 		private readonly List<TrafficEntry> entries = new List<TrafficEntry>();
 		private readonly StringBuilder text = new StringBuilder(2048);
+		/// <summary>The packet transform whose packets are counted per connection, or null until there is one.</summary>
+		private GamePacketTransform packetTransform;
+		/// <summary>Each connected client's packets over the window. A server's connections are its own, one object per client.</summary>
+		private readonly Dictionary<Connection, ConnectionTally> byConnection = new Dictionary<Connection, ConnectionTally>(FishMMO.Core.KeyComparers.For<Connection>());
+		/// <summary>The packets of the connections that left during the window, together.</summary>
+		private readonly ConnectionTally departed = new ConnectionTally();
+		private int departedConnections;
+		/// <summary>The connection the last packet was for, and its tally: a tick sends each connection its packets in a run.</summary>
+		private Connection lastConnection;
+		private ConnectionTally lastTally;
 		/// <summary>The newest tick already added up: no tick up to it is counted again.</summary>
 		private uint harvestedThroughTick;
 		/// <summary>The tick the next harvest is due on.</summary>
@@ -95,6 +141,22 @@ namespace FishMMO.Server.Implementation
 			harvestedThroughTick = networkManager.NetworkLoopManager.Tick;
 			nextHarvestTick = harvestedThroughTick + networkManager.NetworkLoopManager.TickRate;
 			windowStart = MonotonicClock.NowSeconds;
+			TryWatchPackets();
+		}
+
+		/// <summary>
+		/// Starts counting packets per connection once the server's packet transform is installed: a breakdown started from
+		/// the configuration can begin before the server listens, so this is tried again at every harvest until it holds.
+		/// </summary>
+		private void TryWatchPackets()
+		{
+			if (packetTransform != null || stopped ||
+				!GamePacketTransform.TryGet(networkManager.TransportManager, out GamePacketTransform transform) || !transform.AddObserver(this))
+			{
+				return;
+			}
+			packetTransform = transform;
+			networkManager.ServerManager.ClientDisconnecting += OnClientDisconnecting;
 		}
 
 		/// <summary>
@@ -166,6 +228,12 @@ namespace FishMMO.Server.Implementation
 			{
 				double players = AverageConnections();
 				summary.Add($"  All {players:0.#} connection(s): {totalBytes / seconds:0} B/s game data, {totalBytes / seconds / players:0} B/s per player, {OverheadPercent():0}% of it engine overhead.");
+				List<KeyValuePair<Connection, ConnectionTally>> connections = SortedConnections();
+				for (int i = 0; i < connections.Count && i < MaximumListedConnections; ++i)
+				{
+					ConnectionTally t = connections[i].Value;
+					summary.Add($"  {Truncate(t.Name, 40)}: {t.SentGameBytes / seconds:0} B/s game data, {t.SentPackets / seconds:0.0} packets/s{AfterCompression(t.SentGameBytes, t.SentTransportBytes, seconds)}");
+				}
 				List<KeyValuePair<Category, Tally>> rows = SortedRows();
 				for (int i = 0; i < rows.Count && i < topKinds; ++i)
 				{
@@ -188,6 +256,14 @@ namespace FishMMO.Server.Implementation
 			}
 			stopped = true;
 			networkManager.NetworkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
+			if (packetTransform != null)
+			{
+				packetTransform.RemoveObserver(this);
+				if (!networkManager.IsDeinitialized)
+				{
+					networkManager.ServerManager.ClientDisconnecting -= OnClientDisconnecting;
+				}
+			}
 			if (startedRecording)
 			{
 				trafficStatistics.StopRecording();
@@ -210,6 +286,7 @@ namespace FishMMO.Server.Implementation
 				return;
 			}
 			nextHarvestTick = stepDelta.Tick + networkManager.NetworkLoopManager.TickRate;
+			TryWatchPackets();
 			Harvest();
 			if (intervalSeconds <= 0f)
 			{
@@ -270,9 +347,73 @@ namespace FishMMO.Server.Implementation
 			harvests++;
 		}
 
+		/// <summary>Counts one packet against its connection.</summary>
+		void IPacketObserver.OnPacket(Connection connection, Channel channel, bool outbound, ReadOnlySpan<byte> gameBytes, int transportByteCount)
+		{
+			if (stopped || connection == null)
+			{
+				return;
+			}
+			ConnectionTally tally;
+			if (connection == lastConnection)
+			{
+				tally = lastTally;
+			}
+			else
+			{
+				if (!byConnection.TryGetValue(connection, out tally))
+				{
+					byConnection[connection] = tally = new ConnectionTally { Name = $"connection {connection.Id}" };
+				}
+				lastConnection = connection;
+				lastTally = tally;
+			}
+			if (outbound)
+			{
+				tally.SentPackets++;
+				if (channel == Channel.Reliable)
+				{
+					tally.SentReliablePackets++;
+				}
+				tally.SentGameBytes += gameBytes.Length;
+				tally.SentTransportBytes += transportByteCount;
+			}
+			else
+			{
+				tally.ReceivedPackets++;
+				tally.ReceivedGameBytes += gameBytes.Length;
+				tally.ReceivedTransportBytes += transportByteCount;
+			}
+		}
+
+		/// <summary>
+		/// Moves a leaving connection's counts to the departed: the engine hands its connection object to the next client to
+		/// arrive, which must start from nothing.
+		/// </summary>
+		private void OnClientDisconnecting(Connection connection)
+		{
+			if (connection == lastConnection)
+			{
+				lastConnection = null;
+				lastTally = null;
+			}
+			if (connection != null && byConnection.TryGetValue(connection, out ConnectionTally tally))
+			{
+				byConnection.Remove(connection);
+				departed.Add(tally);
+				departedConnections++;
+			}
+		}
+
 		/// <summary>Begins the counts again from nothing.</summary>
 		private void ClearCounts()
 		{
+			byConnection.Clear();
+			lastConnection = null;
+			lastTally = null;
+			departed.SentPackets = departed.SentReliablePackets = departed.SentGameBytes = departed.SentTransportBytes = 0;
+			departed.ReceivedPackets = departed.ReceivedGameBytes = departed.ReceivedTransportBytes = 0;
+			departedConnections = 0;
 			byCategory.Clear();
 			totalBytes = 0;
 			namedBits = 0;
@@ -326,7 +467,90 @@ namespace FishMMO.Server.Implementation
 			{
 				text.Append($"\n    {rest / 8.0 / seconds,7:0} B/s       (other kinds)");
 			}
+			AppendConnections(seconds);
 			return text.ToString();
+		}
+
+		/// <summary>
+		/// The per-connection part of the report: each listed connection's packets each way, busiest first, then the rest and
+		/// the departed together.
+		/// </summary>
+		private void AppendConnections(double seconds)
+		{
+			if (packetTransform == null)
+			{
+				text.Append("\n  No per-connection rows: the server runs no packet transform.");
+				return;
+			}
+			List<KeyValuePair<Connection, ConnectionTally>> connections = SortedConnections();
+			text.Append($"\n  Per connection ({connections.Count} counted; packets as the engine built them, then as the transport carries them{(packetTransform.Compressing ? " after compression" : string.Empty)}):");
+			ConnectionTally rest = null;
+			for (int i = 0; i < connections.Count; ++i)
+			{
+				ConnectionTally t = connections[i].Value;
+				if (i >= MaximumListedConnections)
+				{
+					rest ??= new ConnectionTally();
+					rest.Add(t);
+					continue;
+				}
+				AppendConnection(t.Name + LinkText(connections[i].Key), t, seconds);
+			}
+			if (rest != null)
+			{
+				AppendConnection($"{connections.Count - MaximumListedConnections} more connection(s), together", rest, seconds);
+			}
+			if (departedConnections > 0)
+			{
+				AppendConnection($"{departedConnections} connection(s) that left during the window, together", departed, seconds);
+			}
+		}
+
+		private void AppendConnection(string who, ConnectionTally t, double seconds)
+		{
+			double reliable = t.SentPackets > 0 ? 100.0 * t.SentReliablePackets / t.SentPackets : 0.0;
+			text.Append($"\n    {who}: sends {t.SentGameBytes / seconds:0} B/s in {t.SentPackets / seconds:0.0} packets/s ({reliable:0}% reliable, avg {t.SentGameBytes / (double)Math.Max(1, t.SentPackets):0} B)");
+			text.Append(AfterCompression(t.SentGameBytes, t.SentTransportBytes, seconds));
+			text.Append($"; receives {t.ReceivedGameBytes / seconds:0} B/s in {t.ReceivedPackets / seconds:0.0} packets/s");
+			text.Append(AfterCompression(t.ReceivedGameBytes, t.ReceivedTransportBytes, seconds));
+		}
+
+		/// <summary>", {n} B/s after compression" when compression changed the count, else nothing.</summary>
+		private static string AfterCompression(long gameBytes, long transportBytes, double seconds)
+		{
+			return transportBytes != gameBytes ? $", {transportBytes / seconds:0} B/s after compression" : string.Empty;
+		}
+
+		/// <summary>" (round trip 42 ms, jitter 3 ms, loss 0%)" for a connection whose round trip is measured, else nothing.</summary>
+		/// <remarks>A server holds the round trip each client reports for its own link, so these are the client's figures.</remarks>
+		private static string LinkText(Connection connection)
+		{
+			if (connection == null || connection.IsRoundTripTimeUnset)
+			{
+				return string.Empty;
+			}
+			return $" (round trip {connection.RoundTripTimeMilliseconds} ms, jitter {connection.RoundTripTimeDeviationMilliseconds} ms, loss {connection.PacketLossPercentage:0.#}%)";
+		}
+
+		/// <summary>Every connection counted, named, most bytes sent first.</summary>
+		private List<KeyValuePair<Connection, ConnectionTally>> SortedConnections()
+		{
+			List<KeyValuePair<Connection, ConnectionTally>> rows = new List<KeyValuePair<Connection, ConnectionTally>>(byConnection);
+			for (int i = 0; i < rows.Count; ++i)
+			{
+				rows[i].Value.Name = Who(rows[i].Key);
+			}
+			rows.Sort((a, b) => b.Value.SentGameBytes.CompareTo(a.Value.SentGameBytes));
+			return rows;
+		}
+
+		/// <summary>The connection's character name and id, or its id alone before it has a character.</summary>
+		private static string Who(Connection connection)
+		{
+			IPlayerCharacter character = connection.FirstObject()?.GetComponent<IPlayerCharacter>();
+			return character != null && !string.IsNullOrEmpty(character.CharacterName)
+				? $"{character.CharacterName} (connection {connection.Id})"
+				: $"connection {connection.Id}";
 		}
 
 		/// <summary>A row's name: what was counted (component, client state, message or call) and the type.</summary>

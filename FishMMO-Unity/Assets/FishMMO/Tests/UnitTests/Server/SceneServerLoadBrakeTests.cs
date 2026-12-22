@@ -369,8 +369,8 @@ namespace FishMMO.UnitTests
 
 		/// <summary>
 		/// The load-test harness overloads a process on purpose to measure it, and must not be stopped by the brake. It
-		/// places its players its own way: it opens its scene copies itself (FishNet's scene manager, not the scene queue)
-		/// and joins its players straight into them (a harness transport, not the world server's routing). The brake only
+		/// places its players its own way: it opens its scene copies itself (NetworkScenes, not the scene queue)
+		/// and joins its players straight into them (spawned there by the server, not routed by the world server). The brake only
 		/// touches the queue claim and the reported admission, so neither path can see it.
 		/// </summary>
 		[Test]
@@ -390,8 +390,8 @@ namespace FishMMO.UnitTests
 					LogAssert.IsFalse(source.Contains(brakeOnly), $"{path} must not go through {brakeOnly}: the harness places its players itself");
 				}
 			}
-			StringAssert.Contains("SceneManager.LoadConnectionScenes(", ProjectFiles.ReadAllText(harness[1]), "the harness opens its own copies");
-			StringAssert.Contains("AddConnectionToScene(connection, scene)", ProjectFiles.ReadAllText(harness[2]), "and joins its players into them itself");
+			StringAssert.Contains("NetworkScenes.OpenSceneAsync(networkManager, sceneName)", ProjectFiles.ReadAllText(harness[1]), "the harness opens its own copies");
+			StringAssert.Contains("PersistentPool.Spawn(instance, null, scene)", ProjectFiles.ReadAllText(harness[2]), "and spawns its players into them itself");
 		}
 
 		#endregion

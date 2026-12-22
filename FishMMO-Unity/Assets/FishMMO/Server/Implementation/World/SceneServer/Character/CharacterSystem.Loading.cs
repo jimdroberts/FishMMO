@@ -1045,7 +1045,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return false;
 			}
 
-			// The loaded scene with the instance's handle (FishNet's SceneManager.GetScene(handle) walked them the same way).
+			// The loaded scene with the instance's handle.
 			for (int i = 0; i < SceneManager.sceneCount; ++i)
 			{
 				Scene loadedScene = SceneManager.GetSceneAt(i);
@@ -1764,39 +1764,28 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// Connections that have acknowledged their start scenes, keyed by connection Id.
 		/// </summary>
 		/// <remarks>
-		/// FishNet raises <c>OnClientLoadedStartScenes</c> exactly once per connection, and it
-		/// raises it early: the server solicits that acknowledgement from inside
-		/// <c>ServerManager.ClientAuthenticated</c>, which runs immediately <em>before</em> the
-		/// authenticator's own result event starts the character load. With no global scenes
-		/// configured the acknowledgement is one round trip away, while the load is several
-		/// database round trips plus a main-thread queue drain — so the acknowledgement normally
-		/// arrives first, and it never comes again.
+		/// The acknowledgement is <c>ServerManager.ClientAuthenticated</c>: it is raised exactly once per connection,
+		/// after the client is placed in the scenes <c>SceneManager.JoinPlacement</c> names, and FishMMO joins into none
+		/// (<c>JoinScenePlacement.None</c>), so nothing is left to load. The character load is several database round
+		/// trips plus a main-thread queue drain, so the acknowledgement normally lands first, and it never comes again.
 		/// <para>
-		/// Keying the whole scene handshake off that single event therefore made world entry a
-		/// race with two losing outcomes: an acknowledgement that arrived before the character
-		/// was registered found nothing waiting and disconnected a perfectly healthy login, and
-		/// a load that finished afterwards had no event left to drive it, so the client sat in
-		/// <c>WaitingSceneLoadCharacters</c> holding its session claim until the 90s handshake
-		/// timeout. Recording the acknowledgement makes the order irrelevant: whichever of the
-		/// two lands second runs <see cref="ValidateSceneAndAcknowledge"/>, and exactly one of
-		/// them does, because both run on the main thread.
+		/// Keying the whole scene handshake off that single event would make world entry a race with two losing
+		/// outcomes: an acknowledgement that arrived before the character was registered would find nothing waiting and
+		/// disconnect a healthy login, and a load that finished afterwards would have no event left to drive it, so the
+		/// client would sit in <c>WaitingSceneLoadCharacters</c> holding its session claim until the 90s handshake
+		/// timeout. Recording the acknowledgement makes the order irrelevant: whichever of the two lands second runs
+		/// <see cref="ValidateSceneAndAcknowledge"/>, and exactly one of them does, because both run on the main thread.
 		/// </para>
 		/// <para>
 		/// Cleared when the connection stops. A connection Id is reused, and a stale entry would make
 		/// the next session on that id believe a handshake it never performed had completed.
-		/// </para>
-		/// <para>
-		/// On Nucleus the acknowledgement is <c>ServerManager.ClientAuthenticated</c> itself: it is raised once per
-		/// connection, after the client is placed in the scenes <c>SceneManager.JoinPlacement</c> names, and FishMMO joins
-		/// into none (<c>JoinScenePlacement.None</c>), so nothing is left to load. The marker is normally set before the
-		/// load starts; recording it still keeps the order irrelevant.
 		/// </para>
 		/// </remarks>
 		private readonly ConcurrentDictionary<uint, byte> startScenesAckedClientIds =
 			new ConcurrentDictionary<uint, byte>();
 
 		/// <summary>
-		/// Called when a client is authenticated and placed in its join scenes (FishNet's start-scene acknowledgement).
+		/// Called when a client is authenticated and placed in its join scenes (its start-scene acknowledgement).
 		/// </summary>
 		/// <param name="conn">Network connection of the client.</param>
 		private void ServerManager_OnClientAuthenticated(Connection conn)
@@ -2034,7 +2023,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					damageController.Immortal = false;
 				}
 
-				// No SetActive(true) any more: PersistentPool rents an instance active (FishNet's pooled objects were disabled).
+				// No SetActive(true) needed: PersistentPool rents an instance active.
 
 				// Ensure the character is marked as loaded so that controllers can check this flag to prevent actions before the character is fully in the world
 				character.EnableFlags(CharacterFlags.IsLoaded);
@@ -2042,7 +2031,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				/* A player who loads dead (reconnect-while-dead, a scene transfer) is told again by the Combat module's combat
 				 * system, which owns the death dialog, on OnSpawnCharacter. */
 
-				// Spawn the nob over the network: into the scene, controlled by the client, with the loaded values
+				// Spawn the character's network object: into the scene, controlled by the client, with the loaded values
 				PersistentPool.Spawn(character.NetworkObject, conn, scene);
 
 				OnSpawnCharacter?.Invoke(conn, character, scene);
@@ -2054,10 +2043,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// The server's record of a client's scenes changed (Nucleus's <c>SceneManager.ConnectionSceneLoadStateChanged</c>, as
+		/// The server's record of a client's scenes changed (<c>SceneManager.ConnectionSceneLoadStateChanged</c>, as
 		/// the client reports). A client now holding a scene gets the spawn its acknowledgement waited on (see
 		/// <see cref="validatedSceneWaitingClientIds"/>); a client that left a scene is disconnected if it has no character
-		/// here (FishNet's <c>ClientScenesUnloadedBroadcast</c>).
+		/// here.
 		/// </summary>
 		/// <param name="conn">Network connection of the client.</param>
 		/// <param name="sceneHandle">The scene instance's network handle.</param>

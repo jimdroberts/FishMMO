@@ -215,7 +215,7 @@ namespace FishMMO.Shared
 					ignoreRoot: shooter, spareFor: abilityObject.HitChainOnlyHarms ? initiator : null);
 
 				// Inherited once so each child collision event carries the same tick; without it a
-				// downstream ApplyBuffAction falls back to TimeManager.LocalTick and loses alignment.
+				// downstream ApplyBuffAction falls back to the live local tick and loses alignment.
 				eventData.TryGet(out TickEventData tickToPropagate);
 
 				for (int i = 0; i < hitCount; i++)

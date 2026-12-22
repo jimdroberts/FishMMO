@@ -81,7 +81,29 @@ MonoBehaviour:
       - rid: 1287296606842126343
       - rid: 1287296606842126344
     m_RuntimeSettings:
-      m_List: []
+      m_List:
+      - rid: 264066546667356446
+      - rid: 264066546667356449
+      - rid: 264066546667356453
+      - rid: 264066546667356454
+      - rid: 264066546667356456
+      - rid: 264066546667356458
+      - rid: 264066546667356462
+      - rid: 264066546667356466
+      - rid: 3907956951836524545
+      - rid: 3907956951836524547
+      - rid: 3907956951836524550
+      - rid: 3907956951836524551
+      - rid: 7129645856256688130
+      - rid: 2103596778663706630
+      - rid: 4295712949050277889
+      - rid: 1287296606842126336
+      - rid: 1287296606842126338
+      - rid: 1287296606842126339
+      - rid: 1287296606842126340
+      - rid: 1287296606842126341
+      - rid: 1287296606842126343
+      - rid: 1287296606842126344
   m_AssetVersion: 14
   m_ObsoleteDefaultVolumeProfile: {fileID: 0}
   m_RenderingLayerNames:
@@ -186,7 +208,9 @@ MonoBehaviour:
       type: {class: Shadow2DGeometrySettings, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
       data:
         m_Version: 0
-        m_Generators: []
+        m_Generators:
+        - rid: 1287296607789776896
+        - rid: 1287296607789776897
         m_GeometryVersion: 0
     - rid: 1287296606842126337
       type: {class: SurfaceCacheRenderPipelineResourceSet, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.Runtime}
@@ -243,6 +267,12 @@ MonoBehaviour:
       type: {class: AlphaUpscaler/RuntimeResources, ns: UnityEngine.Rendering, asm: Unity.RenderPipelines.Core.Runtime}
       data:
         m_AlphaUpscaleCS: {fileID: 7200000, guid: f10c23179af641eea368ee165b2e97cf, type: 3}
+    - rid: 1287296607789776896
+      type: {class: LegacyShadowGeometryGenerator, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
+      data: 
+    - rid: 1287296607789776897
+      type: {class: SoftShadowGeometryGenerator, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
+      data: 
     - rid: 2103596778663706630
       type: {class: UniversalRenderPipelineRuntimeTerrainShaders, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.Runtime}
       data:

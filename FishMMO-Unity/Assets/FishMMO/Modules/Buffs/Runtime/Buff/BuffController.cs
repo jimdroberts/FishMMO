@@ -401,11 +401,12 @@ namespace FishMMO.Shared
 		/// replicate-tick domain rather than <c>NetworkLoopManager.Tick</c>.
 		///
 		/// <para>
-		/// <b>Why this matters:</b> the server queues client inputs and drains them
-		/// one per tick. When the queue is depleted (client lag of K ticks),
-		/// <c>input.GetTick()</c> falls K ticks behind <c>LocalTick</c>. A buff stamped with
-		/// <c>ExpiryTick = LocalTick + D</c> would not expire until the replicate tick reaches
-		/// <c>LocalTick + D</c>, which takes <c>D + K</c> server ticks - K ticks too long.
+		/// <b>Why this matters:</b> the server steps a client-driven character on the client's own
+		/// tick numbers, one client tick per server tick, so <c>input.GetTick()</c> is not the server's
+		/// <c>NetworkLoopManager.Tick</c> and can fall behind it (a client lagging by K ticks). A buff
+		/// stamped with <c>ExpiryTick = serverTick + D</c> would not expire until the replicate tick
+		/// reaches it, which can take <c>D + K</c> server ticks - K ticks too long, or never comes for
+		/// a client whose numbers run far from the server's.
 		/// Stamping with <c>lastReplicateTick + D</c> keeps the expiry in the replicate domain
 		/// and the wall-clock duration is always exactly <c>D * tickDelta</c> seconds.
 		/// </para>
@@ -744,7 +745,7 @@ namespace FishMMO.Shared
 			/* Structural changes, plus renewals that would otherwise lapse.
 			 *
 			 * Timing as such does not travel: every peer counts its own bars down from its own
-			 * TimeManager, so the periodic "the numbers have drifted" resend has nothing to correct
+			 * network loop, so the periodic "the numbers have drifted" resend has nothing to correct
 			 * and is gone. That holds for a buff whose expiry never moves. It does NOT hold for one
 			 * that is REFRESHED — an aura, a Region stay-trigger — because a refresh is a timing
 			 * change and pushes nothing, so the observer counts down the duration it was told once,
@@ -1421,7 +1422,7 @@ namespace FishMMO.Shared
 		/// The expiry tick is rebased into THIS peer's tick domain: the sender's remaining seconds
 		/// are converted against the local clock, because tick domains are per-client and an
 		/// absolute tick from the server means nothing here. Zero remaining is permanent, so it maps
-		/// to <c>UNSET_TICK</c>, which <c>Buff.HasExpired</c> reads as "never" — mapping it to the
+		/// to <c>NetworkLoopManager.UnsetTick</c>, which <c>Buff.HasExpired</c> reads as "never" — mapping it to the
 		/// current tick instead would expire every permanent buff on the next observer tick.
 		/// </para>
 		/// <para>
@@ -1672,7 +1673,7 @@ namespace FishMMO.Shared
 		/// True when this peer is the authoritative simulation for this character.
 		/// </summary>
 		/// <remarks>
-		/// Null-safe: <c>IsServerStarted</c> needs the NetworkObject
+		/// Null-safe: <c>IsServerStarted</c> needs the network object
 		/// cache, which is null on an unspawned component (every EditMode test constructs one).
 		/// There is no host mode in this project, so "server started" and "not a client" are the
 		/// same statement.
@@ -1817,8 +1818,7 @@ namespace FishMMO.Shared
 		private NetworkLoopManager observerTickLoopManager;
 
 		/// <summary>
-		/// Calls <see cref="ObserverTimeManager_OnTick"/> on each tick (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>,
-		/// FishNet's <c>OnTick</c>).
+		/// Calls <see cref="ObserverTimeManager_OnTick"/> on each tick (<see cref="NetworkLoopSteps.EarlyFixedUpdate"/>).
 		/// </summary>
 		private sealed class ObserverTickStep : INetworkLoopStepCallback
 		{
@@ -2761,7 +2761,7 @@ namespace FishMMO.Shared
 				}
 
 				// Propagate the latest tick-delta so RemainingSeconds (UI) stays accurate
-				// even for buffs constructed before TimeManager was ready.
+				// even for buffs constructed before the network loop was ready.
 				buff.SetTickDelta(tickDelta);
 
 				// Suppress per-tick UI dispatch during replay.
@@ -2815,7 +2815,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Applies a buff using the provided prediction tick as the application time.
 		/// This should be used by prediction-path callers to compute ExpiryTick deterministically
-		/// rather than using <c>TimeManager.LocalTick</c>.
+		/// rather than using <c>NetworkLoopManager.Tick</c>.
 		/// Creates a new buff instance if needed and handles stacking.
 		/// </summary>
 		/// <param name="template">The buff template to apply.</param>

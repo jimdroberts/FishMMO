@@ -21,8 +21,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 	}
 
 	/// <summary>
-	/// The observer grid cell the object stands in, worked out as FishNet's hash grid works it out, so the wake and park
-	/// rules count in the same cells the observer condition admits by.
+	/// The grid cell the object stands in (<see cref="SceneObjectParkingRules.GridCell"/>): the cells the wake and park
+	/// rules count in.
 	/// </summary>
 	public struct SceneObjectCell
 	{

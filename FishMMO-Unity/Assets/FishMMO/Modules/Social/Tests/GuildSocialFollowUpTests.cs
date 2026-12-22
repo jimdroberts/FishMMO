@@ -35,34 +35,25 @@ namespace FishMMO.UnitTests
 			string code = SourceScanPins.ReadCode(GuildControllerPath);
 			Func<string, string> check = c =>
 			{
-				string roster = SourceScanPins.Body(c, "public void OnClientGuildAddMultipleBroadcastReceived(");
-				string row = SourceScanPins.Body(c, "private void ApplyRosterRow(");
-				string notice = SourceScanPins.Body(c, "public void OnClientGuildAddBroadcastReceived(");
-				if (roster == null || row == null || notice == null)
+				string identity = SourceScanPins.Body(c, "private void ReadIdentity(GuildControllerComponent component, bool isChange)");
+				string roster = SourceScanPins.Body(c, "private void ReadMembers(GuildControllerComponent component, bool isChange)");
+				if (identity == null || roster == null)
 				{
-					return "a guild add handler is missing";
+					return "the guild identity or roster read is missing";
 				}
-				if (roster.Contains("OnClientGuildAddBroadcastReceived(") || roster.Contains("isJoinNotice: true"))
+				if (roster.Contains("onGuildJoinTriggers"))
 				{
-					return "a roster's rows go through the join notice again";
+					return "a roster's rows fire the join triggers";
 				}
-				if (!roster.Contains("isJoinNotice: false"))
+				if (!identity.Contains("isChange && IsNewMembership(previousID, value)"))
 				{
-					return "a roster's rows no longer say they are not a join notice";
+					return "the join is no longer decided from a change and the guild held BEFORE the ID is overwritten";
 				}
-				if (!notice.Contains("isJoinNotice: true"))
-				{
-					return "the join notice no longer says it is one";
-				}
-				if (!row.Contains("isJoinNotice && IsNewMembership(ID, msg.GuildID)"))
-				{
-					return "the join is no longer decided from the notice and the guild held BEFORE the ID is overwritten";
-				}
-				return SourceScanPins.InOrder(row, "IsNewMembership(ID, msg.GuildID)", "ID = msg.GuildID;", "if (joined)", "onGuildJoinTriggers");
+				return SourceScanPins.InOrder(identity, "long previousID = readGuildID;", "readGuildID = value;", "IsNewMembership(previousID, value)", "onGuildJoinTriggers");
 			};
 			SourceScanPins.HoldsAndFires("O15 roster", code, check,
-				SourceScanPins.Replace("}, isJoinNotice: false);", "}, isJoinNotice: true);"),
-				"every roster firing the join triggers for our own row");
+				SourceScanPins.Replace("if (isChange && IsNewMembership(previousID, value))", "if (IsNewMembership(previousID, value))"),
+				"every spawn's guild firing the join triggers");
 		}
 
 		// ── O19: existence reads ──────────────────────────────────────────────
@@ -137,64 +128,6 @@ namespace FishMMO.UnitTests
 			SourceScanPins.HoldsAndFires("O19 sweep", code, check,
 				SourceScanPins.Replace("periodicSystem.RegisterPeriodicCallback(guildExistenceSweepSeconds, OnPeriodicGuildExistenceSweep);", string.Empty),
 				"no sweep, so a guild disbanded on another server is never noticed");
-		}
-
-		// ── O20: the ladder publish ───────────────────────────────────────────
-
-		[Test]
-		public void TheLadderPublishSendsOneCopyPerRankAndRecordsWhatItSent()
-		{
-			string authority = SourceScanPins.ReadCode(GuildAuthorityPath);
-			Func<string, string> check = c =>
-			{
-				string publish = SourceScanPins.Body(c, "private async Task PublishGuildRankLadderAsync(");
-				string deliver = SourceScanPins.Body(c, "private void DeliverPublishedLadder(");
-				if (publish == null || deliver == null)
-				{
-					return "the publish or its delivery is missing";
-				}
-				if (publish.Contains("SendGuildRankList(") || deliver.Contains("SendGuildRankList("))
-				{
-					return "the publish sends each member their own message again";
-				}
-				if (deliver.Contains("Broadcast(owner") || deliver.Contains("Broadcast(member.Owner"))
-				{
-					return "the publish unicasts a rank list";
-				}
-				if (deliver.Contains("ForgetLadder("))
-				{
-					return "the publish forgets the baselines it could record";
-				}
-				string order = SourceScanPins.InOrder(deliver, "AdvanceDeliveredLadder(", "guildController.ID != guildID", "guildRecipientBaselines.HasLadder(", "RankListAudience(membership.Rank)", "DeliverRankListAudiences(");
-				return order;
-			};
-			SourceScanPins.HoldsAndFires("O20 publish", authority, check,
-				SourceScanPins.Replace("DeliverRankListAudiences(guildID, ladder, rankEntries, generation, leaderRankOrder);",
-					"foreach (var m in roster) { SendGuildRankList(null, default); }"),
-				"one message per member");
-		}
-
-		[Test]
-		public void ThePumpAndThePublishRecordTheirRankListsTheSameWay()
-		{
-			string code = SourceScanPins.ReadCode(GuildSystemPath);
-			Func<string, string> check = c =>
-			{
-				string helper = SourceScanPins.Body(c, "private void DeliverRankListAudiences(");
-				string snapshot = SourceScanPins.Body(c, "private void ApplyGuildSnapshot(");
-				if (helper == null || snapshot == null)
-				{
-					return "the shared rank-list delivery is missing";
-				}
-				if (!snapshot.Contains("DeliverRankListAudiences(guildID, ladder, rankEntries, ladderGeneration, leaderRankOrder)"))
-				{
-					return "the pump no longer delivers rank lists through the shared helper";
-				}
-				return SourceScanPins.InOrder(helper, "Broadcast(audience.Value.Connections, new GuildRankListBroadcast()", "guildRecipientBaselines.MarkLadder(");
-			};
-			SourceScanPins.HoldsAndFires("O20 shared", code, check,
-				SourceScanPins.Replace("guildRecipientBaselines.MarkLadder(audience.Value.CharacterIDs[i], guildID, generation, audience.Key);", string.Empty),
-				"a rank list sent without its baseline recorded");
 		}
 	}
 }

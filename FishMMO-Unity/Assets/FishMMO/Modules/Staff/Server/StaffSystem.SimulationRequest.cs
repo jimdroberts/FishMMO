@@ -213,7 +213,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Each frame: closes the copies waiting to close, the frame after their run's players were despawned.</summary>
 		private void UnloadClosingCopies()
 		{
-			if (closingCopies.Count == 0)
+			// Connected players still leaving may stand in a copy: it closes once they are all out.
+			if (closingCopies.Count == 0 || leavingPlayers.Count > 0)
 			{
 				return;
 			}

@@ -134,7 +134,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Initializes the character inventory system, registering broadcast handlers for inventory, equipment, and bank actions.
+		/// Initializes the character inventory system, registering message handlers for inventory, equipment, and bank actions.
 		/// </summary>
 		public override ServerComponentInitializationStatus InitializeOnce()
 		{
@@ -165,17 +165,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return ServerComponentInitializationStatus.FailedToFindRequiredDependency;
 			}
 
-			// Inventory broadcasts
+			// Inventory messages
 			Server.NetworkWrapper.RegisterBroadcast<InventoryRemoveItemBroadcast>(OnServerInventoryRemoveItemBroadcastReceived);
 			Server.NetworkWrapper.RegisterBroadcast<InventorySwapItemSlotsBroadcast>(OnServerInventorySwapItemSlotsBroadcastReceived);
 			Server.NetworkWrapper.RegisterBroadcast<InventorySplitItemBroadcast>(OnServerInventorySplitItemBroadcastReceived);
 
-			/* No equipment broadcasts. Equip and unequip are replicate INPUT now — applied by the
+			/* No equipment messages. Equip and unequip are replicate INPUT now — applied by the
 			 * EquipmentController inside the owner's replicate tick on both peers — and this system
 			 * hears about them through IEquipmentController.OnServerEquipmentChanged, subscribed per
 			 * character below. See EquipmentBroadcasts.cs for why the acknowledgements had to go. */
 
-			// Bank broadcasts
+			// Bank messages
 			Server.NetworkWrapper.RegisterBroadcast<BankRemoveItemBroadcast>(OnServerBankRemoveItemBroadcastReceived);
 			Server.NetworkWrapper.RegisterBroadcast<BankSwapItemSlotsBroadcast>(OnServerBankSwapItemSlotsBroadcastReceived);
 			Server.NetworkWrapper.RegisterBroadcast<BankSplitItemBroadcast>(OnServerBankSplitItemBroadcastReceived);
@@ -213,7 +213,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Cleans up the character inventory system, unregistering broadcast handlers for inventory, equipment, and bank actions.
+		/// Cleans up the character inventory system, unregistering message handlers for inventory, equipment, and bank actions.
 		/// </summary>
 		public override void OnDeinitialize()
 		{
@@ -223,12 +223,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			// Inventory broadcasts
+			// Inventory messages
 			Server.NetworkWrapper.UnregisterBroadcast<InventoryRemoveItemBroadcast>(OnServerInventoryRemoveItemBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<InventorySwapItemSlotsBroadcast>(OnServerInventorySwapItemSlotsBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<InventorySplitItemBroadcast>(OnServerInventorySplitItemBroadcastReceived);
 
-			// Bank broadcasts
+			// Bank messages
 			Server.NetworkWrapper.UnregisterBroadcast<BankRemoveItemBroadcast>(OnServerBankRemoveItemBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<BankSwapItemSlotsBroadcast>(OnServerBankSwapItemSlotsBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<BankSplitItemBroadcast>(OnServerBankSplitItemBroadcastReceived);
@@ -2413,7 +2413,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </para>
 		/// <para>
 		/// <b>The owning client is told, too.</b> Its copy of a granted item still carries the
-		/// InstanceID 0 and seed 0 the grant broadcast quoted, so until now its tooltip lied and a
+		/// InstanceID 0 and seed 0 the grant message quoted, so until now its tooltip lied and a
 		/// generated item displayed attributes rolled from the wrong seed until a relog rebuilt it
 		/// from the row. Setting the item into its slot again writes the identity the database
 		/// issued to the container's state, the same way the grant reached the client, so the
@@ -2878,7 +2878,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <remarks>
 		/// <para>
 		/// THE POINT OF THE SNAPSHOT: until it existed the incremental per-slot writes issued by the
-		/// broadcast handlers were the ONLY record of a character's items. Neither the periodic save
+		/// message handlers were the ONLY record of a character's items. Neither the periodic save
 		/// nor the logout save touched inventory, bank or equipment. So any incremental write that was
 		/// silently rejected — a stale version, a dropped async work item, a handler that returned
 		/// early — was not a glitch that the next save would paper over; it was permanent loss the
@@ -3390,7 +3390,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <para>
 		/// The handlers below therefore send this from their <c>finally</c> rather than at each return
 		/// site. That is deliberate: a per-return-site call is a list that the next edit forgets to
-		/// extend, whereas "the handler exited without broadcasting success" is a property that stays
+		/// extend, whereas "the handler exited without sending success" is a property that stays
 		/// true for returns nobody has written yet.
 		/// </para>
 		/// <para>
@@ -3878,11 +3878,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		#endregion
 
 		/// <summary>
-		/// Handles broadcast to remove an item from the player's inventory, updates the database and notifies the client.
+		/// Handles the message to remove an item from the player's inventory, updates the database and notifies the client.
 		/// </summary>
 		/// <param name="conn">Network connection of the client.</param>
 		/// <param name="msg">InventoryRemoveItemBroadcast message.</param>
-		/// <param name="channel">Network channel used for the broadcast.</param>
+		/// <param name="channel">Network channel used for the message.</param>
 		private void OnServerInventoryRemoveItemBroadcastReceived(Connection conn, InventoryRemoveItemBroadcast msg, Channel channel)
 		{
 			if (conn == null ||
@@ -3958,11 +3958,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Handles broadcast to swap item slots in the player's inventory or bank, updates the database and notifies the client.
+		/// Handles the message to swap item slots in the player's inventory or bank, updates the database and notifies the client.
 		/// </summary>
 		/// <param name="conn">Network connection of the client.</param>
 		/// <param name="msg">InventorySwapItemSlotsBroadcast message.</param>
-		/// <param name="channel">Network channel used for the broadcast.</param>
+		/// <param name="channel">Network channel used for the message.</param>
 		private void OnServerInventorySwapItemSlotsBroadcastReceived(Connection conn, InventorySwapItemSlotsBroadcast msg, Channel channel)
 		{
 			if (conn == null ||
@@ -4125,7 +4125,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// request: may this character act, and may it reach the named container right now?
 		/// </summary>
 		/// <remarks>
-		/// The bank half is what a broadcast handler used to check before every bank-sourced equip
+		/// The bank half is what a message handler used to check before every bank-sourced equip
 		/// and bank-bound unequip. A replicated request has no handler, so the rule is installed
 		/// into the controller instead. A refusal here leaves the socket unchanged, and the owner,
 		/// which predicted the move, is corrected by the next reconcile.
@@ -4302,11 +4302,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		#endregion
 
 		/// <summary>
-		/// Handles broadcast to remove an item from the player's bank, updates the database and notifies the client.
+		/// Handles the message to remove an item from the player's bank, updates the database and notifies the client.
 		/// </summary>
 		/// <param name="conn">Network connection of the client.</param>
 		/// <param name="msg">BankRemoveItemBroadcast message.</param>
-		/// <param name="channel">Network channel used for the broadcast.</param>
+		/// <param name="channel">Network channel used for the message.</param>
 		private void OnServerBankRemoveItemBroadcastReceived(Connection conn, BankRemoveItemBroadcast msg, Channel channel)
 		{
 			if (conn == null ||
@@ -4388,11 +4388,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Handles broadcast to swap item slots in the player's bank, updates the database and notifies the client.
+		/// Handles the message to swap item slots in the player's bank, updates the database and notifies the client.
 		/// </summary>
 		/// <param name="conn">Network connection of the client.</param>
 		/// <param name="msg">BankSwapItemSlotsBroadcast message.</param>
-		/// <param name="channel">Network channel used for the broadcast.</param>
+		/// <param name="channel">Network channel used for the message.</param>
 		private void OnServerBankSwapItemSlotsBroadcastReceived(Connection conn, BankSwapItemSlotsBroadcast msg, Channel channel)
 		{
 			if (conn == null ||
@@ -4565,8 +4565,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Log.Debug("CharacterInventorySystem", $"Missing SceneObject ID:{sceneObjectID}");
 				return false;
 			}
-			/* A despawned interactable stays registered and stays in its scene — FishNet's pool
-			 * just deactivates what it stores — so the ID keeps resolving after the object has
+			/* A despawned interactable stays registered — the pool parks it inactive and keeps
+			 * it — so the ID keeps resolving after the object has
 			 * gone. Without this the banker's stale ID authorised bank access from anywhere. */
 			if (sceneObject.GameObject == null || !sceneObject.GameObject.activeInHierarchy)
 			{
