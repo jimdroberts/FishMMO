@@ -73,6 +73,73 @@ namespace FishMMO.Shared
 			return text;
 		}
 
+		/// <summary>Per member and reason: how many reconciles found it wrong since the last take, and the first pair of values.</summary>
+		private static readonly Dictionary<string, (int Count, string Example)> mismatches = new Dictionary<string, (int, string)>();
+
+		/// <summary>
+		/// Records one predicted member a reconcile found wrong: its name, why (the engine's mismatch reason), and, when the
+		/// values could be read, this client's value and the server's.
+		/// </summary>
+		public static void NoteMismatch(string memberName, string reason, string values)
+		{
+			string key = memberName + " " + reason;
+			mismatches[key] = mismatches.TryGetValue(key, out (int Count, string Example) seen)
+				? (seen.Count + 1, seen.Example)
+				: (1, values);
+		}
+
+		/// <summary>
+		/// The members reconciles found wrong since the last call, most often first, each with its first example (client value
+		/// then server value). Diagnostics (the bot client's status line).
+		/// </summary>
+		public static string TakeMismatchShape()
+		{
+			if (mismatches.Count == 0)
+			{
+				return "none";
+			}
+			var ordered = new List<KeyValuePair<string, (int Count, string Example)>>(mismatches);
+			ordered.Sort((a, b) => b.Value.Count.CompareTo(a.Value.Count));
+			var text = new System.Text.StringBuilder();
+			for (int i = 0; i < ordered.Count && i < 8; i++)
+			{
+				if (i > 0)
+				{
+					text.Append("; ");
+				}
+				text.Append(ordered[i].Key).Append(' ').Append(ordered[i].Value.Count);
+				if (!string.IsNullOrEmpty(ordered[i].Value.Example))
+				{
+					text.Append(" (").Append(ordered[i].Value.Example).Append(')');
+				}
+			}
+			mismatches.Clear();
+			return text.ToString();
+		}
+
+		private static readonly Dictionary<string, int> inputChanges = new Dictionary<string, int>();
+		private static int inputTicks;
+
+		/// <summary>Counts one input the owner built (the denominator of <see cref="TakeInputChangeShape"/>).</summary>
+		public static void NoteInputTick() => inputTicks++;
+
+		/// <summary>Records that an input field differs from the previous tick's input.</summary>
+		public static void NoteInputChange(string field) => inputChanges[field] = inputChanges.TryGetValue(field, out int n) ? n + 1 : 1;
+
+		/// <summary>Which input fields changed since the last call, out of how many inputs. Diagnostics (the bot's status line).</summary>
+		public static string TakeInputChangeShape()
+		{
+			var text = new System.Text.StringBuilder();
+			text.Append(inputTicks).Append(" inputs");
+			foreach (KeyValuePair<string, int> change in inputChanges)
+			{
+				text.Append(", ").Append(change.Key).Append(' ').Append(change.Value);
+			}
+			inputChanges.Clear();
+			inputTicks = 0;
+			return text.ToString();
+		}
+
 		/// <summary>Corrections over <see cref="CorrectionThresholdMetres"/> in the last minute.</summary>
 		public static int CorrectionsPerMinute
 		{

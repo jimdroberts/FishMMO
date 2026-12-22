@@ -1,5 +1,6 @@
 using System.Threading.Tasks;
 using FishMMO.Logging;
+using KinematicCharacterController;
 using FishMMO.Shared;
 using Nucleus.Integrations.Unity.Managers.Core;
 using Nucleus.Integrations.Unity.Scenes;
@@ -105,9 +106,16 @@ namespace FishMMO.Bot
 
 	/// <summary>
 	/// A flat ground under the bot's character in an empty world scene: a wide, thin box on the Ground layer that the
-	/// character's motor stands on, moved under the character whenever the server's corrections put it well above or
-	/// below the plane, or far from its centre.
+	/// character's motor stands on. Each reconcile lays it on the server's ground (<see cref="KCCPlayer.OwnerReconciling"/>):
+	/// tilted to the server's ground normal, through where the server stands, raised or lowered by how far the bot's own
+	/// prediction for that tick missed. A bot standing still then predicts what the server has and is not corrected, as a
+	/// player on the real terrain would not be; a moving bot is corrected only where the ground bends.
 	/// </summary>
+	/// <remarks>
+	/// Without it the plane sat a fixed distance under the character and moved only once the character was half a metre off
+	/// it, so every bot, idle or not, was corrected on most ticks: the corrections, and the traffic they cost, were the
+	/// stand-in ground's, not the game's.
+	/// </remarks>
 	public sealed class BotGround : MonoBehaviour
 	{
 		/// <summary>The character to stay under (one bot per process). Set by the driver when the character arrives.</summary>
@@ -131,7 +139,59 @@ namespace FishMMO.Bot
 			BoxCollider box = root.AddComponent<BoxCollider>();
 			box.size = new Vector3(HalfWidth * 2f, HalfHeight * 2f, HalfWidth * 2f);
 			UnitySceneManager.MoveGameObjectToScene(root, scene);
-			return root.AddComponent<BotGround>();
+			BotGround made = root.AddComponent<BotGround>();
+			current = made;
+			if (!subscribed)
+			{
+				subscribed = true;
+				KCCPlayer.OwnerReconciling += OnOwnerReconciling;
+			}
+			return made;
+		}
+
+		/// <summary>The ground of the scene loaded last (one bot per process).</summary>
+		private static BotGround current;
+		private static bool subscribed;
+
+		/// <summary>How far the plane's top sits from where the server stands, along the server's ground normal, m.</summary>
+		private float lift;
+		/// <summary>True once a reconcile has laid the plane on the server's ground.</summary>
+		private bool aligned;
+
+		/// <summary>The most the learnt <see cref="lift"/> may move from the server's footing, m.</summary>
+		private const float MaximumLift = 0.25f;
+
+		/// <summary>Lays the plane on the server's ground as a reconcile lands, before the replay steps on it.</summary>
+		private static void OnOwnerReconciling(KinematicCharacterMotorState state, bool hasPredicted, Vector3 predicted)
+		{
+			BotGround ground = current;
+			if (ground == null || !state.GroundingStatus.FoundAnyGround)
+			{
+				return;
+			}
+			Vector3 normal = state.GroundingStatus.GroundNormal;
+			if (normal.sqrMagnitude < 0.5f)
+			{
+				return;
+			}
+			normal.Normalize();
+			if (hasPredicted && ground.aligned)
+			{
+				// The bot settled this far from where the server stands: move the plane by the miss, so it lands on the server's height.
+				float miss = Vector3.Dot(state.Position - predicted, normal);
+				ground.lift = Mathf.Clamp(ground.lift + miss, -MaximumLift, MaximumLift);
+			}
+			ground.aligned = true;
+			Vector3 top = state.Position + normal * ground.lift;
+			ground.transform.SetPositionAndRotation(top - normal * HalfHeight, Quaternion.FromToRotation(Vector3.up, normal));
+		}
+
+		private void OnDestroy()
+		{
+			if (current == this)
+			{
+				current = null;
+			}
 		}
 
 		/// <summary>Whether <paramref name="scene"/> already has a ground (an instance the loader was asked for again).</summary>
@@ -159,13 +219,21 @@ namespace FishMMO.Bot
 				return;
 			}
 			Vector3 at = target.position;
-			Vector3 centre = transform.position;
-			float top = centre.y + HalfHeight;
-			float dx = at.x - centre.x;
-			float dz = at.z - centre.z;
-			if (at.y < top - BelowMetres || at.y > top + AboveMetres || dx * dx + dz * dz > RecentreMetres * RecentreMetres)
+			Vector3 normal = transform.up;
+			Vector3 fromTop = at - (transform.position + normal * HalfHeight);
+			float above = Vector3.Dot(fromTop, normal);
+			Vector3 along = fromTop - normal * above;
+			if (above < -BelowMetres || above > AboveMetres)
 			{
-				transform.position = new Vector3(at.x, at.y - HalfHeight - 0.02f, at.z);
+				// Well off the plane (fell, climbed, spawned high): flat under the character again until the next reconcile lays it.
+				aligned = false;
+				lift = 0f;
+				transform.SetPositionAndRotation(new Vector3(at.x, at.y - HalfHeight - 0.02f, at.z), Quaternion.identity);
+			}
+			else if (along.sqrMagnitude > RecentreMetres * RecentreMetres)
+			{
+				// Far from the centre: slide the plane within itself, keeping its height and tilt under the character.
+				transform.position += along;
 			}
 		}
 	}

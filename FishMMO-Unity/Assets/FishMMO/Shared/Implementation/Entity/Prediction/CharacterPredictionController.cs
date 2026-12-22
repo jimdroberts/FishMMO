@@ -1192,6 +1192,10 @@ namespace FishMMO.Shared
 						controllers[i].PopulateInput(ref input);
 					}
 					KeepIdleViewClaim(ref input);
+					if (!isServer)
+					{
+						NoteInputChanges(in input);
+					}
 					Component0.Write(input);
 					state = ReplicateState.Ticked | ReplicateState.Created;
 					tick = stepDelta.Tick;
@@ -1382,11 +1386,59 @@ namespace FishMMO.Shared
 
 		/// <summary>Client: a replay is starting from the restored tick; every part takes the server's frame.</summary>
 		/// <param name="replayReport">The replay; its rewound tick is the restored one.</param>
-		protected override void OnReplayStarting(ReplayReport replayReport) => RestoreFrame(replayReport.RewoundTick);
+		protected override void OnReplayStarting(ReplayReport replayReport)
+		{
+			NoteMismatches(replayReport);
+			RestoreFrame(replayReport.RewoundTick);
+		}
 
 		/// <summary>Client: the server's values were restored with no replay to run; every part takes them.</summary>
 		/// <param name="replayReport">The restore; its rewound tick is the restored one.</param>
-		protected override void OnServerValuesRestored(ReplayReport replayReport) => RestoreFrame(replayReport.RewoundTick);
+		protected override void OnServerValuesRestored(ReplayReport replayReport)
+		{
+			NoteMismatches(replayReport);
+			RestoreFrame(replayReport.RewoundTick);
+		}
+
+		/// <summary>
+		/// Controlling client: tells <see cref="PredictionHealth"/> which predicted members this reconcile found wrong, and why,
+		/// with this client's value and the server's where they read. What a correction is made of, by member.
+		/// </summary>
+		private void NoteMismatches(ReplayReport replayReport)
+		{
+			if (!IsController(ControllerType.Client) || IsStarted(NetworkRole.Server))
+			{
+				return;
+			}
+			foreach (PredictionMismatch mismatch in replayReport.Mismatches)
+			{
+				PredictionHealth.NoteMismatch(mismatch.MemberName, mismatch.Reason.ToString(), MismatchValues(mismatch.Member));
+			}
+		}
+
+		/// <summary>This client's value and the server's for a member the latest reconcile found wrong, or null.</summary>
+		private static string MismatchValues(object member)
+		{
+			switch (member)
+			{
+				case Nucleus.Components.NetworkMember<Vector3> v when v.TryGetMismatchValues(out Vector3 mine, out Vector3 server):
+					return $"{mine.x:0.000},{mine.y:0.000},{mine.z:0.000} vs {server.x:0.000},{server.y:0.000},{server.z:0.000}";
+				case Nucleus.Components.NetworkMember<Quaternion> q when q.TryGetMismatchValues(out Quaternion mine, out Quaternion server):
+					return $"{Quaternion.Angle(mine, server):0.00} deg apart";
+				case Nucleus.Components.NetworkMember<float> f when f.TryGetMismatchValues(out float mine, out float server):
+					return $"{mine:0.####} vs {server:0.####}";
+				case Nucleus.Components.NetworkMember<bool> b when b.TryGetMismatchValues(out bool mine, out bool server):
+					return $"{mine} vs {server}";
+				case Nucleus.Components.NetworkMember<int> i when i.TryGetMismatchValues(out int mine, out int server):
+					return $"{mine} vs {server}";
+				case Nucleus.Components.NetworkMember<uint> u when u.TryGetMismatchValues(out uint mine, out uint server):
+					return $"{mine} vs {server}";
+				case Nucleus.Components.NetworkMember<long> l when l.TryGetMismatchValues(out long mine, out long server):
+					return $"{mine} vs {server}";
+				default:
+					return null;
+			}
+		}
 
 		/// <summary>The object whose <see cref="NetworkSystemObject.SystemsLinked"/> a receiving client waits on for the spawn's frame, or null.</summary>
 		private NetworkSystemObject spawnFrameObject;
@@ -1973,6 +2025,41 @@ namespace FishMMO.Shared
 				reportSourceResolved = true;
 				reportSource = GetComponent<IReconcileReportSource>();
 			}
+		}
+
+		/// <summary>The last input this owner built, for <see cref="NoteInputChanges"/>.</summary>
+		private CharacterReplicateData lastBuiltInput;
+		private bool hasLastBuiltInput;
+
+		/// <summary>
+		/// Controlling client: tells <see cref="PredictionHealth"/> which input fields differ from the last tick's input. Every
+		/// change is a value Nucleus sends; an idle input should change nothing.
+		/// </summary>
+		private void NoteInputChanges(in CharacterReplicateData input)
+		{
+			if (hasLastBuiltInput)
+			{
+				CharacterReplicateData a = lastBuiltInput;
+				PredictionHealth.NoteInputTick();
+				if (!a.MoveAxisForward.Equals(input.MoveAxisForward)) PredictionHealth.NoteInputChange("MoveAxisForward");
+				if (!a.MoveAxisRight.Equals(input.MoveAxisRight)) PredictionHealth.NoteInputChange("MoveAxisRight");
+				if (a.MoveFlags != input.MoveFlags) PredictionHealth.NoteInputChange("MoveFlags");
+				if (a.ViewOffsetTicks != input.ViewOffsetTicks) PredictionHealth.NoteInputChange("ViewOffsetTicks");
+				if (a.ViewOffsetFraction != input.ViewOffsetFraction) PredictionHealth.NoteInputChange("ViewOffsetFraction");
+				if (a.ViewTickOffset != input.ViewTickOffset) PredictionHealth.NoteInputChange("ViewTickOffset");
+				if (a.ViewTickFraction != input.ViewTickFraction) PredictionHealth.NoteInputChange("ViewTickFraction");
+				if (!a.AimDirection.Equals(input.AimDirection)) PredictionHealth.NoteInputChange("AimDirection");
+				if (a.HeadingOffset != input.HeadingOffset) PredictionHealth.NoteInputChange("HeadingOffset");
+				if (a.ConvergenceDistance != input.ConvergenceDistance) PredictionHealth.NoteInputChange("ConvergenceDistance");
+				if (a.AimOriginRight != input.AimOriginRight || a.AimOriginUp != input.AimOriginUp) PredictionHealth.NoteInputChange("AimOrigin");
+				if (a.HitClaimVictim != input.HitClaimVictim) PredictionHealth.NoteInputChange("HitClaimVictim");
+				if (a.ActivationFlags != input.ActivationFlags) PredictionHealth.NoteInputChange("ActivationFlags");
+				if (a.QueuedAbilityID != input.QueuedAbilityID) PredictionHealth.NoteInputChange("QueuedAbilityID");
+				if (a.EquipmentRequest != input.EquipmentRequest || a.EquipmentIndex != input.EquipmentIndex) PredictionHealth.NoteInputChange("Equipment");
+				if (a.Facing != input.Facing) PredictionHealth.NoteInputChange("Facing");
+			}
+			lastBuiltInput = input;
+			hasLastBuiltInput = true;
 		}
 
 		/// <summary>The view claim of the last input this owner built, for <see cref="KeepIdleViewClaim"/>.</summary>

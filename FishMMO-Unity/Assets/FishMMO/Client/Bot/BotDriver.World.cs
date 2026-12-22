@@ -167,6 +167,7 @@ namespace FishMMO.Bot
 				$"hotbar abilities {castCount}, casts {castsStarted}/{castsTried}, chat lines {chatsSent}, respawns {respawnsAsked}, " +
 				$"target {(hasTarget ? "yes" : "none")}; prediction corrections {PredictionHealth.CorrectionsPerMinute}/min " +
 				$"(largest {PredictionHealth.LargestCorrectionMetres * 100f:0.0} cm); since last status {PredictionHealth.TakeCorrectionShape()}; " +
+				$"members found wrong {PredictionHealth.TakeMismatchShape()}; input changes {PredictionHealth.TakeInputChangeShape()}; " +
 				$"{(FishMMO.Collision.MotorCollisionWorlds.Enabled ? FishMMO.Collision.MotorCollisionWorlds.Describe() : "motor collision on PhysX")}";
 		}
 

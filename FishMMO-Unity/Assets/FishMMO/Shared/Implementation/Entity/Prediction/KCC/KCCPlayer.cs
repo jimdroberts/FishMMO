@@ -1477,6 +1477,13 @@ namespace FishMMO.Shared
 			PublishMovementMode();
 		}
 
+		/// <summary>
+		/// Controlling client (not a host): raised as a reconcile lands, before the server's motor state is applied, with that
+		/// state and, when this client still held it, its own prediction for the same tick. The bot's stand-in ground follows the
+		/// server's ground through it (<c>BotGround</c>).
+		/// </summary>
+		public static event Action<KinematicCharacterMotorState, bool, Vector3> OwnerReconciling;
+
 		/// <inheritdoc/>
 		/// <remarks>
 		/// <para>
@@ -1502,10 +1509,12 @@ namespace FishMMO.Shared
 			{
 				uint tick = rd.GetTick();
 				(uint Tick, Vector3 Position) predicted = predictedPositions[tick % PredictedPositionRing];
-				if (predicted.Tick == tick)
+				bool hasPredicted = predicted.Tick == tick;
+				if (hasPredicted)
 				{
 					PredictionHealth.NoteCorrection(predicted.Position, rd.MotorState.Position);
 				}
+				OwnerReconciling?.Invoke(rd.MotorState, hasPredicted, predicted.Position);
 			}
 
 			CharacterController.ApplyState(rd.MotorState);
