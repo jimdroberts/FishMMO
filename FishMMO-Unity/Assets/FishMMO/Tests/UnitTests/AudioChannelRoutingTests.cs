@@ -111,6 +111,34 @@ namespace FishMMO.UnitTests
 		private static float VolumeOf(ChannelAudioSource routed) =>
 			routed.GetComponent<AudioSource>().volume;
 
+		/// <summary>Out of the world the ambient channel is silent whatever its slider says, and no other channel is touched.</summary>
+		[Test]
+		public void AmbientSound_IsHeardOnlyInTheWorld()
+		{
+			float before = ClientAudioSettings.WorldHeard;
+			try
+			{
+				ClientAudioSettings.SetVolume(AudioChannel.Ambient, 1.0f);
+				ClientAudioSettings.SetVolume(AudioChannel.Effects, 1.0f);
+				ChannelAudioSource wind = NewSource(AudioChannel.Ambient, 1.0f);
+				ChannelAudioSource step = NewSource(AudioChannel.Effects, 1.0f);
+
+				ClientAudioSettings.SetWorldHeard(0.0f);
+				LogAssert.AreEqual(0.0f, VolumeOf(wind), "The wind must be silent on the login and loading screens.");
+				LogAssert.AreEqual(1.0f, VolumeOf(step), "Only the ambient channel is the world's.");
+
+				ClientAudioSettings.SetWorldHeard(1.0f);
+				LogAssert.AreEqual(1.0f, VolumeOf(wind), "And back at its level in the world.");
+
+				LogAssert.AreEqual(1.0f, WorldSoundGate.Step(0.0f, true, 10.0f), "The gate opens in the world,");
+				LogAssert.AreEqual(0.0f, WorldSoundGate.Step(1.0f, false, 10.0f), "and closes out of it.");
+			}
+			finally
+			{
+				ClientAudioSettings.SetWorldHeard(before);
+			}
+		}
+
 		[Test]
 		public void ASourceIsScaledByItsOwnChannel()
 		{

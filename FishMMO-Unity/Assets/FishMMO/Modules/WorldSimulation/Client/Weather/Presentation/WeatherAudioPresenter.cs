@@ -7,12 +7,14 @@ namespace FishMMO.Client
 {
 	/// <summary>
 	/// Plays the weather's loops on the Ambient channel, faded with the weather, and its one-shots when asked. A cue the
-	/// profile gives no clip plays its synthesised loop (<see cref="AmbientSounds"/>); a cue with neither is silent.
+	/// profile gives no clip plays its recorded loop (<see cref="Recording"/>), or its synthesised one
+	/// (<see cref="AmbientSounds"/>); a cue with none is silent.
 	/// </summary>
 	/// <remarks>
 	/// Each loop plays at the place in it the shared clock says (<see cref="ClockedLoop"/>), so players in the same
 	/// weather hear the same rain. The synthesised clips are made the first time their cue is wanted, off the main thread
-	/// (<see cref="SoundLibrary"/>); until one is ready its cue waits silent.
+	/// (<see cref="SoundLibrary"/>); until one is ready its cue waits silent. The wind has no synthesised loop here: it is
+	/// heard gust by gust through <see cref="WindBedsPresenter"/>, and only a clip the profile gives it plays from this.
 	/// </remarks>
 	public sealed class WeatherAudioPresenter
 	{
@@ -35,10 +37,7 @@ namespace FishMMO.Client
 		public static float TargetVolume(WeatherAudioCue cue, in WeatherFrame frame, float shelter)
 		{
 			float p = frame[WeatherChannel.Precipitation];
-			// A trace of rain in the field (a few hundredths) is not rain to the ear: silent, then in over a light drizzle.
-			float rain = p * frame[WeatherChannel.RainWeight];
-			rain *= Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.02f, 0.08f, rain));
-			float heavy = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, 0.75f, rain));
+			Rain(frame, out float light, out float heavy);
 			float wind = frame[WeatherChannel.WindSpeed];
 			// Wind noise grows faster than the wind does: a 3 m/s breeze is a whisper, a 15 m/s gale fills the ear.
 			float blowing = Mathf.Pow(Mathf.Clamp01(wind / FullWind), 1.3f) * (0.85f + 0.3f * frame[WeatherChannel.WindGust]);
@@ -46,9 +45,9 @@ namespace FishMMO.Client
 			float outdoors = 1f - 0.7f * Mathf.Clamp01(shelter);
 			switch (cue)
 			{
-				case WeatherAudioCue.RainLight: return rain * (1f - heavy) * outdoors;
-				case WeatherAudioCue.RainHeavy: return rain * heavy * outdoors;
-				case WeatherAudioCue.RainOnRoof: return rain * Mathf.Clamp01(shelter);
+				case WeatherAudioCue.RainLight: return light * outdoors;
+				case WeatherAudioCue.RainHeavy: return heavy * outdoors;
+				case WeatherAudioCue.RainOnRoof: return Mathf.Clamp01(light * RoofInLight + heavy) * Mathf.Clamp01(shelter);
 				case WeatherAudioCue.Snow: return p * frame[WeatherChannel.SnowWeight] * 0.6f * outdoors;
 				case WeatherAudioCue.Hail: return p * frame[WeatherChannel.HailWeight] * (1f - 0.3f * Mathf.Clamp01(shelter));
 				case WeatherAudioCue.Wind: return blowing * (1f - strong) * outdoors;
@@ -59,9 +58,31 @@ namespace FishMMO.Client
 			}
 		}
 
+		/// <summary>The rates the light and the heavy rain loops were simulated at, mm/h (BuildTools/WorldSounds/rain.py).</summary>
+		public const float LightRate = 3.5f, HeavyRate = 30f;
+
+		/// <summary>How loud the roof's one loop, made for a steady rain, is against light rain's.</summary>
+		private const float RoofInLight = 0.55f;
+
+		/// <summary>
+		/// How loud the light and the heavy rain loops are for the rain now falling, 0..1 each: the rain's own rate, mm/h, the
+		/// one its drops are drawn at. A loop is played as it was made at its own rate and quieter or louder either side of
+		/// it, and the two are blended by power between, since heavier rain is more and bigger drops, not the same ones louder.
+		/// </summary>
+		public static void Rain(in WeatherFrame frame, out float light, out float heavy)
+		{
+			float rate = SnowflakeSize.RateMillimetresPerHour(frame[WeatherChannel.Precipitation], frame[WeatherChannel.RainWeight]);
+			// A trace of rain in the field is not rain to the ear: silent, then in over a light drizzle.
+			float heard = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.02f, 0.3f, rate));
+			float blend = heard > 0f ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(Mathf.Log(LightRate), Mathf.Log(HeavyRate), Mathf.Log(rate))) : 0f;
+			light = heard * Mathf.Sqrt(1f - blend) * Mathf.Clamp01(Mathf.Pow(rate / LightRate, 0.4f));
+			heavy = heard * Mathf.Sqrt(blend) * Mathf.Clamp01(Mathf.Pow(rate / HeavyRate, 0.4f));
+		}
+
 		/// <param name="snap">The weather snapped to another moment (<see cref="WeatherClient.Snaps"/>): every loop goes straight to its level.</param>
+		/// <param name="shower">The rain's level about its mean now (<see cref="Shower"/>).</param>
 		/// <param name="audible">0..1: how much of the weather outside reaches the listener at all (0 sealed deep in a cave).</param>
-		public void Update(in WeatherFrame frame, float shelter, WeatherAudioProfile profile, float deltaTime, bool snap = false, float audible = 1f)
+		public void Update(in WeatherFrame frame, float shelter, WeatherAudioProfile profile, float deltaTime, bool snap = false, float audible = 1f, float shower = 1f)
 		{
 			if (!bound || profile != boundProfile)
 			{
@@ -76,6 +97,10 @@ namespace FishMMO.Client
 				WeatherAudioEntry entry = profile != null ? profile.Find(cue) : null;
 				float volume = entry != null ? entry.Volume : 1f;
 				float target = TargetVolume(cue, frame, shelter) * volume * Mathf.Clamp01(audible);
+				if (Recording(cue) != null)
+				{
+					target = Mathf.Clamp01(target * shower);
+				}
 				levels.TryGetValue(cue, out float level);
 				if (source.clip == null)
 				{
@@ -107,12 +132,42 @@ namespace FishMMO.Client
 			}
 		}
 
-		/// <summary>The profile's clip for a cue, or its synthesised loop (null while that is being made).</summary>
+		/// <summary>The recorded loop a cue plays (<see cref="RecordedSounds"/>): the rain's; null for the rest.</summary>
+		public static string Recording(WeatherAudioCue cue)
+		{
+			switch (cue)
+			{
+				case WeatherAudioCue.RainLight: return "Rain Light";
+				case WeatherAudioCue.RainHeavy: return "Rain Heavy";
+				case WeatherAudioCue.RainOnRoof: return "Rain Roof";
+				default: return null;
+			}
+		}
+
+		/// <summary>
+		/// How the rain comes and goes about its level as its showers are blown over the listener, a factor about one. The
+		/// loops are steady, so what a player hears rise and fall is this and never a loop coming round.
+		/// </summary>
+		public static float Shower(Vector2 at, Vector2 way, double carried, double seconds)
+		{
+			// Falling air stirs the rain a little even where there is no wind to carry it.
+			return Mathf.Exp(0.16f * Mathf.Clamp(WindGusts.Eddies(at, way, carried + seconds * StillAirMetres), -2.5f, 2.5f));
+		}
+
+		/// <summary>Metres a second the showers move past in still air.</summary>
+		private const double StillAirMetres = 2.0;
+
+		/// <summary>The profile's clip for a cue, or its recorded or synthesised loop (null while that is on its way).</summary>
 		private static AudioClip ClipFor(WeatherAudioCue cue, WeatherAudioEntry entry)
 		{
 			if (entry != null && entry.Clip != null)
 			{
 				return entry.Clip;
+			}
+			string recording = Recording(cue);
+			if (recording != null)
+			{
+				return RecordedSounds.Loop(recording, true);
 			}
 			return AmbientSounds.Synthesised(cue) ? SoundLibrary.Get(AmbientSounds.Key(cue), () => AmbientSounds.Make(cue)) : null;
 		}

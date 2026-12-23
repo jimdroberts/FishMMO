@@ -88,13 +88,16 @@ namespace FishMMO.Client
 		public AcousticEnvironment(Transform parent)
 		{
 			this.parent = parent;
+			mask = SolidMask();
+		}
+
+		/// <summary>The layers sound meets: the ground and what is built or grows on it, no one's body.</summary>
+		public static int SolidMask()
+		{
 			int solid = LayerMask.GetMask("Default", "Ground");
-			mask = solid != 0 ? solid : Physics.DefaultRaycastLayers;
+			int layers = solid != 0 ? solid : Physics.DefaultRaycastLayers;
 			int player = LayerMask.NameToLayer("Player");
-			if (player >= 0)
-			{
-				mask &= ~(1 << player);
-			}
+			return player >= 0 ? layers & ~(1 << player) : layers;
 		}
 
 		/// <summary>0..1: the share of the sphere round the listener closed within reach.</summary>

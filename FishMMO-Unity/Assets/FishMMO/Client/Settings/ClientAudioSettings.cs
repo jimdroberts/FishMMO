@@ -192,7 +192,33 @@ namespace FishMMO.Client
 		/// </remarks>
 		public static float EffectiveVolume(AudioChannel channel)
 		{
-			return ToAmplitude(GetVolume(channel));
+			float amplitude = ToAmplitude(GetVolume(channel));
+			return channel == AudioChannel.Ambient ? amplitude * WorldHeard : amplitude;
+		}
+
+		/// <summary>
+		/// How much of the world's ambient sound is heard, 0..1: 0 while the player is not in the world
+		/// (<see cref="WorldSoundGate"/>). Not a setting: it scales the Ambient channel on top of the player's level.
+		/// </summary>
+		public static float WorldHeard { get; private set; } = 1.0f;
+
+		/// <summary>Sets <see cref="WorldHeard"/> and has every ambient source follow it.</summary>
+		public static void SetWorldHeard(float heard)
+		{
+			heard = Mathf.Clamp01(heard);
+			if (heard == WorldHeard)
+			{
+				return;
+			}
+			WorldHeard = heard;
+			try
+			{
+				OnVolumeChanged?.Invoke(AudioChannel.Ambient);
+			}
+			catch (Exception ex)
+			{
+				Log.Error("ClientAudioSettings", "A volume-changed subscriber threw.", ex);
+			}
 		}
 
 		/// <summary>The default level for a channel.</summary>

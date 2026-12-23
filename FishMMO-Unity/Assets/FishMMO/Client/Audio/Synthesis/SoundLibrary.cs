@@ -28,6 +28,7 @@ namespace FishMMO.Client
 			public AudioClip Clip;
 			public Task<float[]> Job;
 			public int Rate;
+			public bool Wide;
 			public bool Failed;
 		}
 
@@ -35,9 +36,10 @@ namespace FishMMO.Client
 
 		/// <summary>
 		/// The clip made by <paramref name="recipe"/> under <paramref name="key"/>, or null while it is being made.
-		/// The key names the sound and must change when the recipe does.
+		/// The key names the sound and must change when the recipe does. <paramref name="wide"/> makes a stereo clip of a
+		/// noise loop (<see cref="SoundSynth.ToWideClip"/>).
 		/// </summary>
-		public static AudioClip Get(string key, Func<float[]> recipe, int rate = SoundSynth.Rate)
+		public static AudioClip Get(string key, Func<float[]> recipe, int rate = SoundSynth.Rate, bool wide = false)
 		{
 			if (entries.TryGetValue(key, out Entry entry))
 			{
@@ -56,7 +58,7 @@ namespace FishMMO.Client
 				return entry.Clip;
 			}
 
-			entry = new Entry { Rate = rate };
+			entry = new Entry { Rate = rate, Wide = wide };
 			entries[key] = entry;
 #if UNITY_WEBGL && !UNITY_EDITOR
 			entry.Job = Task.FromResult(Run(key, recipe));
@@ -112,7 +114,7 @@ namespace FishMMO.Client
 				entry.Failed = true;
 				return;
 			}
-			entry.Clip = SoundSynth.ToClip(key, data, entry.Rate);
+			entry.Clip = entry.Wide ? SoundSynth.ToWideClip(key, data, entry.Rate) : SoundSynth.ToClip(key, data, entry.Rate);
 		}
 
 		/// <summary>Forgets every clip (a domain reload in the editor leaves them orphaned otherwise).</summary>

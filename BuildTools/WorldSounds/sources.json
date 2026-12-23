@@ -1,0 +1,198 @@
+{
+  "_comment": "The recordings FishMMO's world sounds are made from, each checked on its own page to be free to change and pass on. build_world_sounds.py --fetch downloads them. A recording whose maker or licence could not be traced is not used, whatever it is labelled.",
+  "sources": [
+    {
+      "title": "Fantozzi's Footsteps (Grass/Sand & Stone)",
+      "author": "Fantozzi, cut by qubodup",
+      "license": "CC0-1.0",
+      "page": "https://opengameart.org/content/fantozzis-footsteps-grasssand-stone",
+      "evidence": "The page's licence field: CC0 (Creative Commons Zero 1.0).",
+      "used_for": "grass, sand, gravel, dirt and stone steps; rustles",
+      "files": [
+        {
+          "path": "fantozzi/a.7z",
+          "url": "https://opengameart.org/sites/default/files/Fantozzi-footsteps.7z",
+          "sha256": "415d360e0911c1c1c5355ee94023b772e6f4044f59b9b580610e7dbffd1840fd"
+        }
+      ]
+    },
+    {
+      "title": "Different steps on wood, stone, leaves, gravel and mud",
+      "author": "TinyWorlds",
+      "license": "CC0-1.0",
+      "page": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+      "evidence": "The page's licence field: CC0 (Creative Commons Zero 1.0).",
+      "used_for": "leaf, gravel, stone, wood and mud steps; rungs",
+      "files": [
+        {
+          "path": "kdd/a.zip",
+          "url": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+          "sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b"
+        }
+      ]
+    },
+    {
+      "title": "20 Rustles of dry leaves",
+      "author": "qubodup",
+      "license": "CC0-1.0",
+      "page": "https://opengameart.org/content/20-rustles-dry-leaves",
+      "evidence": "The page's licence field: CC0 (Creative Commons Zero 1.0).",
+      "used_for": "leaf and grass steps; rustles",
+      "files": [
+        {
+          "path": "rustle/a.7z",
+          "url": "https://opengameart.org/sites/default/files/qubodup-rustle.7z",
+          "sha256": "c5d7458085e9b208009388b832184bddc0045482f6fa67a1eb6ea09335bb7a43"
+        }
+      ]
+    },
+    {
+      "title": "25 CC0 mud sfx",
+      "author": "rubberduck",
+      "license": "CC0-1.0",
+      "page": "https://opengameart.org/content/25-cc0-mud-sfx",
+      "evidence": "The page's licence field: CC0 (Creative Commons Zero 1.0).",
+      "used_for": "mud steps",
+      "files": [
+        {
+          "path": "mud/a.zip",
+          "url": "https://opengameart.org/sites/default/files/25-CC0-mud-sfx.zip",
+          "sha256": "3f3dccc202c0a010053e1775ec257d0038b69291fc10fc49e8488a9355d4cfdf"
+        }
+      ]
+    },
+    {
+      "title": "40 CC0 water / splash / slime SFX",
+      "author": "rubberduck",
+      "license": "CC0-1.0",
+      "page": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx",
+      "evidence": "The page's licence field: CC0 (Creative Commons Zero 1.0).",
+      "used_for": "steps in water; swimming",
+      "files": [
+        {
+          "path": "water40/a.zip",
+          "url": "https://opengameart.org/sites/default/files/water-splash-slime-sfx.zip",
+          "sha256": "7cd39abb49d4362a37ba18dc0e454c7dc1d08029d4e5b683149046bc237b2eba"
+        }
+      ]
+    },
+    {
+      "title": "100 CC0 SFX #2",
+      "author": "rubberduck",
+      "license": "CC0-1.0",
+      "page": "https://opengameart.org/content/100-cc0-sfx-2",
+      "evidence": "The page's licence field: CC0 (Creative Commons Zero 1.0).",
+      "used_for": "stone, wood, gravel, mud, dirt, water and metal steps; rungs",
+      "files": [
+        {
+          "path": "sfx100/a.zip",
+          "url": "https://opengameart.org/sites/default/files/sfx_100_v2.zip",
+          "sha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        }
+      ]
+    },
+    {
+      "title": "42 Snow and Gravel Footsteps",
+      "author": "Corsica_S, cut by Iwan Gabovitch (qubodup)",
+      "license": "CC0-1.0",
+      "page": "https://opengameart.org/content/42-snow-and-gravel-footsteps",
+      "evidence": "The page's licence field: CC0 (Creative Commons Zero 1.0). The pack's readme: the recordist gave permission to extract the sounds and release them under CC0.",
+      "used_for": "snow and ice steps",
+      "files": [
+        {
+          "path": "snow42/a.7z",
+          "url": "https://opengameart.org/sites/default/files/corsica_s-walking_in_snow.7z",
+          "sha256": "206306b51f8eeedf82043d6628174ec8ff9b16230dffb5192a5c74688e62abd4"
+        }
+      ]
+    },
+    {
+      "title": "50 RPG sound effects",
+      "author": "Kenney (www.kenney.nl)",
+      "license": "CC0-1.0",
+      "page": "https://opengameart.org/content/50-rpg-sound-effects",
+      "evidence": "The page's licence field: CC0 (Creative Commons Zero 1.0). The pack's license.txt says the same.",
+      "used_for": "the weight under every step; rungs; rustles",
+      "files": [
+        {
+          "path": "krpg/a.zip",
+          "url": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+          "sha256": "3ae398ad63e293f9c450bda22d5d81c3af69c74df66fc1400f33c012c0bbc231"
+        }
+      ]
+    },
+    {
+      "title": "Metal footsteps on concrete",
+      "author": "Thimras",
+      "license": "CC0-1.0",
+      "page": "https://opengameart.org/content/metal-footsteps-on-concrete",
+      "evidence": "The page's licence field: CC0 (Creative Commons Zero 1.0).",
+      "used_for": "metal, stone and ice steps",
+      "files": [
+        {
+          "path": "msteps/a.7z",
+          "url": "https://opengameart.org/sites/default/files/metal_steps_48k24b.7z",
+          "sha256": "3df6f81f669dd2f5bf83b8dab46cd0942bd86e7d33cc4409f1ba8470a9df488d"
+        }
+      ]
+    },
+    {
+      "title": "Park ambiences",
+      "author": "Thimras",
+      "license": "CC0-1.0",
+      "page": "https://opengameart.org/content/park-ambiences",
+      "evidence": "The page's licence field: CC0 (Creative Commons Zero 1.0).",
+      "used_for": "the waterfalls; swimming",
+      "files": [
+        {
+          "path": "river/a.wav",
+          "url": "https://opengameart.org/sites/default/files/park_ambience_river.wav",
+          "sha256": "da0c0c9b1249a83a1611cc116d5737b0864a8db9f45f1ae8dcc079d0f7c0bbbf"
+        }
+      ]
+    },
+    {
+      "title": "Shallow small river with stony riverbed",
+      "author": "stephan (PDSounds 99)",
+      "license": "LicenseRef-Public-Domain",
+      "page": "https://commons.wikimedia.org/wiki/File:Shallow_small_river_with_stony_riverbed.ogg",
+      "evidence": "{{PD-author}} and {{PD-pdsounds.org}}: released into the public domain by its author; PDSounds took only recordings whose makers agreed to that, 'use them for commercial purposes too'.",
+      "used_for": "the waterfalls",
+      "files": [
+        {
+          "path": "pds/river.ogg",
+          "url": "https://upload.wikimedia.org/wikipedia/commons/2/21/Shallow_small_river_with_stony_riverbed.ogg",
+          "sha256": "ee414934684667f85bba98b15c20880e0a981d93cec9582f665b005a99ba49e0"
+        }
+      ]
+    },
+    {
+      "title": "Lower Falls",
+      "author": "National Park Service, Yellowstone",
+      "license": "LicenseRef-Public-Domain",
+      "page": "https://commons.wikimedia.org/wiki/File:Lower_Falls_(33859964445).webm",
+      "evidence": "{{PD-USGov-NPS}}: made by a National Park Service employee as part of their official duties, a work of the United States federal government, in the public domain.",
+      "used_for": "the waterfalls",
+      "files": [
+        {
+          "path": "falls/00.mka",
+          "url": "https://upload.wikimedia.org/wikipedia/commons/1/1b/Lower_Falls_%2833859964445%29.webm"
+        }
+      ]
+    },
+    {
+      "title": "Minute Out In It: Deer Creek Falls",
+      "author": "National Park Service, Grand Canyon",
+      "license": "LicenseRef-Public-Domain",
+      "page": "https://commons.wikimedia.org/wiki/File:Grand_Canyon_National_Park-_Minute_Out_In_It_-_Deer_Creek_Falls_(8639043264).webm",
+      "evidence": "{{PD-USGov-NPS}}: made by a National Park Service employee as part of their official duties, a work of the United States federal government, in the public domain.",
+      "used_for": "the waterfalls",
+      "files": [
+        {
+          "path": "falls/02.mka",
+          "url": "https://upload.wikimedia.org/wikipedia/commons/7/74/Grand_Canyon_National_Park-_Minute_Out_In_It_-_Deer_Creek_Falls_%288639043264%29.webm"
+        }
+      ]
+    }
+  ]
+}

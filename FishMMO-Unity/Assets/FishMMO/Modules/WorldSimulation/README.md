@@ -23,13 +23,17 @@ Assets/FishMMO/Modules/WorldSimulation/
 │                                              mill rotors, generated landforms and geothermal ground, shelter map)
 ├── Client/   FishMMO.WorldSimulation.Client   Weather/ (presentation, sky, the four module render passes), Looks/ (flora
 │                                              palette, glow, burn and ground glow tables, site fires and lights, cave
-│                                              skylights), Audio/ (world audio, thunder, wind, drips, footsteps)
+│                                              skylights), Audio/ (World/: footsteps, rain, falls, thunder, wind and
+│                                              gusts, drips, the recordings' loader; Synthesis/: wind, hail, snow, sand)
 ├── Server/   FishMMO.WorldSimulation.Server   WeatherHost, WeatherServerService, WorldSimulationOperatorCommands
 ├── Editor/   Weather/ (FishMMO.Client.Weather.Editor), Biomes/ (FishMMO.Shared.Biomes.Editor),
 │             World/ (FishMMO.WorldSimulation.Editor: world systems audit, content generator, texture bakers,
 │             solar system and atlas assets, the Weather and Biome Tools dashboard pages)
 ├── Templates/ Biomes/, Substances/, World/ (Atlas; Systems is generated and gitignored)
 ├── Settings/  Weather Render Profile (with the render features' settings), Weather Audio Profile, materials, textures
+├── Sounds/    The world's sound files, made by BuildTools/WorldSounds/build_world_sounds.py. Thunder and rain (the wash,
+│             and the drops on each kind of ground) are simulated; footsteps, swimming and waterfalls are our own mixes of
+│             CC0 and public domain recordings (its sources.json lists every source)
 ├── Shaders/   The sky, clouds, fog, precipitation, vortex and heat shimmer shaders
 ├── Tests/     FishMMO.WorldSimulation.Tests
 └── README.md

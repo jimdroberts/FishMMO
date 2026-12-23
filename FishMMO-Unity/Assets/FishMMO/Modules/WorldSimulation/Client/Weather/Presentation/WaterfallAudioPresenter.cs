@@ -25,9 +25,9 @@ namespace FishMMO.Client
 	/// does, and holds its last level for ever past the maximum distance.
 	/// </para>
 	/// <para>
-	/// <b>No assets.</b> There are no audio files for this. Two loops — roar and splash — are synthesised from
-	/// seeded noise when the first fall appears (scene load, where a few milliseconds go unnoticed), and played as
-	/// ordinary clips: a generator in OnAudioFilterRead is not reliably spatialised, a clip always is.
+	/// <b>Two recorded loops, of different lengths.</b> The roar and the splash (<see cref="RecordedSounds"/>) are fetched
+	/// when the first fall appears. Each is steady in itself: the surges a player hears are the water's own, worked out live
+	/// (<see cref="Surge"/>), so neither loop is heard coming round.
 	/// </para>
 	/// </remarks>
 	public sealed class WaterfallAudioPresenter : IDisposable
@@ -50,10 +50,14 @@ namespace FishMMO.Client
 		/// <summary>The lip's source is heard to this share of the roar's range, at this share of its loudness.</summary>
 		public const float LipRangeShare = 0.5f, LipLoudnessShare = 0.35f;
 
-		private const int SampleRate = 44100;
+		/// <summary>The loops the falls are heard as.</summary>
+		public const string RoarRecording = "Falls Roar", SplashRecording = "Falls Splash";
 
-		/// <summary>The rate the falls' loops are made at.</summary>
-		public const int LoopSampleRate = SampleRate;
+		/// <summary>How far the roar and the splash surge about their level: the standard deviation of the log of it.</summary>
+		public const float RoarSurge = 0.1f, SplashSurge = 0.18f;
+
+		/// <summary>Metres a second a fall's surges pass at: a heave every fifteen seconds or so, and flutters of one.</summary>
+		private const double SurgeMetres = 12.0;
 
 		/// <summary>One sound source, with what it should be at full fade.</summary>
 		private sealed class Emitter
@@ -122,10 +126,15 @@ namespace FishMMO.Client
 		/// <param name="deltaTime">Seconds since the last update.</param>
 		public void Update(IReadOnlyList<Waterfalls.Fall> falls, int version, Vector3 listener, float deltaTime)
 		{
-			if (falls.Count > 0 && roarClip == null)
+			if (falls.Count > 0 && (roarClip == null || splashClip == null))
 			{
-				roarClip = Synthesise("Waterfall Roar", false, 0x6A09E667u);
-				splashClip = Synthesise("Waterfall Splash", true, 0xBB67AE85u);
+				roarClip = RecordedSounds.Loop(RoarRecording, false);
+				splashClip = RecordedSounds.Loop(SplashRecording, false);
+				if (roarClip == null || splashClip == null)
+				{
+					// Still on their way: nothing to give a voice.
+					return;
+				}
 			}
 
 			sinceRank += deltaTime;
@@ -155,9 +164,12 @@ namespace FishMMO.Client
 					continue;
 				}
 				anyAssigned = true;
-				SetLevel(voice.Roar, voice.Level);
-				SetLevel(voice.Splash, voice.Level);
-				SetLevel(voice.Lip, voice.HasLip ? voice.Level : 0f);
+				var at = new Vector2(voice.Key.x, voice.Key.z);
+				double seconds = WorldMotion.Seconds;
+				float splash = Surge(at, seconds, 1, SplashSurge);
+				SetLevel(voice.Roar, voice.Level * Surge(at, seconds, 0, RoarSurge));
+				SetLevel(voice.Splash, voice.Level * splash);
+				SetLevel(voice.Lip, voice.HasLip ? voice.Level * splash : 0f);
 			}
 
 			// The falls are gone (a scene unloaded) and the last of them has faded: nothing is kept.
@@ -165,6 +177,17 @@ namespace FishMMO.Client
 			{
 				DestroyVoices();
 			}
+		}
+
+		/// <summary>
+		/// How a fall's water comes and goes about its mean at a moment of the shared clock, a factor about one: the same for
+		/// every player, different for every fall, and never repeating.
+		/// </summary>
+		/// <param name="part">0 the roar, 1 the splash: they do not surge together.</param>
+		public static float Surge(Vector2 at, double seconds, int part, float deviation)
+		{
+			float eddies = WindGusts.Eddies(new Vector2(at.x + part * 9173f, at.y - part * 5417f), Vector2.right, seconds * SurgeMetres);
+			return Mathf.Exp(deviation * Mathf.Clamp(eddies, -2.5f, 2.5f));
 		}
 
 		/// <summary>Picks the falls loudest where the listener stands: the nearest as a share of each one's range.</summary>
@@ -339,7 +362,7 @@ namespace FishMMO.Client
 		{
 			if (emitter != null && emitter.Channel != null)
 			{
-				emitter.Channel.AuthoredVolume = emitter.Volume * level;
+				emitter.Channel.AuthoredVolume = Mathf.Clamp01(emitter.Volume * level);
 			}
 		}
 
@@ -398,56 +421,13 @@ namespace FishMMO.Client
 			}
 		}
 
-		/// <summary>Stops every source and destroys them and the synthesised clips.</summary>
+		/// <summary>Stops every source and destroys them. The loops are <see cref="RecordedSounds"/>'s to keep.</summary>
 		public void Dispose()
 		{
 			DestroyVoices();
-			if (roarClip != null)
-			{
-				UnityEngine.Object.Destroy(roarClip);
-			}
-			if (splashClip != null)
-			{
-				UnityEngine.Object.Destroy(splashClip);
-			}
 			roarClip = null;
 			splashClip = null;
 			rankedVersion = int.MinValue;
-		}
-
-		// ── The sound itself ──────────────────────────────────────────────
-
-		/// <summary>
-		/// A seamless loop of falling water, made from seeded noise (<see cref="SynthesiseSamples"/>).
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// The roar (<paramref name="bright"/> false) is the larger falls' sound as recorded: centred at 600–800 Hz, little
-		/// below 125, swelling a little as the curtain's load comes and goes. The splash (<paramref name="bright"/> true) is
-		/// a small fall's or the white water's: centred at 2–3 kHz, full of bubbles.
-		/// </para>
-		/// <para>
-		/// Seamless by construction (<see cref="AmbientSounds.Make(AmbientSounds.Bed, uint)"/>): made in the frequency
-		/// domain, so it is periodic. The same seed makes the same clip on every machine.
-		/// </para>
-		/// </remarks>
-		public static AudioClip Synthesise(string name, bool bright, uint seed)
-		{
-			float[] data = SynthesiseSamples(bright, seed);
-			AudioClip clip = AudioClip.Create(name, data.Length, 1, SampleRate, false);
-			clip.SetData(data, 0);
-			return clip;
-		}
-
-		/// <summary>
-		/// The samples <see cref="Synthesise"/> makes its clip from: the falls' bed (<see cref="AmbientSounds.Falls"/>,
-		/// fitted to recordings of falls and brooks), a periodic loop of <see cref="AmbientSounds.LoopSamples"/>. Pure arithmetic, at
-		/// <see cref="LoopSampleRate"/>. It was brown noise for the roar and white hiss for the splash: the recorded falls
-		/// have little below 125 Hz, and a small fall's or a brook's splash is bubbles centred at 2–3 kHz, not hiss at 11.
-		/// </summary>
-		public static float[] SynthesiseSamples(bool bright, uint seed)
-		{
-			return AmbientSounds.Make(AmbientSounds.Falls(bright), seed);
 		}
 	}
 }

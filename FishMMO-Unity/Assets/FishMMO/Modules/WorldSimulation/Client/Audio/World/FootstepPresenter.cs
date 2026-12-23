@@ -13,7 +13,7 @@ namespace FishMMO.Client
 	/// <remarks>
 	/// <para>
 	/// <b>The same step for everyone.</b> A footfall is raised where a body's foot visibly comes down, and every client
-	/// poses every body from the same motion; which recorded variant plays and at what pitch is a hash of where the foot
+	/// poses every body from the same motion; which recorded take plays and at what pitch is a hash of where the foot
 	/// landed, not a roll of this client's dice. Two players watching a third walk hear the same steps.
 	/// </para>
 	/// <para>
@@ -32,6 +32,9 @@ namespace FishMMO.Client
 
 		/// <summary>The furthest any footfall is heard, metres: a hard plunge (<see cref="Range"/>).</summary>
 		public const float MaxRangeMetres = 100f;
+
+		/// <summary>How much lower a landing is than a step.</summary>
+		private const float LandingPitch = 0.86f;
 
 		private readonly OneShotVoices voices;
 		private readonly AcousticEnvironment acoustics;
@@ -113,12 +116,17 @@ namespace FishMMO.Client
 			}
 		}
 
-		/// <summary>Which variant of a sound a footfall plays: a hash of where it landed (and with which foot), the same for every client.</summary>
-		public static int Variant(in Footfall footfall, int count, uint salt)
+		/// <summary>The number a footfall's takes are chosen by: a hash of where it landed, the same for every client.</summary>
+		public static uint Roll(in Footfall footfall, uint salt)
 		{
-			uint h = SoundSynth.Hash(SoundSynth.Hash(unchecked((uint)Mathf.FloorToInt(footfall.Point.x * 4f)), unchecked((uint)Mathf.FloorToInt(footfall.Point.z * 4f))),
-				salt + (uint)footfall.Foot);
-			return (int)(h % (uint)Math.Max(1, count));
+			return SoundSynth.Hash(SoundSynth.Hash(unchecked((uint)Mathf.FloorToInt(footfall.Point.x * 4f)), unchecked((uint)Mathf.FloorToInt(footfall.Point.z * 4f))), salt);
+		}
+
+		/// <summary>One take of a strip for a footfall, or null while the strip is on its way.</summary>
+		private static AudioClip Take(string strip, float slotSeconds, bool heavier, int foot, uint roll)
+		{
+			AudioClip[] takes = RecordedSounds.Takes(strip, slotSeconds);
+			return takes != null && takes.Length > 0 ? takes[FootstepSounds.Take(takes.Length, heavier, foot, roll)] : null;
 		}
 
 		private void OnFootfall(Footfall footfall)
@@ -144,15 +152,14 @@ namespace FishMMO.Client
 				case FootfallKind.Plunge:
 				{
 					bool plunge = footfall.Kind == FootfallKind.Plunge;
-					int v = Variant(footfall, FootstepSounds.OtherVariants, plunge ? 11u : 13u);
-					AudioClip clip = SoundLibrary.Get(FootstepSounds.SwimKey(plunge, v), () => FootstepSounds.Swim(plunge, v));
+					AudioClip clip = Take(FootstepSounds.Swimming, FootstepSounds.SwimSlotSeconds, plunge, footfall.Foot, Roll(footfall, plunge ? 11u : 13u));
 					PlayWithEchoes(clip, footfall.Point, level * Loudness(SurfaceKind.Water), pitch, distance);
 					return;
 				}
 				case FootfallKind.Climb:
 				{
-					int v = Variant(footfall, FootstepSounds.OtherVariants, 17u);
-					AudioClip clip = SoundLibrary.Get(FootstepSounds.RungKey(v), () => FootstepSounds.Rung(v));
+					uint roll = Roll(footfall, 17u);
+					AudioClip clip = Take(FootstepSounds.Rungs, FootstepSounds.SlotSeconds, (roll & 0x100u) != 0u, footfall.Foot, roll);
 					PlayWithEchoes(clip, footfall.Point, level * 0.7f, pitch, distance);
 					return;
 				}
@@ -179,17 +186,25 @@ namespace FishMMO.Client
 			}
 			if (reading.GrassHeight > 0.15f)
 			{
-				int v = Variant(footfall, FootstepSounds.OtherVariants, 23u);
-				AudioClip rustle = SoundLibrary.Get(FootstepSounds.RustleKey(v), () => FootstepSounds.Rustle(v));
+				uint roll = Roll(footfall, 23u);
+				AudioClip rustle = Take(FootstepSounds.Rustles, FootstepSounds.SlotSeconds, (roll & 0x100u) != 0u, footfall.Foot, roll);
 				voices.Play(rustle, footfall.Point + Vector3.up * 0.3f, level * Mathf.Clamp01(reading.GrassHeight / 0.6f) * 0.7f, pitch);
 			}
 		}
 
 		private void Ground(in Footfall footfall, SurfaceKind kind, bool landing, float gain, float pitch, float distance, bool echo)
 		{
-			int count = landing ? FootstepSounds.OtherVariants : FootstepSounds.StepVariants;
-			int v = Variant(footfall, count, (uint)kind * 31u + (landing ? 7u : 3u));
-			AudioClip clip = SoundLibrary.Get(FootstepSounds.StepKey(kind, landing, v), () => FootstepSounds.Step(kind, landing, v));
+			uint roll = Roll(footfall, (uint)kind * 31u + (landing ? 7u : 3u));
+			string strip = FootstepSounds.Strip(kind);
+			AudioClip clip = Take(strip, FootstepSounds.SlotSeconds, FootstepSounds.Running(footfall), footfall.Foot, roll);
+			if (landing)
+			{
+				// Both feet, not quite together, and all the body's weight on them: lower than a step.
+				pitch *= LandingPitch;
+				AudioClip other = Take(strip, FootstepSounds.SlotSeconds, true, footfall.Foot + 1, SoundSynth.Hash(roll, 5u));
+				float apart = Mathf.Lerp(0.015f, 0.05f, ((roll >> 8) & 0xFFu) / 255f);
+				voices.Play(other, footfall.Point, gain * 0.75f, pitch, apart);
+			}
 			if (echo)
 			{
 				PlayWithEchoes(clip, footfall.Point, gain, pitch, distance);

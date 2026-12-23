@@ -6,16 +6,16 @@ using FishMMO.Shared;
 namespace FishMMO.Client
 {
 	/// <summary>
-	/// The world's own sound, outside the weather's loops: footfalls on every ground, the wind in the grass and the trees,
+	/// The world's own sound, outside the weather's loops: footfalls and rain on every ground, the wind in the grass and the trees,
 	/// thunder from each strike's channel, and what the space round the listener does to all of it (a cave's ring, a
 	/// canyon's echo). One for the client, made when play starts and kept across scenes.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Nothing here is an asset: every sound is synthesised from a seed (<see cref="SoundLibrary"/>), and every choice
-	/// that could differ between players — which variant of a step, where in a loop, when thunder arrives — is a function
-	/// of the shared world (where a foot landed, the world's motion clock, the strike's own moment), so players together
-	/// hear the same thing at the same time.
+	/// The footsteps, the rain and the thunder are files (<see cref="RecordedSounds"/>), the wind and the drips synthesised from a
+	/// seed (<see cref="SoundLibrary"/>), and every choice that could differ between players — which take of a step, where
+	/// in a loop, when thunder arrives — is a function of the shared world (where a foot landed, the world's motion clock,
+	/// the strike's own moment), so players together hear the same thing at the same time.
 	/// </para>
 	/// <para>
 	/// Not made in batch mode: a headless run has no audio device and nothing to listen.
@@ -47,8 +47,10 @@ namespace FishMMO.Client
 
 		private FootstepPresenter footsteps;
 		private WindBedsPresenter windBeds;
+		private GroundRainPresenter groundRain;
 		private AudioListener listener;
 		private float listenerLookedAt = float.NegativeInfinity;
+		private bool stepsWanted;
 
 		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
 		private static void Boot()
@@ -86,6 +88,7 @@ namespace FishMMO.Client
 			Thunder = new ThunderPresenter(Ambient);
 			footsteps = new FootstepPresenter(Effects, Acoustics, () => ListenerPosition);
 			windBeds = new WindBedsPresenter(transform);
+			groundRain = new GroundRainPresenter(transform);
 		}
 
 		private void Update()
@@ -97,11 +100,18 @@ namespace FishMMO.Client
 			Acoustics.Update(ListenerPosition, PhysicsAt(), deltaTime);
 			Thunder.Update();
 			WeatherPresentation presentation = WeatherPresentation.Instance;
+			if (!stepsWanted && presentation != null && presentation.HasContext)
+			{
+				// Fetched as the first world is entered, not at the client's start and not at the first step on each ground.
+				stepsWanted = true;
+				FootstepSounds.WantAll();
+			}
 			float shelter = presentation != null ? presentation.Shelter : 0f;
 			// Under a roof or in a cave the growth outside is all but gone; in a forest the canopy is not a roof.
 			float roofed = Mathf.Max(shelter, Acoustics.Roofed * Mathf.InverseLerp(0.6f, 1f, Acoustics.Enclosure));
 			float outdoors = presentation != null && presentation.Underground ? 0f : 1f - 0.85f * Mathf.Clamp01(roofed);
 			windBeds.Update(ListenerPosition, outdoors, deltaTime);
+			groundRain.Update(ListenerPosition, PhysicsAt(), outdoors, deltaTime);
 		}
 
 		/// <summary>The listener's position, finding the listener again when it goes (a camera swapped, a scene unloaded).</summary>
@@ -149,6 +159,7 @@ namespace FishMMO.Client
 			footsteps?.Dispose();
 			CharacterFootfalls.Reach = float.MaxValue;
 			windBeds?.Dispose();
+			groundRain?.Dispose();
 			Thunder?.Dispose();
 			Acoustics?.Dispose();
 			Effects?.Dispose();

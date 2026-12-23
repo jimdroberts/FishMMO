@@ -70,6 +70,10 @@ namespace FishMMO.Client
 			Shader.SetGlobalVector(Tier, new Vector4(terrainSnowDisplacement ? 1f : 0f, 0f, 0f, 0f));
 		}
 
+		/// <summary>The way the scene's air blows, and how far it has been carried by now, metres: as last published (_FishWindWay, unwrapped).</summary>
+		public static Vector2 SceneWindWay { get; private set; }
+		public static double SceneWindCarried { get; private set; }
+
 		/// <param name="substance">
 		/// What the precipitation is made of, or null for the kinds' own defaults. Lets a surface or
 		/// an overlay show nitrogen snow and water snow as the different things they are, without
@@ -108,6 +112,8 @@ namespace FishMMO.Client
 			AirDrift.Air nowAir = SkySystem.SceneAir(now);
 			Vector2 way = WeatherDriver.PrevailingWind(nowAir.Latitude, nowAir.Belts);
 			double carried = AirDrift.GroundCarried(nowAir, now);
+			SceneWindWay = way;
+			SceneWindCarried = carried;
 			Shader.SetGlobalVector(WindWay, new Vector4(way.x, way.y, (float)WorldMotion.Repeat(carried, WindWayWrapMetres), (float)WindWayWrapMetres));
 			// What is falling, kind by kind. A surface needs to know: rain rings a puddle, hail does
 			// not, and snow does neither.

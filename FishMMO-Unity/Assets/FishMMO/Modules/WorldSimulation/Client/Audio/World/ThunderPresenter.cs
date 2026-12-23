@@ -1,14 +1,13 @@
 using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 using UnityEngine;
 using FishMMO.Shared.Celestial;
 
 namespace FishMMO.Client
 {
 	/// <summary>
-	/// The thunder of every strike within earshot: rendered for where the listener stands from the strike's own channel
-	/// (<see cref="ThunderSynth"/>), and played when its sound gets there.
+	/// The thunder of every strike within earshot: a clap simulated for how far off it struck (<see cref="RecordedSounds"/>),
+	/// played when its sound gets there.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -18,6 +17,11 @@ namespace FishMMO.Client
 	/// kilometre. The delay is worked out on the world's motion clock (<see cref="WorldMotion.Seconds"/>), which runs at
 	/// real time for every player alike, and the clip is scheduled on the audio clock to the sample. A player who
 	/// arrives, or hitches, partway through hears it from where it has got to, not from its start.
+	/// </para>
+	/// <para>
+	/// <b>Which clap.</b> A strike near by cracks, one a few kilometres off rolls, and one on the horizon only rumbles: the
+	/// air between takes the highs first. Each clap was worked out for its own distance (<see cref="HeardAt"/>): a
+	/// strike is heard as one of those nearest its own, and its seed says which (<see cref="Recording"/>), so players together hear the same one.
 	/// </para>
 	/// <para>
 	/// <b>How loud.</b> A clap a few hundred metres off is as loud as the game gets; from there it falls with distance,
@@ -43,39 +47,33 @@ namespace FishMMO.Client
 		/// <summary>The most claps waiting for their sound to arrive; a busier storm drops its furthest. Claps already heard do not count.</summary>
 		public const int MaxClaps = 8;
 
-		/// <summary>A clap quieter than this (<see cref="Level"/>) is not made at all.</summary>
+		/// <summary>A clap quieter than this (<see cref="Level"/>) is not played at all.</summary>
 		public const float QuietestLevel = 0.03f;
 
-		/// <summary>
-		/// Seconds of a frame a web build spends making claps (it has no worker thread). A clap takes some hundreds of
-		/// milliseconds; its sound takes three seconds a kilometre to arrive, so this is nearly always time enough.
-		/// </summary>
-		public const double FrameBudgetSeconds = 0.002;
+		/// <summary>How many claps there are of each.</summary>
+		public const int Cracks = 5, Rolls = 6, Rumbles = 6;
 
-		/// <summary>Seconds a frame may spend instead when a clap's sound is about to arrive: a near strike.</summary>
-		public const double UrgentFrameBudgetSeconds = 0.010;
+		/// <summary>The distance each clap was simulated at, metres, nearest first: the cracks, the rolls, the rumbles (BuildTools/WorldSounds/thunder.py).</summary>
+		public static readonly float[] HeardAt =
+		{
+			170f, 300f, 430f, 640f, 950f,
+			1600f, 2000f, 2400f, 2900f, 3500f, 4200f,
+			5200f, 5700f, 6200f, 6800f, 7400f, 8000f,
+		};
 
-		/// <summary>
-		/// A clap whose sound arrives within this many seconds is made at the urgent pace: a strike within about 700 m,
-		/// whose few seconds' grace the ordinary pace would overrun.
-		/// </summary>
-		public const double UrgentSeconds = 2.0;
+		/// <summary>Seconds a clap waits for its recording past the moment it should have been heard, before it is given up.</summary>
+		private const double LateSeconds = 12.0;
 
 		private sealed class Clap
 		{
-			/// <summary>Being made on a worker thread (desktop), or</summary>
-			public Task<ThunderSynth.Result> Job;
-			/// <summary>being made a piece a frame on the main thread (web).</summary>
-			public ThunderSynth.Renderer Pieces;
-			public ThunderSynth.Result Made;
-			public bool Ready;
+			public string Recording;
 			/// <summary>When (motion clock) the strike happened.</summary>
 			public double StruckAt;
 			public Vector3 Listener;
-			/// <summary>Metres along the ground to the strike's foot, when it struck: how claps are ranked before they are made.</summary>
-			public float Ground;
+			/// <summary>From the listener to the channel's nearest piece, and which way it lies.</summary>
+			public float Metres;
+			public Vector3 Toward;
 			public float Intensity;
-			public AudioClip Clip;
 			public double EndsAt;
 			public bool Played;
 		}
@@ -90,185 +88,127 @@ namespace FishMMO.Client
 			this.voices = voices;
 		}
 
+		/// <summary>The clap a strike of this seed is heard as at this distance: one of the three made nearest it.</summary>
+		public static string Recording(float metres, uint seed)
+		{
+			int first = 0;
+			// By ratio, as distance is heard: from 300 m to 600 is as great a change as from 3 km to 6.
+			while (first + 3 < HeardAt.Length && HeardAt[first] * HeardAt[first + 3] < metres * metres)
+			{
+				first++;
+			}
+			int clap = first + (int)(SoundSynth.Hash(seed, 0x7B0Du) % 3u);
+			if (clap < Cracks)
+			{
+				return "Thunder Near " + clap;
+			}
+			return clap < Cracks + Rolls ? "Thunder Middle " + (clap - Cracks) : "Thunder Far " + (clap - Cracks - Rolls);
+		}
+
 		/// <summary>How loud a clap is from its nearest piece's distance, 0..1.</summary>
 		public static float Level(float nearestMetres, float intensity)
 		{
 			float near = Mathf.Max(LoudestMetres, nearestMetres);
-			// Spreading takes 6 dB a doubling; loudness (sones) halves for every 10 dB, so it falls as r^-0.66. Eased to
-			// r^-0.55: thunder is low, and the ear's equal-loudness curves flatten the low end as it gets louder.
-			float loud = Mathf.Pow(LoudestMetres / near, 0.55f);
+			// Eased from spreading's 1/r, which no speaker's range has room for: the ear squeezes loud sounds together, and
+			// thunder five kilometres off must still be heard over the rain it comes with. The claps themselves are made
+			// quieter the further off they were simulated, on top of this.
+			float loud = Mathf.Pow(LoudestMetres / near, 0.25f);
 			float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(AudibleMetres * 0.7f, AudibleMetres, nearestMetres));
 			return Mathf.Clamp01(loud * fade * Mathf.Lerp(0.7f, 1f, intensity));
 		}
 
+		/// <summary>The point of a line of points nearest to <paramref name="from"/>.</summary>
+		public static Vector3 Nearest(IReadOnlyList<Vector3> line, Vector3 from)
+		{
+			Vector3 best = line.Count > 0 ? line[0] : from;
+			for (int i = 1; i < line.Count; i++)
+			{
+				Vector3 along = line[i] - line[i - 1];
+				float t = Mathf.Clamp01(Vector3.Dot(from - line[i - 1], along) / Mathf.Max(along.sqrMagnitude, 1e-6f));
+				Vector3 point = line[i - 1] + along * t;
+				if ((point - from).sqrMagnitude < (best - from).sqrMagnitude)
+				{
+					best = point;
+				}
+			}
+			return best;
+		}
+
 		/// <summary>
-		/// A strike that has happened: its thunder is made for where the listener is and played when it arrives.
+		/// A strike that has happened: its thunder is fetched and played when it arrives.
 		/// </summary>
 		/// <param name="ageSeconds">Real seconds since the strike (0 for one just seen).</param>
 		public void Strike(in LightningStrike strike, float ageSeconds, Vector3 listener)
 		{
-			float ground = Vector3.Distance(new Vector3(strike.Ground.x, listener.y, strike.Ground.z), listener);
-			if (ground > AudibleMetres)
-			{
-				return;
-			}
 			SkySchedule.BoltPath(strike, trunk, branches);
-			var channel = new ThunderSynth.Channel { Seed = strike.Seed, Intensity = strike.Intensity, ListenerGround = GroundUnder(listener) };
-			channel.Lines.Add(trunk.ToArray());
+			Vector3 nearest = trunk.Count > 0 ? Nearest(trunk, listener) : strike.Ground;
 			foreach (List<Vector3> branch in branches)
 			{
-				channel.Lines.Add(branch.ToArray());
+				Vector3 point = branch.Count > 0 ? Nearest(branch, listener) : nearest;
+				if ((point - listener).sqrMagnitude < (nearest - listener).sqrMagnitude)
+				{
+					nearest = point;
+				}
 			}
-			ThunderSynth.AddCloudChannel(channel, strike.Ground + Vector3.up * strike.CloudHeight, strike.CloudHeight, strike.Seed);
-
-			// Its sound is already past the listener entirely: nothing to make.
-			float furthest = ground + strike.CloudHeight + 12500f;
-			if (ageSeconds * SoundSynth.SpeedOfSound > furthest)
+			float metres = Vector3.Distance(nearest, listener);
+			if (metres > AudibleMetres || Level(metres, strike.Intensity) < QuietestLevel)
 			{
 				return;
 			}
-			if (Level(ground, strike.Intensity) < QuietestLevel)
-			{
-				return;
-			}
-			if (Waiting() >= MaxClaps && !DropFurthest(ground))
+			if (Waiting() >= MaxClaps && !DropFurthest(metres))
 			{
 				return;
 			}
 			var clap = new Clap
 			{
+				Recording = Recording(metres, strike.Seed),
 				StruckAt = WorldMotion.Seconds - ageSeconds,
 				Listener = listener,
-				Ground = ground,
+				Metres = metres,
+				Toward = metres > 1f ? (nearest - listener) / metres : Vector3.up,
 				Intensity = strike.Intensity,
 			};
-#if UNITY_WEBGL && !UNITY_EDITOR
-			// No worker thread: made a piece a frame (MakePieces), never in one go, which froze the game at every strike.
-			clap.Pieces = new ThunderSynth.Renderer(channel, listener);
-#else
-			clap.Job = Task.Run(() => ThunderSynth.Render(channel, listener));
-#endif
+			// Fetched now: the flash runs ahead of the sound by three seconds a kilometre.
+			RecordedSounds.Want(clap.Recording);
 			claps.Add(clap);
 		}
 
-		/// <summary>Makes the claps whose renders are done and plays each at its moment.</summary>
+		/// <summary>Plays each clap at its moment, and lets go of those that are over.</summary>
 		public void Update()
 		{
 			double dsp = AudioSettings.dspTime;
 			double now = WorldMotion.Seconds;
-			MakePieces(now);
 			for (int i = claps.Count - 1; i >= 0; i--)
 			{
 				Clap clap = claps[i];
-				if (!clap.Ready)
+				if (clap.Played)
 				{
-					if (clap.Pieces != null)
+					if (dsp > clap.EndsAt)
 					{
-						if (!clap.Pieces.Done)
-						{
-							continue;
-						}
-						clap.Made = clap.Pieces.Result;
-						clap.Pieces = null;
+						Drop(i);
 					}
-					else
-					{
-						if (!clap.Job.IsCompleted)
-						{
-							continue;
-						}
-						if (clap.Job.IsFaulted || clap.Job.IsCanceled)
-						{
-							Debug.LogWarning("[Thunder] A clap could not be made: " + clap.Job.Exception?.GetBaseException().Message);
-							claps.RemoveAt(i);
-							continue;
-						}
-						clap.Made = clap.Job.Result;
-						clap.Job = null;
-					}
-					clap.Ready = true;
-					if (clap.Made.Samples == null || clap.Made.Samples.Length == 0)
-					{
-						claps.RemoveAt(i);
-						continue;
-					}
-					clap.Clip = SoundSynth.ToClip("Thunder", clap.Made.Samples, ThunderSynth.ThunderRate);
-					clap.Made.Samples = null;
+					continue;
 				}
-				if (!clap.Played)
+				// The first of it arrives the nearest piece's distance after the strike.
+				double delay = clap.StruckAt + clap.Metres / SoundSynth.SpeedOfSound - now;
+				AudioClip clip = RecordedSounds.Whole(clap.Recording);
+				if (clip == null)
 				{
-					// The first of it arrives the nearest piece's distance after the strike.
-					double arrives = clap.StruckAt + clap.Made.NearestMetres / SoundSynth.SpeedOfSound;
-					double delay = arrives - now;
-					float level = Level(clap.Made.NearestMetres, clap.Intensity);
-					// From the direction of the strike: the clip is flat, so the point need only lie that way.
-					Vector3 toward = clap.Made.NearestMetres > 1f ? NearestDirection(clap) : Vector3.up;
-					float spread = Mathf.Lerp(150f, 20f, Mathf.InverseLerp(300f, 5000f, clap.Made.NearestMetres));
-					voices.Play(clap.Clip, clap.Listener + toward * 50f, level, 1f, delay, 0f, spread);
-					clap.Played = true;
-					clap.EndsAt = dsp + Math.Max(0.0, delay) + clap.Clip.length + 0.5;
+					if (delay < -LateSeconds || RecordedSounds.Missing(clap.Recording))
+					{
+						Drop(i);
+					}
+					continue;
 				}
-				else if (dsp > clap.EndsAt)
-				{
-					UnityEngine.Object.Destroy(clap.Clip);
-					claps.RemoveAt(i);
-				}
+				// From the direction of the strike: the sound has no distance curve, so the point need only lie that way.
+				float spread = Mathf.Lerp(150f, 20f, Mathf.InverseLerp(300f, 5000f, clap.Metres));
+				voices.Play(clip, clap.Listener + clap.Toward * 50f, Level(clap.Metres, clap.Intensity), 1f, delay, 0f, spread);
+				clap.Played = true;
+				clap.EndsAt = dsp + Math.Max(0.0, delay) + clip.length + 0.5;
 			}
 		}
 
-		/// <summary>
-		/// Works on the claps being made a piece at a time, the one whose sound arrives first first, for this frame's
-		/// budget: <see cref="FrameBudgetSeconds"/>, or <see cref="UrgentFrameBudgetSeconds"/> while one is about to be heard.
-		/// </summary>
-		private void MakePieces(double now)
-		{
-			long started = System.Diagnostics.Stopwatch.GetTimestamp();
-			long deadline = long.MinValue;
-			while (true)
-			{
-				Clap first = null;
-				double firstArrives = double.MaxValue;
-				foreach (Clap clap in claps)
-				{
-					if (clap.Pieces == null || clap.Pieces.Done)
-					{
-						continue;
-					}
-					double arrives = clap.StruckAt + clap.Pieces.NearestMetres / SoundSynth.SpeedOfSound;
-					if (arrives < firstArrives)
-					{
-						firstArrives = arrives;
-						first = clap;
-					}
-				}
-				if (first == null)
-				{
-					return;
-				}
-				if (deadline == long.MinValue)
-				{
-					double budget = firstArrives - now < UrgentSeconds ? UrgentFrameBudgetSeconds : FrameBudgetSeconds;
-					deadline = started + (long)(budget * System.Diagnostics.Stopwatch.Frequency);
-				}
-				if (!first.Pieces.Step(deadline))
-				{
-					return;
-				}
-				if (System.Diagnostics.Stopwatch.GetTimestamp() >= deadline)
-				{
-					return;
-				}
-			}
-		}
-
-		/// <summary>Which way the strike lies from where its thunder was made for: toward its foot, lifted a little.</summary>
-		private static Vector3 NearestDirection(Clap clap)
-		{
-			Vector3 d = clap.Made.NearestPoint - clap.Listener;
-			return d.sqrMagnitude > 1f ? d.normalized : Vector3.up;
-		}
-
-		/// <summary>How many claps have not been heard yet (being made, or waiting for their sound to arrive).</summary>
+		/// <summary>How many claps have not been heard yet (being fetched, or waiting for their sound to arrive).</summary>
 		private int Waiting()
 		{
 			int waiting = 0;
@@ -289,13 +229,9 @@ namespace FishMMO.Client
 			float most = metres;
 			for (int i = 0; i < claps.Count; i++)
 			{
-				if (claps[i].Played)
+				if (!claps[i].Played && claps[i].Metres > most)
 				{
-					continue;
-				}
-				if (claps[i].Ground > most)
-				{
-					most = claps[i].Ground;
+					most = claps[i].Metres;
 					furthest = i;
 				}
 			}
@@ -303,47 +239,33 @@ namespace FishMMO.Client
 			{
 				return false;
 			}
-			// A render still running finishes on its own; its result is simply not kept.
-			if (claps[furthest].Clip != null)
-			{
-				UnityEngine.Object.Destroy(claps[furthest].Clip);
-			}
-			claps.RemoveAt(furthest);
+			Drop(furthest);
 			return true;
 		}
 
-		/// <summary>Reused for <see cref="Terrain.GetActiveTerrains"/>: <c>Terrain.activeTerrains</c> builds a new array on
-		/// every read, and this runs every frame.</summary>
-		private static readonly System.Collections.Generic.List<Terrain> activeTerrainsScratch = new System.Collections.Generic.List<Terrain>();
-
-		private static float GroundUnder(Vector3 at)
+		/// <summary>Forgets a clap, and its recording if no other clap is to be heard as the same one.</summary>
+		private void Drop(int index)
 		{
-			Terrain terrain = Terrain.activeTerrain;
-			Terrain.GetActiveTerrains(activeTerrainsScratch);
-			foreach (Terrain t in activeTerrainsScratch)
-			{
-				Vector3 o = t.GetPosition();
-				Vector3 s = t.terrainData != null ? t.terrainData.size : Vector3.zero;
-				if (at.x >= o.x && at.z >= o.z && at.x <= o.x + s.x && at.z <= o.z + s.z)
-				{
-					terrain = t;
-					break;
-				}
-			}
-			return terrain != null ? terrain.SampleHeight(at) + terrain.GetPosition().y : at.y - 1.7f;
-		}
-
-		/// <summary>Forgets every clap (a scene change, the clock set to another moment).</summary>
-		public void Clear()
-		{
+			string recording = claps[index].Recording;
+			claps.RemoveAt(index);
 			foreach (Clap clap in claps)
 			{
-				if (clap.Clip != null)
+				if (clap.Recording == recording)
 				{
-					UnityEngine.Object.Destroy(clap.Clip);
+					return;
 				}
 			}
-			claps.Clear();
+			RecordedSounds.Forget(recording);
+		}
+
+		/// <summary>Forgets every clap (a scene change, the clock set to another moment). Any being heard is stopped.</summary>
+		public void Clear()
+		{
+			voices.StopAll();
+			while (claps.Count > 0)
+			{
+				Drop(claps.Count - 1);
+			}
 		}
 
 		public void Dispose()

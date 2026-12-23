@@ -68,6 +68,9 @@ namespace FishMMO.Client
 		/// <summary>0..1: how sheltered the camera is this frame (a roof, a cave, the sea over it), as the weather's sound uses it.</summary>
 		public float Shelter { get; private set; }
 
+		/// <summary>The rain's level about its mean at the camera this frame (<see cref="WeatherAudioPresenter.Shower"/>).</summary>
+		public float Shower { get; private set; } = 1f;
+
 		/// <summary>Whether the camera is sealed in a cave this frame (<see cref="UndergroundView.Sealed"/>): the weather outside is not heard.</summary>
 		public bool Underground { get; private set; }
 
@@ -342,7 +345,10 @@ namespace FishMMO.Client
 			GlobalsMarker.End();
 			currentTier = tier;
 			AudioMarker.Begin();
-			audioPresenter.Update(shown, shelter, profile.Audio, dt, snapAudio, Underground ? 0f : 1f);
+			Vector3 ear = camera != null ? camera.transform.position : Vector3.zero;
+			Shower = WeatherAudioPresenter.Shower(new Vector2(ear.x, ear.z), WeatherShaderGlobals.SceneWindWay, WeatherShaderGlobals.SceneWindCarried,
+				FishMMO.Shared.Celestial.WorldMotion.Seconds);
+			audioPresenter.Update(shown, shelter, profile.Audio, dt, snapAudio, Underground ? 0f : 1f, Shower);
 			snapAudio = false;
 			AudioMarker.End();
 		}

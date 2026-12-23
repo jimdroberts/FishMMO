@@ -568,6 +568,9 @@ namespace FishMMO.Client
 			return amplitude;
 		}
 
+		/// <summary>The octaves a bed's spectrum is given in: their centres, Hz.</summary>
+		public static readonly float[] Octaves = { 63f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f };
+
 		/// <summary>A 32-bit mix of two numbers, for seeds that must not collide.</summary>
 		public static uint Hash(uint a, uint b)
 		{
@@ -589,6 +592,25 @@ namespace FishMMO.Client
 			AudioClip clip = AudioClip.Create(name, Math.Max(1, data.Length), 1, rate, false);
 			clip.hideFlags = HideFlags.DontSave;
 			clip.SetData(data, 0);
+			return clip;
+		}
+
+		/// <summary>
+		/// Makes a stereo clip of a periodic noise loop: the right ear hears it half a loop on from the left, which for
+		/// noise is another sound altogether, so it surrounds the listener instead of sitting inside the head.
+		/// </summary>
+		public static AudioClip ToWideClip(string name, float[] data, int rate)
+		{
+			int n = data.Length;
+			var both = new float[n * 2];
+			for (int i = 0; i < n; i++)
+			{
+				both[2 * i] = data[i];
+				both[2 * i + 1] = data[(i + n / 2) % n];
+			}
+			AudioClip clip = AudioClip.Create(name, Math.Max(1, n), 2, rate, false);
+			clip.hideFlags = HideFlags.DontSave;
+			clip.SetData(both, 0);
 			return clip;
 		}
 	}

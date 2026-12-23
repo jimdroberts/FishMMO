@@ -94,6 +94,10 @@
   "Nucleus-Notice": {
    "title": "Nucleus (FirstGearGames) notice",
    "file": "texts/Nucleus-Notice.txt"
+  },
+  "Public-Domain-Recordings": {
+   "title": "Recordings in the public domain (PDSounds; National Park Service)",
+   "file": "texts/Public-Domain-Recordings.txt"
   }
  },
  "components": [
@@ -1197,6 +1201,227 @@
     "webgl"
    ],
    "notes": "Generated with Tripo; used with the creator's permission."
+  },
+  {
+   "name": "Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording)",
+   "version": "n/a",
+   "url": "https://opengameart.org/content/fantozzis-footsteps-grasssand-stone",
+   "license": "CC0-1.0",
+   "copyright": [
+    "Recorded by Fantozzi, cut by qubodup; dedicated to the public domain under CC0 1.0"
+   ],
+   "texts": [
+    "CC0-1.0"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Not shipped as found: re-cut, processed and mixed with other recordings into grass, sand, gravel, dirt and stone steps; rustles."
+  },
+  {
+   "name": "Different steps on wood, stone, leaves, gravel and mud (sound recording)",
+   "version": "n/a",
+   "url": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+   "license": "CC0-1.0",
+   "copyright": [
+    "Recorded by TinyWorlds; dedicated to the public domain under CC0 1.0"
+   ],
+   "texts": [
+    "CC0-1.0"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Not shipped as found: re-cut, processed and mixed with other recordings into leaf, gravel, stone, wood and mud steps; rungs."
+  },
+  {
+   "name": "20 Rustles of dry leaves (sound recording)",
+   "version": "n/a",
+   "url": "https://opengameart.org/content/20-rustles-dry-leaves",
+   "license": "CC0-1.0",
+   "copyright": [
+    "Recorded by qubodup; dedicated to the public domain under CC0 1.0"
+   ],
+   "texts": [
+    "CC0-1.0"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Not shipped as found: re-cut, processed and mixed with other recordings into leaf and grass steps; rustles."
+  },
+  {
+   "name": "25 CC0 mud sfx (sound recording)",
+   "version": "n/a",
+   "url": "https://opengameart.org/content/25-cc0-mud-sfx",
+   "license": "CC0-1.0",
+   "copyright": [
+    "Recorded by rubberduck; dedicated to the public domain under CC0 1.0"
+   ],
+   "texts": [
+    "CC0-1.0"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Not shipped as found: re-cut, processed and mixed with other recordings into mud steps."
+  },
+  {
+   "name": "40 CC0 water / splash / slime SFX (sound recording)",
+   "version": "n/a",
+   "url": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx",
+   "license": "CC0-1.0",
+   "copyright": [
+    "Recorded by rubberduck; dedicated to the public domain under CC0 1.0"
+   ],
+   "texts": [
+    "CC0-1.0"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Not shipped as found: re-cut, processed and mixed with other recordings into steps in water; swimming."
+  },
+  {
+   "name": "100 CC0 SFX #2 (sound recording)",
+   "version": "n/a",
+   "url": "https://opengameart.org/content/100-cc0-sfx-2",
+   "license": "CC0-1.0",
+   "copyright": [
+    "Recorded by rubberduck; dedicated to the public domain under CC0 1.0"
+   ],
+   "texts": [
+    "CC0-1.0"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Not shipped as found: re-cut, processed and mixed with other recordings into stone, wood, gravel, mud, dirt, water and metal steps; rungs."
+  },
+  {
+   "name": "42 Snow and Gravel Footsteps (sound recording)",
+   "version": "n/a",
+   "url": "https://opengameart.org/content/42-snow-and-gravel-footsteps",
+   "license": "CC0-1.0",
+   "copyright": [
+    "Recorded by Corsica_S, cut by Iwan Gabovitch (qubodup); dedicated to the public domain under CC0 1.0"
+   ],
+   "texts": [
+    "CC0-1.0"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Not shipped as found: re-cut, processed and mixed with other recordings into snow and ice steps."
+  },
+  {
+   "name": "50 RPG sound effects (sound recording)",
+   "version": "n/a",
+   "url": "https://opengameart.org/content/50-rpg-sound-effects",
+   "license": "CC0-1.0",
+   "copyright": [
+    "Recorded by Kenney (www.kenney.nl); dedicated to the public domain under CC0 1.0"
+   ],
+   "texts": [
+    "CC0-1.0"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Not shipped as found: re-cut, processed and mixed with other recordings into the weight under every step; rungs; rustles."
+  },
+  {
+   "name": "Metal footsteps on concrete (sound recording)",
+   "version": "n/a",
+   "url": "https://opengameart.org/content/metal-footsteps-on-concrete",
+   "license": "CC0-1.0",
+   "copyright": [
+    "Recorded by Thimras; dedicated to the public domain under CC0 1.0"
+   ],
+   "texts": [
+    "CC0-1.0"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Not shipped as found: re-cut, processed and mixed with other recordings into metal, stone and ice steps."
+  },
+  {
+   "name": "Park ambiences (sound recording)",
+   "version": "n/a",
+   "url": "https://opengameart.org/content/park-ambiences",
+   "license": "CC0-1.0",
+   "copyright": [
+    "Recorded by Thimras; dedicated to the public domain under CC0 1.0"
+   ],
+   "texts": [
+    "CC0-1.0"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Not shipped as found: re-cut, processed and mixed with other recordings into the waterfalls; swimming."
+  },
+  {
+   "name": "Shallow small river with stony riverbed (sound recording)",
+   "version": "n/a",
+   "url": "https://commons.wikimedia.org/wiki/File:Shallow_small_river_with_stony_riverbed.ogg",
+   "license": "LicenseRef-Public-Domain",
+   "copyright": [
+    "Recorded by stephan (PDSounds 99); in the public domain"
+   ],
+   "texts": [
+    "Public-Domain-Recordings"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Not shipped as found: re-cut, processed and mixed with other recordings into the waterfalls."
+  },
+  {
+   "name": "Lower Falls (sound recording)",
+   "version": "n/a",
+   "url": "https://commons.wikimedia.org/wiki/File:Lower_Falls_(33859964445).webm",
+   "license": "LicenseRef-Public-Domain",
+   "copyright": [
+    "Recorded by National Park Service, Yellowstone; in the public domain"
+   ],
+   "texts": [
+    "Public-Domain-Recordings"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Not shipped as found: re-cut, processed and mixed with other recordings into the waterfalls."
+  },
+  {
+   "name": "Minute Out In It: Deer Creek Falls (sound recording)",
+   "version": "n/a",
+   "url": "https://commons.wikimedia.org/wiki/File:Grand_Canyon_National_Park-_Minute_Out_In_It_-_Deer_Creek_Falls_(8639043264).webm",
+   "license": "LicenseRef-Public-Domain",
+   "copyright": [
+    "Recorded by National Park Service, Grand Canyon; in the public domain"
+   ],
+   "texts": [
+    "Public-Domain-Recordings"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Not shipped as found: re-cut, processed and mixed with other recordings into the waterfalls."
   }
  ]
 }

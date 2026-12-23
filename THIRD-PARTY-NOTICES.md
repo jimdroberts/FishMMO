@@ -324,6 +324,110 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Licence text: [TestHuman model: used with the creator's permission](#text-testhuman-permission)
 - Note: Generated with Tripo; used with the creator's permission.
 
+### Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/fantozzis-footsteps-grasssand-stone>
+- Licence: `CC0-1.0`
+- Recorded by Fantozzi, cut by qubodup; dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into grass, sand, gravel, dirt and stone steps; rustles.
+
+### Different steps on wood, stone, leaves, gravel and mud (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud>
+- Licence: `CC0-1.0`
+- Recorded by TinyWorlds; dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into leaf, gravel, stone, wood and mud steps; rungs.
+
+### 20 Rustles of dry leaves (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/20-rustles-dry-leaves>
+- Licence: `CC0-1.0`
+- Recorded by qubodup; dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into leaf and grass steps; rustles.
+
+### 25 CC0 mud sfx (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/25-cc0-mud-sfx>
+- Licence: `CC0-1.0`
+- Recorded by rubberduck; dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into mud steps.
+
+### 40 CC0 water / splash / slime SFX (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/40-cc0-water-splash-slime-sfx>
+- Licence: `CC0-1.0`
+- Recorded by rubberduck; dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into steps in water; swimming.
+
+### 100 CC0 SFX #2 (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/100-cc0-sfx-2>
+- Licence: `CC0-1.0`
+- Recorded by rubberduck; dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into stone, wood, gravel, mud, dirt, water and metal steps; rungs.
+
+### 42 Snow and Gravel Footsteps (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/42-snow-and-gravel-footsteps>
+- Licence: `CC0-1.0`
+- Recorded by Corsica_S, cut by Iwan Gabovitch (qubodup); dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into snow and ice steps.
+
+### 50 RPG sound effects (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/50-rpg-sound-effects>
+- Licence: `CC0-1.0`
+- Recorded by Kenney (www.kenney.nl); dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into the weight under every step; rungs; rustles.
+
+### Metal footsteps on concrete (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/metal-footsteps-on-concrete>
+- Licence: `CC0-1.0`
+- Recorded by Thimras; dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into metal, stone and ice steps.
+
+### Park ambiences (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/park-ambiences>
+- Licence: `CC0-1.0`
+- Recorded by Thimras; dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into the waterfalls; swimming.
+
+### Shallow small river with stony riverbed (sound recording) n/a
+
+- Upstream: <https://commons.wikimedia.org/wiki/File:Shallow_small_river_with_stony_riverbed.ogg>
+- Licence: `LicenseRef-Public-Domain`
+- Recorded by stephan (PDSounds 99); in the public domain
+- Licence text: [Recordings in the public domain (PDSounds; National Park Service)](#text-public-domain-recordings)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into the waterfalls.
+
+### Lower Falls (sound recording) n/a
+
+- Upstream: <https://commons.wikimedia.org/wiki/File:Lower_Falls_(33859964445).webm>
+- Licence: `LicenseRef-Public-Domain`
+- Recorded by National Park Service, Yellowstone; in the public domain
+- Licence text: [Recordings in the public domain (PDSounds; National Park Service)](#text-public-domain-recordings)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into the waterfalls.
+
+### Minute Out In It: Deer Creek Falls (sound recording) n/a
+
+- Upstream: <https://commons.wikimedia.org/wiki/File:Grand_Canyon_National_Park-_Minute_Out_In_It_-_Deer_Creek_Falls_(8639043264).webm>
+- Licence: `LicenseRef-Public-Domain`
+- Recorded by National Park Service, Grand Canyon; in the public domain
+- Licence text: [Recordings in the public domain (PDSounds; National Park Service)](#text-public-domain-recordings)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into the waterfalls.
+
 <a id="webgl"></a>
 
 ## Game client (WebGL / WebGPU, browser)
@@ -609,6 +713,110 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 - Made by Ungh (Discord) with Tripo
 - Licence text: [TestHuman model: used with the creator's permission](#text-testhuman-permission)
 - Note: Generated with Tripo; used with the creator's permission.
+
+### Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/fantozzis-footsteps-grasssand-stone>
+- Licence: `CC0-1.0`
+- Recorded by Fantozzi, cut by qubodup; dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into grass, sand, gravel, dirt and stone steps; rustles.
+
+### Different steps on wood, stone, leaves, gravel and mud (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud>
+- Licence: `CC0-1.0`
+- Recorded by TinyWorlds; dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into leaf, gravel, stone, wood and mud steps; rungs.
+
+### 20 Rustles of dry leaves (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/20-rustles-dry-leaves>
+- Licence: `CC0-1.0`
+- Recorded by qubodup; dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into leaf and grass steps; rustles.
+
+### 25 CC0 mud sfx (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/25-cc0-mud-sfx>
+- Licence: `CC0-1.0`
+- Recorded by rubberduck; dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into mud steps.
+
+### 40 CC0 water / splash / slime SFX (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/40-cc0-water-splash-slime-sfx>
+- Licence: `CC0-1.0`
+- Recorded by rubberduck; dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into steps in water; swimming.
+
+### 100 CC0 SFX #2 (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/100-cc0-sfx-2>
+- Licence: `CC0-1.0`
+- Recorded by rubberduck; dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into stone, wood, gravel, mud, dirt, water and metal steps; rungs.
+
+### 42 Snow and Gravel Footsteps (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/42-snow-and-gravel-footsteps>
+- Licence: `CC0-1.0`
+- Recorded by Corsica_S, cut by Iwan Gabovitch (qubodup); dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into snow and ice steps.
+
+### 50 RPG sound effects (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/50-rpg-sound-effects>
+- Licence: `CC0-1.0`
+- Recorded by Kenney (www.kenney.nl); dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into the weight under every step; rungs; rustles.
+
+### Metal footsteps on concrete (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/metal-footsteps-on-concrete>
+- Licence: `CC0-1.0`
+- Recorded by Thimras; dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into metal, stone and ice steps.
+
+### Park ambiences (sound recording) n/a
+
+- Upstream: <https://opengameart.org/content/park-ambiences>
+- Licence: `CC0-1.0`
+- Recorded by Thimras; dedicated to the public domain under CC0 1.0
+- Licence text: [Creative Commons Zero v1.0 Universal](#text-cc0-1.0)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into the waterfalls; swimming.
+
+### Shallow small river with stony riverbed (sound recording) n/a
+
+- Upstream: <https://commons.wikimedia.org/wiki/File:Shallow_small_river_with_stony_riverbed.ogg>
+- Licence: `LicenseRef-Public-Domain`
+- Recorded by stephan (PDSounds 99); in the public domain
+- Licence text: [Recordings in the public domain (PDSounds; National Park Service)](#text-public-domain-recordings)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into the waterfalls.
+
+### Lower Falls (sound recording) n/a
+
+- Upstream: <https://commons.wikimedia.org/wiki/File:Lower_Falls_(33859964445).webm>
+- Licence: `LicenseRef-Public-Domain`
+- Recorded by National Park Service, Yellowstone; in the public domain
+- Licence text: [Recordings in the public domain (PDSounds; National Park Service)](#text-public-domain-recordings)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into the waterfalls.
+
+### Minute Out In It: Deer Creek Falls (sound recording) n/a
+
+- Upstream: <https://commons.wikimedia.org/wiki/File:Grand_Canyon_National_Park-_Minute_Out_In_It_-_Deer_Creek_Falls_(8639043264).webm>
+- Licence: `LicenseRef-Public-Domain`
+- Recorded by National Park Service, Grand Canyon; in the public domain
+- Licence text: [Recordings in the public domain (PDSounds; National Park Service)](#text-public-domain-recordings)
+- Note: Not shipped as found: re-cut, processed and mixed with other recordings into the waterfalls.
 
 <a id="server"></a>
 
@@ -4267,4 +4475,31 @@ DEALINGS IN THE SOFTWARE.
 Nucleus.dll, CodeBoost.dll, SynapseSocket.dll and Newfarm.Client.dll are part of Nucleus. They are
 proprietary to FirstGearGames, are not covered by FishMMO's licence, and may not be copied out of
 this game or redistributed on their own.
+````
+
+<a id="text-public-domain-recordings"></a>
+
+### Recordings in the public domain (PDSounds; National Park Service)
+
+````text
+These recordings carry no copyright licence because they are in the public domain. They may be copied, changed and
+passed on, commercially too, without permission. The statements they were published under:
+
+PDSounds (pdsounds.org; the recordings are kept on Wikimedia Commons)
+
+  "If you record for pdsounds, you must agree to release the audio files you make into the public domain. This means
+  that everyone can download the sounds and use them at will - use them for education, use them to create art, use them
+  for commercial purposes too - there are no copyrights, no strings attached to the files."
+
+National Park Service, video on Wikimedia Commons
+
+  Works made by National Park Service employees as part of their official duties are works of the United States federal
+  government and are in the public domain.
+
+National Park Service, Yellowstone National Park sound library
+
+  "The files available here were recorded in the park and are in the public domain. They may be downloaded and used
+  without limitation; however, please credit the "National Park Service" where appropriate."
+
+Sound recordings courtesy of the National Park Service.
 ````
