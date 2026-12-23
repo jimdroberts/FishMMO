@@ -149,6 +149,9 @@ namespace AppHealthMonitor
 		/// </summary>
 		public string Name => logSource;
 
+		/// <summary>True when the application is stopped only after every other one has exited (<see cref="AppConfig.StopAfterOthers"/>).</summary>
+		public bool StopAfterOthers => launchConfig.StopAfterOthers;
+
 		/// <summary>
 		/// Gets whether an operator deliberately stopped this application and it must stay stopped.
 		/// </summary>

@@ -111,12 +111,18 @@
         productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
         cacheControl: fishMMOCacheControl,
         showBanner: unityShowBanner,
-        // errorHandler: function(err, url, line) {
-        //    alert("error " + err + " occurred at line " + line);
-        //    // Return 'true' if you handled this error and don't want Unity
-        //    // to process it further, 'false' otherwise.
-        //    return true;
-        // },
+        // The player runs a frame straight from some key events (PreemptScheduledUnityFrame). That frame always calls an
+        // import that suspends, and outside the main loop nothing can suspend, so the browser throws a SuspendError and
+        // the loader's default handler shows a blocking alert. Only that frame is lost: the next animation frame runs as
+        // usual. Logged instead of shown; every other error keeps the default handling (returning false).
+        errorHandler: function (err, url, line) {
+          var text = String(err && err.message ? err.message : err);
+          if (text.indexOf("trying to suspend without WebAssembly.promising") !== -1) {
+            console.warn("[FishMMO] A frame the player started from an input event could not run (it cannot suspend there); the next frame runs normally.");
+            return true;
+          }
+          return false;
+        },
       };
 
       // By default, Unity keeps WebGL canvas render target size matched with

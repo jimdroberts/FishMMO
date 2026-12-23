@@ -111,6 +111,16 @@ namespace AppHealthMonitor
 		public int GracefulShutdownTimeoutSeconds { get; set; }
 
 		/// <summary>
+		/// Gets or sets whether this application is stopped only after every other application has exited when the
+		/// daemon stops or a monitoring cycle ends.
+		/// </summary>
+		/// <remarks>
+		/// For an application that reports on the others, such as a status bot: stopped alongside them, it exits
+		/// first and never shows them going down. Restarts of single applications are not affected.
+		/// </remarks>
+		public bool StopAfterOthers { get; set; }
+
+		/// <summary>
 		/// Gets or sets the initial delay for backoff restart in seconds.
 		/// </summary>
 		/// <remarks>Minimum enforced value: 1.</remarks>

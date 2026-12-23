@@ -188,6 +188,7 @@ The file has two top-level fields:
 | `ResourceCheckFailureThreshold` | min `1` | Consecutive CPU/mem breaches required before triggering a restart. Filters out transient `/proc` errors. |
 | `GracefulShutdownTimeoutSeconds` | min `1` | Time allowed for graceful close before force-kill. |
 | `ForceKillTimeoutSeconds` | min `1` | How long to wait for a force-killed process to fully exit. |
+| `StopAfterOthers` | `false` | When the daemon stops or a cycle ends, stop this application only after every other one has exited. For apps that report on the rest, such as the Discord status bot, which otherwise exits before the servers and never shows them going down. |
 | `InitialRestartDelaySeconds` | min `1` | Base delay for exponential backoff. |
 | `MaxRestartDelaySeconds` | min `1` | Cap for exponential backoff. |
 | `MaxRestartAttempts` | min `1` | After this many restarts, the circuit breaker may trip. |

@@ -241,6 +241,7 @@ namespace AppHealthMonitor
 				{ "MemoryThreshold", $"{appConfig.MemoryThresholdMB}MB" },
 				{ "GracefulShutdownTimeout", $"{appConfig.GracefulShutdownTimeoutSeconds}s" },
 				{ "ForceKillTimeout", $"{appConfig.ForceKillTimeoutSeconds}s" },
+				{ "StopAfterOthers", appConfig.StopAfterOthers },
 				{ "HealthCheckHost", appConfig.HealthCheckHost },
 				{ "ResourceCheckFailureThreshold", appConfig.ResourceCheckFailureThreshold },
 				{ "InitialHealthCheckDelay", $"{appConfig.InitialHealthCheckDelaySeconds}s" },
@@ -996,12 +997,24 @@ namespace AppHealthMonitor
 				return;
 			}
 
-			var tasks = new Task[snapshot.Length];
-			for (int i = 0; i < snapshot.Length; i++)
+			/* Two waves: everything else first, then the applications marked StopAfterOthers, which report on the
+			 * others (the Discord status bot) and would otherwise exit before the servers they report on. */
+			await DisposeMonitorsAsync(snapshot.Where(static monitor => !monitor.StopAfterOthers));
+			await DisposeMonitorsAsync(snapshot.Where(static monitor => monitor.StopAfterOthers));
+		}
+
+		/// <summary>
+		/// Disposes the given monitors in parallel, stopping their applications, and returns when all are done.
+		/// </summary>
+		/// <param name="monitors">The monitors to dispose.</param>
+		/// <returns>A task representing the asynchronous cleanup operation.</returns>
+		private static async Task DisposeMonitorsAsync(IEnumerable<HealthMonitor> monitors)
+		{
+			Task[] tasks = monitors.Select(DisposeMonitorSafeAsync).ToArray();
+			if (tasks.Length > 0)
 			{
-				tasks[i] = DisposeMonitorSafeAsync(snapshot[i]);
+				await Task.WhenAll(tasks);
 			}
-			await Task.WhenAll(tasks);
 		}
 
 		/// <summary>

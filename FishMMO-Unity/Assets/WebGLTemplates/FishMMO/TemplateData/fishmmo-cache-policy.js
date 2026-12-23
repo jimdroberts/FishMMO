@@ -11,11 +11,14 @@ function fishMMOCacheControl(url) {
   // old releases are removed by the preloader instead.
   if (this.UnityCache) this.UnityCache.MaximumCacheSize = Number.MAX_SAFE_INTEGER;
 
-  // Name ends in the bundle's content hash: a changed bundle is a different URL, so a cached copy
-  // can never be out of date. Serving these with no request at all is what keeps gameplay off the
-  // network. Addressables' monoscripts and built-in shader bundles keep a fixed name across
-  // builds, which is why this tests for the hash rather than for ".bundle".
-  if (/_[0-9a-f]{32}\.bundle(\?|$)/.test(url)) return "immutable";
+  // Name ends in the bundle's build hash, so a changed bundle is nearly always a different URL.
+  // Not always: an engine upgrade can change a bundle's bytes and keep its name, and a cached copy
+  // of the old bytes then fails its CRC check. Until the content preloader has checked this
+  // page's cache against the catalog, these are revalidated (a conditional request, answered 304
+  // while the cached copy is current). Once it has, they are served with no request at all, which
+  // is what keeps gameplay off the network. Addressables' monoscripts and built-in shader bundles
+  // keep a fixed name across builds, which is why this tests for the hash rather than for ".bundle".
+  if (fishMMOCacheControl.isHashedBundle(url)) return this.fishMMOContentVerified ? "immutable" : "must-revalidate";
 
   // The remainder of Unity's default policy.
   var isDataFile = url == this.dataUrl ||
@@ -23,3 +26,8 @@ function fishMMOCacheControl(url) {
     (this.secondaryDataUrls && this.secondaryDataUrls.includes(url));
   return isDataFile || /\.bundle/.test(url) ? "must-revalidate" : "no-store";
 }
+
+// Also used by the content preloader, which must know a hashed name whether or not it has finished.
+fishMMOCacheControl.isHashedBundle = function (url) {
+  return /_[0-9a-f]{32}\.bundle(\?|$)/.test(url);
+};

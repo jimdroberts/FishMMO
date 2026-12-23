@@ -65,6 +65,8 @@ namespace FishMMO.DiscordBot.Services
 		private static readonly TimeSpan ForbiddenPause = TimeSpan.FromMinutes(15);
 		private static readonly TimeSpan ChannelFailurePause = TimeSpan.FromMinutes(30);
 		private static readonly TimeSpan LogRepeatGap = TimeSpan.FromMinutes(10);
+		/// <summary>How long the last check at shutdown may take; the monitor allows the bot more than this to exit.</summary>
+		private static readonly TimeSpan FinalCheckTimeout = TimeSpan.FromSeconds(10);
 
 		private readonly DiscordSocketClient discord;
 		private readonly NpgsqlDbContextFactory dbContextFactory;
@@ -161,7 +163,43 @@ namespace FishMMO.DiscordBot.Services
 			}
 		}
 
-		private async Task PollOnceAsync(CancellationToken ct)
+		/// <summary>
+		/// Stops the board, then checks once more before the bot goes, so the board shows the state it leaves behind.
+		/// </summary>
+		/// <remarks>
+		/// The monitor stops the bot after the game servers (StopAfterOthers), and a server marks itself stopped as it
+		/// exits (a world server ages its pulse, a login server deletes its row), so this check is what turns their
+		/// messages offline. Without it the last regular check, up to a poll interval earlier, still showed them online.
+		/// A stop of the bot alone leaves the servers running, and this check then shows them as they are.
+		/// </remarks>
+		public override async Task StopAsync(CancellationToken cancellationToken)
+		{
+			await base.StopAsync(cancellationToken);
+			if (!enabled || !guildId.HasValue)
+			{
+				return;
+			}
+
+			using CancellationTokenSource finalCheck = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+			finalCheck.CancelAfter(FinalCheckTimeout);
+			try
+			{
+				await PollOnceAsync(finalCheck.Token, isFinal: true);
+			}
+			catch (OperationCanceledException)
+			{
+				logger.LogWarning("Server status board: the last check before shutdown did not finish in time.");
+			}
+			catch (Exception ex)
+			{
+				logger.LogError(ex, "Server status board: the last check before shutdown failed.");
+			}
+		}
+
+		/// <summary>Reads every server's state and brings the board's messages up to date.</summary>
+		/// <param name="ct">Cancels the check.</param>
+		/// <param name="isFinal">True for the last check before the bot stops: a status change is shown at once.</param>
+		private async Task PollOnceAsync(CancellationToken ct, bool isFinal = false)
 		{
 			if (discord.ConnectionState != ConnectionState.Connected || DateTime.UtcNow < pausedUntilUtc)
 			{
@@ -249,7 +287,7 @@ namespace FishMMO.DiscordBot.Services
 				{
 					break;
 				}
-				changed |= await UpdateEntryAsync(channel, key, byKey[key], ct);
+				changed |= await UpdateEntryAsync(channel, key, byKey[key], isFinal, ct);
 			}
 
 			if (changed)
@@ -259,7 +297,11 @@ namespace FishMMO.DiscordBot.Services
 		}
 
 		/// <summary>Brings one server's message up to date. Returns true when the saved board changed.</summary>
-		private async Task<bool> UpdateEntryAsync(ITextChannel channel, string key, ServerStatusSnapshot snapshot, CancellationToken ct)
+		/// <param name="isFinal">
+		/// The last check before the bot stops: a status change skips <see cref="StatusEditGap"/>, since no later check
+		/// would show it. A players-count change still waits.
+		/// </param>
+		private async Task<bool> UpdateEntryAsync(ITextChannel channel, string key, ServerStatusSnapshot snapshot, bool isFinal, CancellationToken ct)
 		{
 			ServerStatusBoardState board = botConfigService.GetStatusBoard();
 			DateTime now = DateTime.UtcNow;
@@ -316,7 +358,7 @@ namespace FishMMO.DiscordBot.Services
 			lastEditUtc.TryGetValue(key, out DateTime lastEdit);
 			if (entry.MessageId != 0)
 			{
-				TimeSpan gap = coreChanged ? StatusEditGap : countEditGap;
+				TimeSpan gap = coreChanged ? (isFinal ? TimeSpan.Zero : StatusEditGap) : countEditGap;
 				if (now - lastEdit < gap)
 				{
 					return false;

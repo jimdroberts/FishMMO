@@ -142,20 +142,39 @@ namespace FishMMO.Shared
 
 		void ICharacterPart.NoteNetworkRole(bool serverStarted) => NoteNetworkRole(serverStarted);
 
-		/// <summary>Unity Awake: runs as the character adds the part (in its own Awake), before InitializeOnce.</summary>
+		/// <summary>Unity Awake: runs <see cref="OnAwake"/> unless the character's InitializeOnce already did.</summary>
 		protected void Awake()
 		{
-			OnAwake();
+			EnsureAwoken();
 		}
 
 		/// <summary>Early setup, before InitializeOnce: the character is not set yet.</summary>
 		public virtual void OnAwake() { }
+
+		/// <summary>
+		/// Runs <see cref="OnAwake"/> once per instance, from whichever comes first: this part's Awake or the character
+		/// initialising it. Unity does not order Awake between components, so a pooled character's Awake can initialise and
+		/// start its parts before their own Awake has run.
+		/// </summary>
+		private void EnsureAwoken()
+		{
+			if (awoken)
+			{
+				return;
+			}
+			awoken = true;
+			OnAwake();
+		}
+
+		/// <summary>True once <see cref="OnAwake"/> has run.</summary>
+		private bool awoken;
 
 		/// <summary>The connection that controls the character (<see cref="ICharacter.Owner"/>).</summary>
 		protected Connection Owner => Host is not null ? Host.Owner : null;
 
 		public void InitializeOnce(ICharacter character)
 		{
+			EnsureAwoken();
 			if (Initialized || character == null)
 			{
 				return;
@@ -284,24 +303,47 @@ namespace FishMMO.Shared
 		/// added has its system chosen already (<see cref="CharacterParts.Attach"/>); any other takes a system of its own,
 		/// chosen before its base declares it, so every peer chooses alike.
 		/// </summary>
+		/// <remarks>
+		/// <see cref="OnAwake"/> runs before the base links the part's system: a client links as soon as the state has
+		/// arrived and reads it in OnSystemLinked, which needs what OnAwake sets up.
+		/// </remarks>
 		protected override void Awake()
 		{
 			if (SystemLink == SystemLink.ProjectDefault)
 			{
 				TrySetSystemLink(SystemLink.Self);
 			}
+			EnsureAwoken();
 			base.Awake();
+		}
+
+		/// <summary>Early setup, before InitializeOnce and before the part's system links: the character is not set yet.</summary>
+		public virtual void OnAwake() { }
+
+		/// <summary>
+		/// Runs <see cref="OnAwake"/> once per instance, from whichever comes first: this part's Awake or the character
+		/// initialising it. Unity does not order Awake between components, so a pooled character's Awake can initialise and
+		/// start its parts before their own Awake has run.
+		/// </summary>
+		private void EnsureAwoken()
+		{
+			if (awoken)
+			{
+				return;
+			}
+			awoken = true;
 			OnAwake();
 		}
 
-		/// <summary>Early setup, before InitializeOnce: the character is not set yet.</summary>
-		public virtual void OnAwake() { }
+		/// <summary>True once <see cref="OnAwake"/> has run.</summary>
+		private bool awoken;
 
 		/// <summary>The connection that controls the character (<see cref="ICharacter.Owner"/>).</summary>
 		protected Connection Owner => Host is not null ? Host.Owner : null;
 
 		public void InitializeOnce(ICharacter character)
 		{
+			EnsureAwoken();
 			if (Initialized || character == null)
 			{
 				return;

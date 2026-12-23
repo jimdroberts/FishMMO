@@ -33,16 +33,39 @@ try
     }
     var invalid = new AppConfig { Name = "Invalid env", ApplicationExePath = "/bin/sh", EnvironmentVariables = new() { ["BAD=NAME"] = "x" } };
     Check(!invalid.TryApplyDefaultsAndValidate(out _), "Invalid environment names must be rejected.");
+    // StopAfterOthers: the marked application gets its stop signal only once every other one has exited. The
+    // server lingers a second after SIGTERM and the bot answers at once, so stopped together the bot would be first.
+    AppConfig StopOrderApp(string name, bool stopAfterOthers, int lingerSeconds) => new AppConfig
+    {
+        Name = "Stop order " + name, ApplicationExePath = "/bin/sh", WorkingDirectory = root, StopAfterOthers = stopAfterOthers,
+        LaunchArguments = $"-c \"echo {name} >> started.txt; trap 'sleep {lingerSeconds}; echo {name} >> stopped.txt; exit 0' TERM; while :; do sleep 0.1; done\"",
+        GracefulShutdownTimeoutSeconds = 10, InitialHealthCheckDelaySeconds = 60
+    };
+    var stopOrderApps = new List<AppConfig> { StopOrderApp("bot", true, 0), StopOrderApp("server", false, 1) };
+    foreach (var app in stopOrderApps) Check(app.TryApplyDefaultsAndValidate(out string appError), appError);
+    await using (var stopOrder = new DaemonOrchestrator(stopOrderApps, true))
+    {
+        Task run = stopOrder.RunAsync();
+        Check(stopOrder.TrySignalStart(), "The stop-order cycle did not start.");
+        string started = Path.Combine(root, "started.txt");
+        for (int i = 0; i < 300 && (!File.Exists(started) || File.ReadAllLines(started).Length < 2); i++) await Task.Delay(100);
+        Check(File.Exists(started) && File.ReadAllLines(started).Length == 2, "Both stop-order applications should have started.");
+        stopOrder.Shutdown();
+        await run.WaitAsync(TimeSpan.FromSeconds(60));
+    }
+    string[] stopped = File.ReadAllLines(Path.Combine(root, "stopped.txt"));
+    Check(stopped.SequenceEqual(new[] { "server", "bot" }), "StopAfterOthers must stop the bot after the server; got " + string.Join(", ", stopped) + ".");
     // Centralized output puts this test at Builds/Configuration.Tests/Debug/net8.0.
     var directory = new DirectoryInfo(AppContext.BaseDirectory);
     while (directory != null && directory.Name != "Builds") directory = directory.Parent;
     var configPath = Path.Combine(directory!.Parent!.FullName, "FishMMO-Setup/Development/appsettings.AppHealthMonitor.json");
     var configuration = new ConfigurationBuilder().AddJsonFile(configPath).Build();
     var entries = configuration.GetSection("Applications").Get<List<AppConfig>>()!;
-    Check(entries.Count(a => a.Enabled) == 7, "Three game tiers and four web services should be enabled.");
+    Check(entries.Count(a => a.Enabled) == 8, "Three game tiers, four web services and the Discord bot should be enabled.");
+    Check(entries.Single(a => a.Name == "DiscordBot").StopAfterOthers, "The Discord bot must stop after the servers it reports on.");
     var withDisabled = entries.Concat(new[] { new AppConfig { Name = "Disabled fixture", Enabled = false, ApplicationExePath = "/missing/disabled/executable" } }).ToList();
     await using var orchestrator = new DaemonOrchestrator(withDisabled, false, configuration);
-    Check(orchestrator.ConfiguredApplications.Count == 7, "Disabled executables must not be validated or launched.");
+    Check(orchestrator.ConfiguredApplications.Count == 8, "Disabled executables must not be validated or launched.");
     foreach (var entry in orchestrator.ConfiguredApplications)
     {
         Check(File.Exists(entry.ApplicationExePath), entry.Name + " executable missing.");

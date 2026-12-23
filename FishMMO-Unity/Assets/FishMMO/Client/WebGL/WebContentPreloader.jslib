@@ -60,7 +60,10 @@ var LibraryFishMMOContentPreload = {
             Promise.resolve().then(function () {
                 return self.execute(run, self.parseManifest(text));
             }).then(function () {
-                if (self.run === run && !run.stopped) self.status = self.STATUS_COMPLETE;
+                if (self.run !== run || run.stopped) return;
+                // Every cached bundle now matches the catalog: the cache policy may stop asking the server.
+                Module["fishMMOContentVerified"] = true;
+                self.status = self.STATUS_COMPLETE;
             }).catch(function (err) {
                 if (self.run !== run || run.stopped) return;
                 self.stop(run);
@@ -131,21 +134,36 @@ var LibraryFishMMOContentPreload = {
             var bodies = new Set();
             for (i = 0; i < cachedRequests.length; i++) bodies.add(cachedRequests[i].url);
             var rows = new Set();
-            for (i = 0; i < metaData.length; i++) rows.add(metaData[i]["url"]);
+            // Size each cached copy was stored with. The loader's own rows and ours both record it.
+            var storedSizes = new Map();
+            for (i = 0; i < metaData.length; i++) {
+                rows.add(metaData[i]["url"]);
+                if (typeof metaData[i]["size"] === "number") storedSizes.set(metaData[i]["url"], metaData[i]["size"]);
+            }
 
             return self.removeStale(store, entries, current, bodies, rows).then(function () {
                 var missing = [];
                 var needed = 0;
+                var replaced = 0;
                 for (var j = 0; j < entries.length; j++) {
                     var entry = entries[j];
-                    // Immutable names are proven by being present; the few others must be asked about.
                     var present = bodies.has(entry.url) && rows.has(entry.url);
-                    if (present && self.isImmutable(entry.url)) {
+                    // A hashed name can keep its name when an engine upgrade changes its bytes, and the
+                    // old copy then fails its CRC check on load. The catalog's size catches that without
+                    // reading the copy. A row with no size was written by a revalidation, which already
+                    // replaced the body if it had changed.
+                    var stale = present && entry.size > 0 && storedSizes.has(entry.url) && storedSizes.get(entry.url) !== entry.size;
+                    if (stale) replaced++;
+                    // Hashed names are proven by being present at the right size; the few others must be asked about.
+                    if (present && !stale && self.isImmutable(entry.url)) {
                         self.doneBytes += entry.size;
                     } else {
                         missing.push(entry);
-                        if (!present) needed += entry.size;
+                        if (!present || stale) needed += entry.size;
                     }
+                }
+                if (replaced > 0) {
+                    console.warn("[FishMMO] " + replaced + " cached bundles no longer match the catalog and will be downloaded again.");
                 }
                 return self.prepareStorage(needed).then(function () {
                     return self.downloadAll(run, store, missing);
@@ -153,8 +171,11 @@ var LibraryFishMMOContentPreload = {
             });
         },
 
+        // Whether the name carries a hash, so presence at the right size proves the copy. Asked of the
+        // cache policy directly: its answer for these is "must-revalidate" until this download finishes.
         isImmutable: function (url) {
-            return Module["cacheControl"](url) === "immutable";
+            var cacheControl = Module["cacheControl"];
+            return cacheControl["isHashedBundle"] ? cacheControl["isHashedBundle"](url) : cacheControl.call(Module, url) === "immutable";
         },
 
         // Deletes bundles left by earlier releases, before downloading so their space is reusable.
