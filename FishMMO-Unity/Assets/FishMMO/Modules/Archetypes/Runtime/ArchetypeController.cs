@@ -68,8 +68,11 @@ namespace FishMMO.Shared
 			WriteTemplate();
 		}
 
-		/// <summary>What the component carries for a character that has no archetype.</summary>
+		/// <summary>What the server writes to the component for a character that has no archetype.</summary>
 		private const int NoArchetypeID = -1;
+
+		/// <summary>What the component holds until the server's first write reaches it: a member's default.</summary>
+		private const int UnwrittenID = 0;
 
 		/// <summary>
 		/// Server: the opening value of the archetype's state, which the spawn payload carried. The character forwards its
@@ -145,8 +148,9 @@ namespace FishMMO.Shared
 				return;
 			}
 			int templateID = component.TemplateID.Value;
-			// Compared with the marker, never with zero: template IDs are hashes, and about half of them are negative.
-			if (templateID == NoArchetypeID)
+			// Compared with the two markers exactly, never by sign: template IDs are hashes, and about half of them are
+			// negative. An unwritten value is not an archetype that is missing; the server's write is read when it arrives.
+			if (templateID == NoArchetypeID || templateID == UnwrittenID)
 			{
 				return;
 			}

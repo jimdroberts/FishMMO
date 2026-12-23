@@ -111,14 +111,16 @@
         productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
         cacheControl: fishMMOCacheControl,
         showBanner: unityShowBanner,
-        // The player runs a frame straight from some key events (PreemptScheduledUnityFrame). That frame always calls an
-        // import that suspends, and outside the main loop nothing can suspend, so the browser throws a SuspendError and
-        // the loader's default handler shows a blocking alert. Only that frame is lost: the next animation frame runs as
-        // usual. Logged instead of shown; every other error keeps the default handling (returning false).
+        // A SuspendError means the player was entered from outside its main loop, by a call not made through
+        // WebAssembly.promising, and reached an import that suspends. The input events Unity runs a frame from are
+        // handled (FrameLoop.jslib), so none is expected. Should another path turn up, only that one call is lost and the
+        // next frame runs as usual, so it is logged rather than shown in the loader's blocking alert. Browsers word the
+        // message differently (Chrome "trying to suspend without WebAssembly.promising", Firefox "No matching
+        // WebAssembly.promising for call to..."). Every other error keeps the default handling (returning false).
         errorHandler: function (err, url, line) {
           var text = String(err && err.message ? err.message : err);
-          if (text.indexOf("trying to suspend without WebAssembly.promising") !== -1) {
-            console.warn("[FishMMO] A frame the player started from an input event could not run (it cannot suspend there); the next frame runs normally.");
+          if (/SuspendError|(without|No matching) WebAssembly\.promising/.test(text)) {
+            console.warn("[FishMMO] A call into the player from outside its main loop could not suspend and was dropped: " + text);
             return true;
           }
           return false;

@@ -74,7 +74,76 @@ mergeInto(LibraryManager.library, {
         return (typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent || '')) ? 1 : 0;
     },
 
-    FishMMOSetFrameCap__deps: ['$FishFrameLoop', 'emscripten_set_main_loop_timing'],
+    /*
+        Frames the player runs straight from an input event.
+
+        On Ctrl or Cmd with C or X, Unity runs a whole frame inside the key event (PreemptScheduledUnityFrame), so the
+        game has put the selected text in the copy buffer before the browser's copy event, which follows at once, reads
+        it. It does the same on a touch while the on-screen keyboard is open. A frame is entered through an import that
+        suspends (JS_CallAsLongAsNoExceptionsSeen), and a browser with JavaScript promise integration refuses that import
+        unless the call into the player was made through WebAssembly.promising. Unity's main loop is; its event handlers are
+        not. So the frame never ran, the event threw a SuspendError, and the copy took the text of the copy before.
+
+        For those events only, the player is entered through WebAssembly.promising. The frame still runs within the event:
+        the call returns to the browser only when the player first waits, which is after the frame. What the handler
+        answers (whether to prevent the browser's default) is then not known in time, so it is given here, as Unity's
+        handlers answer it: 0 for these keys, 1 for a touch starting or ending. Every other event is left as it was.
+    */
+    $FishEventFrames__deps: ['$JSEvents', '$getWasmTableEntry', '$handleException'],
+    $FishEventFrames__postset: 'FishEventFrames.install();',
+    $FishEventFrames: {
+        runsFrame: function (event) {
+            switch (event.type) {
+                case 'keydown':
+                case 'keyup':
+                    return (event.ctrlKey || event.metaKey) && (event.keyCode === 67 || event.keyCode === 88);
+                case 'touchstart':
+                case 'touchend':
+                    return true;
+                default:
+                    return false;
+            }
+        },
+        wrap: function (handle) {
+            return function (event) {
+                if (!FishEventFrames.runsFrame(event)) {
+                    return handle(event);
+                }
+                var answer = event.type === 'touchstart' || event.type === 'touchend' ? 1 : 0;
+                var tableEntry = getWasmTableEntry;
+                // The handler looks its callback up in the table and calls it. Only that first lookup is replaced: the
+                // frame looks up callbacks of its own.
+                getWasmTableEntry = function (pointer) {
+                    getWasmTableEntry = tableEntry;
+                    var callback = WebAssembly['promising'](tableEntry(pointer));
+                    return function () {
+                        callback.apply(null, arguments).catch(handleException);
+                        return answer;
+                    };
+                };
+                try {
+                    return handle(event);
+                } finally {
+                    getWasmTableEntry = tableEntry;
+                }
+            };
+        },
+        install: function () {
+            // Without promise integration nothing suspends (Unity puts plain stand-ins in place and marks them).
+            if (typeof WebAssembly['promising'] !== 'function' || WebAssembly['JSPI_emulated']) {
+                return;
+            }
+            var register = JSEvents.registerOrRemoveHandler;
+            JSEvents.registerOrRemoveHandler = function (eventHandler) {
+                if (eventHandler.callbackfunc && /^(key(down|up)|touch(start|end))$/.test(eventHandler.eventTypeString)) {
+                    eventHandler.handlerFunc = FishEventFrames.wrap(eventHandler.handlerFunc);
+                }
+                return register(eventHandler);
+            };
+        }
+    },
+
+    FishMMOSetFrameCap__deps: ['$FishFrameLoop', '$FishEventFrames', 'emscripten_set_main_loop_timing'],
     FishMMOSetFrameCap__sig: 'vi',
     FishMMOSetFrameCap: function (framesPerSecond) {
         FishFrameLoop.cap = framesPerSecond;
