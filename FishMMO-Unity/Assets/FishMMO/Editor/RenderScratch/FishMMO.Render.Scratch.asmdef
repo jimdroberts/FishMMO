@@ -4,6 +4,8 @@
     "references": [
         "FishMMO.Client",
         "FishMMO.Shared",
+        "FishMMO.WorldSimulation",
+        "FishMMO.WorldSimulation.Client",
         "FishMMO.Shared.Tools.Editor",
         "Nucleus.Integrations.Unity",
         "Unity.InputSystem",

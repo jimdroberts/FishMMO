@@ -12,9 +12,15 @@ using FishMMO.Auth.Core;
 namespace FishMMO.Client
 {
 	/// <summary>
-	/// UI Toolkit implementation of the character selection control. Lists the account's
+	/// UI Toolkit implementation of the character selection control. Shows the account's
 	/// characters, allows selecting/connecting/deleting and entering character creation.
 	/// </summary>
+	/// <remarks>
+	/// The characters stand in the login backdrop (<see cref="CharacterSelectPreview"/>), in the open middle of this
+	/// screen: a click on one selects it, as does a click on the name over its head, and the left and right arrows step
+	/// along the row. The buttons are a bar along the bottom. With no backdrop to stand in, the names fall back to a plain
+	/// list in the middle of the screen.
+	/// </remarks>
 	public class UITKCharacterSelect : UITKControl
 	{
 		/// <summary>
@@ -52,6 +58,22 @@ namespace FishMMO.Client
 		/// The name of the refresh button in the UI.
 		/// </summary>
 		private const string REFRESH_BUTTON_NAME = "character-refresh-btn";
+		/// <summary>
+		/// The name of the open area the characters are seen and clicked through.
+		/// </summary>
+		private const string STAGE_NAME = "character-stage";
+		/// <summary>
+		/// The USS class the name list carries when there is no stand to put the names over: a plain column.
+		/// </summary>
+		private const string CHARACTER_LIST_COLUMN_CLASS = "character-list--column";
+		/// <summary>
+		/// The USS class of the character the pointer is over.
+		/// </summary>
+		private const string CHARACTER_ROW_HOVER_CLASS = "character-row--hover";
+		/// <summary>
+		/// How far over the top of its head a character's name sits, in metres.
+		/// </summary>
+		private const float NAME_HEIGHT = 0.12f;
 		/// <summary>
 		/// The name of the status Label in the UI.
 		/// </summary>
@@ -113,6 +135,13 @@ namespace FishMMO.Client
 		public CinematicCamera CinematicCamera;
 
 		private VisualElement characterListContainer;
+		private VisualElement stage;
+		/// <summary>Each row's character's part of the screen, in panel space, in row order. Empty for one that is not in view.</summary>
+		private readonly List<Rect> characterRects = new List<Rect>();
+		/// <summary>The row whose character is under the pointer, or -1.</summary>
+		private int hoveredRow = -1;
+		/// <summary>The fly-in has brought the camera to the characters, so it is kept framed on them.</summary>
+		private bool arrived;
 		private Button connectButton;
 		private Button deleteButton;
 		/// <summary>Re-requests the character list; disabled while a request is outstanding.</summary>
@@ -134,6 +163,12 @@ namespace FishMMO.Client
 		/// emptied). The login backdrop's preview stands that character's model at its spot.
 		/// </summary>
 		public static event Action<CharacterDetails> OnSelectedCharacterChanged;
+
+		/// <summary>
+		/// Told whenever the account's characters change: all of them, in the order they are shown, or none. The login
+		/// backdrop stands their models. Always raised before the selection that goes with it.
+		/// </summary>
+		public static event Action<IReadOnlyList<CharacterDetails>> OnCharactersChanged;
 
 		/// <summary>
 		/// The account's characters as the server last described them.
@@ -176,6 +211,18 @@ namespace FishMMO.Client
 			deleteButton = Root.Q<Button>(DELETE_BUTTON_NAME);
 			refreshButton = Root.Q<Button>(REFRESH_BUTTON_NAME);
 			statusLabel = Root.Q<Label>(STATUS_NAME);
+			stage = Root.Q<VisualElement>(STAGE_NAME);
+			hoveredRow = -1;
+
+			if (stage != null)
+			{
+				stage.RegisterCallback<PointerDownEvent>(OnStagePointerDown);
+				stage.RegisterCallback<PointerMoveEvent>(OnStagePointerMove);
+				stage.RegisterCallback<PointerLeaveEvent>(OnStagePointerLeave);
+			}
+			// On the way down: a focused button takes the arrows to move the focus.
+			Root.RegisterCallback<KeyDownEvent>(OnArrowKey, TrickleDown.TrickleDown);
+			Root.RegisterCallback<NavigationMoveEvent>(OnNavigationMove, TrickleDown.TrickleDown);
 
 			if (refreshButton != null)
 			{
@@ -331,6 +378,7 @@ namespace FishMMO.Client
 			ClearCharacterRows();
 			characters.Clear();
 			selectedCharacterName = null;
+			OnCharactersChanged?.Invoke(characters);
 			OnSelectedCharacterChanged?.Invoke(null);
 		}
 
@@ -349,6 +397,8 @@ namespace FishMMO.Client
 			}
 			characterList.Clear();
 			selectedCharacter = null;
+			characterRects.Clear();
+			hoveredRow = -1;
 		}
 
 		/// <summary>
@@ -373,6 +423,7 @@ namespace FishMMO.Client
 			}
 
 			RestoreSelection();
+			PlaceCharacterRows();
 		}
 
 		/// <summary>
@@ -380,29 +431,22 @@ namespace FishMMO.Client
 		/// </summary>
 		private void RestoreSelection()
 		{
-			/* Nothing chosen yet: the first character, so the camera arrives at someone standing at the shrine and
-			 * Enter goes straight in, as most character screens do. */
-			if (string.IsNullOrEmpty(selectedCharacterName))
+			if (!string.IsNullOrEmpty(selectedCharacterName))
 			{
-				if (characterList.Count > 0)
+				for (int i = 0; i < characterList.Count; ++i)
 				{
-					OnCharacterSelected(characterList[0]);
-				}
-				return;
-			}
-
-			for (int i = 0; i < characterList.Count; ++i)
-			{
-				if (characterList[i].Details != null &&
-					characterList[i].Details.CharacterName == selectedCharacterName)
-				{
-					OnCharacterSelected(characterList[i]);
-					return;
+					if (characterList[i].Details != null &&
+						characterList[i].Details.CharacterName == selectedCharacterName)
+					{
+						OnCharacterSelected(characterList[i]);
+						return;
+					}
 				}
 			}
 
-			// The character it named is gone — deleted, or absent from a fresher list.
-			selectedCharacterName = null;
+			/* Nothing chosen yet, or the character it named is gone (deleted, or absent from a fresher list): the first
+			 * character, so someone is always outlined and Enter goes straight in, as on most character screens. */
+			OnCharacterSelected(characterList.Count > 0 ? characterList[0] : null);
 		}
 
 		/// <summary>
@@ -414,14 +458,14 @@ namespace FishMMO.Client
 		{
 			// The wait is over; see RequestCharacterList.
 			characterListGuard.Clear();
-			SetStatus(null);
 			SetRefreshLocked(false);
 
 			/* State first, rows second, and no Hide() in between. This handler used to hide the
 			 * panel, build the rows, and let the post-processing coroutine show it again — which
 			 * built every row into a visual tree that Hide() had already discarded, so the player
 			 * was shown a freshly cloned, empty list. See the remarks on `characters`. */
-			DestroyCharacterList();
+			ClearCharacterRows();
+			characters.Clear();
 
 			if (msg.Characters != null)
 			{
@@ -431,6 +475,8 @@ namespace FishMMO.Client
 				}
 			}
 
+			SetEmptyStatus();
+			OnCharactersChanged?.Invoke(characters);
 			RebuildCharacterRows();
 
 			OnCharacterListReady();
@@ -444,6 +490,13 @@ namespace FishMMO.Client
 			OnCharacterListStart?.Invoke();
 
 			StopProcessCharacterList();
+
+			// A refresh: the camera is already here, and there is nothing to fly over again.
+			if (arrived && Visible)
+			{
+				OnCharacterListEnd?.Invoke();
+				return;
+			}
 			processCharacterListRoutine = Client.StartCoroutine(OnProcessCharacterList());
 		}
 
@@ -483,13 +536,13 @@ namespace FishMMO.Client
 			CinematicCamera cinematic = CinematicCamera != null ? CinematicCamera : LoginBackdrop.Current?.Cinematic;
 			if (cinematic != null)
 			{
-				cinematic.Reset();
 				yield return cinematic.MoveToNextWaypoint(() =>
 				{
 				}, true);
 			}
 
 			processCharacterListRoutine = null;
+			arrived = true;
 
 			OnCharacterListEnd?.Invoke();
 
@@ -531,6 +584,7 @@ namespace FishMMO.Client
 				CharacterName = msg.CharacterName,
 				SceneName = msg.SceneName,
 				RaceTemplateID = msg.RaceTemplateID,
+				ModelIndex = msg.ModelIndex,
 			};
 
 			/* Into the model, not straight into the tree. This broadcast arrives while the
@@ -538,6 +592,10 @@ namespace FishMMO.Client
 			 * this panel discards on its way back — and then rebuilt from a model that had never
 			 * heard of the new character. */
 			characters.Add(details);
+			// The one just made is the one the player came back for.
+			selectedCharacterName = details.CharacterName;
+			SetEmptyStatus();
+			OnCharactersChanged?.Invoke(characters);
 			RebuildCharacterRows();
 		}
 
@@ -631,6 +689,8 @@ namespace FishMMO.Client
 				selectedCharacterName = null;
 			}
 
+			SetEmptyStatus();
+			OnCharactersChanged?.Invoke(characters);
 			RebuildCharacterRows();
 		}
 
@@ -666,7 +726,12 @@ namespace FishMMO.Client
 
 			rowRoot.Add(name);
 			rowRoot.Add(scene);
-			rowRoot.RegisterCallback<PointerDownEvent>((evt) => OnCharacterSelected(row));
+			rowRoot.RegisterCallback<PointerDownEvent>((evt) =>
+			{
+				OnCharacterSelected(row);
+				// Its own click: the stage behind it would pick whoever stands there instead.
+				evt.StopPropagation();
+			});
 
 			row.Root = rowRoot;
 			row.Name = name;
@@ -696,6 +761,131 @@ namespace FishMMO.Client
 			// By name, because the row object does not survive a tree rebuild. See RestoreSelection.
 			selectedCharacterName = selectedCharacter?.Details?.CharacterName;
 			OnSelectedCharacterChanged?.Invoke(selectedCharacter?.Details);
+		}
+
+		/// <summary>
+		/// Puts each character's name over its head and notes which part of the screen it fills, from where the camera
+		/// sees it now. With no stand to put them over, the names are a plain list.
+		/// </summary>
+		private void PlaceCharacterRows()
+		{
+			if (characterListContainer == null || characterListContainer.panel == null)
+			{
+				return;
+			}
+
+			CharacterSelectPreview stand = CharacterSelectPreview.Current;
+			Camera camera = Camera.main;
+			bool standing = stand != null && camera != null;
+			characterListContainer.EnableInClassList(CHARACTER_LIST_COLUMN_CLASS, !standing);
+			characterRects.Clear();
+			Vector2 panelSize = characterListContainer.panel.visualTree.layout.size;
+
+			for (int i = 0; i < characterList.Count; ++i)
+			{
+				CharacterRow row = characterList[i];
+				Rect rect = Rect.zero;
+				if (!standing)
+				{
+					row.Root.style.left = StyleKeyword.Null;
+					row.Root.style.top = StyleKeyword.Null;
+					row.Root.style.visibility = StyleKeyword.Null;
+				}
+				else if (stand.TryGetFigure(row.Details, out Vector3 feet, out Vector3 head) &&
+					camera.WorldToViewportPoint(feet).z > camera.nearClipPlane)
+				{
+					rect = CharacterSelectLayout.ScreenRect(
+						CharacterSelectLayout.PanelPoint(camera.WorldToViewportPoint(feet), panelSize),
+						CharacterSelectLayout.PanelPoint(camera.WorldToViewportPoint(head), panelSize));
+					Vector2 name = characterListContainer.WorldToLocal(
+						CharacterSelectLayout.PanelPoint(camera.WorldToViewportPoint(head + Vector3.up * NAME_HEIGHT), panelSize));
+					row.Root.style.left = name.x;
+					row.Root.style.top = name.y;
+					row.Root.style.visibility = Visibility.Visible;
+				}
+				else
+				{
+					row.Root.style.visibility = Visibility.Hidden;
+				}
+				characterRects.Add(rect);
+			}
+		}
+
+		/// <summary>A click in the open area: whoever stands under it is selected.</summary>
+		private void OnStagePointerDown(PointerDownEvent evt)
+		{
+			if (evt.button != 0)
+			{
+				return;
+			}
+			int index = CharacterSelectLayout.Pick(characterRects, evt.position);
+			if (index >= 0 && index < characterList.Count)
+			{
+				OnCharacterSelected(characterList[index]);
+			}
+		}
+
+		/// <summary>Lights the name of whoever is under the pointer.</summary>
+		private void OnStagePointerMove(PointerMoveEvent evt)
+		{
+			SetHoveredRow(CharacterSelectLayout.Pick(characterRects, evt.position));
+		}
+
+		/// <summary>The pointer has left the open area.</summary>
+		private void OnStagePointerLeave(PointerLeaveEvent evt)
+		{
+			SetHoveredRow(-1);
+		}
+
+		private void SetHoveredRow(int index)
+		{
+			if (index == hoveredRow)
+			{
+				return;
+			}
+			if (hoveredRow >= 0 && hoveredRow < characterList.Count)
+			{
+				characterList[hoveredRow].Root.RemoveFromClassList(CHARACTER_ROW_HOVER_CLASS);
+			}
+			hoveredRow = index;
+			if (hoveredRow >= 0 && hoveredRow < characterList.Count)
+			{
+				characterList[hoveredRow].Root.AddToClassList(CHARACTER_ROW_HOVER_CLASS);
+			}
+		}
+
+		/// <summary>The left and right arrows step the selection along the row.</summary>
+		private void OnArrowKey(KeyDownEvent evt)
+		{
+			int step = evt.keyCode == KeyCode.LeftArrow ? -1 : evt.keyCode == KeyCode.RightArrow ? 1 : 0;
+			if (step == 0)
+			{
+				return;
+			}
+			evt.StopPropagation();
+			SelectNeighbour(step);
+		}
+
+		/// <summary>The same key press, told again as a move of the focus: left and right belong to the characters here.</summary>
+		private void OnNavigationMove(NavigationMoveEvent evt)
+		{
+			if (evt.direction == NavigationMoveEvent.Direction.Left || evt.direction == NavigationMoveEvent.Direction.Right)
+			{
+				evt.StopPropagation();
+				Root?.focusController?.IgnoreEvent(evt);
+			}
+		}
+
+		/// <summary>Selects the character <paramref name="step"/> along the row from the selected one, round the ends.</summary>
+		private void SelectNeighbour(int step)
+		{
+			if (characterList.Count == 0)
+			{
+				return;
+			}
+			int at = selectedCharacter != null ? characterList.IndexOf(selectedCharacter) : -1;
+			int next = at < 0 ? 0 : (at + step + characterList.Count) % characterList.Count;
+			OnCharacterSelected(characterList[next]);
 		}
 
 		/// <summary>
@@ -778,6 +968,9 @@ namespace FishMMO.Client
 			base.OnQuitToLogin();
 
 			StopProcessCharacterList();
+			arrived = false;
+			// Back up into the sky, in case the backdrop stays loaded.
+			LoginBackdrop.Current?.ApplyView();
 
 			SetDeleteButtonLocked(false);
 			SetConnectButtonLocked(false);
@@ -916,6 +1109,16 @@ namespace FishMMO.Client
 			// Login-flow notices are refused while another dialog is up; see LoginNotice.
 			LoginNotice.Pump();
 
+			if (Visible)
+			{
+				Camera camera = Camera.main;
+				if (arrived && camera != null && CharacterSelectPreview.Current != null)
+				{
+					CharacterSelectPreview.Current.Frame(camera, Time.deltaTime);
+				}
+				PlaceCharacterRows();
+			}
+
 			if (replyGuard.HasExpired())
 			{
 				SetConnectButtonLocked(false);
@@ -938,10 +1141,13 @@ namespace FishMMO.Client
 		/// <remarks>
 		/// There was no way to ask twice. The request was sent exactly once per session, from the
 		/// login panel, and any refusal or loss of it was final for that session.
+		/// <para>
+		/// The characters stand until the new list arrives, which leaves whoever has not changed standing: emptying the
+		/// screen first took them away and brought the same ones back.
+		/// </para>
 		/// </remarks>
 		public void OnClick_Refresh()
 		{
-			DestroyCharacterList();
 			RequestCharacterList();
 		}
 
@@ -964,6 +1170,15 @@ namespace FishMMO.Client
 			bool hasText = !string.IsNullOrEmpty(text);
 			statusLabel.text = hasText ? text : string.Empty;
 			statusLabel.style.display = hasText ? DisplayStyle.Flex : DisplayStyle.None;
+		}
+
+		/// <summary>
+		/// The status line for a list that did arrive: clear, or what to do on an account with no characters, whose screen
+		/// would otherwise be a view of an empty field.
+		/// </summary>
+		private void SetEmptyStatus()
+		{
+			SetStatus(characters.Count == 0 ? "This account has no characters yet. Press Create to make one." : null);
 		}
 
 		/// <summary>

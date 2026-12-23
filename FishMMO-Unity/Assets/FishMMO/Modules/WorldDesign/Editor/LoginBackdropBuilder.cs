@@ -15,9 +15,10 @@ using UnityEngine.Splines;
 namespace FishMMO.Shared.WorldDesign
 {
 	/// <summary>
-	/// Builds the login screen's world: a small temperate woodland cut by the scene generator around a shrine, where the
-	/// selected character stands, with the camera's login view and its character select fly-in laid out over it. Then
-	/// boots it with the login UI and clears the old hand-made backdrop out of the login UI scene.
+	/// Builds the login screen's world: a small temperate woodland cut by the scene generator, with a town in it. The
+	/// account's characters stand in the town square between a building's fires; the camera circles in the sky outside the
+	/// town and flies down, in at the gate and up the main street to them. Then boots it with the login UI and clears the old
+	/// hand-made backdrop out of the login UI scene.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -26,8 +27,9 @@ namespace FishMMO.Shared.WorldDesign
 	/// out of the world scene details cache, so no server hosts it and nothing can send a character there.
 	/// </para>
 	/// <para>
-	/// The rig (the stand, the view and the fly-in) is placed once; a later build keeps it, so hand tuning in the scene
-	/// view survives. <see cref="Replace"/> places it again from the shrine.
+	/// The rig (the stand, its fires, the circle and the flight) is placed once; a later build keeps it, so hand tuning in
+	/// the scene view survives. <see cref="Replace"/> places it again from the town: its streets and fires are read from what
+	/// the cut baked. A cut with no such town has the rig at a shrine or the like instead.
 	/// </para>
 	/// </remarks>
 	public static class LoginBackdropBuilder
@@ -54,9 +56,33 @@ namespace FishMMO.Shared.WorldDesign
 		public static void BuildFromDashboard() => Report(Build(false, false));
 
 		[DashboardTool(DashboardToolAttribute.Maintenance, "Re-place login backdrop rig", Section = "Login", Order = 2,
-			Confirm = "Places the character stand, login view and fly-in again from the shrine, replacing any hand tuning. Continue?",
-			Tooltip = "Places the character stand, the login view and the fly-in again from the shrine.")]
-		public static void Replace() => Report(Build(false, true));
+			Confirm = "Places the character stand, its fires, the camera's circle and its flight again in the town, replacing any hand tuning. Continue?",
+			Tooltip = "Places the character stand, its fires, the camera's circle and its flight again in the town.")]
+		public static void Replace() => Report(PlaceAgain());
+
+		/// <summary>Places the rig again in the cut there is; nothing else in the scene changes, so nothing is baked again.</summary>
+		public static List<string> PlaceAgain()
+		{
+			var notes = new List<string>();
+			string scenePath = ExistingScenePath();
+			if (scenePath == null)
+			{
+				notes.Add("FAILED: the backdrop has not been cut.");
+				return notes;
+			}
+			if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+			{
+				notes.Add("FAILED: cancelled while saving open scenes.");
+				return notes;
+			}
+			Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+			Dress(scene, true, notes);
+			if (!notes.Any(n => n.StartsWith("FAILED", StringComparison.Ordinal)))
+			{
+				EditorSceneManager.SaveScene(scene);
+			}
+			return notes;
+		}
 
 		[DashboardTool(DashboardToolAttribute.Maintenance, "Re-cut login backdrop", Section = "Login", Order = 3,
 			Confirm = "Cuts the login backdrop's terrain again and places its rig again. Continue?",
@@ -76,7 +102,7 @@ namespace FishMMO.Shared.WorldDesign
 			bool ok = false;
 			try
 			{
-				notes = Build(recut, rerig);
+				notes = rerig && !recut ? PlaceAgain() : Build(recut, rerig);
 				ok = !notes.Any(n => n.StartsWith("FAILED", StringComparison.Ordinal));
 			}
 			catch (Exception ex)
@@ -344,6 +370,296 @@ namespace FishMMO.Shared.WorldDesign
 		private static void PlaceRig(Scene scene, List<string> notes)
 		{
 			Physics.SyncTransforms();
+			if (!PlaceInTown(scene, notes))
+			{
+				PlaceAtSite(scene, notes);
+			}
+		}
+
+		// ── The rig in the town ─────────────────────────────────
+
+		/// <summary>How high over the ground the camera flies along the road and the street.</summary>
+		private const float FlightHeight = 1.8f;
+		/// <summary>How far outside the gate the dive comes down to the ground.</summary>
+		private const float ApproachMetres = 72f;
+		/// <summary>How far beyond that the circle's middle is, and how high over the highest ground under the circle it is.</summary>
+		private const float CircleBeyondMetres = 185f, CircleOverGround = 62f;
+		private const float CircleRadius = 65f;
+		/// <summary>The most a pair of fires' heights differ, and how far apart they are, to be a building's front.</summary>
+		private const float FrontHeight = 0.6f, FrontNear = 4f, FrontFar = 14f;
+		/// <summary>How far in front of the fires the characters stand, and the camera from them.</summary>
+		private const float StandFromFront = 3.2f, CameraFromStand = 5.2f;
+		private const string FirePiece = "Structure_CampfireRing_0";
+		private const string SharedPieces = "Assets/Prefabs/Shared/Biomes/Generated/Prefabs/Structures";
+
+		/// <summary>
+		/// The stand between a building's fires on the town square, the flight up the street to it from outside the gate, and
+		/// the circle in the sky beyond. False, with a note, when the cut has no town with those.
+		/// </summary>
+		private static bool PlaceInTown(Scene scene, List<string> notes)
+		{
+			ScenePointsOfInterest data = FindIn<SceneSiteEmitters>(scene)?.Points;
+			PointOfInterestRecord town = null;
+			ScenePath street = null, road = null;
+			foreach (PointOfInterestRecord record in data != null ? data.Points : new List<PointOfInterestRecord>())
+			{
+				if (town != null && record.Radius <= town.Radius)
+				{
+					continue;
+				}
+				ScenePath main = null, inward = null;
+				foreach (ScenePath way in data.Paths.Where(p => p.Class != ScenePathClass.Street && p.Points.Length > 1 && p.FromId != p.ToId && (p.FromId == record.Id || p.ToId == record.Id)))
+				{
+					// The main street: the longest whose outer end a road comes to.
+					foreach (ScenePath s in data.Paths.Where(p => p.Class == ScenePathClass.Street && p.FromId == record.Id && p.Points.Length > 4))
+					{
+						float onto = way.Points.Min(p => Flat(p, Outer(s, record.Position)));
+						if (onto < 8f && (main == null || s.Points.Length > main.Points.Length))
+						{
+							main = s;
+							inward = way;
+						}
+					}
+				}
+				if (main != null)
+				{
+					town = record;
+					street = main;
+					road = inward;
+				}
+			}
+			if (town == null)
+			{
+				notes.Add("No town with a road into its main street.");
+				return false;
+			}
+
+			// Up the street, from its gate end to its square end.
+			List<Vector3> up = street.Points.ToList();
+			if (Flat(up[0], town.Position) < Flat(up[up.Count - 1], town.Position))
+			{
+				up.Reverse();
+			}
+			Vector3 gate = up[0], square = up[up.Count - 1];
+
+			// The pair of fires before one front, nearest the square.
+			List<Vector3> fires = data.Emitters.Where(e => e.Kind == SceneEmitterKind.Fire && Flat(e.Position, town.Position) < town.Radius).Select(e => e.Position).ToList();
+			Vector3 front = Vector3.zero, facing = Vector3.zero;
+			float nearest = float.MaxValue;
+			for (int a = 0; a < fires.Count; a++)
+			{
+				for (int b = a + 1; b < fires.Count; b++)
+				{
+					Vector3 middle = (fires[a] + fires[b]) * 0.5f;
+					float apart = Flat(fires[a], fires[b]), away = Flat(middle, square);
+					if (apart < FrontNear || apart > FrontFar || Mathf.Abs(fires[a].y - fires[b].y) > FrontHeight || away >= nearest)
+					{
+						continue;
+					}
+					Vector3 along = fires[b] - fires[a];
+					Vector3 out1 = new Vector3(along.z, 0f, -along.x).normalized;
+					// Out from the front is where there is room.
+					facing = Room(middle, out1) >= Room(middle, -out1) ? out1 : -out1;
+					front = middle;
+					nearest = away;
+				}
+			}
+			if (nearest > 40f)
+			{
+				notes.Add($"'{town.Name}' has no pair of fires before a building on its square.");
+				return false;
+			}
+
+			Vector3 stand = Ground(scene, new Vector3(front.x, square.y, front.z) + facing * StandFromFront, square.y + 2f);
+			Vector3 perch = Ground(scene, stand + facing * CameraFromStand, square.y + 2f) + Vector3.up * 1.65f;
+
+			var rig = new GameObject(RigName);
+			SceneManager.MoveGameObjectToScene(rig, scene);
+			Transform spot = Child(rig.transform, "Character Spot", stand, Quaternion.LookRotation(facing, Vector3.up));
+			Transform head = Child(spot, "Look At", stand + Vector3.up * 1.0f, Quaternion.identity);
+
+			// The approach: straight out from the gate the way the road goes, or the nearest way to it that is clear.
+			Vector3 outward = Outward(road, gate, town.Position);
+			Vector3 best = outward;
+			for (int i = 0; i < 25; i++)
+			{
+				float angle = (i + 1) / 2 * 3f * (i % 2 == 0 ? 1f : -1f);
+				Vector3 way = Quaternion.AngleAxis(angle, Vector3.up) * outward;
+				if (ClearRun(scene, gate, way))
+				{
+					best = way;
+					break;
+				}
+				if (i == 24)
+				{
+					notes.Add("WARNING: no clear way in to the gate; look the flight over.");
+				}
+			}
+
+			var route = new List<Vector3>();
+			for (int i = 6; i >= 1; i--)
+			{
+				route.Add(Ground(scene, gate + best * (ApproachMetres * i / 6f)) + Vector3.up * FlightHeight);
+			}
+			float gone = float.MaxValue;
+			for (int i = 0; i < up.Count; i++)
+			{
+				gone += i > 0 ? Vector3.Distance(up[i - 1], up[i]) : 0f;
+				if (gone >= 14f && Vector3.Distance(up[i], perch) > 14f)
+				{
+					route.Add(up[i] + Vector3.up * FlightHeight);
+					gone = 0f;
+				}
+			}
+			route.Add(perch);
+
+			var flyIn = new GameObject("Fly-in");
+			flyIn.transform.SetParent(rig.transform, false);
+			var container = flyIn.AddComponent<SplineContainer>();
+			var spline = new Spline();
+			foreach (Vector3 p in route)
+			{
+				spline.Add(new BezierKnot((float3)p), TangentMode.AutoSmooth);   // knots are in world space
+			}
+			container.Spline = spline;
+
+			Vector3 over = route[0] + best * CircleBeyondMetres;
+			over.y = HighestGround(scene, over, CircleRadius * 1.15f) + CircleOverGround;
+			Transform circle = Child(rig.transform, "Circle", over, Quaternion.identity);
+
+			PlaceFires(scene, rig.transform, stand, facing, square.y, notes);
+			Wire(rig, spot, head, flyIn, container, circle, CircleRadius, notes);
+			EditorSceneManager.MarkSceneDirty(scene);
+			notes.Add($"Rig in '{town.Name}': stand {stand}, facing {facing}, gate {gate}, flight in over {route[0]}, {spline.GetLength():0} m over {route.Count} knots, circle at {over}.");
+			return true;
+		}
+
+		/// <summary>Two campfires either side of the camera's end of the stand, out of its picture, so the faces are lit at night.</summary>
+		private static void PlaceFires(Scene scene, Transform rig, Vector3 stand, Vector3 facing, float floor, List<string> notes)
+		{
+			string beside = $"{Path.GetDirectoryName(scene.path)?.Replace('\\', '/')}/{WorldEditorAssets.Sanitize(SceneName)} Terrain/{FirePiece}.prefab";
+			var piece = AssetDatabase.LoadAssetAtPath<GameObject>(beside) ?? AssetDatabase.LoadAssetAtPath<GameObject>($"{SharedPieces}/{FirePiece}.prefab");
+			if (piece == null)
+			{
+				notes.Add($"WARNING: no '{FirePiece}' to light the stand with.");
+				return;
+			}
+			var fires = new GameObject("Fires");
+			fires.transform.SetParent(rig, false);
+			Component placed = AddClient(fires, "FishMMO.Client.PlacedFires", notes);
+			if (placed == null)
+			{
+				return;
+			}
+			var so = new SerializedObject(placed);
+			SerializedProperty flames = so.FindProperty("Flames");
+			Vector3 right = Vector3.Cross(Vector3.up, facing);
+			for (int side = -1; side <= 1; side += 2)
+			{
+				Vector3 at = Ground(scene, stand + facing * 2.6f + right * (side * 5.4f), floor + 2f);
+				var fire = (GameObject)PrefabUtility.InstantiatePrefab(piece, fires.transform);
+				fire.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, 40f * side, 0f));
+				Transform flame = Child(fires.transform, "Flames", at + Vector3.up * 0.15f, Quaternion.identity);
+				flames.InsertArrayElementAtIndex(flames.arraySize);
+				flames.GetArrayElementAtIndex(flames.arraySize - 1).objectReferenceValue = flame;
+			}
+			so.ApplyModifiedPropertiesWithoutUndo();
+		}
+
+		private static void Wire(GameObject rig, Transform spot, Transform head, GameObject flyIn, SplineContainer container, Transform circle, float radius, List<string> notes)
+		{
+			Component cinematic = AddClient(flyIn, "FishMMO.Client.CinematicCamera", notes);
+			Set(cinematic, "SplineContainer", container);
+			Set(cinematic, "LookAtTarget", head);
+			Set(cinematic, "CircleCentre", circle);
+			if (cinematic != null)
+			{
+				var so = new SerializedObject(cinematic);
+				so.FindProperty("CircleRadius").floatValue = radius;
+				so.ApplyModifiedPropertiesWithoutUndo();
+			}
+			Component preview = AddClient(spot.gameObject, "FishMMO.Client.CharacterSelectPreview", notes);
+			Set(preview, "Spot", spot);
+			Component backdrop = AddClient(rig, "FishMMO.Client.LoginBackdrop", notes);
+			Set(backdrop, "Cinematic", cinematic);
+		}
+
+		private static Transform Child(Transform parent, string name, Vector3 at, Quaternion rotation)
+		{
+			var child = new GameObject(name).transform;
+			child.SetParent(parent, false);
+			child.SetPositionAndRotation(at, rotation);
+			return child;
+		}
+
+		private static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+
+		private static Vector3 Outer(ScenePath way, Vector3 centre) =>
+			Flat(way.Points[0], centre) > Flat(way.Points[way.Points.Length - 1], centre) ? way.Points[0] : way.Points[way.Points.Length - 1];
+
+		/// <summary>How much open room there is from <paramref name="from"/> at chest height, metres, up to 20.</summary>
+		private static float Room(Vector3 from, Vector3 way) =>
+			Physics.Raycast(from + way * 0.8f, way, out RaycastHit hit, 20f, ~0, QueryTriggerInteraction.Ignore) ? hit.distance : 20f;
+
+		/// <summary>The way the road leaves the gate: to where it is about an approach's length out, or straight out of the town.</summary>
+		private static Vector3 Outward(ScenePath road, Vector3 gate, Vector3 centre)
+		{
+			Vector3 far = gate + (gate - centre);
+			float off = float.MaxValue;
+			foreach (Vector3 p in road.Points)
+			{
+				float d = Mathf.Abs(Flat(p, gate) - ApproachMetres);
+				if (d < off && Flat(p, centre) > Flat(gate, centre))
+				{
+					off = d;
+					far = p;
+				}
+			}
+			Vector3 way = far - gate;
+			way.y = 0f;
+			return way.normalized;
+		}
+
+		/// <summary>Whether nothing stands in a bird's way low over the ground from the gate out along <paramref name="way"/>.</summary>
+		private static bool ClearRun(Scene scene, Vector3 gate, Vector3 way)
+		{
+			Vector3 from = Ground(scene, gate) + Vector3.up * (FlightHeight + 0.4f);
+			for (float d = 6f; d <= ApproachMetres; d += 6f)
+			{
+				Vector3 to = Ground(scene, gate + way * d) + Vector3.up * (FlightHeight + 0.4f);
+				if (Mathf.Abs(to.y - from.y) > 4f || Physics.SphereCast(from, 1f, (to - from).normalized, out _, Vector3.Distance(from, to), ~0, QueryTriggerInteraction.Ignore))
+				{
+					return false;
+				}
+				from = to;
+			}
+			return true;
+		}
+
+		private static float HighestGround(Scene scene, Vector3 centre, float radius)
+		{
+			float highest = Ground(scene, centre).y;
+			for (int ring = 1; ring <= 3; ring++)
+			{
+				for (int i = 0; i < 16; i++)
+				{
+					float a = i * Mathf.PI / 8f;
+					highest = Mathf.Max(highest, Ground(scene, centre + new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * (radius * ring / 3f)).y);
+				}
+			}
+			return highest;
+		}
+
+		/// <summary>The surface under <paramref name="at"/> looked for from <paramref name="ceiling"/> down, so no roof or branch over it is taken.</summary>
+		private static Vector3 Ground(Scene scene, Vector3 at, float ceiling)
+		{
+			return Physics.Raycast(new Vector3(at.x, ceiling, at.z), Vector3.down, out RaycastHit hit, 20f, ~0, QueryTriggerInteraction.Ignore) ? hit.point : Ground(scene, at);
+		}
+
+		// ── The rig at a lone site ──────────────────────────────
+
+		private static void PlaceAtSite(Scene scene, List<string> notes)
+		{
 			ScenePointOfInterest site = PickSite(scene);
 			Vector3 centre = site != null ? site.transform.position : Vector3.zero;
 			float radius = site != null ? Mathf.Max(3f, site.Radius) : 6f;
@@ -381,11 +697,6 @@ namespace FishMMO.Shared.WorldDesign
 			Vector3 close = Clear(scene, bestStand + bestDir * 4.2f + Vector3.up * 1.65f, 1.2f);
 			Vector3 wide = Clear(scene, bestStand + bestDir * 70f + Quaternion.AngleAxis(25f, Vector3.up) * bestDir * 10f + Vector3.up * 24f, 14f);
 
-			var view = new GameObject("Login View");
-			view.transform.SetParent(rig.transform, false);
-			// Over the stand, a little high: the login form sits in the middle of the screen.
-			view.transform.SetPositionAndRotation(wide, Quaternion.LookRotation(head.transform.position + Vector3.up * 6f - wide, Vector3.up));
-
 			var flyIn = new GameObject("Fly-in");
 			flyIn.transform.SetParent(rig.transform, false);
 			flyIn.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);   // knots are in world space
@@ -399,19 +710,11 @@ namespace FishMMO.Shared.WorldDesign
 			}
 			container.Spline = spline;
 
-			Component cinematic = AddClient(flyIn, "FishMMO.Client.CinematicCamera", notes);
-			Set(cinematic, "SplineContainer", container);
-			Set(cinematic, "LookAtTarget", head.transform);
-
-			Component preview = AddClient(spot, "FishMMO.Client.CharacterSelectPreview", notes);
-			Set(preview, "Spot", spot.transform);
-
-			Component backdrop = AddClient(rig, "FishMMO.Client.LoginBackdrop", notes);
-			Set(backdrop, "LoginView", view.transform);
-			Set(backdrop, "Cinematic", cinematic);
+			Transform circle = Child(rig.transform, "Circle", wide + bestDir * 40f + Vector3.up * 30f, Quaternion.identity);
+			Wire(rig, spot.transform, head.transform, flyIn, container, circle, 40f, notes);
 
 			EditorSceneManager.MarkSceneDirty(scene);
-			notes.Add($"Rig: stand {bestStand}, facing {bestDir}, login view {wide}, fly-in {spline.GetLength():0} m over 4 knots.");
+			notes.Add($"Rig: stand {bestStand}, facing {bestDir}, flight in over {wide}, fly-in {spline.GetLength():0} m over 4 knots.");
 		}
 
 		private static ScenePointOfInterest PickSite(Scene scene)

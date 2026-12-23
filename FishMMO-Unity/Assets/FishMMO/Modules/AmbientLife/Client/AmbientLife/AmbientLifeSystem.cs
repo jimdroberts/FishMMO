@@ -513,6 +513,37 @@ namespace FishMMO.Client
 				(byKind[k] ??= new List<AmbientInstance>()).Clear();
 			}
 			drawnCount = 0;
+			WorkOutFrame(camera);
+			AddStagedBird(camera);
+		}
+
+		/// <summary>The crow's place among <see cref="Kinds"/>.</summary>
+		private static readonly int CrowKind = Array.FindIndex(Kinds, kind => kind.Name == "Crow");
+
+		/// <summary>
+		/// The bird a scene directs itself (<see cref="StagedBird"/>), one more crow among the frame's animals. Drawn whether or
+		/// not any others are about: it is part of a scene, not of the wildlife a player can switch off.
+		/// </summary>
+		private static void AddStagedBird(Camera camera)
+		{
+			Shader shader = StagedBird.Shown && CrowKind >= 0 ? AmbientShader : null;
+			if (shader == null || !shader.isSupported)
+			{
+				return;
+			}
+			EnsureLooks(shader);
+			byKind[CrowKind].Add(new AmbientInstance
+			{
+				Matrix = Matrix4x4.TRS(StagedBird.Position, StagedBird.Rotation, Vector3.one * StagedBird.Length),
+				Anim = new Vector4(StagedBird.WingPhase, StagedBird.Beating, 0f, 0f),
+				Tint = Vector4.one,
+			});
+			drawnCount++;
+			drawnEye = camera.transform.position;
+		}
+
+		private static void WorkOutFrame(Camera camera)
+		{
 			bool main = camera.cameraType == CameraType.Game;
 			AmbientLifeSettings settings = Settings;
 			if (!settings.Enabled || settings.MaxVisible <= 0)

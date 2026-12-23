@@ -74,25 +74,16 @@ namespace FishMMO.UnitTests
 		public void ByteRates_UseDecimalUnits_WithThreeSignificantFigures()
 		{
 			LogAssert.AreEqual("0 B/s", NetworkStatsPresentation.ByteRate(0), "a measured zero is still a zero");
+			LogAssert.AreEqual("59 B/s", NetworkStatsPresentation.ByteRate(59));
 			LogAssert.AreEqual("999 B/s", NetworkStatsPresentation.ByteRate(999.4));
 			LogAssert.AreEqual("1.00 kB/s", NetworkStatsPresentation.ByteRate(999.6), "the unit steps up before rounding would print 1000");
 			LogAssert.AreEqual("43.1 kB/s", NetworkStatsPresentation.ByteRate(43_100));
 			LogAssert.AreEqual("123 kB/s", NetworkStatsPresentation.ByteRate(123_456));
 			LogAssert.AreEqual("1.25 MB/s", NetworkStatsPresentation.ByteRate(1_250_000));
+			LogAssert.AreEqual("2.50 GB/s", NetworkStatsPresentation.ByteRate(2_500_000_000));
 			LogAssert.AreEqual("1.02 kB", NetworkStatsPresentation.Bytes(1024), "a kilobyte is a thousand bytes here, not 1024");
 			LogAssert.AreEqual("12.4 MB", NetworkStatsPresentation.Bytes(12_400_000));
 			LogAssert.AreEqual("0 B", NetworkStatsPresentation.Bytes(0));
-		}
-
-		[Test]
-		public void BitRates_AreExactlyEightTimesTheByteRate()
-		{
-			/* Decimal on both sides is what makes this exact: 1 MB/s is 8 Mbps, the way an
-			 * internet plan counts. Binary kilobytes would put the two five per cent apart. */
-			LogAssert.AreEqual("8.00 Mbps", NetworkStatsPresentation.BitRate(1_000_000));
-			LogAssert.AreEqual("345 kbps", NetworkStatsPresentation.BitRate(43_100));
-			LogAssert.AreEqual("1.00 Mbps", NetworkStatsPresentation.BitRate(125_000));
-			LogAssert.AreEqual("800 bps", NetworkStatsPresentation.BitRate(100));
 		}
 
 		[Test]
@@ -101,7 +92,6 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(Dash, NetworkStatsPresentation.ByteRate(double.NaN), "NaN rate");
 			LogAssert.AreEqual(Dash, NetworkStatsPresentation.ByteRate(-1), "negative rate");
 			LogAssert.AreEqual(Dash, NetworkStatsPresentation.ByteRate(double.PositiveInfinity), "infinite rate");
-			LogAssert.AreEqual(Dash, NetworkStatsPresentation.BitRate(double.NaN), "NaN bit rate");
 			LogAssert.AreEqual(Dash, NetworkStatsPresentation.Bytes(-1), "a negative total");
 			LogAssert.AreEqual(Dash, NetworkStatsPresentation.Milliseconds(double.NaN), "round trip");
 			LogAssert.AreEqual(Dash, NetworkStatsPresentation.Percent(double.NaN), "loss");
@@ -201,8 +191,8 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(Dash, link.UpTotal, "the largest packet is a dash only while it is unknown");
 
 			NetworkStatsPresentation.Headline(in r, out string down, out string up);
-			LogAssert.AreEqual("320 kbps", down, "the headline is the game data rate in bits");
-			LogAssert.AreEqual("64.0 kbps", up);
+			LogAssert.AreEqual("40.0 kB/s", down, "the headline is the game data rate");
+			LogAssert.AreEqual("8.00 kB/s", up);
 		}
 
 		[Test]
@@ -349,11 +339,11 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void TheGameDataTooltip_GivesBytesAndBits_AndSaysItIsNotTheWire()
+		public void TheGameDataTooltip_GivesTheRateInBytesOnly_AndSaysItIsNotTheWire()
 		{
 			NetworkStatsReadout r = Steady();
 			string text = Text(Tooltip(NetworkStatsRow.App, in r));
-			LogAssert.IsTrue(text.Contains("40.0 kB/s") && text.Contains("320 kbps"), "the rate is given in bytes and in bits");
+			LogAssert.IsTrue(text.Contains("40.0 kB/s") && !text.Contains("bps"), "the rate is given in bytes and not in bits");
 			LogAssert.IsTrue(text.Contains("beneath the transport, which are not counted here"), "the bytes beneath the transport are admitted");
 		}
 

@@ -1,85 +1,128 @@
 /*
     UICharacterSelect.uss
-    Layout for the character selection screen. Colours come from FishMMO-Theme.uss.
+    Layout for the character selection screen: the characters stand in the world behind it with their names over their
+    heads, and the buttons are a bar near the bottom. Colours come from FishMMO-Theme.uss.
 */
 
 .character-screen {
     flex-grow: 1;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-end;
 }
 
-.character-panel {
-    width: 420px;
-    height: 360px;
-}
-
-.character-header {
-    height: 32px;
-    padding-left: 8px;
-    justify-content: center;
-}
-
-.character-scroll {
-    flex-grow: 1;
-    padding: 6px;
+/* The whole screen, under the bar: a character may stand anywhere across it. */
+.character-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
 }
 
 .character-list {
-    flex-direction: column;
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
 }
 
+/*
+    A name over a character's head. C# puts its left and top at the point over the head; the translate stands it on that
+    point, centred.
+*/
 .character-row {
-    flex-direction: row;
-    justify-content: space-between;
-    padding: 6px 8px;
-    margin-bottom: 2px;
+    position: absolute;
+    align-items: center;
+    max-width: 180px;
+    padding: 3px 10px;
+    border-width: 1px;
+    border-radius: 4px;
+    border-color: rgba(0, 0, 0, 0);
+    background-color: rgba(4, 16, 22, 0.55);
+    translate: -50% -100%;
 }
 
+.character-row--hover {
+    background-color: rgba(4, 16, 22, 0.85);
+}
+
+/* Lamplight gold, as the outline round the character itself. */
 .character-row--selected {
-    background-color: var(--teal-mid);
+    border-color: var(--gold);
+    background-color: rgba(4, 16, 22, 0.85);
+}
+
+/* No backdrop to stand anyone in: the names as a plain list in the middle of the screen. */
+.character-list--column {
+    align-items: center;
+    justify-content: center;
+}
+
+.character-list--column > .character-row {
+    position: relative;
+    width: 320px;
+    max-width: 320px;
+    margin-bottom: 4px;
+    translate: 0 0;
 }
 
 /*
     Colour is set here because these two labels are built in C# by CreateCharacterRow, not
     declared in the UXML, so they never receive the .fish-label class that carries text colour
     everywhere else. Nothing in the theme colours a bare Label, so without this they render in
-    UI Toolkit's default near-black — on this panel that is invisible rather than merely wrong,
-    and the rows read as an empty list with no error anywhere to explain it.
+    UI Toolkit's default near-black, which is invisible here rather than merely wrong.
 */
 .character-row__name {
-    font-size: 13px;
+    font-size: 14px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
     color: var(--abyss-100);
 }
 
 .character-row__scene {
-    font-size: 12px;
-    /* --abyss-200 ("secondary text"), not --abyss-300 ("muted text"): against the
-       .fish-panel background --abyss-300 measures 3.36:1, under the 4.5:1 needed for
-       12px body text, while --abyss-200 measures 7.01:1. This line carries the
-       combat-logout warning, so it has to be read, not merely noticed. */
+    font-size: 11px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+    /* --abyss-200 ("secondary text"), not --abyss-300 ("muted text"), which is too dim for small
+       text. This line carries the combat-logout warning, so it has to be read, not merely noticed. */
     color: var(--abyss-200);
+}
+
+.character-bar {
+    max-width: 96%;
+    margin-bottom: 28px;
+    padding: 8px;
 }
 
 .character-buttons {
     flex-direction: row;
-    padding: 4px 6px;
 }
 
 .character-btn {
-    flex-grow: 1;
-    margin-right: 4px;
-    height: 32px;
+    width: 104px;
+    flex-shrink: 1;
+    margin-right: 6px;
+    height: 34px;
+}
+
+.character-btn--play {
+    width: 150px;
+}
+
+.character-btn--last {
+    margin-right: 0;
 }
 
 /*
-    Status line under the list. Used only when there is something to say — a refused or failed
-    character-list request — and collapsed from C# otherwise, so the ordinary case still shows
-    just the list and the buttons.
+    Status line over the buttons. Used only when there is something to say — a refused or failed
+    character-list request — and collapsed from C# otherwise, so the ordinary case shows
+    just the buttons.
 */
 .character-status {
+    max-width: 700px;
+    align-self: center;
     -unity-text-align: middle-center;
     white-space: normal;
-    margin-top: 6px;
-    margin-bottom: 2px;
+    margin-bottom: 8px;
 }

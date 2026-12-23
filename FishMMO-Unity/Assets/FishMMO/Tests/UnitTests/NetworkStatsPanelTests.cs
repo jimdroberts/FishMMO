@@ -212,8 +212,8 @@ namespace FishMMO.UnitTests
 			Mount();
 			FeedSteadyClient();
 
-			LogAssert.AreEqual("320 kbps", Text("netstats-headline-down"), "headline: game data down in bits");
-			LogAssert.AreEqual("64.0 kbps", Text("netstats-headline-up"), "headline: game data up in bits");
+			LogAssert.AreEqual("40.0 kB/s", Text("netstats-headline-down"), "headline: game data down");
+			LogAssert.AreEqual("8.00 kB/s", Text("netstats-headline-up"), "headline: game data up");
 			AssertBadge("netstats-headline", "MEASURED", "netstats-badge--measured");
 
 			LogAssert.AreEqual("40.0 kB/s", Text("netstats-app-down"), "app down");

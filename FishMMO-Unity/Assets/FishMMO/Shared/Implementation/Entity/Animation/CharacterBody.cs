@@ -297,6 +297,15 @@ namespace FishMMO.Shared
 			graph.Play();
 		}
 
+		/// <summary>Starts its idle <paramref name="seconds"/> in, so figures standing side by side do not breathe as one.</summary>
+		public void SetIdleTime(float seconds)
+		{
+			if (graph.IsValid() && clips[Idle].IsValid())
+			{
+				clips[Idle].SetTime(seconds);
+			}
+		}
+
 		/// <summary>The graph runs, or stops (a hidden character's), with the GameObject.</summary>
 		public void SetPlaying(bool playing)
 		{

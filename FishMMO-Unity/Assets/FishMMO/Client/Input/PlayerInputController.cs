@@ -576,55 +576,55 @@ namespace FishMMO.Client
 		private void LateUpdate()
 		{
 			BindCameraToTicks();
-			UpdateCameraOncePerFrame();
+			if (!HasCamera())
+			{
+				return;
+			}
+			TurnCameraWithGround();
+			if (cameraInputFrame == Time.frameCount)
+			{
+				// Moved before this frame's tick: the smoother has since put the character where this frame draws it.
+				Character.KCCPlayer.CharacterCamera.FollowDrawnAnchor(Time.unscaledDeltaTime);
+				return;
+			}
+			cameraInputFrame = Time.frameCount;
+			HandleCameraInput();
 		}
 
 		/// <summary>The network loop whose pre-tick (EarlyStateUpdate) moves the camera on frames that tick; null when none is bound.</summary>
 		private NetworkLoopManager cameraNetworkLoopManager;
 
-		/// <summary>The frame the camera was last moved in, so it moves once a frame however many paths ask.</summary>
-		private int cameraUpdatedFrame = -1;
+		/// <summary>The frame whose look and zoom input the camera last took, so each frame's is taken once.</summary>
+		private int cameraInputFrame = -1;
+
+		/// <summary>True when there is a player camera to move, and it is not watching an arena match.</summary>
+		private bool HasCamera() => Character != null && Character.KCCPlayer != null &&
+			Character.KCCPlayer.CharacterCamera != null && !ArenaSpectatorCamera.Active;
 
 		/// <summary>
-		/// Moves the camera at most once a frame: before the first tick on a frame that ticks, in LateUpdate otherwise.
+		/// Before a tick: takes this frame's look and zoom input and moves the camera, so the tick's input traces along the
+		/// view about to be shown. Once a frame, however many ticks it runs.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <b>Why before the tick.</b> A frame runs: the received state (every drawn transform moves to this frame: other
-		/// characters by NetworkTransform, this one by its smoother) → the ticks, from EarlyStateUpdate (the input is built:
-		/// the aim is traced along the camera, and the view tick claimed is this frame's) → LateUpdate. Moved in LateUpdate alone, the camera
-		/// the input traced along was the PREVIOUS frame's, paired with this frame's targets and this frame's claim: a
-		/// target that moved in between was hit where it was not drawn under the crosshair, by its speed times a frame
-		/// (10 cm at 6 m/s and 60 fps). Moved at the pre-tick, after every drawn transform and with this frame's mouse
-		/// already read, the camera, the colliders and the claim in the input are all the frame about to be shown.
+		/// <b>Why before the tick.</b> The tick's input is built in its fixed update, and its aim is traced along the camera.
+		/// Moved in LateUpdate alone, the camera it traced along would be the previous frame's, without this frame's mouse.
 		/// </para>
 		/// <para>
-		/// The pose is the one LateUpdate would have produced: nothing that positions the view moves between the pre-tick
-		/// and LateUpdate (the smoother puts the body back where it was before the tick, after it). Once a frame,
-		/// because the look input is this frame's mouse movement and must be applied once; several ticks in one frame are
-		/// several pre-ticks.
+		/// <b>Not the pose that is drawn.</b> The character's GraphicalSmoother stands at the tick boundary from this step to
+		/// the end of the tick, and slides to this frame's place after it. LateUpdate therefore places the camera again
+		/// (<see cref="KCCCamera.FollowDrawnAnchor"/>). Drawn from here, every frame that ticked showed the view up to a frame
+		/// of movement behind the character, and the world shook at the tick rate while the player ran.
 		/// </para>
 		/// </remarks>
-		private void UpdateCameraOncePerFrame()
-		{
-			if (Character == null || Character.KCCPlayer == null ||
-				Character.KCCPlayer.CharacterCamera == null || ArenaSpectatorCamera.Active)
-			{
-				return;
-			}
-			if (cameraUpdatedFrame == Time.frameCount)
-			{
-				return;
-			}
-			cameraUpdatedFrame = Time.frameCount;
-
-			HandleCameraInput();
-		}
-
-		/// <summary>Before a tick: the camera for this frame, so the input traces along the view about to be shown.</summary>
 		private void OnPreTickMoveCamera()
 		{
-			UpdateCameraOncePerFrame();
+			if (!HasCamera() || cameraInputFrame == Time.frameCount)
+			{
+				return;
+			}
+			cameraInputFrame = Time.frameCount;
+			HandleCameraInput();
 		}
 
 		/// <inheritdoc/>
@@ -638,8 +638,8 @@ namespace FishMMO.Client
 		/// </summary>
 		/// <remarks>
 		/// Callbacks of one step run in registration order, and this binds after the character started, so on
-		/// EarlyStateUpdate the camera moves after the prediction controller captured the tick's input there: the input
-		/// traces along the camera as the last frame left it, until the core moves the camera ahead of its capture.
+		/// EarlyStateUpdate the camera moves after the character's smoother has finished its slide. The tick's input is built
+		/// later, in the prediction controller's early fixed update.
 		/// </remarks>
 		private void BindCameraToTicks(bool unbind = false)
 		{
@@ -662,9 +662,14 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Processes camera input, including rotation and zoom, based on player input and physics movers.
+		/// Turns the camera's heading with the mover or ship the character stands on, as far as it turned since the last frame.
 		/// </summary>
-		private void HandleCameraInput()
+		/// <remarks>
+		/// In LateUpdate only, never before a tick: a ship's drawn place is worked out once a frame, from how far the clock is
+		/// into the tick, and before the tick that is still the previous frame's. Asked for then, every hull was drawn a second
+		/// time where the last frame had it.
+		/// </remarks>
+		private void TurnCameraWithGround()
 		{
 			if (Character.Motor != null && Character.KCCPlayer.CharacterCamera.TurnWithMover && Character.Motor.AttachedRigidbody != null)
 			{
@@ -706,7 +711,13 @@ namespace FishMMO.Client
 			{
 				cameraShip = default;
 			}
+		}
 
+		/// <summary>
+		/// Gives the camera this frame's look and zoom input, or none while the player's input goes elsewhere.
+		/// </summary>
+		private void HandleCameraInput()
+		{
 			if (CanUpdateInput())
 			{
 				Character.KCCPlayer.UpdateCamera(Time.unscaledDeltaTime, -mouseScrollInput, LookDegrees());

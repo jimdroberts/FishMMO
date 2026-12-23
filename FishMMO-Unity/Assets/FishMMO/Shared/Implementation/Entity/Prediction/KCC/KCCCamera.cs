@@ -254,6 +254,26 @@ namespace FishMMO.Shared
 		/// </summary>
 		private Vector3 smoothedAnchor;
 
+		/// <summary>The values a frame eases, as they stood before it.</summary>
+		private struct EasedState
+		{
+			/// <summary>The camera's rotation.</summary>
+			public Quaternion Rotation;
+			/// <summary><see cref="smoothedAnchor"/>.</summary>
+			public Vector3 SmoothedAnchor;
+			/// <summary><see cref="boomLength"/>.</summary>
+			public float BoomLength;
+			/// <summary><see cref="boomBlocked"/>.</summary>
+			public bool BoomBlocked;
+			/// <summary><see cref="shoulderSide"/>.</summary>
+			public float ShoulderSide;
+		}
+
+		/// <summary>What the last <see cref="ApplyInput"/> eased from: <see cref="FollowDrawnAnchor"/> starts there again.</summary>
+		private EasedState frameStart;
+		/// <summary>False until an <see cref="ApplyInput"/> has run for the current anchor.</summary>
+		private bool hasFrameStart;
+
 		/// <summary>
 		/// The position authored in the scene, captured in <see cref="Awake"/> before anything can
 		/// have moved the camera. What <see cref="ReleaseFollowTarget"/> puts back.
@@ -303,6 +323,7 @@ namespace FishMMO.Shared
 			Heading = Vector3.forward;
 
 			boomBlocked = false;
+			hasFrameStart = false;
 			smoothedAnchor = Vector3.zero;
 			shoulderSide = ShoulderLeft ? -1f : 1f;
 			ShoulderDisplacement = Vector3.zero;
@@ -325,6 +346,7 @@ namespace FishMMO.Shared
 			}
 			Heading = anchor.forward;
 			smoothedAnchor = anchor.position;
+			hasFrameStart = false;
 		}
 
 		/// <summary>
@@ -375,9 +397,54 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			Quaternion view = Orbit(ApplyInversion(lookInput), deltaTime);
-			CameraTransform.rotation = view;
+			Turn(ApplyInversion(lookInput));
 			StepZoom(zoomInput);
+
+			frameStart = new EasedState
+			{
+				Rotation = CameraTransform.rotation,
+				SmoothedAnchor = smoothedAnchor,
+				BoomLength = boomLength,
+				BoomBlocked = boomBlocked,
+				ShoulderSide = shoulderSide,
+			};
+			hasFrameStart = true;
+
+			Place(deltaTime);
+		}
+
+		/// <summary>
+		/// Places the view again in a frame <see cref="ApplyInput"/> already ran in, from where the anchor is now.
+		/// </summary>
+		/// <remarks>
+		/// For a frame that ticks: the view is moved before the tick, so the tick's aim is traced along it, while the
+		/// character's smoother puts the anchor where this frame draws it only after the tick. Left at the pre-tick pose the
+		/// view stood on the last tick's boundary for that one frame, up to a frame of movement behind the character it
+		/// follows, and the whole world shook at the tick rate. Every eased value starts again from what it was before the
+		/// frame, so nothing is eased twice, and the look and zoom input are not taken again.
+		/// </remarks>
+		/// <param name="deltaTime">The same frame time <see cref="ApplyInput"/> was given, seconds.</param>
+		public void FollowDrawnAnchor(float deltaTime)
+		{
+			if (!Anchor || !hasFrameStart)
+			{
+				return;
+			}
+			CameraTransform.rotation = frameStart.Rotation;
+			smoothedAnchor = frameStart.SmoothedAnchor;
+			boomLength = frameStart.BoomLength;
+			boomBlocked = frameStart.BoomBlocked;
+			shoulderSide = frameStart.ShoulderSide;
+
+			Place(deltaTime);
+		}
+
+		/// <summary>Eases the view to its heading, tilt, anchor and boom over a frame, and puts the camera there.</summary>
+		/// <param name="deltaTime">Frame time, seconds.</param>
+		private void Place(float deltaTime)
+		{
+			Quaternion view = EaseToHeading(deltaTime);
+			CameraTransform.rotation = view;
 			TrackAnchor(deltaTime);
 
 			PhysicsScene physicsScene = ResolvePhysicsScene();
@@ -529,20 +596,24 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Turns the view by this frame's look input and returns the rotation it eases toward it.
+		/// Turns the view's heading and tilt by this frame's look input.
 		/// </summary>
 		/// <remarks>
 		/// The heading turns about the anchor's up and is laid back onto the anchor's horizontal plane each frame, so it
 		/// follows a character standing on a tilted platform; the tilt is kept as an angle, held inside its limits.
 		/// </remarks>
-		private Quaternion Orbit(Vector3 look, float deltaTime)
+		private void Turn(Vector3 look)
 		{
 			Vector3 up = Anchor.up;
 			Heading = Quaternion.Euler(up * (look.x * TurnSpeed)) * Heading;
 			Heading = Vector3.Cross(up, Vector3.Cross(Heading, up));
 			pitch = Mathf.Clamp(pitch - look.y * TurnSpeed, MinPitch, MaxPitch);
+		}
 
-			Quaternion wanted = Quaternion.LookRotation(Heading, up) * Quaternion.Euler(pitch, 0f, 0f);
+		/// <summary>The rotation the view eases to this frame, toward its <see cref="Heading"/> and tilt.</summary>
+		private Quaternion EaseToHeading(float deltaTime)
+		{
+			Quaternion wanted = Quaternion.LookRotation(Heading, Anchor.up) * Quaternion.Euler(pitch, 0f, 0f);
 			return Quaternion.Slerp(CameraTransform.rotation, wanted, Ease(TurnSharpness, deltaTime));
 		}
 

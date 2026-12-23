@@ -18,7 +18,7 @@
                 <ui:Label name="netstats-backend" text="" class="netstats-backend" />
             </ui:VisualElement>
 
-            <!-- Game data, in bits: the unit a connection is sold in. -->
+            <!-- Game data, in bytes like every other rate in the window. -->
             <ui:VisualElement name="netstats-headline" class="netstats-headline">
                 <ui:Label text="Down" class="netstats-arrow netstats-arrow--down" />
                 <ui:Label name="netstats-headline-down" text="-" class="fish-label netstats-headline__value" />

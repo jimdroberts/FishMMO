@@ -53,15 +53,9 @@ namespace FishMMO.Client
 	/// tooltip says about why.
 	/// </summary>
 	/// <remarks>
-	/// <para><b>Units are decimal (SI) throughout.</b> 1 kB is 1,000 bytes and 1 Mbps is 1,000,000
-	/// bits a second, so a byte rate and the bit rate beside it differ by exactly eight — the way an
-	/// internet plan and a network monitor both count. Binary kibibytes would make "1 MB/s" and
-	/// "8 Mbps" disagree by five per cent, and a player comparing the overlay against their plan is
-	/// the reader this is for.</para>
-	///
-	/// <para><b>Bytes in the table, bits in the headline.</b> The table's figures are bytes, which is
-	/// what the counters count; the headline is the same game data rate in bits, because that is the
-	/// unit a connection's speed is sold in. Every tooltip gives both.</para>
+	/// <para><b>Every rate is in bytes.</b> The headline, the table, the graph and the tooltips all count bytes a second, in
+	/// the unit that suits the size (B/s, kB/s, MB/s, GB/s), and never bits: a headline in bits beside a table in bytes read
+	/// as eight times the traffic. Units are decimal: 1 kB is 1,000 bytes.</para>
 	///
 	/// <para><b>Measured, or labelled an estimate.</b> The network manager's packet bytes, the
 	/// packet transform's counts (packets, and their bytes after compression) and the link's probes
@@ -83,7 +77,6 @@ namespace FishMMO.Client
 
 		private static readonly string[] ByteUnits = { "B", "kB", "MB", "GB", "TB" };
 		private static readonly string[] ByteRateUnits = { "B/s", "kB/s", "MB/s", "GB/s" };
-		private static readonly string[] BitRateUnits = { "bps", "kbps", "Mbps", "Gbps" };
 		private static readonly string[] CountUnits = { "", "k", "M", "G", "T" };
 
 		/// <summary>An IPv4 header and a UDP header, the bytes every datagram carries beneath QUIC.</summary>
@@ -91,16 +84,10 @@ namespace FishMMO.Client
 
 		// ── Formatting ──────────────────────────────────────────────────────
 
-		/// <summary>A byte rate, e.g. "43.1 kB/s", or <see cref="Unknown"/>.</summary>
+		/// <summary>A byte rate, e.g. "59 B/s", "43.1 kB/s" or "1.25 MB/s", or <see cref="Unknown"/>.</summary>
 		public static string ByteRate(double bytesPerSecond)
 		{
 			return IsKnown(bytesPerSecond) ? Scaled(bytesPerSecond, ByteRateUnits) : Unknown;
-		}
-
-		/// <summary>A byte rate written in bits, e.g. "345 kbps", or <see cref="Unknown"/>.</summary>
-		public static string BitRate(double bytesPerSecond)
-		{
-			return IsKnown(bytesPerSecond) ? Scaled(bytesPerSecond * 8.0, BitRateUnits) : Unknown;
 		}
 
 		/// <summary>A byte count, e.g. "12.4 MB", or <see cref="Unknown"/> when negative.</summary>
@@ -438,7 +425,7 @@ namespace FishMMO.Client
 			return f;
 		}
 
-		/// <summary>The game data rate each way in bits, for the headline.</summary>
+		/// <summary>The game data rate each way, for the headline.</summary>
 		/// <remarks>
 		/// The packets as handed to the transport, not the rate on the wire: the QUIC, UDP and IP
 		/// bytes beneath them are not counted.
@@ -451,8 +438,8 @@ namespace FishMMO.Client
 				up = Unknown;
 				return;
 			}
-			down = BitRate(readout.AppRecvBytesPerSecond);
-			up = BitRate(readout.AppSentBytesPerSecond);
+			down = ByteRate(readout.AppRecvBytesPerSecond);
+			up = ByteRate(readout.AppSentBytesPerSecond);
 		}
 
 		// ── Graph ───────────────────────────────────────────────────────────
@@ -504,8 +491,8 @@ namespace FishMMO.Client
 			content.AddBody("The game data rate each second, down and up, coloured as in the headline: the packets as this client hands them to the transport and gets them back. Both lines share one scale.");
 			content.AddBody("Not the rate on the wire: QUIC, UDP and IP add their own bytes beneath the transport, and those are not counted.", tone: TooltipTone.Muted);
 			content.AddBody("A gap is a second that could not be measured, not a second without traffic.", tone: TooltipTone.Muted);
-			content.AddStat("Top of the graph", ByteRate(scale) + "  ·  " + BitRate(scale), TooltipPriority.Stats);
-			content.AddStat("Peak", IsKnown(peak) ? ByteRate(peak) + "  ·  " + BitRate(peak) : Unknown, TooltipPriority.Stats + 1);
+			content.AddStat("Top of the graph", ByteRate(scale), TooltipPriority.Stats);
+			content.AddStat("Peak", ByteRate(peak), TooltipPriority.Stats + 1);
 			content.Sort();
 		}
 
@@ -633,8 +620,8 @@ namespace FishMMO.Client
 		private static void AddRateStats(TooltipContent content, in NetworkStatsReadout readout, double downBytesPerSecond, double upBytesPerSecond)
 		{
 			string window = Window(in readout);
-			content.AddStat("Down, " + window, ByteRate(downBytesPerSecond) + "  ·  " + BitRate(downBytesPerSecond), TooltipPriority.Stats);
-			content.AddStat("Up, " + window, ByteRate(upBytesPerSecond) + "  ·  " + BitRate(upBytesPerSecond), TooltipPriority.Stats);
+			content.AddStat("Down, " + window, ByteRate(downBytesPerSecond), TooltipPriority.Stats);
+			content.AddStat("Up, " + window, ByteRate(upBytesPerSecond), TooltipPriority.Stats);
 		}
 
 		/// <summary>
