@@ -1167,7 +1167,8 @@ namespace FishMMO.Shared.WorldDesign
 
 		/// <summary>
 		/// The terrain's hole quads one mouth opens (see CaveSolid.HoleCells): every quad near it whose surface comes within
-		/// <see cref="HoleMargin"/> of the void. Sets that mouth's collar and shell from how far they reach.
+		/// <see cref="HoleMargin"/> of the void, and joined to the mouth's own opening (<see cref="KeepOpening"/>). Sets that
+		/// mouth's collar and shell from how far they reach.
 		/// </summary>
 		public List<Vector2Int> HoleCells(int mouthIndex, Func<float, float, float> groundWorld, float step, float gridX, float gridZ)
 		{
@@ -1176,8 +1177,9 @@ namespace FishMMO.Shared.WorldDesign
 				Prepare();
 			}
 			var cells = new List<Vector2Int>();
+			var reaches = new List<(float High, float Low)>();
 			CaveMouth mouth = Mouths[mouthIndex];
-			float reachBox = mouth.Zone + 2f * mouth.Radius + 10f;
+			float reachBox = HoleReach(mouth);
 			Vector3 c0 = mouth.Floor + Origin;
 			int i0 = Mathf.FloorToInt((c0.x - reachBox - gridX) / step), i1 = Mathf.CeilToInt((c0.x + reachBox - gridX) / step);
 			int k0 = Mathf.FloorToInt((c0.z - reachBox - gridZ) / step), k1 = Mathf.CeilToInt((c0.z + reachBox - gridZ) / step);
@@ -1218,11 +1220,23 @@ namespace FishMMO.Shared.WorldDesign
 					if (nearest < HoleMargin)
 					{
 						cells.Add(new Vector2Int(i, k));
-						needed = Mathf.Max(needed, furthest);
-						neededLow = Mathf.Max(neededLow, furthestLow);
+						reaches.Add((furthest, furthestLow));
 					}
 				}
 			}
+			Vector3 opening = (mouth.Kind == CaveMouthKind.Skylight ? SkylightOpening(mouth) : mouth.Floor) + Origin;
+			bool[] keep = KeepOpening(cells, step, gridX, gridZ, new Vector2(opening.x, opening.z), mouth.Radius);
+			var kept = new List<Vector2Int>(cells.Count);
+			for (int c = 0; c < cells.Count; c++)
+			{
+				if (keep[c])
+				{
+					kept.Add(cells[c]);
+					needed = Mathf.Max(needed, reaches[c].High);
+					neededLow = Mathf.Max(neededLow, reaches[c].Low);
+				}
+			}
+			cells = kept;
 			float h = MeshCell;
 			mouth.Collar = Mathf.Max(needed + 0.4f, 3f * h);
 			mouth.CollarLow = Mathf.Max(neededLow + 0.4f, 3f * h);
@@ -1233,6 +1247,102 @@ namespace FishMMO.Shared.WorldDesign
 			// The buckets' reach grows with the shell.
 			Prepare();
 			return cells;
+		}
+
+		/// <summary>The most solid quads between two parts of one mouth's opening that still join them: a rib across a ragged mouth.</summary>
+		public const int OpeningGapCells = 1;
+
+		/// <summary>
+		/// Which of a mouth's candidate hole quads (<paramref name="cells"/>, hole-grid indices) are its opening: the groups of them
+		/// joined (8-neighbours, across up to <see cref="OpeningGapCells"/> solid quads) to a quad within the bore's
+		/// <paramref name="radius"/> and a quad of the opening's point (<paramref name="opening"/>, world east/north), or the group
+		/// nearest it where none is that near. HoleCells reads a square round the mouth for where the void comes up to the ground,
+		/// and the square's far parts reach past the thin roof the mouth's zone allows: where a passage runs just under a slope
+		/// there (Moron 2: a cave's roof under the hillside 40 m downhill of its mouth), its air comes up to the ground too, and
+		/// holing it opened a window onto the cave's air away from the mouth. Those are left for the roof's seal to cover
+		/// (CaveShaper.SealRoof). Pure.
+		/// </summary>
+		public static bool[] KeepOpening(List<Vector2Int> cells, float step, float gridX, float gridZ, Vector2 opening, float radius)
+		{
+			var keep = new bool[cells.Count];
+			if (cells.Count == 0)
+			{
+				return keep;
+			}
+			var index = new Dictionary<long, int>(cells.Count);
+			for (int c = 0; c < cells.Count; c++)
+			{
+				index[((long)cells[c].x << 32) ^ (uint)cells[c].y] = c;
+			}
+			// Each cell's plan distance to the opening's point, from its square.
+			float near = radius + step;
+			float DistanceOf(Vector2Int cell)
+			{
+				float x0 = gridX + cell.x * step, z0 = gridZ + cell.y * step;
+				float dx = Mathf.Max(0f, Mathf.Max(x0 - opening.x, opening.x - (x0 + step)));
+				float dz = Mathf.Max(0f, Mathf.Max(z0 - opening.y, opening.y - (z0 + step)));
+				return Mathf.Sqrt(dx * dx + dz * dz);
+			}
+			var group = new int[cells.Count];
+			for (int c = 0; c < group.Length; c++)
+			{
+				group[c] = -1;
+			}
+			var seeds = new List<int>();
+			int nearestGroup = -1, groups = 0;
+			float nearestDistance = float.MaxValue;
+			int span = OpeningGapCells + 1;
+			var stack = new Stack<int>();
+			for (int c = 0; c < cells.Count; c++)
+			{
+				if (group[c] >= 0)
+				{
+					continue;
+				}
+				int g = groups++;
+				bool seeded = false;
+				group[c] = g;
+				stack.Push(c);
+				while (stack.Count > 0)
+				{
+					int at = stack.Pop();
+					float d = DistanceOf(cells[at]);
+					if (d <= near)
+					{
+						seeded = true;
+					}
+					if (d < nearestDistance)
+					{
+						nearestDistance = d;
+						nearestGroup = g;
+					}
+					for (int dz = -span; dz <= span; dz++)
+					{
+						for (int dx = -span; dx <= span; dx++)
+						{
+							long key = ((long)(cells[at].x + dx) << 32) ^ (uint)(cells[at].y + dz);
+							if ((dx != 0 || dz != 0) && index.TryGetValue(key, out int other) && group[other] < 0)
+							{
+								group[other] = g;
+								stack.Push(other);
+							}
+						}
+					}
+				}
+				if (seeded)
+				{
+					seeds.Add(g);
+				}
+			}
+			if (seeds.Count == 0)
+			{
+				seeds.Add(nearestGroup);
+			}
+			for (int c = 0; c < cells.Count; c++)
+			{
+				keep[c] = seeds.Contains(group[c]);
+			}
+			return keep;
 		}
 
 		/// <summary>
@@ -1249,26 +1359,45 @@ namespace FishMMO.Shared.WorldDesign
 			// The test HoleCells applies before it cuts a cell (its surface within reach of the bore), so every cell the plan
 			// cut is kept, and a canyon wall's or another cave's further off are not.
 			var cells = new List<Vector2Int>();
-			var heights = new float[9];
 			foreach (Vector2 c in holeCentres)
 			{
 				int i = Mathf.FloorToInt((c.x - gridX) / step), k = Mathf.FloorToInt((c.y - gridZ) / step);
-				float x0 = gridX + i * step, z0 = gridZ + k * step;
-				float lo = float.MaxValue, hi = float.MinValue;
-				for (int s = 0; s < 9; s++)
-				{
-					heights[s] = groundWorld(x0 + (s % 3) * 0.5f * step, z0 + (s / 3) * 0.5f * step);
-					lo = Mathf.Min(lo, heights[s]);
-					hi = Mathf.Max(hi, heights[s]);
-				}
-				float reach = Mathf.Sqrt(2f * step * step + (hi - lo) * (hi - lo));
-				Vector3 mid = new Vector3(x0 + 0.5f * step, heights[4], z0 + 0.5f * step) - Origin;
-				if (Smooth(mid) - Amp <= reach + HoleMargin)
+				if (BoreReaches(i, k, groundWorld, step, gridX, gridZ))
 				{
 					cells.Add(new Vector2Int(i, k));
 				}
 			}
 			holeMaps[mouthIndex] = cells.Count > 0 ? HoleMap.Of(cells, step, gridX, gridZ, Origin, HoleMapMargin) : null;
+		}
+
+		/// <summary>How far east, west, north and south of a mouth's floor <see cref="HoleCells"/> reads for quads to hole, metres (and a quad more).</summary>
+		public static float HoleReach(in CaveMouth mouth) => mouth.Zone + 2f * mouth.Radius + 10f;
+
+		/// <summary>
+		/// Whether hole-grid quad (<paramref name="i"/>, <paramref name="k"/>) is near enough the bore that <see cref="HoleCells"/>
+		/// may have holed it: the test it applies before its finer one. Read on the ground as it is now.
+		/// </summary>
+		public bool BoreReaches(int i, int k, Func<float, float, float> groundWorld, float step, float gridX, float gridZ)
+		{
+			if (segA == null)
+			{
+				Prepare();
+			}
+			float x0 = gridX + i * step, z0 = gridZ + k * step;
+			float lo = float.MaxValue, hi = float.MinValue, middle = 0f;
+			for (int s = 0; s < 9; s++)
+			{
+				float h = groundWorld(x0 + (s % 3) * 0.5f * step, z0 + (s / 3) * 0.5f * step);
+				lo = Mathf.Min(lo, h);
+				hi = Mathf.Max(hi, h);
+				if (s == 4)
+				{
+					middle = h;
+				}
+			}
+			float reach = Mathf.Sqrt(2f * step * step + (hi - lo) * (hi - lo));
+			Vector3 mid = new Vector3(x0 + 0.5f * step, middle, z0 + 0.5f * step) - Origin;
+			return Smooth(mid) - Amp <= reach + HoleMargin;
 		}
 
 		/// <summary>How far past a mouth's cut its hole map reaches, metres: the collar's margin and wander and a little more.</summary>

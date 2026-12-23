@@ -304,6 +304,61 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			/// <summary>How far around the caller the weather report lists storm cells.</summary>
 			private const float ReportCellRadiusMeters = 3000f;
 
+			/// <summary>Each scene's snow line climate field and the weather middle it was measured from: a few thousand climate samples, so built once.</summary>
+			private static readonly Dictionary<WorldSceneSettings, (Vector2 Middle, SnowLineField Field)> snowLineFields = new Dictionary<WorldSceneSettings, (Vector2, SnowLineField)>();
+
+			/// <summary>
+			/// The seasonal snow line as every surface draws it (<see cref="GroundCover.SnowLine"/>, lifted place by place by
+			/// <see cref="SnowLineShape.LiftAt"/>): the season's temperature, the heights at the weather's middle, the line where
+			/// the caller stands and the scene's highest ground, so whether the line clears the summits can be read off.
+			/// </summary>
+			private static string SnowLineReport(Scene scene, WeatherTimeline timeline, WorldSceneSettings settings, double seconds, Vector3 position)
+			{
+				if (settings == null)
+				{
+					return "Snow line: none (the scene has no world settings).";
+				}
+				GroundCover.Forcing forcing = GroundCover.ForcingAt(timeline, settings, scene, GroundCover.StepOf(seconds));
+				if (!GroundCover.SnowLine(forcing, out float start, out float whole, out float deep, out float share))
+				{
+					string why = !forcing.HasWeather ? "the scene's weather is not its own"
+						: !forcing.Around.Planet.HasAir ? "no air"
+						: forcing.PackShare <= 0f ? "too dry for a pack"
+						: "the air does not cool with height";
+					return $"Snow line: none ({why}).";
+				}
+				Vector2 middle = timeline.Area.width > 0f ? timeline.Area.center : Vector2.zero;
+				if (!snowLineFields.TryGetValue(settings, out var built) || built.Middle != middle)
+				{
+					built = (middle, SnowLineField.For(settings, middle));
+					snowLineFields[settings] = built;
+				}
+				float kelvin = built.Field != null ? built.Field.KelvinAt(position.x, position.z) : 0f;
+				float lift = SnowLineShape.LiftAt(position.x, position.z, kelvin, start, whole);
+				float cover = SnowLineShape.CoverAt(position.y, lift, start, whole, share);
+				float seasonCelsius = (forcing.PackTemperature - forcing.PackMiddle + forcing.PackSeaLevel) * (float)FishMMO.Shared.Biomes.ClimateModel.KelvinPerUnit;
+				string top = TryHighestGround(scene, out float topY) ? $"{topY:0} m" : "no terrain";
+				return $"Snow line: season {seasonCelsius:+0.0;-0.0} °C at sea level (the month's mean); at the weather's middle the pack starts {start:0} m, whole {whole:0} m, deepest {deep:0} m, share {share:0.00}. "
+					+ $"Here it starts {start + lift:0} m (lifted {lift:+0;-0} m); you stand at {position.y:0} m, pack cover {cover:0.00}; highest ground {top}.";
+			}
+
+			/// <summary>The top of the scene's highest terrain, world y. Server builds keep the heights (the collider is built from them).</summary>
+			private static bool TryHighestGround(Scene scene, out float top)
+			{
+				top = float.NegativeInfinity;
+				foreach (GameObject root in scene.GetRootGameObjects())
+				{
+					foreach (Terrain terrain in root.GetComponentsInChildren<Terrain>(true))
+					{
+						if (terrain.terrainData != null)
+						{
+							top = Mathf.Max(top, terrain.GetPosition().y + terrain.terrainData.bounds.max.y);
+						}
+					}
+				}
+				return !float.IsNegativeInfinity(top);
+			}
+
 			// ── Read-only reports (neutral: reachable by /gm and /admin) ──
 
 			/// <summary>The weather in the caller's scene and where they stand.</summary>
@@ -341,6 +396,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				lines.Add($"Added to the air - authored: {(authored.IsZero ? "nothing" : authored.ToString())}; runtime: {(timeline.AirAt(tick).IsZero ? "nothing" : timeline.AirAt(tick).ToString())}.");
 				WeatherCover cover = timeline.Cover;
 				lines.Add($"Cover snow {cover.Snow:0.00} wet {cover.Wet:0.00} ash {cover.Ash:0.00} sand {cover.Sand:0.00}.");
+				lines.Add(SnowLineReport(scene, timeline, sceneSettings, timeline.WorldSecondsAt(tick), character.Transform.position));
 
 				var cells = new List<StormCell>();
 				WeatherTimelines.CellsWithin(scene, character.Transform.position, ReportCellRadiusMeters, cells);

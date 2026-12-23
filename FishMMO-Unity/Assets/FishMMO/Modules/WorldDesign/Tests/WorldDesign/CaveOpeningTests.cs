@@ -212,6 +212,40 @@ namespace FishMMO.UnitTests.WorldDesign
 			Assert.That(stray, Is.Zero, "each mouth is one hole in the ground");
 		}
 
+		[Test]
+		public void AMouthHolesOnlyTheGroupOfCellsAtItsOpening()
+		{
+			// A 3 x 3 opening at the mouth (cells 0..2), a rib of one solid column then two more cells of the same opening (cell 4),
+			// and a breach in the roof 20 cells off (Moron 2: a passage just under the hillside downhill of its mouth).
+			var cells = new List<Vector2Int>();
+			for (int z = 0; z < 3; z++)
+			{
+				for (int x = 0; x < 3; x++)
+				{
+					cells.Add(new Vector2Int(x, z));
+				}
+			}
+			cells.Add(new Vector2Int(4, 0));
+			cells.Add(new Vector2Int(4, 1));
+			cells.Add(new Vector2Int(20, 5));
+			cells.Add(new Vector2Int(20, 6));
+			cells.Add(new Vector2Int(21, 6));
+			const float step = 2f;
+			bool[] keep = CaveSystem.KeepOpening(cells, step, 0f, 0f, new Vector2(3f, 3f), 2f);
+			for (int c = 0; c < cells.Count; c++)
+			{
+				Assert.That(keep[c], Is.EqualTo(cells[c].x < 10), $"cell {cells[c]}");
+			}
+
+			// No group within the bore of the opening's point: the nearest is the mouth's, the rest are not.
+			keep = CaveSystem.KeepOpening(cells, step, 0f, 0f, new Vector2(-20f, 3f), 2f);
+			for (int c = 0; c < cells.Count; c++)
+			{
+				Assert.That(keep[c], Is.EqualTo(cells[c].x < 10), $"cell {cells[c]} with the opening's point off every group");
+			}
+			Assert.That(CaveSystem.KeepOpening(new List<Vector2Int>(), step, 0f, 0f, Vector2.zero, 2f), Is.Empty);
+		}
+
 		/// <summary>Every hole cell the cut makes at a system's mouths on ground <paramref name="g"/> (CaveSystem.HoleCells).</summary>
 		private static HashSet<Vector2Int> Holed(CaveSystem system, Func<float, float, float> g)
 		{

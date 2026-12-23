@@ -769,7 +769,9 @@ namespace FishMMO.Shared.WorldDesign
 		/// Fills the terrain's holes round every cave mouth a stored plan opened (its system's mouths, a joined site's own,
 		/// or an older format's single mouth): what Regenerate POIs does before planning again, so a cave the new plan
 		/// moves or drops leaves no hole in the hillside with no rock under it. Only round the mouths: canyon walls hole
-		/// the terrain too. Returns the texels filled.
+		/// the terrain too. And over the whole square each mouth's holes were read in (<see cref="CaveSystem.HoleReach"/>),
+		/// where the stored system's bore reaches the ground (<see cref="CaveSystem.BoreReaches"/>): the cut once holed the
+		/// square's far corners over a passage just under a slope, past the discs. Returns the texels filled.
 		/// </summary>
 		public static int RefillMouths(Terrain[,] terrains, TerrainTilePlan tiles, ScenePointsOfInterest previous)
 		{
@@ -778,11 +780,26 @@ namespace FishMMO.Shared.WorldDesign
 				return 0;
 			}
 			var discs = new List<Vector3>();
+			int filled = 0;
+			bool grid = HoleGrid(terrains, tiles, out float step, out float gridX, out float gridZ);
+			float GroundWorld(float east, float north) => SceneGenerator.GroundAltitude(terrains, tiles, east, north);
 			foreach (PointOfInterestShape shape in previous.Shapes)
 			{
 				if (shape == null || shape.Shaper != ShaperName)
 				{
 					continue;
+				}
+				CaveSystem stored = grid && !IsLink(shape.Values, out _) ? CaveSystem.FromValues(shape.Values, shape.Position, shape.Seed) : null;
+				if (stored != null)
+				{
+					foreach (CaveMouth mouth in stored.Mouths)
+					{
+						Vector3 at = stored.Origin + mouth.Floor;
+						float reach = CaveSystem.HoleReach(mouth) + step;
+						var square = new Rect(at.x - reach, at.z - reach, 2f * reach, 2f * reach);
+						filled += PointOfInterestTerrain.FillHoles(terrains, tiles, square, (east, north) =>
+							stored.BoreReaches(Mathf.FloorToInt((east - gridX) / step), Mathf.FloorToInt((north - gridZ) / step), GroundWorld, step, gridX, gridZ));
+					}
 				}
 				// Every mouth of a system stored in this format or one just before it (a second mouth through a hill included).
 				List<(Vector3 Floor, float Zone, float Radius)> mouths = IsLink(shape.Values, out _) ? null : CaveSystem.StoredMouths(shape.Values);
@@ -802,7 +819,6 @@ namespace FishMMO.Shared.WorldDesign
 					discs.Add(new Vector3(shape.Position.x, shape.Position.z, reach));
 				}
 			}
-			int filled = 0;
 			foreach (Vector3 d in discs)
 			{
 				var area = new Rect(d.x - d.z, d.y - d.z, 2f * d.z, 2f * d.z);
