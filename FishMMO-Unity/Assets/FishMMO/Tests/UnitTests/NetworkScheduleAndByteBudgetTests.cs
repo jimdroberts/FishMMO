@@ -155,11 +155,12 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void TheReplicateQueueDeepensWithTheClientInterval()
+		public void AnIntervalOfTwo_GroupsOnlyThatSidesSends()
 		{
-			LogAssert.AreEqual((byte)2, NetworkSendSchedule.StateInterpolationFor(2, 1), "every-tick sends keep the authored depth");
-			LogAssert.AreEqual((byte)3, NetworkSendSchedule.StateInterpolationFor(2, 2),
-				"inputs arriving in pairs need one more tick of queue, or a late pair empties it and default input runs");
+			LogAssert.AreEqual(Nucleus.Transports.PacketGrouping.Server, NetworkSendSchedule.GroupingFor(2, 1, asServer: true), "the server groups at its own interval");
+			LogAssert.AreEqual(Nucleus.Transports.PacketGrouping.DontGroup, NetworkSendSchedule.GroupingFor(1, 2, asServer: true), "the client's interval is not the server's");
+			LogAssert.AreEqual(Nucleus.Transports.PacketGrouping.Client, NetworkSendSchedule.GroupingFor(1, 2, asServer: false), "a client groups at the interval it was told");
+			LogAssert.AreEqual(Nucleus.Transports.PacketGrouping.DontGroup, NetworkSendSchedule.GroupingFor(2, 1, asServer: false), "a client told 1 sends every tick");
 		}
 
 		/// <summary>

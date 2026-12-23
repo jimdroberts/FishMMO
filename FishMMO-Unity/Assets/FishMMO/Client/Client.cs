@@ -606,6 +606,7 @@ namespace FishMMO.Client
 			 * client's own queries (nameplate and label occlusion, item drops) read the default physics scene. */
 			PersistentPool.Install();
 			NetworkSendSchedule.ApplyClientRedundancy(NetworkManager, NetworkSendSchedule.DefaultClientRedundancy);
+			NetworkSendSchedule.EnableDefaultGrouping(NetworkManager, asServer: false);
 			AddressableSceneProcessor.Install(this.unityCoreManager, localPhysicsEnabled: false);
 			// Started now so the scene manifest and prefab collection are in hand long before the first connection waits on them.
 			_ = NetworkContent.LoadAsync();
@@ -1516,7 +1517,7 @@ namespace FishMMO.Client
 			}
 			NetworkSendSchedule.Apply(NetworkManager, msg.ServerSendInterval, msg.ClientSendInterval, asServer: false);
 			NetworkSendSchedule.ApplyClientRedundancy(NetworkManager, msg.ClientRedundancy);
-			Log.Info("Client", $"Network schedule from the scene server: it sends every {NetworkSendSchedule.Clamp(msg.ServerSendInterval)} tick(s), this client every {NetworkSendSchedule.Clamp(msg.ClientSendInterval)}, with {NetworkSendSchedule.CurrentClientRedundancy(NetworkManager)} redundant resend(s).");
+			Log.Info("Client", $"Network schedule from the scene server: it sends every {NetworkSendSchedule.Clamp(msg.ServerSendInterval)} tick(s), this client every {NetworkSendSchedule.Clamp(msg.ClientSendInterval)} (packet grouping {NetworkSendSchedule.CurrentGrouping(NetworkManager)}), with {NetworkSendSchedule.CurrentClientRedundancy(NetworkManager)} redundant resend(s).");
 		}
 
 		/// <summary>Leaving a server (a hop, quit, disconnect) returns to every-tick sends until the next scene server says otherwise.</summary>

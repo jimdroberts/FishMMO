@@ -12,14 +12,13 @@ using FishMMO.Shared.Core;
 namespace FishMMO.Server.Implementation.World.SceneServer
 {
 	/// <summary>
-	/// The scene server's network send schedule (<see cref="NetworkSendSchedule"/>): how often it flushes, how often its
-	/// clients must, and the replicate queue depth that keeps two-tick input delivery from ever leaving the queue empty.
+	/// The scene server's network send schedule (<see cref="NetworkSendSchedule"/>): whether it groups what it sends, and
+	/// whether its clients must.
 	/// </summary>
 	/// <remarks>
 	/// Configuration: <c>NetworkSendInterval</c> (this server's flush interval) and <c>ClientNetworkSendInterval</c> (its
-	/// clients'), each 1 or 2, default 1 (every tick). The queue depth follows the CLIENT interval and
-	/// is applied before any client connects, so a client that has not yet been told (it is told on arrival, before anything
-	/// else) only ever sends more often than the depth assumes, never less.
+	/// clients'), each 1 or 2, default 1 (every tick); 2 = that side groups its packets (Nucleus packet grouping). Each
+	/// client is told its interval on arrival, before anything else.
 	/// <para>
 	/// <c>ClientRedundancy</c> (0..<see cref="NetworkSendSchedule.MaximumClientRedundancy"/>, default
 	/// <see cref="NetworkSendSchedule.DefaultClientRedundancy"/>): the resends each client adds to what it sends, told on arrival.
@@ -86,7 +85,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			NetworkSendSchedule.Apply(Server?.NetworkWrapper?.NetworkManager, networkSendInterval, clientNetworkSendInterval, asServer: true);
 			_ = Log.Info("SceneServerSystem",
 				$"Network schedule: this server flushes every {networkSendInterval} tick(s), clients every {clientNetworkSendInterval}; " +
-				$"replicate queue depth {NetworkSendSchedule.CurrentStateInterpolation(Server?.NetworkWrapper?.NetworkManager)}; " +
+				$"packet grouping {NetworkSendSchedule.CurrentGrouping(Server?.NetworkWrapper?.NetworkManager)}; " +
 				$"players away from any fight {(idleNetworkSendInterval > 0 ? $"every {idleNetworkSendInterval} (counted only, not applied)" : "off")}; " +
 				$"clients add {clientRedundancy} redundant resend(s).");
 		}

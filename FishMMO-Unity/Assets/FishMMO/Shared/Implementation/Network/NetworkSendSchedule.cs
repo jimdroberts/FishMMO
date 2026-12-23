@@ -1,34 +1,29 @@
 using Nucleus.Managers.Core;
 using Nucleus.Managers.Messages;
+using Nucleus.Managers.Transports;
+using Nucleus.Transports;
 using Nucleus.Serializers;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// How often each side flushes its outgoing network data, while the simulation keeps ticking at the full tick rate:
-	/// with an interval of 2, every packet carries two ticks of messages, so there are half as many packets and half the
-	/// per-packet transport cost (IP, UDP and QUIC headers, which at ~58 B a packet were over half of a player's traffic).
+	/// How often each side sends, while the simulation keeps ticking at the full tick rate: at an interval of 2 that side
+	/// groups its packets (Nucleus <see cref="TransportManager.PacketGrouping"/>), holding eligible traffic one tick so two
+	/// ticks leave in one packet to each peer. That halves the packets and the per-packet transport cost (IP, UDP and QUIC
+	/// headers, about 58 B a packet, over half of a player's traffic at every-tick sends).
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// <b>Nothing is dropped or merged, only delayed.</b> Every message a tick writes is queued exactly as before and leaves
-	/// with the next flush, in order, so every peer simulates the same data as at an interval of 1. What changes is arrival
-	/// timing, and each place that depends on timing is covered:
+	/// <b>Nothing is dropped or merged, only delayed.</b> Each tick's data is written exactly as before and leaves with the
+	/// next send, in order, so every peer simulates the same data as at an interval of 1. A held tick arrives at most one tick
+	/// later. Nucleus never holds authentication or the round trip probes, so the measured round trip, and the lead the
+	/// clients run at from it, stay the wire's.
 	/// </para>
-	/// <list type="bullet">
-	/// <item><b>The server's input queue.</b> At a client interval of 2, inputs arrive two at a time. An empty replicate
-	/// queue runs DEFAULT input (a misprediction the reconcile must undo), so the queue is kept one tick deeper per extra tick
-	/// of interval (<see cref="StateInterpolationFor"/>: base + (client interval − 1)). Lag compensation measures a
-	/// client's wait rather than assuming it, so hits stay exact.</item>
-	/// <item><b>Observed characters.</b> Their transform updates arrive two ticks' worth at a time: the same pattern as the
-	/// observer streaming's 2-tick interval, which the interpolation buffer was sized for. The interval is therefore capped
-	/// at <see cref="MaximumInterval"/>, never above what has been tested.</item>
-	/// <item><b>Lag compensation's view offset.</b> The client adds the measured round trip; pings are batched like
-	/// everything else, so the measured round trip carries the batching delay on average.</item>
-	/// <item><b>Agreement.</b> The server decides both intervals (its configuration) and tells each client on entry
-	/// (<see cref="NetworkScheduleBroadcast"/>), so a client and the server can never run different depths. A client that
-	/// has not been told (the login server, an older server) runs at 1.</item>
-	/// </list>
+	/// <para>
+	/// <b>Agreement.</b> The server decides both intervals (its configuration) and tells each client on entry
+	/// (<see cref="NetworkScheduleBroadcast"/>). A client that has not been told (the login server, an older server) sends
+	/// with the default grouping (<see cref="EnableDefaultGrouping"/>).
+	/// </para>
 	/// </remarks>
 	public static class NetworkSendSchedule
 	{
@@ -102,30 +97,54 @@ namespace FishMMO.Shared
 			return (byte)(interval < 1 ? 1 : interval > MaximumInterval ? MaximumInterval : interval);
 		}
 
-		/// <summary>The replicate queue depth for a client send interval: one more tick per extra tick of interval.</summary>
-		public static byte StateInterpolationFor(byte baseInterpolation, byte clientSendInterval)
+		/// <summary>
+		/// Applies a schedule to this process: the server groups what it sends at a server interval of 2, a client what it
+		/// sends at a client interval of 2; at 1 that side sends every tick.
+		/// </summary>
+		public static void Apply(CoreManager coreManager, byte serverSendInterval, byte clientSendInterval, bool asServer)
 		{
-			int depth = baseInterpolation + (Clamp(clientSendInterval) - 1);
-			return (byte)(depth > byte.MaxValue ? byte.MaxValue : depth);
+			if (coreManager == null || coreManager.TransportManager == null)
+			{
+				return;
+			}
+			coreManager.TransportManager.PacketGrouping = GroupingFor(serverSendInterval, clientSendInterval, asServer);
+		}
+
+		/// <summary>The sending side this process groups: its own side at an interval of 2, none at 1.</summary>
+		public static PacketGrouping GroupingFor(byte serverSendInterval, byte clientSendInterval, bool asServer)
+		{
+			if (Clamp(asServer ? serverSendInterval : clientSendInterval) < 2)
+			{
+				return PacketGrouping.DontGroup;
+			}
+			return asServer ? PacketGrouping.Server : PacketGrouping.Client;
 		}
 
 		/// <summary>
-		/// Applies a schedule to this process: the server's or the client's own flush interval, and the matching replicate
-		/// queue depth.
+		/// The grouping every process starts with, before any schedule is applied: its own sends grouped (Nucleus
+		/// <see cref="TransportManager.PacketGrouping"/>, all traffic kinds), so the login and world links group too. A scene
+		/// server's schedule then narrows its own side and its clients' (<see cref="Apply"/>).
 		/// </summary>
-		/// <remarks>
-		/// Does nothing: no flush interval or queue depth is set, so every side runs the
-		/// interval-1 schedule at the authored depth. The schedule is still agreed (<see cref="NetworkScheduleBroadcast"/>), so
-		/// the tick-rate check keeps working.
-		/// </remarks>
-		public static void Apply(CoreManager coreManager, byte serverSendInterval, byte clientSendInterval, bool asServer)
+		public static void EnableDefaultGrouping(CoreManager coreManager, bool asServer)
 		{
+			if (coreManager == null || coreManager.TransportManager == null)
+			{
+				return;
+			}
+			coreManager.TransportManager.PacketGrouping = asServer ? PacketGrouping.Server : PacketGrouping.Client;
+			coreManager.TransportManager.PacketGroupingTypes = PacketGroupingTypes.All;
 		}
 
-		/// <summary>Back to the interval-1 schedule (the authored depth), e.g. when the client leaves a scene server.</summary>
-		/// <remarks>Nothing to undo: <see cref="Apply"/> changes nothing.</remarks>
+		/// <summary>Back to the default grouping (<see cref="EnableDefaultGrouping"/>), e.g. when the client leaves a scene server.</summary>
 		public static void Reset(CoreManager coreManager, bool asServer)
 		{
+			EnableDefaultGrouping(coreManager, asServer);
+		}
+
+		/// <summary>The grouping in force (for logs).</summary>
+		public static string CurrentGrouping(CoreManager coreManager)
+		{
+			return coreManager != null && coreManager.TransportManager != null ? coreManager.TransportManager.PacketGrouping.ToString() : "unknown";
 		}
 
 		/// <summary>
@@ -166,17 +185,11 @@ namespace FishMMO.Shared
 		{
 			return coreManager != null && coreManager.SystemManager != null ? coreManager.SystemManager.AdditionalClientRedundancy : -1;
 		}
-
-		/// <summary>The replicate queue depth in force (for logs); -1, unknown.</summary>
-		public static int CurrentStateInterpolation(CoreManager coreManager)
-		{
-			return -1;
-		}
 	}
 
 	/// <summary>
-	/// Server to client, on entering a scene server: the send intervals it runs, so the client flushes at the interval the
-	/// server buffers for and keeps the same replicate queue depth (<see cref="NetworkSendSchedule"/>).
+	/// Server to client, on entering a scene server: the send intervals it runs, so the client groups its packets as the
+	/// server says (<see cref="NetworkSendSchedule"/>).
 	/// </summary>
 	[NetworkType]
 	public struct NetworkScheduleBroadcast : IMessage

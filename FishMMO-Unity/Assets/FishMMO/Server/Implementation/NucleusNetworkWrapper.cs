@@ -64,6 +64,7 @@ namespace FishMMO.Server.Implementation
 			}
 			NetworkManager = unityCoreManager.CoreManager ?? throw new ArgumentException("The UnityCoreManager has no CoreManager.", nameof(unityCoreManager));
 			unityTransportManager = unityCoreManager.GetComponent<UnityTransportManager>();
+			NetworkSendSchedule.EnableDefaultGrouping(NetworkManager, asServer: true);
 			unitySceneManager = unityCoreManager.GetComponent<UnitySceneManager>();
 			this.config = config ?? throw new ArgumentNullException(nameof(config));
 			this.coroutineHost = coroutineHost;
