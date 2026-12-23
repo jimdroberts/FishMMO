@@ -87,6 +87,10 @@
    "title": "TestHuman model: used with the creator's permission",
    "file": "texts/TestHuman-Permission.txt"
   },
+  "Dragon-Permission": {
+   "title": "Dragon model: used with the creator's permission",
+   "file": "texts/Dragon-Permission.txt"
+  },
   "BSL-1.0": {
    "title": "Boost Software License 1.0",
    "file": "texts/BSL-1.0.txt"
@@ -1201,6 +1205,23 @@
     "webgl"
    ],
    "notes": "Generated with Tripo; used with the creator's permission."
+  },
+  {
+   "name": "Dragon mount model",
+   "version": "n/a",
+   "url": "https://www.tripo3d.ai",
+   "license": "LicenseRef-Dragon-Permission",
+   "copyright": [
+    "Made by Ungh (Discord) with Tripo"
+   ],
+   "texts": [
+    "Dragon-Permission"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Generated with Tripo; used with the creator's permission. The skeleton, skinning and animations are FishMMO's own."
   },
   {
    "name": "Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording)",

@@ -406,6 +406,8 @@ namespace FishMMO.Shared
 		private MountBuffTemplate shown;
 		private GameObject body;
 		private MeshRenderer bodyRenderer;
+		/// <summary>The modelled mount drawn (<see cref="MountBuffTemplate.Model"/>); null while the procedural body is.</summary>
+		private MountFigure figure;
 		private MaterialPropertyBlock block;
 		private CharacterAnimationController riderAnimation;
 		private Transform labels;
@@ -451,7 +453,12 @@ namespace FishMMO.Shared
 				return;
 			}
 			shown = mount;
-			Mesh mesh = MeshFor(mount);
+			if (mount.HasModel)
+			{
+				// At once when it is loaded already; otherwise the procedural body stands in until it arrives.
+				AddressableLoadProcessor.LoadPrefabAsync(mount.Model, prefab => ShowModel(mount, prefab));
+			}
+			Mesh mesh = figure == null ? MeshFor(mount) : null;
 			if (mesh != null && mount.Material != null)
 			{
 				body = new GameObject("MountBody");
@@ -475,12 +482,40 @@ namespace FishMMO.Shared
 				labelsRest = labels.localPosition;
 			}
 			hasLastPosition = false;
+			seenVertical = 0f;
+		}
+
+		/// <summary>The model of <paramref name="mount"/> is loaded: drawn in place of the procedural body, if it is still ridden.</summary>
+		private void ShowModel(MountBuffTemplate mount, GameObject prefab)
+		{
+			if (this == null || prefab == null || shown != mount || figure != null || Character == null || Character.MeshRoot == null)
+			{
+				return;
+			}
+			MountFigure made = MountFigure.Create(prefab, Character.MeshRoot);
+			if (made == null)
+			{
+				return;
+			}
+			if (body != null)
+			{
+				Destroy(body);
+			}
+			bodyRenderer = null;
+			figure = made;
+			body = made.GameObject;
+			BaseCharacter.ApplyVisualLayer(body);
 		}
 
 		/// <summary>Takes the mount away and stands the rider back on its feet.</summary>
 		private void HideMount()
 		{
-			if (body != null)
+			if (figure != null)
+			{
+				figure.Dispose();
+				figure = null;
+			}
+			else if (body != null)
 			{
 				Destroy(body);
 			}
@@ -532,7 +567,7 @@ namespace FishMMO.Shared
 		/// <summary>The mount's legs (and wings) for this frame, from how fast its rider really moves.</summary>
 		private void Animate(float deltaTime)
 		{
-			if (deltaTime <= 0f || bodyRenderer == null)
+			if (deltaTime <= 0f || (bodyRenderer == null && figure == null))
 			{
 				return;
 			}
@@ -553,6 +588,11 @@ namespace FishMMO.Shared
 
 			WildlifeBodySpec spec = shown.Body;
 			bool flying = shown.Flies && IsAirborne(position, vertical);
+			if (figure != null)
+			{
+				AnimateFigure(vertical, flying, deltaTime);
+				return;
+			}
 			airborne = Mathf.MoveTowards(airborne, flying ? 1f : 0f, deltaTime * 3f);
 			WildlifeGait gait = WildlifeGait.Evaluate(spec, shown.GaitRunSpeed, flying ? 0f : speed, 1f);
 			phase = Mathf.Repeat(phase + gait.StepsPerSecond * Mathf.PI * 2f * deltaTime, Mathf.PI * 2f);
@@ -570,6 +610,36 @@ namespace FishMMO.Shared
 			block.SetVector(PoseId, new Vector4(0f, 0f, wag, spec.Width * 0.5f));
 			block.SetVector(FlightId, new Vector4(wingAngle, 0f, 0f, 0f));
 			bodyRenderer.SetPropertyBlock(block);
+		}
+
+		/// <summary>A modelled mount's frame: its gait, its stand on the ground, and the rider moved with its saddle.</summary>
+		private void AnimateFigure(float vertical, bool flying, float deltaTime)
+		{
+			seenVertical = Mathf.Lerp(seenVertical, vertical, 1f - Mathf.Exp(-MountRules.GaitEaseRate * deltaTime));
+			figure.Animate(speed, seenVertical, flying, deltaTime);
+			if (!figure.Visible)
+			{
+				return;
+			}
+			figure.Stand(gameObject.scene.GetPhysicsScene(), GroundMask, flying, deltaTime);
+			riderAnimation?.SetRiding(true, shown.SaddleHeight, Mathf.Clamp(figure.SaddleHeight - shown.SaddleHeight, -1f, 1f));
+		}
+
+		/// <summary>How fast the figure is seen to rise, eased as its ground speed is, metres per second.</summary>
+		private float seenVertical;
+
+		/// <summary>The layers a mount stands on.</summary>
+		private static int GroundMask
+		{
+			get
+			{
+				if (groundMask == 0)
+				{
+					int solid = LayerMask.GetMask("Default", "Ground");
+					groundMask = solid != 0 ? solid : Physics.DefaultRaycastLayers;
+				}
+				return groundMask;
+			}
 		}
 
 		/// <summary>
@@ -594,12 +664,7 @@ namespace FishMMO.Shared
 				return true;
 			}
 			PhysicsScene physics = gameObject.scene.GetPhysicsScene();
-			if (groundMask == 0)
-			{
-				int solid = LayerMask.GetMask("Default", "Ground");
-				groundMask = solid != 0 ? solid : Physics.DefaultRaycastLayers;
-			}
-			return !physics.Raycast(feet + Vector3.up * 0.3f, Vector3.down, 0.6f, groundMask, QueryTriggerInteraction.Ignore);
+			return !physics.Raycast(feet + Vector3.up * 0.3f, Vector3.down, 0.6f, GroundMask, QueryTriggerInteraction.Ignore);
 		}
 #endif
 	}

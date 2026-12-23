@@ -1,0 +1,121 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &4575929899538009008
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8338781911901179460, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: ec465fa668f01586a8cb388a843e98d5, type: 2}
+    - target: {fileID: -133036009539644366, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: ec465fa668f01586a8cb388a843e98d5, type: 2}
+    - target: {fileID: 919132149155446097, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: m_Name
+      value: Dragon
+      objectReference: {fileID: 0}
+    - target: {fileID: 4742473837712756890, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: m_LODs.Array.data[0].screenRelativeHeight
+      value: 0.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 4742473837712756890, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: m_LODs.Array.data[1].screenRelativeHeight
+      value: 0.1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4742473837712756890, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: m_LODs.Array.data[2].screenRelativeHeight
+      value: 0.008
+      objectReference: {fileID: 0}
+    - target: {fileID: 6906161939221784303, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: ec465fa668f01586a8cb388a843e98d5, type: 2}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7027909476387770611}
+  m_SourcePrefab: {fileID: 100100000, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+--- !u!4 &1654279157458909386 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -6235838558018014342, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+  m_PrefabInstance: {fileID: 4575929899538009008}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &3693407090748978913 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+  m_PrefabInstance: {fileID: 4575929899538009008}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &7027909476387770611
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3693407090748978913}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9cb3c39a4b614342a066e1b1ac9aa70, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FishMMO.Mounts::FishMMO.Shared.MountModel
+  Saddle: {fileID: 1654279157458909386}
+  Idle: {fileID: -1790325974959203699, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+  Walk: {fileID: -6409571254628954879, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+  Trot: {fileID: 3504915101496907523, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+  Gallop: {fileID: 6365591568553404566, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+  WalkSpeed: 2.1
+  TrotSpeed: 5.6
+  GallopSpeed: 8.4
+  ForeFeet: 2.6
+  HindFeet: 0.5
+  Fly: {fileID: 1948893798722897455, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+  Hover: {fileID: 3882022943663350801, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+  Glide: {fileID: 9126380060412177231, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}

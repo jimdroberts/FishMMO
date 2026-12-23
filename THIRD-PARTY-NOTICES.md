@@ -324,6 +324,14 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Licence text: [TestHuman model: used with the creator's permission](#text-testhuman-permission)
 - Note: Generated with Tripo; used with the creator's permission.
 
+### Dragon mount model n/a
+
+- Upstream: <https://www.tripo3d.ai>
+- Licence: `LicenseRef-Dragon-Permission`
+- Made by Ungh (Discord) with Tripo
+- Licence text: [Dragon model: used with the creator's permission](#text-dragon-permission)
+- Note: Generated with Tripo; used with the creator's permission. The skeleton, skinning and animations are FishMMO's own.
+
 ### Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording) n/a
 
 - Upstream: <https://opengameart.org/content/fantozzis-footsteps-grasssand-stone>
@@ -713,6 +721,14 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 - Made by Ungh (Discord) with Tripo
 - Licence text: [TestHuman model: used with the creator's permission](#text-testhuman-permission)
 - Note: Generated with Tripo; used with the creator's permission.
+
+### Dragon mount model n/a
+
+- Upstream: <https://www.tripo3d.ai>
+- Licence: `LicenseRef-Dragon-Permission`
+- Made by Ungh (Discord) with Tripo
+- Licence text: [Dragon model: used with the creator's permission](#text-dragon-permission)
+- Note: Generated with Tripo; used with the creator's permission. The skeleton, skinning and animations are FishMMO's own.
 
 ### Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording) n/a
 
@@ -4427,6 +4443,18 @@ Unity Technologies SF (“Unity”) grants to you a worldwide, non-exclusive, no
 The TestHuman character model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/TestHuman) were made by
 Ungh (Discord) with Tripo (https://www.tripo3d.ai). Ungh gave FishMMO permission to use, modify and distribute them
 without restriction.
+````
+
+<a id="text-dragon-permission"></a>
+
+### Dragon model: used with the creator's permission
+
+````text
+The Dragon mount model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/Dragon) were made by Ungh (Discord)
+with Tripo (https://www.tripo3d.ai). Ungh gave FishMMO permission to use, modify and distribute them.
+
+FishMMO modified the model: its size, its wing membranes (given a second side), its levels of detail, and the skeleton,
+skinning and animations added to it (BuildTools/DragonRig), which are FishMMO's own work.
 ````
 
 <a id="text-bsl-1.0"></a>

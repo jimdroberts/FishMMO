@@ -549,12 +549,15 @@ namespace FishMMO.Shared
 		/// takes it off (issue #109). Told every frame by the Mounts module's view on every client, from the mount buff each
 		/// already holds: nothing on the wire.
 		/// </summary>
-		public void SetRiding(bool riding, float hipHeight)
+		/// <param name="riding">Astride, or off.</param>
+		/// <param name="hipHeight">The saddle's height over the feet, metres: eased to.</param>
+		/// <param name="sway">How far the mount's stride holds the saddle over or under that this frame, metres: followed at once.</param>
+		public void SetRiding(bool riding, float hipHeight, float sway = 0f)
 		{
 #if !UNITY_SERVER
 			ridingWanted = riding;
 			rideHipHeight = hipHeight;
-			body?.SetRiding(riding, hipHeight);
+			body?.SetRiding(riding, hipHeight, sway);
 #endif
 		}
 

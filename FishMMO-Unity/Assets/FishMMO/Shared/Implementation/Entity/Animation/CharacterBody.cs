@@ -139,6 +139,8 @@ namespace FishMMO.Shared
 		/// <summary>Got off a saddle and not yet back down on the capsule's feet (<see cref="Place"/>).</summary>
 		private bool offSaddle;
 		private float saddleHeight;
+		/// <summary>How far the mount's stride holds the saddle over <see cref="saddleHeight"/> this frame, metres.</summary>
+		private float saddleSway;
 		private bool onSeat;
 		private float seatHeight;
 		private float seatBack;
@@ -667,8 +669,12 @@ namespace FishMMO.Shared
 		/// Sits astride a mount, its hip joints <paramref name="hipHeight"/> metres over the capsule's feet (the saddle), or gets
 		/// off. Footfalls stop while riding; the figure keeps riding in the air (a flying mount, a frog's leap).
 		/// </summary>
-		public void SetRiding(bool ride, float hipHeight)
+		/// <param name="ride">Astride, or off.</param>
+		/// <param name="hipHeight">The saddle's height: eased to.</param>
+		/// <param name="sway">How far the mount's stride holds the saddle over or under that this frame, metres: followed at once.</param>
+		public void SetRiding(bool ride, float hipHeight, float sway = 0f)
 		{
+			saddleSway = ride ? sway : 0f;
 			offSaddle = !ride && (riding || offSaddle);
 			riding = ride;
 			saddleHeight = Mathf.Max(0f, hipHeight);
@@ -1108,7 +1114,7 @@ namespace FishMMO.Shared
 			// Turned about the chest, not the soles, so lying along a swim keeps it in the water.
 			Quaternion turn = Quaternion.Euler(tiltPitch, 0f, tiltRoll) * Quaternion.Euler(pitch, 0f, 0f);
 			shown.localRotation = turn * shownRestRotation;
-			shown.localPosition = shownRest + seatOffset + Vector3.up * lift + pivot - turn * pivot;
+			shown.localPosition = shownRest + seatOffset + Vector3.up * (riding && !dead ? lift + saddleSway : lift) + pivot - turn * pivot;
 			TrackFootfalls(deltaTime, feetSeen);
 		}
 

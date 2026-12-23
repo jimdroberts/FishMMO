@@ -1312,6 +1312,13 @@ MonoBehaviour:
     - Client_Dynamic
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 9e39870553183ccc680880f2869401f7
+    m_Address: Dragon.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 9f73cd82fc4258a48ce1f9f352046d8f
     m_Address: World Sound/Thunder Middle 2
     m_ReadOnly: 0

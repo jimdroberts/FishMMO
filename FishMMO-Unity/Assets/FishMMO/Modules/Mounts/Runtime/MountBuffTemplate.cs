@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using FishMMO.Shared.Core;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 
 namespace FishMMO.Shared
 {
@@ -78,6 +79,17 @@ namespace FishMMO.Shared
 		[Min(0.5f)]
 		public float GaitRunSpeed = 9f;
 
+		[Header("Model")]
+		[Tooltip("The modelled, animated mount (a prefab with a MountModel) drawn instead of the procedural body; empty for none. Fetched by a client the first time it sees one ridden; the body stands in until it arrives.")]
+		public AssetReferenceGameObject Model;
+
+		[Tooltip("Where the rider's hips sit over the ground on the model, metres.")]
+		[Min(0f)]
+		public float ModelSaddleHeight;
+
+		/// <summary>Whether it is drawn as a model rather than its procedural body.</summary>
+		public bool HasModel => Model != null && Model.RuntimeKeyIsValid();
+
 		/// <inheritdoc />
 		public override bool LastsUntilRemoved => true;
 
@@ -119,9 +131,21 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Where the rider's hip joints sit over the ground, metres: on top of the back (legs and the torso's depth) and a
-		/// saddle's thickness more.
+		/// saddle's thickness more, or the model's saddle.
 		/// </summary>
-		public float SaddleHeight => MountRules.SaddleHeight(Body);
+		public float SaddleHeight => HasModel && ModelSaddleHeight > 0f ? ModelSaddleHeight : MountRules.SaddleHeight(Body);
+
+#if !UNITY_SERVER
+		/// <inheritdoc />
+		public override void OnUnload(string typeName, string resourceName, int resourceID)
+		{
+			if (typeName == nameof(BaseBuffTemplate) && Model != null && Model.IsValid())
+			{
+				AddressableLoadProcessor.UnloadPrefab(Model);
+			}
+			base.OnUnload(typeName, resourceName, resourceID);
+		}
+#endif
 
 		/// <inheritdoc />
 		public override void SecondaryTooltip(TooltipContent content)

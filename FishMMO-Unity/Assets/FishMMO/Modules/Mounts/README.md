@@ -36,6 +36,11 @@ Dismount effect, and the Stablemaster who sells them at a town's stables.
   rider's mesh root on every client, poses its legs (and a dragon's wings) from how fast the rider really moves, sits the rider
   astride (`CharacterAnimationController.SetRiding`: the `Ride` clip, hips raised to `MountRules.SaddleHeight`) and raises the
   name plate with it.
+- **A modelled mount** (the Dragon). A mount template with a `Model` (a prefab carrying `MountModel`) is drawn as that model
+  instead: `MountFigure` plays its clips by what is seen of its motion (`MountGaits`: idle, walk, trot, gallop, and in the air
+  beating, hovering or gliding), at the rate that keeps planted feet planted, leans it to the slope under its feet with the
+  saddle kept over the rider, and moves the rider with the saddle bone's stride. The prefab is fetched the first time a client
+  sees one ridden; the procedural body stands in until it arrives. The server never loads it.
 
 ## NPC riders
 
@@ -75,15 +80,20 @@ A town guard on patrol rides a race-fitting mount, gets off to fight and back on
 ```
 Assets/FishMMO/Modules/Mounts/
 ├── Runtime/    FishMMO.Mounts          MountsModule (+ the part declaration and the static hooks), MountBuffTemplate,
-│                                       SaddleTemplate, MountController, MountRules, MountShelter, MountPressOverride,
+│                                       SaddleTemplate, MountController, MountModel + MountFigure (a modelled, animated mount),
+│                                       MountRules, MountShelter, MountPressOverride,
 │                                       ECA/ (MountAction, DismountAction, CanMountCondition)
 ├── Editor/     FishMMO.Mounts.Editor   MountContentBuilder (Dashboard > Mounts > Build mounts; batch
 │                                       -executeMethod FishMMO.Shared.MountContentBuilder.BuildBatch),
+│                                       DragonModel (the dragon FBX's import, its prefab, material and Addressables entry),
 │                                       StablemasterService (the Stablemaster among the towns' service NPCs)
 ├── Prefabs/    a stablemaster.prefab (the general merchant's recipe, the Stablemaster's stock)
 ├── Templates/  Mounts/, Saddles/, Abilities/Mount, Events/ (Mount Event, Dismount), Premade/Premade Mount, NPCs/Stablemaster
-└── Tests/      FishMMO.Mounts.Tests    MountsModuleTests, MountContentTests, MountRiderLiftTests, NpcRidingTests
+└── Tests/      FishMMO.Mounts.Tests    MountsModuleTests, MountContentTests, MountFigureTests, MountRiderLiftTests, NpcRidingTests
 ```
+
+The dragon's mesh and texture are Ungh's (`Assets/Prefabs/Client/Models/Dragon`, licence record in `Licenses/`); its skeleton,
+skinning and clips are made by `BuildTools/DragonRig`.
 
 Core tests: `Tests/UnitTests/Prediction/MountMotionTests.cs` (flight and glide), `KCCGroundSpeedTests` (mount speed cases).
 

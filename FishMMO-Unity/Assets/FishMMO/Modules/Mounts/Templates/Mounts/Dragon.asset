@@ -31,6 +31,7 @@ MonoBehaviour:
   MaxStacks: 1
   IsPermanent: 0
   IsDebuff: 0
+  ReplaceLeastTimeLeft: 0
   BreaksOnAction: 1
   GroundSpeedMultiplier: 1.4
   JumpHeightMultiplier: 1.2
@@ -65,3 +66,10 @@ MonoBehaviour:
   Material: {fileID: 2100000, guid: c7ef29e7cdd2b2a379c664139c775833, type: 2}
   SaddleBack: 0.05
   GaitRunSpeed: 8.4
+  Model:
+    m_AssetGUID: 9e39870553183ccc680880f2869401f7
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  ModelSaddleHeight: 1.71

@@ -34,7 +34,7 @@ namespace FishMMO.RenderScratch
 		private static readonly int FlightId = Shader.PropertyToID("_WildFlight");
 		private static readonly StringBuilder Report = new StringBuilder();
 
-		private enum Action { Standing, Running, Flying }
+		private enum Action { Standing, Running, Flying, Walking, Trotting, Hovering, Gliding }
 
 		public static void Run()
 		{
@@ -57,6 +57,13 @@ namespace FishMMO.RenderScratch
 					MountBuffTemplate mount = AssetDatabase.LoadAssetAtPath<MountBuffTemplate>(AssetDatabase.GUIDToAssetPath(guid));
 					Shoot(camera, rider, mount, Action.Standing);
 					Shoot(camera, rider, mount, mount.Flies ? Action.Flying : Action.Running);
+					if (mount.HasModel)
+					{
+						foreach (Action action in new[] { Action.Walking, Action.Trotting, Action.Running, Action.Hovering, Action.Gliding })
+						{
+							Shoot(camera, rider, mount, action);
+						}
+					}
 				}
 				Finish(0);
 			}
@@ -116,7 +123,8 @@ namespace FishMMO.RenderScratch
 
 		private static void Shoot(Camera camera, GameObject riderPrefab, MountBuffTemplate mount, Action action)
 		{
-			float up = action == Action.Flying ? 3.5f : 0f;
+			bool aloft = action == Action.Flying || action == Action.Hovering || action == Action.Gliding;
+			float up = aloft ? 3.5f : 0f;
 			var root = new GameObject("Rider " + mount.name);
 			root.transform.position = new Vector3(0f, up, 0f);
 			var meshRoot = new GameObject("MeshRoot").transform;
@@ -141,38 +149,64 @@ namespace FishMMO.RenderScratch
 				skin.updateWhenOffscreen = true;
 			}
 
-			// The mount, as MountController.ShowMount draws it.
-			Mesh mesh = WildlifeBodyMesh.Build(mount.Body, mount.name);
-			var mountBody = new GameObject("MountBody");
-			mountBody.transform.SetParent(meshRoot, false);
-			mountBody.transform.localPosition = new Vector3(0f, 0f, mount.SaddleBack);
-			mountBody.AddComponent<MeshFilter>().sharedMesh = mesh;
-			var renderer = mountBody.AddComponent<MeshRenderer>();
-			renderer.sharedMaterial = mount.Material;
+			Mesh mesh = null;
+			GameObject mountBody;
+			MountFigure figure = mount.HasModel ? MountFigure.Create(mount.Model.editorAsset as GameObject, meshRoot) : null;
+			PlayableGraph figureGraph = default;
+			if (figure != null)
+			{
+				mountBody = figure.GameObject;
+				mountBody.GetComponent<Animator>().cullingMode = AnimatorCullingMode.AlwaysAnimate;
+				foreach (SkinnedMeshRenderer skin in mountBody.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+				{
+					skin.updateWhenOffscreen = true;
+				}
+				figureGraph = (PlayableGraph)typeof(MountFigure).GetField("graph", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(figure);
+			}
+			else
+			{
+				// The mount, as MountController.ShowMount draws it.
+				mesh = WildlifeBodyMesh.Build(mount.Body, mount.name);
+				mountBody = new GameObject("MountBody");
+				mountBody.transform.SetParent(meshRoot, false);
+				mountBody.transform.localPosition = new Vector3(0f, 0f, mount.SaddleBack);
+				mountBody.AddComponent<MeshFilter>().sharedMesh = mesh;
+				var renderer = mountBody.AddComponent<MeshRenderer>();
+				renderer.sharedMaterial = mount.Material;
 
-			// And its legs and wings, as MountController.Animate sets them.
-			WildlifeBodySpec spec = mount.Body;
-			float speed = action == Action.Running ? mount.GaitRunSpeed : action == Action.Flying ? 0f : 0f;
-			WildlifeGait gait = WildlifeGait.Evaluate(spec, mount.GaitRunSpeed, speed, 1f);
-			float phase = action == Action.Running ? Mathf.PI * 0.5f : 0f;
-			float airborne = action == Action.Flying ? 1f : 0f;
-			// Wings spread almost level (angle = 0.15 + 0.85 sin phase): raised, the near one hid the rider.
-			WildlifeFlight flight = WildlifeFlight.Evaluate(spec, mount.FlySpeed, 8f, Mathf.PI * 2f - 0.1f, 0f, 0f);
-			float wingAngle = Mathf.Lerp(-0.35f, flight.WingAngle, airborne);
-			float legSwing = spec.WingSpan > 0f ? gait.LegSwing * Mathf.Lerp(0.6f, 0.1f, airborne) : gait.LegSwing;
-			var block = new MaterialPropertyBlock();
-			block.SetVector(GaitId, new Vector4(phase, legSwing, gait.Gallop, gait.Bob));
-			block.SetVector(PoseId, new Vector4(0f, 0f, 0f, spec.Width * 0.5f));
-			block.SetVector(FlightId, new Vector4(wingAngle, 0f, 0f, 0f));
-			renderer.SetPropertyBlock(block);
+				// And its legs and wings, as MountController.Animate sets them.
+				WildlifeBodySpec spec = mount.Body;
+				float gaitSpeed = action == Action.Running ? mount.GaitRunSpeed : 0f;
+				WildlifeGait gait = WildlifeGait.Evaluate(spec, mount.GaitRunSpeed, gaitSpeed, 1f);
+				float phase = action == Action.Running ? Mathf.PI * 0.5f : 0f;
+				float airborne = action == Action.Flying ? 1f : 0f;
+				// Wings spread almost level (angle = 0.15 + 0.85 sin phase): raised, the near one hid the rider.
+				WildlifeFlight flight = WildlifeFlight.Evaluate(spec, mount.FlySpeed, 8f, Mathf.PI * 2f - 0.1f, 0f, 0f);
+				float wingAngle = Mathf.Lerp(-0.35f, flight.WingAngle, airborne);
+				float legSwing = spec.WingSpan > 0f ? gait.LegSwing * Mathf.Lerp(0.6f, 0.1f, airborne) : gait.LegSwing;
+				var block = new MaterialPropertyBlock();
+				block.SetVector(GaitId, new Vector4(phase, legSwing, gait.Gallop, gait.Bob));
+				block.SetVector(PoseId, new Vector4(0f, 0f, 0f, spec.Width * 0.5f));
+				block.SetVector(FlightId, new Vector4(wingAngle, 0f, 0f, 0f));
+				renderer.SetPropertyBlock(block);
+			}
+			float speed = action == Action.Running ? mount.GaitRunSpeed : action == Action.Trotting ? 5.6f : action == Action.Walking ? 2.1f :
+				action == Action.Flying || action == Action.Gliding ? mount.FlySpeed : 0f;
 
 			// The rider astride: four seconds of the game's own frames, so every blend and the lift have settled.
 			body.SetRiding(true, mount.SaddleHeight);
 			PlayableGraph graph = (PlayableGraph)typeof(CharacterBody).GetField("graph", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(body);
-			Vector3 velocity = action == Action.Running ? Vector3.forward * mount.GaitRunSpeed : Vector3.zero;
-			var motion = new CharacterMotion { Velocity = velocity, Grounded = action != Action.Flying, StillWater = float.NaN };
+			Vector3 velocity = Vector3.forward * speed;
+			var motion = new CharacterMotion { Velocity = velocity, Grounded = !aloft, StillWater = float.NaN };
 			for (int i = 0; i < 120; i++)
 			{
+				if (figure != null)
+				{
+					figure.Animate(speed, action == Action.Gliding ? -3f : 0f, aloft, Dt);
+					figureGraph.Evaluate(Dt);
+					figure.Stand(root.scene.GetPhysicsScene(), ~0, aloft, Dt);
+					body.SetRiding(true, mount.SaddleHeight, figure.SaddleHeight - mount.SaddleHeight);
+				}
 				body.Pose(in motion, Dt);
 				graph.Evaluate(Dt);
 				body.Place(Dt);
@@ -181,6 +215,11 @@ namespace FishMMO.RenderScratch
 			// Framed from the near side and a little ahead, the whole of both in shot.
 			// The mount's mesh and the rider's joints (a skinned mesh's bounds are loose).
 			// (The body mesh's own bounds are padded for its legs' and wings' vertex motion: framed on its vertices.)
+			if (figure != null)
+			{
+				mesh = new Mesh();
+				mountBody.GetComponentInChildren<SkinnedMeshRenderer>().BakeMesh(mesh, true);
+			}
 			Vector3[] vertices = mesh.vertices;
 			var bounds = new Bounds(mountBody.transform.TransformPoint(vertices[0]), Vector3.zero);
 			foreach (Vector3 v in vertices)
@@ -196,10 +235,11 @@ namespace FishMMO.RenderScratch
 				}
 			}
 			Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
-			float hipOverSaddle = hips != null ? hips.position.y - up - mount.SaddleHeight : float.NaN;
+			// Against the saddle where the stride holds it now, not where it rests.
+			float hipOverSaddle = hips != null ? hips.position.y - up - (figure != null ? figure.SaddleHeight : mount.SaddleHeight) : float.NaN;
 			float radius = bounds.extents.magnitude;
 			float distance = radius / Mathf.Sin(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) * 0.9f;
-			Vector3 from = new Vector3(-0.82f, action == Action.Flying ? 0.5f : 0.22f, 0.55f).normalized;
+			Vector3 from = new Vector3(-0.82f, aloft ? 0.5f : 0.22f, 0.55f).normalized;
 			camera.transform.position = bounds.center + from * distance;
 			camera.transform.LookAt(bounds.center);
 
@@ -209,6 +249,7 @@ namespace FishMMO.RenderScratch
 				$"size {bounds.size.x:0.0}x{bounds.size.y:0.0}x{bounds.size.z:0.0}");
 
 			body.Dispose();
+			figure?.Dispose();
 			UnityEngine.Object.DestroyImmediate(root);
 			UnityEngine.Object.DestroyImmediate(mesh);
 		}

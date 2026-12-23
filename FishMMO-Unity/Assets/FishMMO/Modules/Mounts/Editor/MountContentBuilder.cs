@@ -7,6 +7,7 @@ using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEditor.AddressableAssets.Settings;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 
 namespace FishMMO.Shared
 {
@@ -57,6 +58,10 @@ namespace FishMMO.Shared
 			public string Description;
 			public WildlifeBodySpec Body;
 			public Action<MountBuffTemplate> Motion;
+			/// <summary>Makes the mount's model and answers its prefab's GUID; null for a mount drawn as its procedural body.</summary>
+			public Func<List<string>, string> Model;
+			/// <summary>Where the rider's hips sit on the model, metres.</summary>
+			public float ModelSaddleHeight;
 		}
 
 		/// <summary>The roster (see remarks).</summary>
@@ -117,6 +122,7 @@ namespace FishMMO.Shared
 			new MountSpec
 			{
 				Name = "Dragon", Saddle = "Dragon Saddle", Price = 2000,
+				Model = DragonModel.Build, ModelSaddleHeight = DragonModel.SaddleHeight,
 				Description = "Riding a dragon: jump to take off, hold jump to climb, crouch to descend. Flight costs stamina; spent, it glides down.",
 				Body = new WildlifeBodySpec
 				{
@@ -180,6 +186,9 @@ namespace FishMMO.Shared
 				mount.Description = spec.Description + " Casting, a hit, deep water, a ladder or a roof overhead gets you off; click it off to dismount.";
 				mount.Body = spec.Body;
 				mount.Material = material;
+				string model = spec.Model?.Invoke(notes);
+				mount.Model = new AssetReferenceGameObject(model ?? string.Empty);
+				mount.ModelSaddleHeight = string.IsNullOrEmpty(model) ? 0f : spec.ModelSaddleHeight;
 				mount.MaxStacks = 1u;
 				mount.IsDebuff = false;
 				mount.IsPermanent = false;
