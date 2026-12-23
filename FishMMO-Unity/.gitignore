@@ -151,3 +151,6 @@ crashlytics-build.properties
 
 # Burst's WebGL output, rewritten by every WebGL build.
 /Data/Plugins/lib_burst_generated.wasm
+
+# Package Manager security policy, written by the editor on open (opaque, may name the signed-in account's organization).
+/ProjectSettings/PackageManager.policy
