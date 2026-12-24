@@ -116,8 +116,18 @@ namespace FishMMO.Shared
 			byte stateInterpolationTicks = coreManager.SystemManager != null
 				? coreManager.SystemManager.StateInterpolationTicks
 				: StateBufferTicks(asServer);
-			coreManager.TransportManager.PacketGroupingTicks =
-				BatchTicksFor(serverSendInterval, clientSendInterval, asServer, stateInterpolationTicks);
+			byte ticks = BatchTicksFor(serverSendInterval, clientSendInterval, asServer, stateInterpolationTicks);
+			coreManager.TransportManager.PacketGroupingTicks = ticks;
+			coreManager.TransportManager.PacketGroupingTypes = GroupedTypesFor(ticks);
+		}
+
+		/// <summary>
+		/// The traffic Nucleus groups. State is left out unless it groups several ticks: grouped within one frame it leaves with the
+		/// messages, where a transport that pairs ticks itself cannot tell it from a round trip probe, which must never wait.
+		/// </summary>
+		public static PacketGroupingTypes GroupedTypesFor(byte ticksInPacket)
+		{
+			return ticksInPacket > 1 ? PacketGroupingTypes.All : PacketGroupingTypes.Messages | PacketGroupingTypes.Rpcs;
 		}
 
 		/// <summary>
@@ -142,7 +152,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// The grouping every process starts with, before any schedule is applied: its own sends grouped (Nucleus
-		/// <see cref="TransportManager.PacketGrouping"/>, all traffic kinds), so the login and world links group too. A scene
+		/// <see cref="TransportManager.PacketGrouping"/>, what <see cref="GroupedTypesFor"/> says), so the login and world links group too. A scene
 		/// server's schedule then sets the ticks in a packet for its own side and its clients' (<see cref="Apply"/>).
 		/// </summary>
 		/// <remarks>
@@ -156,7 +166,6 @@ namespace FishMMO.Shared
 				return;
 			}
 			coreManager.TransportManager.PacketGrouping = asServer ? PacketGrouping.Server : PacketGrouping.Client;
-			coreManager.TransportManager.PacketGroupingTypes = PacketGroupingTypes.All;
 			if (coreManager.SystemManager != null)
 			{
 				coreManager.SystemManager.StateInterpolationTicks = StateBufferTicks(asServer);

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using FishMMO.Shared;
+using Nucleus.Transports;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 
 namespace FishMMO.UnitTests
@@ -171,6 +172,19 @@ namespace FishMMO.UnitTests
 			// 0 would turn grouping off, and every message of a tick would be a packet of its own.
 			LogAssert.AreEqual((byte)1, NetworkSendSchedule.BatchTicksFor(2, 2, asServer: false, NetworkSendSchedule.StateBufferTicks(asServer: false)), "a client still groups what one tick sends");
 			LogAssert.AreEqual((byte)1, NetworkSendSchedule.BatchTicksFor(2, 2, asServer: true, NetworkSendSchedule.StateBufferTicks(asServer: true)), "and so does the server");
+		}
+
+		/// <summary>
+		/// State grouped within one frame leaves with the messages, among the replies to round trip probes. A transport that pairs ticks
+		/// then either holds the probes or sends every tick alone.
+		/// </summary>
+		[Test]
+		public void State_StaysOutOfAOneTickGroup()
+		{
+			PacketGroupingTypes one = NetworkSendSchedule.GroupedTypesFor(1);
+			LogAssert.AreEqual(PacketGroupingTypes.None, one & PacketGroupingTypes.State, "one tick a packet: state goes on its own");
+			LogAssert.AreEqual(PacketGroupingTypes.Messages | PacketGroupingTypes.Rpcs, one, "messages and calls still share a packet");
+			LogAssert.AreEqual(PacketGroupingTypes.All, NetworkSendSchedule.GroupedTypesFor(2), "several ticks a packet: that is the grouping's work");
 		}
 
 		/// <summary>
