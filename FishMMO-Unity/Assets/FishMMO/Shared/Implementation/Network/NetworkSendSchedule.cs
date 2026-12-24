@@ -8,9 +8,10 @@ namespace FishMMO.Shared
 {
 	/// <summary>
 	/// How often each side sends, while the simulation keeps ticking at the full tick rate: at an interval of 2 that side
-	/// groups its packets (Nucleus <see cref="TransportManager.PacketGrouping"/>), holding eligible traffic one tick so two
+	/// groups its packets (Nucleus <see cref="TransportManager.PacketGroupingTicks"/>), holding eligible traffic one tick so two
 	/// ticks leave in one packet to each peer. That halves the packets and the per-packet transport cost (IP, UDP and QUIC
-	/// headers, about 58 B a packet, over half of a player's traffic at every-tick sends).
+	/// headers, about 58 B a packet, over half of a player's traffic at every-tick sends). At 1 only what is sent within one
+	/// tick shares a packet, which delays nothing.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -98,8 +99,8 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Applies a schedule to this process: the server groups what it sends at a server interval of 2, a client what it
-		/// sends at a client interval of 2; at 1 that side sends every tick.
+		/// Applies a schedule to this process: the server puts as many ticks in a packet as its interval says, a client as
+		/// many as the client interval says; at 1 that side sends every tick.
 		/// </summary>
 		public static void Apply(CoreManager coreManager, byte serverSendInterval, byte clientSendInterval, bool asServer)
 		{
@@ -107,24 +108,33 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			coreManager.TransportManager.PacketGrouping = GroupingFor(serverSendInterval, clientSendInterval, asServer);
+			byte stateInterpolationTicks = coreManager.SystemManager != null
+				? coreManager.SystemManager.StateInterpolationTicks
+				: (byte)LagCompensationTick.SpectatorInterpolationTicks;
+			coreManager.TransportManager.PacketGroupingTicks =
+				BatchTicksFor(serverSendInterval, clientSendInterval, asServer, stateInterpolationTicks);
 		}
 
-		/// <summary>The sending side this process groups: its own side at an interval of 2, none at 1.</summary>
-		public static PacketGrouping GroupingFor(byte serverSendInterval, byte clientSendInterval, bool asServer)
+		/// <summary>
+		/// The ticks this process puts in a packet: its own side's interval, but never more than the state interpolation has
+		/// room for (<see cref="TransportManager.GetMaximumPacketGroupingTicks"/>: a two-tick batch needs three ticks of it).
+		/// </summary>
+		public static byte BatchTicksFor(byte serverSendInterval, byte clientSendInterval, bool asServer, byte stateInterpolationTicks)
 		{
-			if (Clamp(asServer ? serverSendInterval : clientSendInterval) < 2)
-			{
-				return PacketGrouping.DontGroup;
-			}
-			return asServer ? PacketGrouping.Server : PacketGrouping.Client;
+			byte interval = Clamp(asServer ? serverSendInterval : clientSendInterval);
+			byte most = TransportManager.GetMaximumPacketGroupingTicks(stateInterpolationTicks);
+			return interval < most ? interval : most;
 		}
 
 		/// <summary>
 		/// The grouping every process starts with, before any schedule is applied: its own sends grouped (Nucleus
 		/// <see cref="TransportManager.PacketGrouping"/>, all traffic kinds), so the login and world links group too. A scene
-		/// server's schedule then narrows its own side and its clients' (<see cref="Apply"/>).
+		/// server's schedule then sets the ticks in a packet for its own side and its clients' (<see cref="Apply"/>).
 		/// </summary>
+		/// <remarks>
+		/// Also sets the state interpolation, which Nucleus requires to be the same on both peers when either groups: the
+		/// sender limits its batch by its own setting, on behalf of the peer that has to wait for it.
+		/// </remarks>
 		public static void EnableDefaultGrouping(CoreManager coreManager, bool asServer)
 		{
 			if (coreManager == null || coreManager.TransportManager == null)
@@ -133,6 +143,11 @@ namespace FishMMO.Shared
 			}
 			coreManager.TransportManager.PacketGrouping = asServer ? PacketGrouping.Server : PacketGrouping.Client;
 			coreManager.TransportManager.PacketGroupingTypes = PacketGroupingTypes.All;
+			if (coreManager.SystemManager != null)
+			{
+				coreManager.SystemManager.StateInterpolationTicks = (byte)LagCompensationTick.SpectatorInterpolationTicks;
+			}
+			Apply(coreManager, MaximumInterval, MaximumInterval, asServer);
 		}
 
 		/// <summary>Back to the default grouping (<see cref="EnableDefaultGrouping"/>), e.g. when the client leaves a scene server.</summary>
@@ -144,7 +159,9 @@ namespace FishMMO.Shared
 		/// <summary>The grouping in force (for logs).</summary>
 		public static string CurrentGrouping(CoreManager coreManager)
 		{
-			return coreManager != null && coreManager.TransportManager != null ? coreManager.TransportManager.PacketGrouping.ToString() : "unknown";
+			return coreManager != null && coreManager.TransportManager != null
+				? $"{coreManager.TransportManager.PacketGrouping}, {coreManager.TransportManager.PacketGroupingTicks} tick(s) a packet"
+				: "unknown";
 		}
 
 		/// <summary>

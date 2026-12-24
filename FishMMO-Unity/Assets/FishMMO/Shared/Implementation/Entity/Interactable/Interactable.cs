@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using Nucleus.Components;
 using Nucleus.Connections;
 using Nucleus.Integrations.Unity.Systems;
 using Nucleus.Managers.Core;
@@ -308,13 +309,28 @@ namespace FishMMO.Shared
 		private bool resetAsServer;
 
 		/// <inheritdoc />
+		/// <remarks>
+		/// An interactable spawned while this client is here links with its values already applied, so they are read at once,
+		/// before anything starts. One placed in the scene links before the server's spawn reaches it, with an ID of 0, and is
+		/// read when the values arrive (<see cref="OnComponentMembersChanged"/>).
+		/// </remarks>
 		protected sealed override void OnSystemLinked()
 		{
-			// A receiving client takes the spawn state before anything starts, as it read the spawn payload.
+			base.Component.MembersChanged += OnComponentMembersChanged;
 			if (!base.IsStarted(NetworkRole.Server))
 			{
 				ReadPayload();
 			}
+		}
+
+		/// <summary>A client takes the values that arrived: the spawn's, or a change the server made since.</summary>
+		private void OnComponentMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection)
+		{
+			if (memberChangeDirection != MemberChangeDirection.Read || base.IsStarted(NetworkRole.Server))
+			{
+				return;
+			}
+			ReadPayload();
 		}
 
 		/// <inheritdoc />
@@ -358,6 +374,7 @@ namespace FishMMO.Shared
 		/// <inheritdoc />
 		protected sealed override void OnSystemUnlinked()
 		{
+			base.Component.MembersChanged -= OnComponentMembersChanged;
 			bool asServer = resetAsServer;
 			resetAsServer = false;
 			// The pool's reset: Nucleus unlinks the system as the object despawns (or is destroyed while spawned).
@@ -380,9 +397,10 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Client: reads this interactable's spawn state (<see cref="InteractableComponent"/>), setting its ID and registering it
-		/// in the scene. Runs as the object links on a client that is not the server, before <see cref="OnStartClient"/>. A
-		/// subclass reads its own state after the base's.
+		/// in the scene. Runs as the object links on a client that is not the server, and again whenever values arrive, so it
+		/// may run more than once a life. A subclass reads its own state after the base's.
 		/// </summary>
+		/// <remarks>Not registered while the ID is 0, which is no object's: the server has not named it yet.</remarks>
 		public virtual void ReadPayload()
 		{
 			InteractableComponent component = base.Component;
@@ -390,8 +408,16 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			ID = component.ID.Value;
-			SceneObject.Register(this, true);
+			long id = component.ID.Value;
+			if (id != ID)
+			{
+				SceneObject.Unregister(this);
+				ID = id;
+			}
+			if (id != 0 && !SceneObject.IsRegistered(this))
+			{
+				SceneObject.Register(this, true);
+			}
 		}
 
 		/// <summary>

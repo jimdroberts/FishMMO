@@ -202,6 +202,41 @@ namespace FishMMO.UnitTests
 				"The sweep must find at least one registering behaviour, or the pattern has drifted and this test is vacuous.");
 		}
 
+		/// <summary>
+		/// Whatever reads its spawn state as it links also reads it when the values arrive.
+		/// </summary>
+		/// <remarks>
+		/// A SOURCE sweep: the fault needs a client, a server and a scene. An object placed in the scene links on a client
+		/// before the server's spawn reaches it, so a behaviour that read its state only then kept the defaults for good:
+		/// every door, plot and dungeon entrance had ID 0 and could not be used. Two types are only ever spawned, never placed,
+		/// and are named here.
+		/// </remarks>
+		[Test]
+		public void WhatReadsItsSpawnStateAtTheLink_AlsoFollowsTheValues()
+		{
+			string[] neverPlacedInAScene = { "BaseCharacter.cs", "StaffTestRegion.cs" };
+			string root = Path.Combine(Directory.GetCurrentDirectory(), "Assets/FishMMO");
+			int checkedFiles = 0;
+			foreach (string file in Directory.GetFiles(ProjectFiles.Folder(root), "*.cs", SearchOption.AllDirectories))
+			{
+				string source = ProjectFiles.ReadAllText(file);
+				if (!source.Contains("override void OnSystemLinked()") ||
+					Array.IndexOf(neverPlacedInAScene, Path.GetFileName(file)) >= 0)
+				{
+					continue;
+				}
+				string body = ExtractMethodBody(source, "void OnSystemLinked()");
+				if (body == null || !Regex.IsMatch(body, @"\bRead\w*\("))
+				{
+					continue;
+				}
+				checkedFiles++;
+				LogAssert.IsTrue(Regex.IsMatch(body, @"MembersChanged \+="),
+					$"{Path.GetFileName(file)} reads its state as it links and never again: placed in a scene, it keeps the defaults on every client.");
+			}
+			LogAssert.IsTrue(checkedFiles >= 4, "The sweep must find the interactable, the namer, the platform and the switch, or the pattern has drifted.");
+		}
+
 		// ── The instrumentation that makes the next report diagnosable ───────────────
 
 		/// <summary>

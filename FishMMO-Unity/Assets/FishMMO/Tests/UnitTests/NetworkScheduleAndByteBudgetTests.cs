@@ -157,10 +157,17 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void AnIntervalOfTwo_GroupsOnlyThatSidesSends()
 		{
-			LogAssert.AreEqual(Nucleus.Transports.PacketGrouping.Server, NetworkSendSchedule.GroupingFor(2, 1, asServer: true), "the server groups at its own interval");
-			LogAssert.AreEqual(Nucleus.Transports.PacketGrouping.DontGroup, NetworkSendSchedule.GroupingFor(1, 2, asServer: true), "the client's interval is not the server's");
-			LogAssert.AreEqual(Nucleus.Transports.PacketGrouping.Client, NetworkSendSchedule.GroupingFor(1, 2, asServer: false), "a client groups at the interval it was told");
-			LogAssert.AreEqual(Nucleus.Transports.PacketGrouping.DontGroup, NetworkSendSchedule.GroupingFor(2, 1, asServer: false), "a client told 1 sends every tick");
+			LogAssert.AreEqual((byte)2, NetworkSendSchedule.BatchTicksFor(2, 1, asServer: true, 3), "the server batches at its own interval");
+			LogAssert.AreEqual((byte)1, NetworkSendSchedule.BatchTicksFor(1, 2, asServer: true, 3), "the client's interval is not the server's");
+			LogAssert.AreEqual((byte)2, NetworkSendSchedule.BatchTicksFor(1, 2, asServer: false, 3), "a client batches at the interval it was told");
+			LogAssert.AreEqual((byte)1, NetworkSendSchedule.BatchTicksFor(2, 1, asServer: false, 3), "a client told 1 sends every tick");
+		}
+
+		[Test]
+		public void ABatch_NeverOutgrowsTheStateInterpolation()
+		{
+			LogAssert.AreEqual((byte)1, NetworkSendSchedule.BatchTicksFor(2, 2, asServer: true, 2), "two ticks of interpolation leave no room to wait for a second tick");
+			LogAssert.AreEqual((byte)2, NetworkSendSchedule.BatchTicksFor(2, 2, asServer: true, 3), "three do");
 		}
 
 		/// <summary>

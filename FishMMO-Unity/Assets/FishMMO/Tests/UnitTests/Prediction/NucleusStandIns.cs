@@ -199,6 +199,8 @@ namespace FishMMO.UnitTests
 
 			public void Initialize(NetworkLoopManager networkLoopManager) { }
 
+			public void OnTickRateChanged(NetworkLoopManager networkLoopManager) { }
+
 			public void Start() => IsStarted = true;
 
 			public void Stop() => IsStarted = false;

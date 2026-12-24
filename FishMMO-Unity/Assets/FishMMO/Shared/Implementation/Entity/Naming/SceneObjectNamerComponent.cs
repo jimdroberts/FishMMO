@@ -1,4 +1,5 @@
-﻿using Nucleus.Components;
+﻿using System;
+using Nucleus.Components;
 using Nucleus.Connections;
 
 namespace FishMMO.Shared
@@ -22,6 +23,12 @@ namespace FishMMO.Shared
 
 		/// <summary>The climate variant (index plus one), or 0.</summary>
 		public readonly NetworkMember<byte> Variant = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>Raised from <see cref="OnMembersChanged"/>, for <see cref="SceneObjectNamer"/> (the spawn's values on a client).</summary>
+		public event Action<ulong, MemberChangeDirection> MembersChanged;
+
+		/// <inheritdoc />
+		public override void OnMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection) => MembersChanged?.Invoke(memberFlags, memberChangeDirection);
 
 		/// <inheritdoc />
 		public MemberWriteAction ValidateMemberWrite(NetworkMember<int> networkMember, int proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;

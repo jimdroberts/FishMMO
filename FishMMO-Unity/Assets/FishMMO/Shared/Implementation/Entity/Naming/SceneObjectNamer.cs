@@ -1,4 +1,5 @@
 using UnityEngine;
+using Nucleus.Components;
 using Nucleus.Connections;
 using Nucleus.Integrations.Unity.Systems;
 using FishMMO.Logging;
@@ -143,14 +144,27 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// A receiving client takes the seed and gender the server wrote, as it read them from the spawn payload.
+		/// A receiving client takes the seed and gender the server wrote. An object placed in the scene links before they
+		/// reach the client, and takes them when they arrive (<see cref="OnComponentMembersChanged"/>).
 		/// </summary>
 		protected override void OnSystemLinked()
 		{
+			base.Component.MembersChanged += OnComponentMembersChanged;
 			if (!base.IsStarted(NetworkRole.Server))
 			{
 				ReadPayload();
 			}
+		}
+
+		/// <summary>A client takes the seed and gender that arrived, and the name they make.</summary>
+		private void OnComponentMembersChanged(ulong memberFlags, MemberChangeDirection memberChangeDirection)
+		{
+			if (memberChangeDirection != MemberChangeDirection.Read || base.IsStarted(NetworkRole.Server))
+			{
+				return;
+			}
+			ReadPayload();
+			ApplyGeneratedName();
 		}
 
 		/// <summary>
@@ -182,6 +196,7 @@ namespace FishMMO.Shared
 		/// <summary>The pool's reset: Nucleus unlinks the system as the object despawns.</summary>
 		protected override void OnSystemUnlinked()
 		{
+			base.Component.MembersChanged -= OnComponentMembersChanged;
 			bool asServer = serverStartRun;
 			serverStartRun = false;
 			ResetState(asServer);
