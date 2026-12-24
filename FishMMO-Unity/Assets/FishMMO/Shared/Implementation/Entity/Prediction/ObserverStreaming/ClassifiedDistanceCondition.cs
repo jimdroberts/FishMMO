@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FishMMO.Core;
 using Nucleus.Connections;
 using Nucleus.Integrations.Unity.Interest;
 using Nucleus.Integrations.Unity.Systems;
@@ -111,7 +112,7 @@ namespace FishMMO.Shared
 		public override bool HasWorldScope => false;
 
 		/// <inheritdoc/>
-		public override IInterestCondition CreateCondition() => condition != null ? new ClassifiedDistanceInterestCondition(condition) : null;
+		public override IInterestCondition CreateCondition() => condition != null ? InterestBroadphase.Wrap(new ClassifiedDistanceInterestCondition(condition)) : null;
 	}
 
 	/// <summary>
@@ -137,7 +138,7 @@ namespace FishMMO.Shared
 	/// a connection's own character is exempt from every condition whatever this says.
 	/// </para>
 	/// </remarks>
-	public sealed class ClassifiedDistanceInterestCondition : IInterestCondition
+	public sealed class ClassifiedDistanceInterestCondition : IBroadphaseRule
 	{
 		/// <summary>One viewer's position, as read on <see cref="Tick"/>.</summary>
 		private struct ViewerPosition
@@ -149,7 +150,7 @@ namespace FishMMO.Shared
 
 		/// <summary>Each viewer's position this tick: every object asks about the same viewers in a pass.</summary>
 		/// <remarks>Keyed by the connection, which is pooled; the tick tells a stale record apart.</remarks>
-		private static readonly Dictionary<Connection, ViewerPosition> viewerPositions = new Dictionary<Connection, ViewerPosition>();
+		private static readonly Dictionary<Connection, ViewerPosition> viewerPositions = new Dictionary<Connection, ViewerPosition>(KeyComparers.For<Connection>());
 
 		/// <summary>Scratch for a viewer's controlled systems. Interest resolves on the loop thread only.</summary>
 		private static readonly List<NetworkSystem> controlledScratch = new List<NetworkSystem>();
@@ -194,12 +195,7 @@ namespace FishMMO.Shared
 				return InterestResult.Spawn(true);
 			}
 
-			if (entryVersion != ObserverStreamingRegistry.EntriesVersion)
-			{
-				entry = ObserverStreamingRegistry.RegisterObject(networkObject, settings);
-				// Read after registering, which files the entry and moves the version.
-				entryVersion = ObserverStreamingRegistry.EntriesVersion;
-			}
+			ResolveEntry();
 
 			if (!TryGetViewerPosition(networkSystem.CoreManager, connection, out Vector3 viewerPosition))
 			{
@@ -213,6 +209,33 @@ namespace FishMMO.Shared
 			}
 			Vector3 position = networkObject.transform.position;
 			return InterestResult.Spawn((viewerPosition - position).sqrMagnitude <= maximumDistance * maximumDistance);
+		}
+
+		/// <summary>Files the object with the registry, or gives its entry the classification, when the entries changed since last asked.</summary>
+		private void ResolveEntry()
+		{
+			if (entryVersion != ObserverStreamingRegistry.EntriesVersion)
+			{
+				entry = ObserverStreamingRegistry.RegisterObject(networkObject, settings);
+				// Read after registering, which files the entry and moves the version.
+				entryVersion = ObserverStreamingRegistry.EntriesVersion;
+			}
+		}
+
+		/// <inheritdoc/>
+		/// <remarks>The range is never scaled above the asset's own, so its hide edge is the farthest any viewer holds the object.</remarks>
+		public float BroadphaseCutoff => settings.GetMaximumDistance() * (1f + settings.GetHideDistancePercent()) + InterestBroadphase.CutoffMargin;
+
+		/// <inheritdoc/>
+		/// <remarks>
+		/// Files the object here as well as in <see cref="Evaluate"/>: with nobody near it the rule is never evaluated, and the
+		/// ranking would carry it unclassified. A companion's owner observes it at any distance, so nobody is skipped for one.
+		/// </remarks>
+		public bool PrepareBroadphase(NetworkSystem networkSystem, NetworkSystemObject networkSystemObject)
+		{
+			networkObject = networkSystemObject;
+			ResolveEntry();
+			return !companion.HasOwner(networkSystemObject);
 		}
 
 		/// <summary>Where <paramref name="connection"/>'s character is this tick, or false while it controls nothing.</summary>

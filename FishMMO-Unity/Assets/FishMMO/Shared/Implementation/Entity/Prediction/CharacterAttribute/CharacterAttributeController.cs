@@ -180,6 +180,10 @@ namespace FishMMO.Shared
 		/// </summary>
 		private AttributeReconcileEntry[] cachedAttributeSnapshot;
 
+		/// <summary>Server: the component and snapshot last recorded, so a tick that changed neither reads and writes no member.</summary>
+		private CharacterAttributeControllerComponent recordedOn;
+		private AttributeReconcileEntry[] recordedSnapshot;
+
 		/// <summary>
 		/// The snapshot <see cref="attributesChecksum"/> was computed from, compared by reference: an unchanged sheet hands
 		/// back the same array (<see cref="CreateAttributeSnapshot"/>), so the checksum is computed once per change.
@@ -907,6 +911,8 @@ namespace FishMMO.Shared
 			checksumSnapshot = null;
 			hasChecksumSnapshot = false;
 			attributesChecksum = ReconcileArrayReuse.EmptyChecksum;
+			recordedOn = null;
+			recordedSnapshot = null;
 			writtenAttributes = null;
 			hasWrittenAttributes = false;
 			/* The sequence window belongs to the character, not to the pooled object. Left behind,
@@ -3514,6 +3520,10 @@ namespace FishMMO.Shared
 				return;
 			}
 			AttributeReconcileEntry[] snapshot = CreateAttributeSnapshot();
+			if (component is not null && ReferenceEquals(component, recordedOn) && ReferenceEquals(snapshot, recordedSnapshot))
+			{
+				return;
+			}
 			if (!hasChecksumSnapshot || !ReferenceEquals(snapshot, checksumSnapshot))
 			{
 				checksumSnapshot = snapshot;
@@ -3531,6 +3541,11 @@ namespace FishMMO.Shared
 				ReconcileArrayReuse.Write(component.Attributes, snapshot);
 				writtenAttributes = snapshot;
 				hasWrittenAttributes = true;
+			}
+			if (IsServerStarted)
+			{
+				recordedOn = component;
+				recordedSnapshot = snapshot;
 			}
 		}
 

@@ -58,7 +58,7 @@ namespace FishMMO.Shared
 		private static readonly Dictionary<NetworkSystemObject, ObserverStreamingEntry> entriesByObject = new Dictionary<NetworkSystemObject, ObserverStreamingEntry>(FishMMO.Core.KeyComparers.For<NetworkSystemObject>());
 
 		/// <summary>The same entries by the object's first system, for the world budget condition, which is handed a system.</summary>
-		private static readonly Dictionary<NetworkSystem, ObserverStreamingEntry> entriesBySystem = new Dictionary<NetworkSystem, ObserverStreamingEntry>();
+		private static readonly Dictionary<NetworkSystem, ObserverStreamingEntry> entriesBySystem = new Dictionary<NetworkSystem, ObserverStreamingEntry>(FishMMO.Core.KeyComparers.For<NetworkSystem>());
 
 		/// <summary>
 		/// An object's id: its first system's Id, the id FishMMO names a networked object by.

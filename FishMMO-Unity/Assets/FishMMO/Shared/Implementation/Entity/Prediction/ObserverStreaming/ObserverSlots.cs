@@ -51,7 +51,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Each connection's holding, made on first use and dropped by <see cref="Release"/>.</summary>
-		private static readonly Dictionary<Connection, Holder> holders = new Dictionary<Connection, Holder>();
+		private static readonly Dictionary<Connection, Holder> holders = new Dictionary<Connection, Holder>(FishMMO.Core.KeyComparers.For<Connection>());
 
 		/// <summary>The holding of <paramref name="connection"/>, made empty on first use.</summary>
 		public static Holder HolderOf(Connection connection)

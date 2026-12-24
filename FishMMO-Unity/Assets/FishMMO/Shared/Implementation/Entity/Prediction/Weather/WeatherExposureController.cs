@@ -945,6 +945,10 @@ namespace FishMMO.Shared
 			}
 		}
 
+		/// <summary>Server: the component and snapshot last recorded, so a tick that changed neither reads and writes no member.</summary>
+		private WeatherExposureControllerComponent recordedOn;
+		private ExposureReconcileEntry[] recordedSnapshot;
+
 		/// <summary>The snapshot <see cref="snapshotChecksum"/> is of: worked out again only when the snapshot is a new array.</summary>
 		private ExposureReconcileEntry[] checksumSnapshot;
 		private uint snapshotChecksum = ReconcileArrayReuse.EmptyChecksum;
@@ -963,12 +967,16 @@ namespace FishMMO.Shared
 		public void OnCreateReconcile(ref CharacterReconcileData reconcileData)
 		{
 			ExposureReconcileEntry[] entries = CreateReconcileSnapshot();
+			WeatherExposureControllerComponent component = Component;
+			if (component is not null && ReferenceEquals(component, recordedOn) && ReferenceEquals(entries, recordedSnapshot))
+			{
+				return;
+			}
 			if (!ReferenceEquals(entries, checksumSnapshot))
 			{
 				snapshotChecksum = ExposureReconcileEntry.Checksum(entries);
 				checksumSnapshot = entries;
 			}
-			WeatherExposureControllerComponent component = Component;
 			if (component is null)
 			{
 				return;
@@ -982,6 +990,11 @@ namespace FishMMO.Shared
 			{
 				ReconcileArrayReuse.Write(component.Exposure, entries);
 				writtenSnapshot = entries;
+			}
+			if (IsServerStarted)
+			{
+				recordedOn = component;
+				recordedSnapshot = entries;
 			}
 		}
 
@@ -1251,6 +1264,8 @@ namespace FishMMO.Shared
 			stageWake?.Wake();
 			snapshot = null;
 			MarkSnapshotDirty();
+			recordedOn = null;
+			recordedSnapshot = null;
 			checksumSnapshot = null;
 			snapshotChecksum = ReconcileArrayReuse.EmptyChecksum;
 			writtenSnapshot = null;

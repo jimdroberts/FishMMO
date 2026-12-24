@@ -424,6 +424,10 @@ namespace FishMMO.Shared
 		/// </summary>
 		private bool snapshotDirty = true;
 
+		/// <summary>Server: the component and snapshot last recorded, so a tick that changed neither reads and writes no member.</summary>
+		private BuffControllerComponent recordedOn;
+		private BuffReconcileEntry[] recordedSnapshot;
+
 		/// <summary>The snapshot <see cref="snapshotChecksum"/> was computed from: a new array is a new checksum.</summary>
 		private BuffReconcileEntry[] checksumSnapshot;
 
@@ -2621,6 +2625,10 @@ namespace FishMMO.Shared
 				return;
 			}
 			BuffReconcileEntry[] snapshot = CreateReconcileSnapshot();
+			if (component is not null && ReferenceEquals(component, recordedOn) && ReferenceEquals(snapshot, recordedSnapshot))
+			{
+				return;
+			}
 			if (!ReferenceEquals(snapshot, checksumSnapshot))
 			{
 				checksumSnapshot = snapshot;
@@ -2634,6 +2642,11 @@ namespace FishMMO.Shared
 			if (IsAuthoritativePeer)
 			{
 				WriteReconcileSnapshot(snapshot);
+			}
+			if (base.IsServerStarted)
+			{
+				recordedOn = component;
+				recordedSnapshot = snapshot;
 			}
 		}
 
@@ -3673,6 +3686,8 @@ namespace FishMMO.Shared
 			resolveAuthoritativeWarningLogged = false;
 			isReconciling = false;
 			// The next occupant's first record computes its own checksum and writes its own list.
+			recordedOn = null;
+			recordedSnapshot = null;
 			checksumSnapshot = null;
 			snapshotChecksum = ReconcileArrayReuse.EmptyChecksum;
 			writtenSnapshot = null;

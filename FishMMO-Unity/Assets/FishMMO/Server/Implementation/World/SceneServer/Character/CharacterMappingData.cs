@@ -50,8 +50,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			CharactersByID = new Dictionary<long, IPlayerCharacter>();
 			CharactersByLowerCaseName = new Dictionary<string, IPlayerCharacter>();
 			CharactersByWorld = new Dictionary<long, Dictionary<long, IPlayerCharacter>>();
-			ConnectionCharacters = new Dictionary<Connection, IPlayerCharacter>();
-			WaitingSceneLoadCharacters = new Dictionary<Connection, IPlayerCharacter>();
+			ConnectionCharacters = new Dictionary<Connection, IPlayerCharacter>(FishMMO.Core.KeyComparers.For<Connection>());
+			WaitingSceneLoadCharacters = new Dictionary<Connection, IPlayerCharacter>(FishMMO.Core.KeyComparers.For<Connection>());
 			SessionTokens = new Dictionary<long, CharacterSessionInfo>();
 			return ServerComponentInitializationStatus.Initialized;
 		}

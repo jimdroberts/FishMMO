@@ -32,12 +32,21 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
+			return IsOwner(OwnerOf(networkObject), connection);
+		}
+
+		/// <summary>Whether <paramref name="networkObject"/> is somebody's companion now.</summary>
+		public bool HasOwner(NetworkSystemObject networkObject) => networkObject != null && OwnerOf(networkObject) != null;
+
+		/// <summary>The character whose companion <paramref name="networkObject"/> is, or null.</summary>
+		private ICharacter OwnerOf(NetworkSystemObject networkObject)
+		{
 			if (!resolved)
 			{
 				npc = networkObject.GetComponent<NPC>();
 				resolved = true;
 			}
-			return IsOwner(npc != null ? npc.CompanionOwner : null, connection);
+			return npc != null ? npc.CompanionOwner : null;
 		}
 
 		/// <summary>The rule itself, as a pure function: the companion's owner is this connection's character.</summary>

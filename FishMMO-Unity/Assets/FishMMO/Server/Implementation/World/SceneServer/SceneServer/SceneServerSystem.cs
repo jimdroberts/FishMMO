@@ -343,6 +343,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			ApplyObserverStreamingConfiguration();
 			ApplyPlacementConfiguration();
 			ApplyNetworkScheduleConfiguration();
+			// Who sees what costs what is near each player; must be chosen before anything spawns. See InterestBroadphase.
+			bool isBroadphaseInstalled = InterestBroadphase.Install(Server.NetworkWrapper?.NetworkManager);
+			_ = Log.Info("SceneServerSystem", $"Interest broadphase: {(isBroadphaseInstalled ? "on" : "not available, every object is asked about every connection")}.");
 			// Scene-placed objects replicate only to players near them; see SceneObjectInterest.
 			SceneObjectInterest.Install(Server.NetworkWrapper?.NetworkManager);
 			// The first chunk of prop collision sets up its types and methods here, not in the frame the first player arrives.
@@ -688,6 +691,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			tickPhaseMeter = null;
 			NetworkSendSchedule.Reset(Server?.NetworkWrapper?.NetworkManager, asServer: true);
 			SceneObjectInterest.Uninstall(Server?.NetworkWrapper?.NetworkManager);
+			InterestBroadphase.Uninstall();
 			bandwidthRecorder?.Stop();
 			bandwidthRecorder = null;
 		}

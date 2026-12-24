@@ -121,7 +121,7 @@ namespace FishMMO.Shared
 		public static void Attach(NetworkSystem networkSystem, NetworkSystemObject networkObject)
 		{
 			networkSystem.DespawnOnInterestStopEnabled = false;
-			networkSystem.RegisterInterestCondition(new SceneObjectInterestCondition(networkObject));
+			networkSystem.RegisterInterestCondition(InterestBroadphase.Wrap(new SceneObjectInterestCondition(networkObject)));
 		}
 	}
 
@@ -130,7 +130,7 @@ namespace FishMMO.Shared
 	/// <see cref="SceneObjectInterest"/>; see there for the rules.
 	/// </summary>
 	/// <remarks>One instance per system, as Nucleus expects of a condition that remembers anything about its system.</remarks>
-	public sealed class SceneObjectInterestCondition : IInterestCondition
+	public sealed class SceneObjectInterestCondition : IBroadphaseRule
 	{
 		private readonly NetworkSystemObject networkObject;
 
@@ -147,6 +147,16 @@ namespace FishMMO.Shared
 
 		/// <inheritdoc/>
 		public InterestEffect Effects => InterestEffect.Start;
+
+		/// <inheritdoc/>
+		/// <remarks>
+		/// Everyone in the object's own scene copy is asked about, and nobody else: within a copy the object is only ever
+		/// stopped, so it must never be skipped there, and the scene gate keeps it from every other copy.
+		/// </remarks>
+		public float BroadphaseCutoff => InterestBroadphase.SceneCutoff;
+
+		/// <inheritdoc/>
+		public bool PrepareBroadphase(NetworkSystem networkSystem, NetworkSystemObject networkSystemObject) => true;
 
 		/// <inheritdoc/>
 		public InterestResult Evaluate(NetworkSystem networkSystem, Connection connection)

@@ -1435,7 +1435,8 @@ namespace FishMMO.Shared
 					ReportReplicateFailure(controllers[i], ex);
 				}
 			}
-			if (hasWrittenFrame && IsServerStarted)
+			bool isServer = IsServerStarted;
+			if (hasWrittenFrame && isServer)
 			{
 				Component1.WriteChanged(frame, writtenFrame);
 				Component2.WriteChanged(frame.MotorState, writtenFrame.MotorState);
@@ -1445,7 +1446,7 @@ namespace FishMMO.Shared
 				Component1.Write(frame);
 				Component2.Write(frame.MotorState);
 			}
-			if (IsServerStarted)
+			if (isServer)
 			{
 				writtenFrame = frame;
 				hasWrittenFrame = true;

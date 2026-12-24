@@ -39,6 +39,10 @@ namespace FishMMO.Shared
 		/// <summary>The snapshot last written into <see cref="CooldownControllerComponent.Cooldowns"/> on the server.</summary>
 		private CooldownReconcileEntry[] writtenSnapshot;
 
+		/// <summary>Server: the component and snapshot last recorded, so a tick that changed neither reads and writes no member.</summary>
+		private CooldownControllerComponent recordedOn;
+		private CooldownReconcileEntry[] recordedSnapshot;
+
 		/// <summary>The snapshot <see cref="snapshotChecksum"/> is of: worked out again only when the snapshot is a new array.</summary>
 		private CooldownReconcileEntry[] checksumSnapshot;
 
@@ -470,12 +474,16 @@ namespace FishMMO.Shared
 		public void OnCreateReconcile(ref CharacterReconcileData reconcileData)
 		{
 			CooldownReconcileEntry[] entries = CreateReconcileSnapshot();
+			CooldownControllerComponent component = base.Component;
+			if (component is not null && ReferenceEquals(component, recordedOn) && ReferenceEquals(entries, recordedSnapshot))
+			{
+				return;
+			}
 			if (!ReferenceEquals(entries, checksumSnapshot))
 			{
 				snapshotChecksum = CooldownReconcileEntry.Checksum(entries);
 				checksumSnapshot = entries;
 			}
-			CooldownControllerComponent component = base.Component;
 			if (component is null)
 			{
 				return;
@@ -489,6 +497,11 @@ namespace FishMMO.Shared
 			{
 				ReconcileArrayReuse.Write(component.Cooldowns, entries);
 				writtenSnapshot = entries;
+			}
+			if (base.IsServerStarted)
+			{
+				recordedOn = component;
+				recordedSnapshot = entries;
 			}
 		}
 
@@ -540,6 +553,8 @@ namespace FishMMO.Shared
 			lastReplicateTick = NetworkLoopManager.UnsetTick;
 			hasSeenFirstReplicate = false;
 			resolveAuthoritativeWarningLogged = false;
+			recordedOn = null;
+			recordedSnapshot = null;
 			writtenSnapshot = null;
 			checksumSnapshot = null;
 			snapshotChecksum = ReconcileArrayReuse.EmptyChecksum;

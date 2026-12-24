@@ -97,6 +97,10 @@ namespace FishMMO.Shared
 		private EquipmentReconcileEntry[] cachedEquipmentSnapshot;
 		private bool equipmentSnapshotDirty = true;
 
+		/// <summary>Server: the component and snapshot last recorded, so a tick that changed neither reads and writes no member.</summary>
+		private EquipmentControllerComponent recordedOn;
+		private EquipmentReconcileEntry[] recordedSnapshot;
+
 		/// <summary>The snapshot <see cref="equipmentChecksum"/> is of: worked out again only when the snapshot is a new array.</summary>
 		private EquipmentReconcileEntry[] checksumSnapshot;
 		private uint equipmentChecksum = ReconcileArrayReuse.EmptyChecksum;
@@ -369,18 +373,27 @@ namespace FishMMO.Shared
 			{
 				BuildEquipmentSnapshot();
 			}
+			EquipmentControllerComponent component = base.Component;
+			if (component is not null && ReferenceEquals(component, recordedOn) && ReferenceEquals(cachedEquipmentSnapshot, recordedSnapshot))
+			{
+				return;
+			}
 			if (!ReferenceEquals(cachedEquipmentSnapshot, checksumSnapshot))
 			{
 				equipmentChecksum = EquipmentReconcileEntry.Checksum(cachedEquipmentSnapshot);
 				checksumSnapshot = cachedEquipmentSnapshot;
 			}
-			EquipmentControllerComponent component = base.Component;
 			if (component != null)
 			{
 				// A client records every tick (a replay's ticks each hold their own); the server records only a change.
 				if (!base.IsServerStarted || component.EquipmentChecksum.Value != equipmentChecksum)
 				{
 					component.EquipmentChecksum.Value = equipmentChecksum;
+				}
+				if (base.IsServerStarted)
+				{
+					recordedOn = component;
+					recordedSnapshot = cachedEquipmentSnapshot;
 				}
 			}
 		}
@@ -1199,6 +1212,8 @@ namespace FishMMO.Shared
 			OnServerEquipmentChanged = null;
 			MarkEquipmentSnapshotDirty();
 			cachedEquipmentSnapshot = null;
+			recordedOn = null;
+			recordedSnapshot = null;
 			checksumSnapshot = null;
 			equipmentChecksum = ReconcileArrayReuse.EmptyChecksum;
 		}
