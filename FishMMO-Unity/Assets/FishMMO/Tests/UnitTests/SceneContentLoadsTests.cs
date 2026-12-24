@@ -109,6 +109,18 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void LoginRehearsal_WaitsForContentOnlyWhileCovered()
+		{
+			Assert.IsFalse(FishMMO.Client.LoginBackdrop.Arriving);
+			SceneContentLoads.Load load = SceneContentLoads.Begin("terrain");
+			Assert.IsFalse(FishMMO.Client.LoginBackdrop.Arriving, "nothing covers the world: its wait must run out");
+			SceneContentLoads.Covered = true;
+			Assert.IsTrue(FishMMO.Client.LoginBackdrop.Arriving);
+			load.End();
+			Assert.IsFalse(FishMMO.Client.LoginBackdrop.Arriving);
+		}
+
+		[Test]
 		public void Budget_GrowsOnlyWhileCovered()
 		{
 			Assert.AreEqual(1.0, SceneContentLoads.Budget(1.0), 1e-9);

@@ -1,3 +1,4 @@
+#if !UNITY_SERVER
 using System;
 using System.IO;
 using System.Reflection;
@@ -289,3 +290,4 @@ namespace FishMMO.RenderScratch
 		}
 	}
 }
+#endif

@@ -47,7 +47,11 @@ namespace FishMMO.Client
 		/// <summary>Frames drawn in front of the character: what is near it (grass, props) comes in over a few.</summary>
 		private const int RehearsalFramesAtEnd = 30;
 
-		/// <summary>The longest the rehearsal waits for the loading screen, the races and the character's model, seconds.</summary>
+		/// <summary>
+		/// The longest the rehearsal waits for the loading screen and the races, and again for the character's model,
+		/// seconds. Counted from when nothing is arriving any more (<see cref="Arriving"/>): on the web this world's own
+		/// content can take longer than this to come in, and a wait counted from the start gave up before it had.
+		/// </summary>
 		private const float RehearsalPatience = 15f;
 
 		/// <summary>The quality level rehearsed, or -1: what has been drawn stays ready for the run, but each level draws differently.</summary>
@@ -92,6 +96,10 @@ namespace FishMMO.Client
 			CharacterDetails standIn = null;
 			while (Time.realtimeSinceStartup < giveUpAt)
 			{
+				if (Arriving)
+				{
+					giveUpAt = Time.realtimeSinceStartup + RehearsalPatience;
+				}
 				stand = CharacterSelectPreview.Current;
 				standIn = standIn ?? StandIn();
 				if (SceneContentLoads.Covered && SceneContentLoads.Pending == 0 && stand != null && standIn != null)
@@ -104,6 +112,7 @@ namespace FishMMO.Client
 			if (SceneContentLoads.Covered && stand != null && standIn != null && camera != null && stand.Count == 0)
 			{
 				stand.ShowStandIn(standIn);
+				giveUpAt = Time.realtimeSinceStartup + RehearsalPatience;
 				while (stand.HasStandIn && !stand.Settled && Time.realtimeSinceStartup < giveUpAt)
 				{
 					yield return null;
@@ -134,9 +143,20 @@ namespace FishMMO.Client
 				ApplyView();
 				rehearsedQuality = QualitySettings.GetQualityLevel();
 			}
+			else
+			{
+				Debug.Log($"[Login backdrop] Character select was not drawn ahead: covered {SceneContentLoads.Covered}, place {stand != null}, character {standIn != null}, camera {camera != null}.");
+			}
 			rehearsing = false;
 			SceneContentLoads.RemoveWork(RehearsalWork);
 		}
+
+		/// <summary>
+		/// Whether what the rehearsal needs may still be on its way: the load queue is running, or the loading screen is
+		/// holding for this world's own content. The loading screen's deadline ends the second.
+		/// </summary>
+		public static bool Arriving => AddressableLoadProcessor.IsLoading ||
+			(SceneContentLoads.Covered && SceneContentLoads.Pending > 0);
 
 		/// <summary>A character of the first race players can be, or null until the races have loaded.</summary>
 		private static CharacterDetails StandIn()
