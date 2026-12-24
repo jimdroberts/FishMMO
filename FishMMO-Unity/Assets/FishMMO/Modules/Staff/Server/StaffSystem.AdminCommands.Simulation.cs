@@ -187,6 +187,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public long BytesSentAtStart, BytesReceivedAtStart;
 			/// <summary>The packet transform's totals each way when the window opened; meaningful when the server has one.</summary>
 			public PacketTrafficTotals PacketsSentAtStart, PacketsReceivedAtStart;
+			/// <summary>What was on the wire when the window opened; null when the transport does not count it.</summary>
+			public FishMMO.Server.Implementation.TransportWireTotals? WireAtStart;
 			/// <summary>Player-ticks scheduled, and those at the idle send interval, at the start.</summary>
 			public long PlayerTicksAtStart, IdleTicksAtStart;
 			/// <summary>The character motor's query counters at the start (KinematicCharacterMotor.Stat*): steps, overlaps, sweeps, ground sweeps, raycasts, other.</summary>
@@ -729,6 +731,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					run.PacketsSentAtStart = packetTransform.Sent;
 					run.PacketsReceivedAtStart = packetTransform.Received;
 				}
+				run.WireAtStart = FishMMO.Server.Implementation.TransportWireTotals.TryRead(out var wireAtStart) ? wireAtStart : null;
 				run.MotorStatsAtStart = MotorStats();
 				run.ControllerStatsAtStart = ControllerStats();
 				run.FightStatsAtStart = FightStats();
@@ -961,6 +964,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				$"{receivedTransport / seconds / 1000.0:0.0} kB/s in ({SavedPercent(receivedGame, receivedTransport)} saved).";
 		}
 
+		/// <summary>What the run really put on the network, from the QUIC library's own totals.</summary>
+		private static string DescribeWire(SimulationRun run, double seconds, int players)
+		{
+			return run.WireAtStart.HasValue && FishMMO.Server.Implementation.TransportWireTotals.TryRead(out var now)
+				? FishMMO.Server.Implementation.TransportWireTotals.Describe(run.WireAtStart.Value, now, seconds, players)
+				: "On the wire: not counted (this transport offers no totals).";
+		}
+
 		/// <summary>The share compression saved, e.g. "7.1%", or "-" with nothing counted.</summary>
 		private static string SavedPercent(long gameBytes, long transportBytes)
 		{
@@ -1018,6 +1029,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				$"Server egress (packet payloads, before the transport's own framing and headers): {sentBytes / seconds / 1000.0:0.0} kB/s; per real player {sentBytes / seconds / players / 1000.0:0.00} kB/s.",
 				$"Server ingress (packet payloads, before the transport's own framing and headers): {receivedBytes / seconds / 1000.0:0.0} kB/s; per real player {receivedBytes / seconds / players / 1000.0:0.00} kB/s.",
 				DescribePackets(run, networkManager, seconds, players),
+				DescribeWire(run, seconds, players),
 				$"Server CPU: {cpuText}; frames avg {1000.0 * run.FrameSeconds / Math.Max(1, run.Frames):0.0} ms, {DescribeWorstFrames(run)}; {DescribeCatchUp(run.Settled, run.CatchUpFrames, run.MostTicksInFrame)}.",
 				FishMMO.Server.Implementation.ServerTickPhaseMeter.Describe(
 					TickPhaseClock.Between(run.TickPhasesAtStart, TickPhaseClock.Capture()), seconds) + ".",
