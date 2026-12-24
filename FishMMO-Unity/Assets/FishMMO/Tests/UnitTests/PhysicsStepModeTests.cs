@@ -27,9 +27,9 @@ namespace FishMMO.UnitTests
 
 		[TestCase(null, PhysicsTicker.StepMode.Simulate)]
 		[TestCase("", PhysicsTicker.StepMode.Simulate)]
-		[TestCase("SyncOnly", PhysicsTicker.StepMode.Simulate)]
+		[TestCase("SyncOnly", PhysicsTicker.StepMode.SyncOnly)]
 		[TestCase("nonsense", PhysicsTicker.StepMode.Simulate)]
-		[TestCase(" synconly ", PhysicsTicker.StepMode.Simulate)]
+		[TestCase(" synconly ", PhysicsTicker.StepMode.SyncOnly)]
 		[TestCase("Simulate", PhysicsTicker.StepMode.Simulate)]
 		[TestCase(" simulate ", PhysicsTicker.StepMode.Simulate)]
 		public void TheSetting_PicksTheMode_SimulateUnlessItSaysSyncOnly(string value, PhysicsTicker.StepMode expected)
@@ -39,12 +39,35 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void TeleportersNeverPoll_ThePhysicsSceneIsAlwaysStepped()
+		public void TeleportersPoll_OnlyWhenTheStepIsSkipped()
 		{
 			PhysicsTicker.Configure("SyncOnly");
-			Assert.IsFalse(SceneTeleporter.PollWithoutPhysics, "SyncOnly is not available: the scene is stepped, so the trigger fires itself");
+			Assert.IsTrue(SceneTeleporter.PollWithoutPhysics, "nothing steps the scene, so no trigger fires: teleporters are polled");
 			PhysicsTicker.Configure("Simulate");
 			Assert.IsFalse(SceneTeleporter.PollWithoutPhysics, "a stepped world fires the trigger itself: polling would fire twice");
+		}
+
+		[Test]
+		public void AHostedScene_TakesOneFullStepEveryFiveSeconds_AndNotTwoOnOneTick()
+		{
+			const uint rate = 20;
+			for (uint scene = 0; scene < 10; scene++)
+			{
+				int steps = 0;
+				for (uint tick = 1; tick <= rate * PhysicsTicker.SyncOnlyStepSeconds; tick++)
+				{
+					if (!PhysicsTicker.IsStepDue(tick, scene * 7, rate))
+					{
+						continue;
+					}
+					steps++;
+					for (uint other = 0; other < scene; other++)
+					{
+						Assert.IsFalse(PhysicsTicker.IsStepDue(tick, other * 7, rate), $"scenes {other} and {scene} both step on tick {tick}");
+					}
+				}
+				Assert.AreEqual(1, steps, $"scene {scene}");
+			}
 		}
 
 		[Test]

@@ -195,6 +195,9 @@ namespace FishMMO.Shared
 			public bool Cooked;
 		}
 
+		/// <summary>Ticks between two looks at which scene a focus stands in.</summary>
+		private const int SceneCheckTicks = 10;
+
 		/// <summary>A point collision is kept round: a character's transform, or the client's camera.</summary>
 		private sealed class Focus
 		{
@@ -205,6 +208,8 @@ namespace FishMMO.Shared
 			/// <summary>Removed since the last tick; its holds are let go on the tick, as the old full recompute did.</summary>
 			public bool Removed;
 			public SceneHandle SceneHandle;
+			/// <summary>Ticks until its scene is looked up again (<see cref="SceneCheckTicks"/>).</summary>
+			public int TicksToSceneCheck;
 			public Vector3 Position;
 			/// <summary>Every chunk within the immediate radius of its cell is live, so the immediate pass can skip it.</summary>
 			public bool Settled;
@@ -790,10 +795,15 @@ namespace FishMMO.Shared
 						foci.RemoveAt(f);
 						continue;
 					}
-					SceneHandle handle = focus.Transform.gameObject.scene.handle;
-					if (handle != focus.SceneHandle)
+					// Not every tick: finding an object's scene is two engine calls, and a focus rarely changes scene.
+					if (--focus.TicksToSceneCheck <= 0)
 					{
-						ReattachScene(focus, handle);
+						focus.TicksToSceneCheck = SceneCheckTicks;
+						SceneHandle handle = focus.Transform.gameObject.scene.handle;
+						if (handle != focus.SceneHandle)
+						{
+							ReattachScene(focus, handle);
+						}
 					}
 					PlaceHolds(focus);
 				}

@@ -28,8 +28,9 @@ namespace FishMMO.Shared
 	/// suppressed while any descendant owns the character.
 	/// </para>
 	/// <para>
-	/// Nothing here is networked: each peer finds its own contacts through the <see cref="PredictedContactSensor"/>,
-	/// and runs its post tick on the network loop. The sensor must be authored
+	/// Nothing here is networked: a client finds its own contacts through the <see cref="PredictedContactSensor"/>, a
+	/// dedicated server from the places it recorded its players at (<see cref="ServerPass"/>), and each peer runs its post
+	/// tick on the network loop. The sensor must be authored
 	/// with <see cref="ContactKind.Trigger"/>, its contact layers set to the Player layer, and stay on enter off (the
 	/// region raises the entry tick's stay itself).
 	/// </para>
@@ -165,11 +166,30 @@ namespace FishMMO.Shared
 			 * sensor's contact layers are authored to Player. Authored with
 			 * Default as well, the overlap tested every prop in the region, every tick. */
 			networkTrigger = gameObject.GetComponent<PredictedContactSensor>();
-			if (networkTrigger != null)
+			ListenToSensor(true);
+		}
+
+		/// <summary>True while the sensor's events are listened to.</summary>
+		private bool listening;
+
+		private void ListenToSensor(bool listen)
+		{
+			if (networkTrigger == null || listening == listen)
+			{
+				return;
+			}
+			listening = listen;
+			if (listen)
 			{
 				networkTrigger.ContactEntered += NetworkCollider_OnEnter;
 				networkTrigger.ContactStayed += NetworkCollider_OnStay;
 				networkTrigger.ContactExited += NetworkCollider_OnExit;
+			}
+			else
+			{
+				networkTrigger.ContactEntered -= NetworkCollider_OnEnter;
+				networkTrigger.ContactStayed -= NetworkCollider_OnStay;
+				networkTrigger.ContactExited -= NetworkCollider_OnExit;
 			}
 		}
 
@@ -186,17 +206,198 @@ namespace FishMMO.Shared
 				coreManager.NetworkLoopManager.RegisterNetworkLoopStepCallbacks(this);
 			}
 			serverScene = gameObject.scene;
+			leftToSensor = false;
+			TryTakeServerPass();
 		}
 
 		/// <inheritdoc />
-		NetworkLoopSteps INetworkLoopStepCallback.GetNetworkLoopSteps() => NetworkLoopSteps.LateSerialize;
+		NetworkLoopSteps INetworkLoopStepCallback.GetNetworkLoopSteps() => NetworkLoopSteps.LateFixedUpdate | NetworkLoopSteps.LateSerialize;
 
 		/// <inheritdoc />
 		void INetworkLoopStepCallback.OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta)
 		{
-			SkipEmptyServerCheck();
+			if (networkLoopStep == NetworkLoopSteps.LateFixedUpdate)
+			{
+				if (servedHere || TryTakeServerPass())
+				{
+					ServerPass();
+				}
+				return;
+			}
+			if (!servedHere)
+			{
+				SkipEmptyServerCheck();
+			}
 			TimeManager_OnPostTick();
 		}
+
+		#region Server pass
+
+		/// <summary>True while a dedicated server works out this region's members itself (<see cref="ServerPass"/>); the sensor is off then.</summary>
+		private bool servedHere;
+
+		/// <summary>True once the server has found this region's shape is one only the sensor can answer for.</summary>
+		private bool leftToSensor;
+
+		/// <summary>How far any player's body reaches from its place, metres: a player this deep inside needs no closer test.</summary>
+		private const float BodyReachLimit = LagCompensationRegistry.RecordedSlack;
+
+		/// <summary>The players inside at the last pass and at this one, in the order they were recorded.</summary>
+		private List<CharacterPositionHistory> insideBefore = new List<CharacterPositionHistory>();
+		private List<CharacterPositionHistory> insideNow = new List<CharacterPositionHistory>();
+
+		/// <summary>Scratch shared by every region: passes run one at a time, and what they raise comes after they are done with it.</summary>
+		private static readonly List<int> nearby = new List<int>();
+		private static readonly HashSet<CharacterPositionHistory> compared = new HashSet<CharacterPositionHistory>();
+
+		private readonly List<CharacterPositionHistory> passEnters = new List<CharacterPositionHistory>();
+		private readonly List<CharacterPositionHistory> passExits = new List<CharacterPositionHistory>();
+
+		/// <summary>
+		/// Takes the region over from its sensor on a dedicated server, when its volume is one <see cref="RegionGeometry.Volume"/>
+		/// reads and its only collider. Nothing for a client, or for a region that starts before the server has.
+		/// </summary>
+		private bool TryTakeServerPass()
+		{
+			if (servedHere)
+			{
+				return true;
+			}
+			if (leftToSensor || !IsServerStarted || coreManager.TransportManager.IsClientStarted)
+			{
+				return false;
+			}
+			if (networkTrigger == null || !RegionGeometry.Volume.Supports(Collider) || GetComponents<Collider>().Length != 1)
+			{
+				leftToSensor = true;
+				return false;
+			}
+			servedHere = true;
+			// Not listened to any more, so that switching it off raises nothing: whoever it had reported is found again by the pass.
+			ListenToSensor(false);
+			networkTrigger.enabled = false;
+			return true;
+		}
+
+		/// <summary>
+		/// The server's members of this region: every player whose body, where it stood at the last recording pass, touches the
+		/// region's volume. Raises what the sensor would have (an enter or an exit for each change, a stay for the rest).
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <b>Why not the sensor.</b> The sensor asks physics for everything inside every region and then finds each result in the
+		/// last tick's lists one by one, so a region with a crowd in it cost the square of the crowd every tick: a tenth of the
+		/// main thread with a thousand players over five copies. The server already holds where everyone stands.
+		/// </para>
+		/// <para>
+		/// <b>When.</b> On the late fixed step, where the sensor was checked: before the players' motors move them, so the places
+		/// recorded at the end of the last tick are where they still stand. A player placed somewhere else since (a teleport)
+		/// is met a tick later.
+		/// </para>
+		/// <para>
+		/// <b>Cost.</b> A few compares per player in the scene, a turn into the box's axes for one near it, and the body itself
+		/// only at the edge. The membership is touched only when the players inside are not the ones of the last pass.
+		/// </para>
+		/// </remarks>
+		private void ServerPass()
+		{
+			if (membership.RawCount == 0 && membership.EffectiveCount == 0 && NoPlayerNear())
+			{
+				insideBefore.Clear();
+				return;
+			}
+			insideNow.Clear();
+			LagCompensationRegistry.RecordedGrid grid = LagCompensationRegistry.GridOf(serverScene);
+			if (grid != null && Collider.enabled && RegionGeometry.Volume.TryRead(Collider, out RegionGeometry.Volume volume))
+			{
+				Vector3 grow = new Vector3(BodyReachLimit, BodyReachLimit, BodyReachLimit);
+				nearby.Clear();
+				grid.CollectPlayers(volume.Min - grow, volume.Max + grow, nearby);
+				for (int i = 0; i < nearby.Count; ++i)
+				{
+					CharacterPositionHistory history = grid.HistoryAt(nearby[i]);
+					if (volume.SurelyHolds(grid.PositionAt(nearby[i]), BodyReachLimit) ||
+						(history.TryGetRecordedCapsule(out Vector3 end0, out Vector3 end1, out float radius) && volume.Touches(end0, end1, radius)))
+					{
+						insideNow.Add(history);
+					}
+				}
+			}
+
+			bool changed = !SamePlayers(insideBefore, insideNow);
+			if (changed)
+			{
+				AddMissing(insideBefore, insideNow, compared, passExits);
+				AddMissing(insideNow, insideBefore, compared, passEnters);
+			}
+			(insideBefore, insideNow) = (insideNow, insideBefore);
+			if (changed)
+			{
+				for (int i = 0; i < passExits.Count; ++i)
+				{
+					// One destroyed since is forgotten by the flush (RegionMembership.Flush), with nobody left to tell.
+					if (!IsDestroyed(passExits[i].Player))
+					{
+						Left(passExits[i].Player);
+					}
+				}
+				for (int i = 0; i < passEnters.Count; ++i)
+				{
+					if (!IsDestroyed(passEnters[i].Player))
+					{
+						Entered(passEnters[i].Player);
+					}
+				}
+				passExits.Clear();
+				passEnters.Clear();
+			}
+			if (OnRegionStay != null && OnRegionStay.Count > 0)
+			{
+				// By place, and to the end the list has now: a stay's action may switch the region off, which empties it.
+				for (int i = 0; i < insideBefore.Count; ++i)
+				{
+					Stayed(insideBefore[i].Player);
+				}
+			}
+		}
+
+		/// <summary>True when both passes found the same players in the same order: nearly every tick.</summary>
+		private static bool SamePlayers(List<CharacterPositionHistory> before, List<CharacterPositionHistory> now)
+		{
+			if (before.Count != now.Count)
+			{
+				return false;
+			}
+			for (int i = 0; i < now.Count; ++i)
+			{
+				if (!ReferenceEquals(before[i], now[i]))
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/// <summary>Adds what is in <paramref name="from"/> and not in <paramref name="other"/> to <paramref name="into"/>, in order and each once.</summary>
+		internal static void AddMissing<T>(List<T> from, List<T> other, HashSet<T> scratch, List<T> into)
+		{
+			scratch.Clear();
+			for (int i = 0; i < other.Count; ++i)
+			{
+				scratch.Add(other[i]);
+			}
+			for (int i = 0; i < from.Count; ++i)
+			{
+				// Added as it is met, so one listed twice is reported once.
+				if (scratch.Add(from[i]))
+				{
+					into.Add(from[i]);
+				}
+			}
+			scratch.Clear();
+		}
+
+		#endregion
 
 		/// <summary>True on the server (<c>TransportManager.IsServerStarted</c>).</summary>
 		private bool IsServerStarted => coreManager != null && coreManager.TransportManager != null && coreManager.TransportManager.IsServerStarted;
@@ -278,11 +479,24 @@ namespace FishMMO.Shared
 		{
 			// While the CoreManager is still known: releasing an attribute contribution asks whether this is the server.
 			ClearMembersWithExit();
+			// Everyone still inside is met again when the region is switched on.
+			insideBefore.Clear();
+			insideNow.Clear();
 			if (coreManager != null && coreManager.NetworkLoopManager != null)
 			{
 				coreManager.NetworkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
 			}
 			coreManager = null;
+			if (servedHere)
+			{
+				// Handed back: the region may be switched on again on a peer that is no server.
+				servedHere = false;
+				ListenToSensor(true);
+				if (networkTrigger != null)
+				{
+					networkTrigger.enabled = true;
+				}
+			}
 		}
 
 		/// <summary>
@@ -293,13 +507,8 @@ namespace FishMMO.Shared
 			ClearMembersWithExit();
 			Gone?.Invoke(this);
 
-			if (networkTrigger != null)
-			{
-				networkTrigger.ContactEntered -= NetworkCollider_OnEnter;
-				networkTrigger.ContactStayed -= NetworkCollider_OnStay;
-				networkTrigger.ContactExited -= NetworkCollider_OnExit;
-				networkTrigger = null;
-			}
+			ListenToSensor(false);
+			networkTrigger = null;
 
 			if (Parent != null)
 			{
@@ -338,18 +547,12 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private void NetworkCollider_OnEnter(ContactEventArgs<Collider> contactEventArgs)
 		{
-			Collider other = contactEventArgs.Other;
-			IPlayerCharacter character = Resolve(other);
+			IPlayerCharacter character = Resolve(contactEventArgs.Other);
 			if (character == null)
 			{
 				return;
 			}
-			bool suppressed = IsSuppressed(character);
-			if (membership.RecordEnter(character, suppressed, !DescendantContains(character)))
-			{
-				Parent?.OnDescendantTookOwnership(character);
-				Fire(OnRegionEnter, character);
-			}
+			Entered(character);
 
 			/* The sensor raises no stay on the tick a collider enters (unless its stay on enter is
 			 * set, which no region authors), and
@@ -357,6 +560,17 @@ namespace FishMMO.Shared
 			 * still lands on the entry tick. ShouldStay applies the same effective-member and
 			 * suppression gate as a polled Stay. */
 			NetworkCollider_OnStay(contactEventArgs);
+		}
+
+		/// <summary><paramref name="character"/>'s body is in the volume, and was not before.</summary>
+		private void Entered(IPlayerCharacter character)
+		{
+			bool suppressed = IsSuppressed(character);
+			if (membership.RecordEnter(character, suppressed, !DescendantContains(character)))
+			{
+				Parent?.OnDescendantTookOwnership(character);
+				Fire(OnRegionEnter, character);
+			}
 		}
 
 		/// <summary>
@@ -374,6 +588,12 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			Stayed(character);
+		}
+
+		/// <summary><paramref name="character"/>'s body is in the volume this tick.</summary>
+		private void Stayed(IPlayerCharacter character)
+		{
 			if (membership.ShouldStay(character, IsSuppressed(character)))
 			{
 				Fire(OnRegionStay, character);
@@ -387,10 +607,15 @@ namespace FishMMO.Shared
 		private void NetworkCollider_OnExit(ContactEventArgs<Collider> contactEventArgs)
 		{
 			IPlayerCharacter character = Resolve(contactEventArgs.Other);
-			if (character == null)
+			if (character != null)
 			{
-				return;
+				Left(character);
 			}
+		}
+
+		/// <summary><paramref name="character"/>'s body was in the volume, and is no longer.</summary>
+		private void Left(IPlayerCharacter character)
+		{
 			bool suppressed = IsSuppressed(character);
 			if (membership.RecordExit(character, suppressed))
 			{

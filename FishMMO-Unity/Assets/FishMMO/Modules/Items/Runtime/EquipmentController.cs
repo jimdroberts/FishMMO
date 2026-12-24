@@ -377,7 +377,11 @@ namespace FishMMO.Shared
 			EquipmentControllerComponent component = base.Component;
 			if (component != null)
 			{
-				component.EquipmentChecksum.Value = equipmentChecksum;
+				// A client records every tick (a replay's ticks each hold their own); the server records only a change.
+				if (!base.IsServerStarted || component.EquipmentChecksum.Value != equipmentChecksum)
+				{
+					component.EquipmentChecksum.Value = equipmentChecksum;
+				}
 			}
 		}
 

@@ -973,7 +973,11 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			component.ExposureChecksum.Value = snapshotChecksum;
+			// A client records every tick (a replay's ticks each hold their own); the server records only a change.
+			if (!IsServerStarted || component.ExposureChecksum.Value != snapshotChecksum)
+			{
+				component.ExposureChecksum.Value = snapshotChecksum;
+			}
 			if (IsServerStarted && !ReferenceEquals(entries, writtenSnapshot))
 			{
 				ReconcileArrayReuse.Write(component.Exposure, entries);

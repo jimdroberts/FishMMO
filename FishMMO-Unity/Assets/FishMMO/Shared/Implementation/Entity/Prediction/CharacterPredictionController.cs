@@ -883,6 +883,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		public void OnStopNetwork()
 		{
+			LeavePosePass();
 			npcResumePending = false;
 			npcResumeInput = default;
 			if (stepSchedule != null)
@@ -1308,22 +1309,24 @@ namespace FishMMO.Shared
 					// Its schedule ran its step and its hooks. Nobody else receives its frame's members (ControllerOnly), so it is
 					// recorded only while its system has observer prediction set; otherwise only its pose is written, the one thing
 					// observers draw it by (two members, sent only when they change).
-					if (networkSystem.ObserverPredictionEnabled && !IsNapping)
+					if (networkSystem.ObserverPredictionEnabled)
 					{
-						RecordFrame(stepDelta.Tick);
+						if (!IsNapping)
+						{
+							RecordFrame(stepDelta.Tick);
+						}
+						WriteServerPose();
+						return;
 					}
-					else if (kccPlayer is not null && kccPlayer.Motor is not null)
+					/* Nothing else is done for it here, so it leaves the system's simulation from the next tick on and has its pose
+					 * written by one pass over every NPC (ServerPosePass). Switched off and on again, it comes back here once. */
+					WriteServerPose();
+					if (posePass is null)
 					{
-						Component3.Position.Value = kccPlayer.Motor.TransientPosition;
-						Component3.Rotation.Value = kccPlayer.Motor.TransientRotation;
+						posePass = ServerPosePass.For(NetworkLoopManager);
+						posePass.Add(this);
 					}
-					if (kccPlayer is null)
-					{
-						// An NPC has no motor: its agent moves the transform, which is the pose observers draw. A sleeping NPC
-						// writes the same values, which send nothing.
-						Component3.Position.Value = transform.position;
-						Component3.Rotation.Value = transform.rotation;
-					}
+					networkSystem.UnregisterSimulationCallback(this);
 					return;
 				case TickMode.Observed:
 					return;
@@ -1358,6 +1361,60 @@ namespace FishMMO.Shared
 			RunServerTickHooks();
 		}
 
+		/// <summary>The pass that writes this NPC's pose on the server; null for a player, on a client, and until its first late step.</summary>
+		private ServerPosePass posePass;
+
+		/// <summary>This NPC's place in <see cref="posePass"/>; written by the pass.</summary>
+		internal int PosePassIndex = ServerPosePass.Outside;
+
+		private PoseWriteGate poseGate;
+
+		/// <summary>
+		/// Server: an NPC's pose this tick into the members observers draw it by, on the ticks they need it
+		/// (<see cref="PoseWriteGate"/>). It has no motor: its agent moves the transform. One that has a motor is written from it.
+		/// </summary>
+		internal void WriteServerPose()
+		{
+			CharacterMotorPoseComponent pose = Component3;
+			if (pose is null)
+			{
+				return;
+			}
+			Vector3 position;
+			Quaternion rotation;
+			if (kccPlayer is null)
+			{
+				transform.GetPositionAndRotation(out position, out rotation);
+			}
+			else if (kccPlayer.Motor is not null)
+			{
+				position = kccPlayer.Motor.TransientPosition;
+				rotation = kccPlayer.Motor.TransientRotation;
+			}
+			else
+			{
+				return;
+			}
+			if (poseGate.Take(position, rotation))
+			{
+				pose.Position.Value = position;
+				pose.Rotation.Value = rotation;
+			}
+		}
+
+		private void LeavePosePass()
+		{
+			posePass?.Remove(this);
+			posePass = null;
+			poseGate.Forget();
+		}
+
+		/// <summary>Server: the last frame recorded in the Validate members, which the next one is compared with.</summary>
+		private CharacterReconcileData writtenFrame;
+
+		/// <summary>Whether <see cref="writtenFrame"/> is of this life: false until the first frame after a link.</summary>
+		private bool hasWrittenFrame;
+
 		/// <summary>
 		/// Records the tick's frame: every part's <see cref="IPredictableController.OnCreateReconcile"/> in order, then the
 		/// Validate members, which Nucleus compares with the server's, sends and restores, and the pose observers draw.
@@ -1378,8 +1435,21 @@ namespace FishMMO.Shared
 					ReportReplicateFailure(controllers[i], ex);
 				}
 			}
-			Component1.Write(frame);
-			Component2.Write(frame.MotorState);
+			if (hasWrittenFrame && IsServerStarted)
+			{
+				Component1.WriteChanged(frame, writtenFrame);
+				Component2.WriteChanged(frame.MotorState, writtenFrame.MotorState);
+			}
+			else
+			{
+				Component1.Write(frame);
+				Component2.Write(frame.MotorState);
+			}
+			if (IsServerStarted)
+			{
+				writtenFrame = frame;
+				hasWrittenFrame = true;
+			}
 			Component3.Position.Value = frame.MotorState.Position;
 			Component3.Rotation.Value = frame.MotorState.Rotation;
 		}
@@ -1449,6 +1519,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		protected override void OnSystemLinked()
 		{
+			hasWrittenFrame = false;
 			if (base.IsStarted(NetworkRole.Server) || !TryGetComponent(out NetworkSystemObject networkSystemObject))
 			{
 				return;
@@ -1460,6 +1531,8 @@ namespace FishMMO.Shared
 		/// <summary>Stops waiting for the spawn's frame of a life that ended before the object finished linking.</summary>
 		protected override void OnSystemUnlinked()
 		{
+			hasWrittenFrame = false;
+			LeavePosePass();
 			// A pooled body must not carry a stand-in's input into its next life.
 			ServerInput = null;
 			if (spawnFrameObject != null)

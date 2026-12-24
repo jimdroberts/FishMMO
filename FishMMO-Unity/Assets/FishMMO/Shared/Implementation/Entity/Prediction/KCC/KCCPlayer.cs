@@ -158,6 +158,7 @@ namespace FishMMO.Shared
 		public override void OnStartServer()
 		{
 			base.OnStartServer();
+			stepsToSceneRead = 0;
 			// A pooled character starts from what its component holds now, not its previous occupant's last write.
 			CharacterMotorPoseComponent motorPose = MotorPoseComponent();
 			publishedMovementMode = motorPose is not null ? motorPose.MovementMode.Value : (byte)0;
@@ -872,6 +873,24 @@ namespace FishMMO.Shared
 		/// </summary>
 		public static long TicksHeldTeleporting, TicksHeldNotLoaded, TicksWithoutInput;
 
+		/// <summary>Server: the scene the character steps in, as last read (<see cref="ServerStepScene"/>), and the steps until it is read again.</summary>
+		private UnityEngine.SceneManagement.Scene serverStepScene;
+		private int stepsToSceneRead;
+
+		/// <summary>
+		/// Server: the scene the character steps in. Read from the object every few steps, not every step: it is two engine
+		/// calls, and nothing moves a live character between scenes (a change of scene is a despawn and a spawn).
+		/// </summary>
+		private UnityEngine.SceneManagement.Scene ServerStepScene()
+		{
+			if (--stepsToSceneRead <= 0)
+			{
+				stepsToSceneRead = CharacterPositionHistory.SceneCheckTicks;
+				serverStepScene = gameObject.scene;
+			}
+			return serverStepScene;
+		}
+
 		/// <inheritdoc/>
 		public void OnReplicate(ref CharacterReplicateData input, ReplicateState state)
 		{
@@ -1034,7 +1053,7 @@ namespace FishMMO.Shared
 			 * transform once for both (it used to be read twice, and the scene twice). Nothing between here and the step
 			 * writes the transform, and the input applied inside the step (KCCMotorKernel) reads none of what the capture or
 			 * the carry set: the same values reach the step as when the input was applied first. */
-			UnityEngine.SceneManagement.Scene stepScene = gameObject.scene;
+			UnityEngine.SceneManagement.Scene stepScene = isServer ? ServerStepScene() : gameObject.scene;
 			CharacterController.PrepareStep(stepScene);
 			bool held = false;
 			long motorStart = 0;

@@ -55,11 +55,13 @@ namespace FishMMO.Shared
 	public static class LagCompensationTick
 	{
 		/// <summary>
-		/// Ticks a client holds observed state before applying it: how far a non-owned character is rendered behind the
-		/// server, before its graphic's one-tick slide. The estimate uses it directly; the exact claim reads the tick drawn.
+		/// How far a non-owned character is rendered behind the server, in ticks, before its graphic's one-tick slide: the
+		/// tick the transport may hold a state back to share a packet (<see cref="TransportHoldTicks"/>) and the ticks the
+		/// client then buffers it (<see cref="ClientStateBufferTicks"/>). The estimate uses it directly; the exact claim
+		/// reads the tick drawn.
 		/// </summary>
 		/// <remarks>
-		/// A client runs Nucleus's <c>SystemManager.StateInterpolationTicks</c> at this value
+		/// A client's <c>SystemManager.StateInterpolationTicks</c> is derived from this value
 		/// (<see cref="EnforceObservedPlaybackDelay"/>), so the playback delay and the delay the estimate assumes are one
 		/// number rather than two kept in step by hand. Had they diverged, compensation would have been wrong by the
 		/// difference — which shows up as hits landing consistently ahead of or behind where the shooter aimed, rather than
@@ -68,7 +70,43 @@ namespace FishMMO.Shared
 		public const uint SpectatorInterpolationTicks = 2;
 
 		/// <summary>
-		/// Client: holds observed state <see cref="SpectatorInterpolationTicks"/> ticks before applying it
+		/// Ticks the transport may hold a tick's packets back so two ticks leave in one packet (Nucleus-Quic's tick pairing,
+		/// on both sides): half the packets, for one tick on every other tick.
+		/// </summary>
+		public const uint TransportHoldTicks = 1;
+
+		/// <summary>
+		/// A client's own buffer of received state (<c>SystemManager.StateInterpolationTicks</c>): what is left of
+		/// <see cref="SpectatorInterpolationTicks"/> once the transport's held tick is taken off, so pairing the packets does
+		/// not make what a player sees any older.
+		/// </summary>
+		public const uint ClientStateBufferTicks = SpectatorInterpolationTicks - TransportHoldTicks;
+
+		/// <summary>
+		/// The server's buffer of a client's input. One more than a client keeps of state: at 1, a client with 20-45 ms of
+		/// jitter had one input in five arrive too late to run on its tick (corrected on its screen); at 2, one in a hundred.
+		/// </summary>
+		/// <remarks>
+		/// The two may differ because Nucleus groups no more than one tick itself here (<see cref="NetworkSendSchedule"/>);
+		/// grouping several ticks is what asks for one setting on both peers.
+		/// </remarks>
+		public const uint ServerInputBufferTicks = 2;
+
+		/// <summary>
+		/// Ticks between a client drawing a state and the server running the input made from it, beyond the round trip and
+		/// <see cref="SpectatorInterpolationTicks"/>: what the recorded window has to add to cover its design round trip.
+		/// </summary>
+		/// <remarks>
+		/// The server buffers an input (<see cref="ServerInputBufferTicks"/>); the transport may hold a tick back to share a
+		/// packet with the next, on each way; the graphic trails the applied state by a tick; and each way of the trip is
+		/// rounded up to a whole tick. Measured between two Nucleus peers at 20 Hz with two ticks in a packet: at 250 ms each
+		/// way an input ran 14 ticks after the state it was made from, plus the graphic's one. Left out, a claim past about
+		/// 400 ms was clamped to the oldest sample and missed a moving target it was aimed at.
+		/// </remarks>
+		public const uint InputHoldTicks = ServerInputBufferTicks + 4;
+
+		/// <summary>
+		/// Client: holds observed state <see cref="ClientStateBufferTicks"/> ticks before applying it
 		/// (<c>SystemManager.StateInterpolationTicks</c>), whatever the scene's system manager was authored with.
 		/// </summary>
 		/// <remarks>
@@ -92,7 +130,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			byte ticks = (byte)SpectatorInterpolationTicks;
+			byte ticks = (byte)ClientStateBufferTicks;
 			if (coreManager.SystemManager.StateInterpolationTicks != ticks)
 			{
 				coreManager.SystemManager.StateInterpolationTicks = ticks;
@@ -113,8 +151,8 @@ namespace FishMMO.Shared
 		/// <b>Not the security ceiling.</b> That is
 		/// the recorded window (<c>CharacterPositionHistory.MaximumRoundTripMilliseconds</c> at the
 		/// server's tick rate), which is what actually bounds how far into the past a shot can reach;
-		/// this constant sits above every honest claim (a 500&#160;ms round trip claims 17 ticks at
-		/// 30&#160;Hz, 12 at 20&#160;Hz, 9.5 at 15&#160;Hz) and only stops an absurd claim reaching the
+		/// this constant sits above every honest claim (a 500&#160;ms round trip claims up to 23 ticks at
+		/// 30&#160;Hz, 18 at 20&#160;Hz, 16 at 15&#160;Hz) and only stops an absurd claim reaching the
 		/// history at all.
 		/// </para>
 		/// <para>

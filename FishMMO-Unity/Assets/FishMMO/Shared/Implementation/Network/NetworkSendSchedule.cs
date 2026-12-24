@@ -25,6 +25,11 @@ namespace FishMMO.Shared
 	/// (<see cref="NetworkScheduleBroadcast"/>). A client that has not been told (the login server, an older server) sends
 	/// with the default grouping (<see cref="EnableDefaultGrouping"/>).
 	/// </para>
+	/// <para>
+	/// <b>At the buffers used here</b> (<see cref="StateBufferTicks"/>) Nucleus has room for one tick a packet whatever the
+	/// intervals say, so the pairing is the transport's: Nucleus-Quic holds alternate ticks and sends two in a packet. Buffers
+	/// of 3 on both peers would let Nucleus pair them itself, for a tick more on every pose drawn and two on every input run.
+	/// </para>
 	/// </remarks>
 	public static class NetworkSendSchedule
 	{
@@ -110,7 +115,7 @@ namespace FishMMO.Shared
 			}
 			byte stateInterpolationTicks = coreManager.SystemManager != null
 				? coreManager.SystemManager.StateInterpolationTicks
-				: (byte)LagCompensationTick.SpectatorInterpolationTicks;
+				: StateBufferTicks(asServer);
 			coreManager.TransportManager.PacketGroupingTicks =
 				BatchTicksFor(serverSendInterval, clientSendInterval, asServer, stateInterpolationTicks);
 		}
@@ -127,13 +132,22 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
+		/// The ticks of received state this side buffers: a client's of the server's state, the server's of a client's input
+		/// (<see cref="LagCompensationTick.ClientStateBufferTicks"/>, <see cref="LagCompensationTick.ServerInputBufferTicks"/>).
+		/// </summary>
+		public static byte StateBufferTicks(bool asServer)
+		{
+			return (byte)(asServer ? LagCompensationTick.ServerInputBufferTicks : LagCompensationTick.ClientStateBufferTicks);
+		}
+
+		/// <summary>
 		/// The grouping every process starts with, before any schedule is applied: its own sends grouped (Nucleus
 		/// <see cref="TransportManager.PacketGrouping"/>, all traffic kinds), so the login and world links group too. A scene
 		/// server's schedule then sets the ticks in a packet for its own side and its clients' (<see cref="Apply"/>).
 		/// </summary>
 		/// <remarks>
-		/// Also sets the state interpolation, which Nucleus requires to be the same on both peers when either groups: the
-		/// sender limits its batch by its own setting, on behalf of the peer that has to wait for it.
+		/// Also sets the state interpolation (<see cref="StateBufferTicks"/>). Nucleus requires it to be the same on both peers
+		/// when either puts several ticks in a batch, which neither does at these values.
 		/// </remarks>
 		public static void EnableDefaultGrouping(CoreManager coreManager, bool asServer)
 		{
@@ -145,7 +159,7 @@ namespace FishMMO.Shared
 			coreManager.TransportManager.PacketGroupingTypes = PacketGroupingTypes.All;
 			if (coreManager.SystemManager != null)
 			{
-				coreManager.SystemManager.StateInterpolationTicks = (byte)LagCompensationTick.SpectatorInterpolationTicks;
+				coreManager.SystemManager.StateInterpolationTicks = StateBufferTicks(asServer);
 			}
 			Apply(coreManager, MaximumInterval, MaximumInterval, asServer);
 		}

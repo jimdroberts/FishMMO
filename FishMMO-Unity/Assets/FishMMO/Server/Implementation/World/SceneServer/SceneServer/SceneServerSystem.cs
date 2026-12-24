@@ -500,6 +500,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			string physicsStep = null;
 			Server.Configuration?.TryGetString("PhysicsStep", out physicsStep);
 			_ = Log.Info("SceneServerSystem", $"Physics step: {PhysicsTicker.Configure(physicsStep)}.");
+			PhysicsTicker.Attach(Server.NetworkWrapper.NetworkManager);
 			// Whether this process takes queued world scenes (SceneServer.cfg SceneClaims; anything but "false" takes them).
 			string sceneClaims = null;
 			Server.Configuration?.TryGetString("SceneClaims", out sceneClaims);

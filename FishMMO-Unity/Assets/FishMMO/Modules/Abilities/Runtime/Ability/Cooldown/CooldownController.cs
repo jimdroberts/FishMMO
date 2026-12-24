@@ -480,7 +480,11 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			component.CooldownsChecksum.Value = snapshotChecksum;
+			// A client records every tick (a replay's ticks each hold their own); the server records only a change.
+			if (!base.IsServerStarted || component.CooldownsChecksum.Value != snapshotChecksum)
+			{
+				component.CooldownsChecksum.Value = snapshotChecksum;
+			}
 			if (base.IsServerStarted && !ReferenceEquals(entries, writtenSnapshot))
 			{
 				ReconcileArrayReuse.Write(component.Cooldowns, entries);

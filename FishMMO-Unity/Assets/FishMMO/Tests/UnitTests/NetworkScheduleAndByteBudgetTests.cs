@@ -168,6 +168,9 @@ namespace FishMMO.UnitTests
 		{
 			LogAssert.AreEqual((byte)1, NetworkSendSchedule.BatchTicksFor(2, 2, asServer: true, 2), "two ticks of interpolation leave no room to wait for a second tick");
 			LogAssert.AreEqual((byte)2, NetworkSendSchedule.BatchTicksFor(2, 2, asServer: true, 3), "three do");
+			// 0 would turn grouping off, and every message of a tick would be a packet of its own.
+			LogAssert.AreEqual((byte)1, NetworkSendSchedule.BatchTicksFor(2, 2, asServer: false, NetworkSendSchedule.StateBufferTicks(asServer: false)), "a client still groups what one tick sends");
+			LogAssert.AreEqual((byte)1, NetworkSendSchedule.BatchTicksFor(2, 2, asServer: true, NetworkSendSchedule.StateBufferTicks(asServer: true)), "and so does the server");
 		}
 
 		/// <summary>

@@ -22,8 +22,8 @@ namespace FishMMO.UnitTests
 	public class LagCompensationWindowTests
 	{
 		private const double DesignRoundTripMs = 500d;
-		/// <summary>No input waits in a queue on the server: it runs on the tick it arrives for, so the ring adds nothing for one.</summary>
-		private const uint QueueTicks = 0;
+		/// <summary>The wait before the server runs an input, which the ring adds to the round trip and the playback delay.</summary>
+		private const uint QueueTicks = LagCompensationTick.InputHoldTicks;
 
 		private GameObject go;
 		private CharacterPositionHistory history;
@@ -57,9 +57,9 @@ namespace FishMMO.UnitTests
 		public void Window_IsSizedFromTheRoundTripAtEachTickRate()
 		{
 			uint interpolation = LagCompensationTick.SpectatorInterpolationTicks;
-			LogAssert.AreEqual(10, CharacterPositionHistory.WindowTicks(DesignRoundTripMs, 1d / 15d, interpolation, QueueTicks), "15 Hz: 7.5 ticks of round trip, rounded up, + 2");
-			LogAssert.AreEqual(12, CharacterPositionHistory.WindowTicks(DesignRoundTripMs, 1d / 20d, interpolation, QueueTicks), "20 Hz: 10 + 2 (600 ms)");
-			LogAssert.AreEqual(17, CharacterPositionHistory.WindowTicks(DesignRoundTripMs, 1d / 30d, interpolation, QueueTicks), "30 Hz: 15 + 2");
+			LogAssert.AreEqual(8 + (int)interpolation + (int)QueueTicks, CharacterPositionHistory.WindowTicks(DesignRoundTripMs, 1d / 15d, interpolation, QueueTicks), "15 Hz: 7.5 ticks of round trip, rounded up, + the buffer + the wait");
+			LogAssert.AreEqual(10 + (int)interpolation + (int)QueueTicks, CharacterPositionHistory.WindowTicks(DesignRoundTripMs, 1d / 20d, interpolation, QueueTicks), "20 Hz: 10 + the buffer + the wait");
+			LogAssert.AreEqual(15 + (int)interpolation + (int)QueueTicks, CharacterPositionHistory.WindowTicks(DesignRoundTripMs, 1d / 30d, interpolation, QueueTicks), "30 Hz: 15 + the buffer + the wait");
 		}
 
 		[TestCase(15)]
@@ -97,7 +97,8 @@ namespace FishMMO.UnitTests
 
 		private CharacterPositionHistory.Snapshot Resolve(uint anchor, double roundTripMs, double tickDelta, out RewindTarget target)
 		{
-			LagCompensationTick.ResolveViewOffset(roundTripMs, tickDelta, out byte ticks, out byte fraction);
+			// A claim is as old as the round trip and the wait on the server make it by the time its input runs.
+			LagCompensationTick.ResolveViewOffset(roundTripMs + QueueTicks * tickDelta * 1000d, tickDelta, out byte ticks, out byte fraction);
 			LogAssert.IsTrue(LagCompensationTick.ResolveAnchor(anchor, ticks, fraction, out target), "the anchor resolves");
 			LogAssert.IsTrue(history.TryResolve(target, out CharacterPositionHistory.Snapshot snapshot), "the history answers");
 			return snapshot;

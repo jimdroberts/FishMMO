@@ -2626,7 +2626,11 @@ namespace FishMMO.Shared
 				checksumSnapshot = snapshot;
 				snapshotChecksum = BuffReconcileEntry.Checksum(snapshot);
 			}
-			component.BuffsChecksum.Value = snapshotChecksum;
+			// A client records every tick (a replay's ticks each hold their own); the server records only a change.
+			if (!base.IsServerStarted || component.BuffsChecksum.Value != snapshotChecksum)
+			{
+				component.BuffsChecksum.Value = snapshotChecksum;
+			}
 			if (IsAuthoritativePeer)
 			{
 				WriteReconcileSnapshot(snapshot);

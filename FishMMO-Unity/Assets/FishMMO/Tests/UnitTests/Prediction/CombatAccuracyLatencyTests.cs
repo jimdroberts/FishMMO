@@ -53,7 +53,7 @@ namespace FishMMO.UnitTests
 		/// <summary>
 		/// <c>NetworkObject._spectatorInterpolation</c> as authored on the playable character prefabs.
 		/// </summary>
-		private const int SpectatorInterpolationTicks = 2;
+		private const int SpectatorInterpolationTicks = (int)FishMMO.Shared.LagCompensationTick.SpectatorInterpolationTicks;
 
 		/// <summary><c>KCCController.MaxAirMoveSpeed</c>.</summary>
 		private const float PeerSpeed = 6f;

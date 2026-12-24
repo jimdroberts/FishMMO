@@ -1,12 +1,27 @@
-﻿using FishMMO.Logging;
+﻿using System.Collections.Generic;
+using FishMMO.Logging;
+using FishMMO.Shared;
+using Nucleus.Integrations.Unity.Physics;
+using Nucleus.Managers.Core;
+using Nucleus.Managers.NetworkLoop;
+using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace FishMMO.Server.Implementation
 {
 	/// <summary>
 	/// How the server advances its hosted scenes' physics. Every instance is loaded into its own physics scene
-	/// (<c>UnitySceneLoader.LocalPhysicsEnabled</c>), and nothing here steps a scene any more. What is left is the mode the
-	/// configuration asks for (<see cref="Configure"/>, <see cref="Mode"/>).
+	/// (<c>UnitySceneLoader.LocalPhysicsEnabled</c>), which Nucleus steps every tick through the
+	/// <see cref="PhysicsSimulationDriver"/> it puts there. In <see cref="StepMode.SyncOnly"/> this class takes those steps over.
 	/// </summary>
+	/// <remarks>
+	/// A driver steps the physics world of the scene its object is in now, but goes on serving the scene it registered for:
+	/// contact sensors (platforms, and regions whose shape the server cannot work out itself) are checked through it every
+	/// tick, with queries of their own. So a hosted scene's driver is moved out of the scene
+	/// (<see cref="TakeOver"/>) instead of being switched off: the sensors keep working and the world is stepped only when
+	/// <see cref="Step"/> does it. Nucleus still syncs moved colliders every tick.
+	/// Main thread only.
+	/// </remarks>
 	public static class PhysicsTicker
 	{
 		/// <summary>How the server advances physics each tick.</summary>
@@ -30,9 +45,6 @@ namespace FishMMO.Server.Implementation
 			/// occasional step changes no game state. Each costs about 1.6 ms for a populated scene copy: once a second it
 			/// added 0.32 ms a tick across 6 scenes. Only in this mode may characters be kept out of contact pairs
 			/// (<see cref="FishMMO.Shared.CharacterContacts"/>), which nothing then reads.
-			/// <para>
-			/// Not available: <see cref="Configure"/> keeps <see cref="Simulate"/> when this is asked for.
-			/// </para>
 			/// </summary>
 			SyncOnly,
 		}
@@ -43,20 +55,144 @@ namespace FishMMO.Server.Implementation
 		/// <summary>The mode for every hosted scene. Set once at server start (<see cref="Configure"/>).</summary>
 		public static StepMode Mode { get; private set; } = StepMode.Simulate;
 
+		/// <summary>A hosted scene whose steps are taken here.</summary>
+		private struct HostedWorld
+		{
+			public Scene Scene;
+			public PhysicsScene Physics;
+			public PhysicsSimulationDriver Driver;
+			public uint Stagger;
+		}
+
+		private static readonly List<HostedWorld> worlds = new List<HostedWorld>();
+		private static CoreManager coreManager;
+		private static Stepper stepper;
+		private static uint worldsMade;
+
+		/// <summary>Hosted scenes stepped here rather than by Nucleus.</summary>
+		public static int WorldCount => worlds.Count;
+
 		/// <summary>
-		/// Sets the mode from the SceneServer.cfg value PhysicsStep. The mode is always <see cref="StepMode.Simulate"/>:
-		/// "SyncOnly" is logged and not taken, and teleporters keep their trigger callbacks
-		/// (<see cref="FishMMO.Shared.SceneTeleporter.PollWithoutPhysics"/> stays false).
+		/// Sets the mode from the SceneServer.cfg value PhysicsStep: "SyncOnly" skips the step; anything else, or nothing,
+		/// is Simulate. <see cref="Attach"/> puts it to work.
 		/// </summary>
 		public static StepMode Configure(string value)
 		{
-			if (string.Equals(value?.Trim(), nameof(StepMode.SyncOnly), System.StringComparison.OrdinalIgnoreCase))
-			{
-				_ = Log.Warning("PhysicsTicker", "PhysicsStep=SyncOnly is not available. Running Simulate.");
-			}
-			Mode = StepMode.Simulate;
-			FishMMO.Shared.SceneTeleporter.PollWithoutPhysics = false;
+			Mode = string.Equals(value?.Trim(), nameof(StepMode.SyncOnly), System.StringComparison.OrdinalIgnoreCase) ? StepMode.SyncOnly : StepMode.Simulate;
+			SceneTeleporter.PollWithoutPhysics = Mode == StepMode.SyncOnly;
 			return Mode;
+		}
+
+		/// <summary>
+		/// Starts taking hosted scenes' steps over as they load, when the mode is <see cref="StepMode.SyncOnly"/>; does nothing
+		/// otherwise. Call once, after <see cref="Configure"/> and before the first scene loads.
+		/// </summary>
+		public static void Attach(CoreManager manager)
+		{
+			Detach();
+			if (Mode != StepMode.SyncOnly || manager == null || manager.NetworkLoopManager == null)
+			{
+				return;
+			}
+			coreManager = manager;
+			stepper = new Stepper();
+			manager.NetworkLoopManager.RegisterNetworkLoopStepCallbacks(stepper);
+			SceneManager.sceneLoaded += OnSceneLoaded;
+			SceneManager.sceneUnloaded += OnSceneUnloaded;
+		}
+
+		/// <summary>Stops taking steps over. Scenes already taken over are not given back: the server is going down.</summary>
+		public static void Detach()
+		{
+			SceneManager.sceneLoaded -= OnSceneLoaded;
+			SceneManager.sceneUnloaded -= OnSceneUnloaded;
+			if (stepper != null && coreManager != null && coreManager.NetworkLoopManager != null)
+			{
+				coreManager.NetworkLoopManager.UnregisterNetworkLoopStepCallbacks(stepper);
+			}
+			stepper = null;
+			coreManager = null;
+			worlds.Clear();
+		}
+
+		private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+		{
+			PhysicsScene physics = scene.GetPhysicsScene();
+			if (physics.IsValid() && physics != Physics.defaultPhysicsScene)
+			{
+				// The loader adds the driver after this event; the handler runs when it registers.
+				PhysicsSimulationDriver.RegisterDriverReadyHandler(scene, driver => TakeOver(scene, driver), coreManager);
+			}
+		}
+
+		/// <summary>
+		/// Moves <paramref name="scene"/>'s driver out of it, so Nucleus no longer steps the scene, and steps it here from now on.
+		/// </summary>
+		internal static void TakeOver(Scene scene, PhysicsSimulationDriver driver)
+		{
+			if (driver == null || driver.gameObject.scene != scene || driver.transform.parent != null)
+			{
+				_ = Log.Warning("PhysicsTicker", $"'{scene.name}' has no driver of its own to take over: it keeps a full physics step every tick.");
+				return;
+			}
+			PhysicsScene physics = scene.GetPhysicsScene();
+			Object.DontDestroyOnLoad(driver.gameObject);
+			worlds.Add(new HostedWorld { Scene = scene, Physics = physics, Driver = driver, Stagger = worldsMade++ * StaggerTicks });
+			_ = Log.Info("PhysicsTicker", $"'{scene.name}': colliders synced every tick, a full physics step every {SyncOnlyStepSeconds} s ({worlds.Count} scene(s)).");
+		}
+
+		/// <summary>The driver no longer goes with its scene, so it is destroyed here.</summary>
+		private static void OnSceneUnloaded(Scene scene)
+		{
+			for (int i = worlds.Count - 1; i >= 0; i--)
+			{
+				if (worlds[i].Scene != scene)
+				{
+					continue;
+				}
+				if (worlds[i].Driver != null)
+				{
+					Object.Destroy(worlds[i].Driver.gameObject);
+				}
+				worlds.RemoveAt(i);
+			}
+		}
+
+		/// <summary>Ticks between two hosted scenes' full steps, so they do not fall on one tick. Shares no factor with the usual intervals.</summary>
+		private const uint StaggerTicks = 7;
+
+		/// <summary>True on the ticks a hosted scene takes its full step: once every <see cref="SyncOnlyStepSeconds"/> s.</summary>
+		internal static bool IsStepDue(uint tick, uint stagger, uint tickRate)
+		{
+			uint interval = (tickRate > 0u ? tickRate : 1u) * SyncOnlyStepSeconds;
+			return (tick + stagger) % interval == 0u;
+		}
+
+		private static void Step()
+		{
+			// Nucleus synced moved colliders before its own step this tick; this finds nothing left to do unless something moved since.
+			Physics.SyncTransforms();
+			SceneTeleporter.PollAll();
+			// CharacterContacts=Check: a few characters, kept out of contact pairs, asked for where the sync just put them.
+			CharacterContacts.CheckSome();
+
+			NetworkLoopManager loop = coreManager.NetworkLoopManager;
+			for (int i = 0; i < worlds.Count; i++)
+			{
+				HostedWorld world = worlds[i];
+				if (IsStepDue(loop.Tick, world.Stagger, loop.TickRate) && world.Physics.IsValid())
+				{
+					world.Physics.Simulate(loop.TickDelta);
+				}
+			}
+		}
+
+		/// <summary>Calls <see cref="Step"/> on each tick.</summary>
+		private sealed class Stepper : INetworkLoopStepCallback
+		{
+			public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.LateFixedUpdate;
+
+			public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => Step();
 		}
 	}
 }

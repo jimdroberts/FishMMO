@@ -946,13 +946,15 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// The ticks this client draws other systems' state behind the server: the state interpolation, at most
-		/// <see cref="Nucleus.Managers.Systems.SystemManager.MaximumStateInterpolationTicks"/>.
+		/// <see cref="Nucleus.Managers.Systems.SystemManager.MaximumStateInterpolationTicks"/>, and the tick the transport may
+		/// hold a state back (<see cref="LagCompensationTick.TransportHoldTicks"/>).
 		/// </summary>
 		private static uint ObservedInterpolationTicks(CoreManager coreManager)
 		{
 			return coreManager == null || coreManager.SystemManager == null
 				? 0u
-				: Math.Min(coreManager.SystemManager.StateInterpolationTicks, Nucleus.Managers.Systems.SystemManager.MaximumStateInterpolationTicks);
+				: LagCompensationTick.TransportHoldTicks +
+					Math.Min(coreManager.SystemManager.StateInterpolationTicks, Nucleus.Managers.Systems.SystemManager.MaximumStateInterpolationTicks);
 		}
 
 		/// <summary>

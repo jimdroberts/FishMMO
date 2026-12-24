@@ -754,7 +754,7 @@ namespace FishMMO.UnitTests
 		/// <remarks>
 		/// <para>
 		/// Run against an idle session (no transport started, so not a server): its system manager's playback delay is set
-		/// to <see cref="LagCompensationTick.SpectatorInterpolationTicks"/>, whatever it was authored with, and setting it
+		/// to <see cref="LagCompensationTick.ClientStateBufferTicks"/>, whatever it was authored with, and setting it
 		/// again changes nothing. The server and host case leaves the setting alone; that needs a started server and is
 		/// pinned against the source instead.
 		/// </para>
@@ -770,10 +770,10 @@ namespace FishMMO.UnitTests
 				LogAssert.IsFalse(session.TransportManager.IsServerStarted, "an idle session is not a server");
 				session.SystemManager.StateInterpolationTicks = 5;
 				LagCompensationTick.EnforceObservedPlaybackDelay(session);
-				LogAssert.AreEqual((byte)LagCompensationTick.SpectatorInterpolationTicks, session.SystemManager.StateInterpolationTicks,
+				LogAssert.AreEqual((byte)(LagCompensationTick.SpectatorInterpolationTicks - LagCompensationTick.TransportHoldTicks), session.SystemManager.StateInterpolationTicks,
 					"a client draws its peers the ticks behind that the estimate and the history assume");
 				LagCompensationTick.EnforceObservedPlaybackDelay(session);
-				LogAssert.AreEqual((byte)LagCompensationTick.SpectatorInterpolationTicks, session.SystemManager.StateInterpolationTicks,
+				LogAssert.AreEqual((byte)(LagCompensationTick.SpectatorInterpolationTicks - LagCompensationTick.TransportHoldTicks), session.SystemManager.StateInterpolationTicks,
 					"and calling it again, as every character start does, keeps it there");
 			}
 			finally

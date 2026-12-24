@@ -3520,7 +3520,11 @@ namespace FishMMO.Shared
 				hasChecksumSnapshot = true;
 				attributesChecksum = AttributeReconcileEntry.Checksum(snapshot);
 			}
-			component.AttributesChecksum.Value = attributesChecksum;
+			// A client records every tick (a replay's ticks each hold their own); the server records only a change.
+			if (!IsServerStarted || component.AttributesChecksum.Value != attributesChecksum)
+			{
+				component.AttributesChecksum.Value = attributesChecksum;
+			}
 
 			if (IsServerStarted && (!hasWrittenAttributes || !ReferenceEquals(snapshot, writtenAttributes)))
 			{

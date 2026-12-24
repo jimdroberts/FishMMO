@@ -69,10 +69,10 @@ namespace FishMMO.Shared
 		/// <para>
 		/// <b>A round trip, not a window, because the window depends on the tick rate.</b> A shot rewinds by the round trip
 		/// plus the ticks a client renders its peers behind (<see cref="LagCompensationTick.SpectatorInterpolationTicks"/>)
-		/// plus the server's replicate queue, and the last two are counted in ticks: a fixed window in milliseconds covered a
-		/// 370&#160;ms round trip at 30&#160;Hz and only 300&#160;ms at 20&#160;Hz. <see cref="WindowTicks"/> sizes the ring
-		/// for this round trip at whatever rate the server runs: 500&#160;ms is 19 samples at 30&#160;Hz (633&#160;ms),
-		/// 14 at 20&#160;Hz (700&#160;ms) and 12 at 15&#160;Hz (800&#160;ms), 28 bytes each.
+		/// plus the wait before the server runs its input (<see cref="LagCompensationTick.InputHoldTicks"/>), and the last two
+		/// are counted in ticks, so a fixed window in milliseconds would cover a different round trip at each tick rate.
+		/// <see cref="WindowTicks"/> sizes the ring for this round trip at whatever rate the server runs: 500&#160;ms is 25
+		/// samples at 30&#160;Hz (833&#160;ms), 20 at 20&#160;Hz (1&#160;s) and 18 at 15&#160;Hz (1.2&#160;s), 28 bytes each.
 		/// </para>
 		/// <para>
 		/// The number to weigh is "how long can a victim have been behind cover and still be shot". Players past it are
@@ -198,6 +198,9 @@ namespace FishMMO.Shared
 		/// <summary>True for a player character: always recorded, and what regions wake for (LagCompensationRegistry.AnyPlayerWithin).</summary>
 		internal bool IsPlayer { get; private set; }
 
+		/// <summary>The player this history belongs to, looked up once as the server starts it; null for any other character.</summary>
+		internal IPlayerCharacter Player { get; private set; }
+
 		/// <summary>This history's place in its recorder's every-member list; -1 when not in it.</summary>
 		internal int RecorderAllIndex = -1;
 
@@ -232,6 +235,14 @@ namespace FishMMO.Shared
 		/// </summary>
 		private PhysicsScene registeredPhysicsScene;
 
+		/// <summary>Recorded ticks between two checks that the character still stands in the scene it is registered under.</summary>
+		internal const int SceneCheckTicks = 10;
+
+		/// <summary>Recorded ticks until the next <see cref="EnsureSceneRegistration"/>.</summary>
+		private int ticksToSceneCheck;
+
+		private static int nextSceneCheckOffset;
+
 		/// <summary>The scene's recorded grid this history was last noted in, kept so a tick's note skips the scene lookup.</summary>
 		private LagCompensationRegistry.RecordedGrid recordedGrid;
 
@@ -248,14 +259,17 @@ namespace FishMMO.Shared
 			NetworkLoopManager networkLoopManager = base.NetworkLoopManager;
 			double tickDelta = networkLoopManager != null ? networkLoopManager.TickDelta() : 1.0 / 30.0;
 			recordedTickDelta = tickDelta;
-			// No queue term (LagCompensationTick).
-			AllocateBuffer(WindowTicks(maximumRoundTripMilliseconds, tickDelta, LagCompensationTick.SpectatorInterpolationTicks, 0u));
+			AllocateBuffer(WindowTicks(maximumRoundTripMilliseconds, tickDelta, LagCompensationTick.SpectatorInterpolationTicks, LagCompensationTick.InputHoldTicks));
 
-			IsPlayer = GetComponent<IPlayerCharacter>() != null;
+			Player = GetComponent<IPlayerCharacter>();
+			IsPlayer = Player != null;
 			cachedTransform = transform;
 			Scene scene = gameObject.scene;
 			registeredSceneHandle = scene.handle;
 			registeredPhysicsScene = scene.GetPhysicsScene();
+			// Characters that start together do not all check on the same tick.
+			ticksToSceneCheck = 1 + nextSceneCheckOffset;
+			nextSceneCheckOffset = (nextSceneCheckOffset + 1) % SceneCheckTicks;
 			recordedGrid = null;
 			hitboxBindTried = false;
 			LagCompensationRegistry.Register(this);
@@ -411,7 +425,12 @@ namespace FishMMO.Shared
 				hitboxes?.Reset();
 			}
 
-			EnsureSceneRegistration();
+			// Not every tick: finding an object's scene is two engine calls, and nothing moves a live character between scenes.
+			if (--ticksToSceneCheck <= 0)
+			{
+				ticksToSceneCheck = SceneCheckTicks;
+				EnsureSceneRegistration();
+			}
 
 			/* MOTOR STATE SEAM. The post-tick pose is read from the transform: one engine call per recorded character. A
 			 * player's motor also leaves its pose in its Core entity's MotorState component after every step (KCCPlayer, bit
@@ -456,8 +475,8 @@ namespace FishMMO.Shared
 		/// load into their scene first, and cross-scene teleports despawn and respawn — but that
 		/// is a property of today's call graph, not of the data structure. A future path that
 		/// moves a live spawned character between scenes would leave it rewindable in the wrong
-		/// scene's queries and invisible to the right one's. One int compare per tick makes the
-		/// bucket unconditionally correct instead of correct by convention.
+		/// scene's queries and invisible to the right one's. One compare every few ticks makes the
+		/// bucket correct again by itself (<see cref="SceneCheckTicks"/>) instead of correct by convention.
 		/// </remarks>
 		internal void EnsureSceneRegistration()
 		{
@@ -910,6 +929,18 @@ namespace FishMMO.Shared
 			end1 = center + along;
 			radius = capsuleRadius;
 			return capsuleKnown;
+		}
+
+		/// <summary>The body's capsule where it was last recorded, as <see cref="TryGetCapsuleAt"/>; false when nothing is recorded.</summary>
+		internal bool TryGetRecordedCapsule(out Vector3 end0, out Vector3 end1, out float radius)
+		{
+			if (buffer == null || count == 0)
+			{
+				end0 = end1 = default;
+				radius = 0f;
+				return false;
+			}
+			return TryGetCapsuleAt(buffer[(writeIndex - 1 + buffer.Length) % buffer.Length], out end0, out end1, out radius);
 		}
 
 		private float ResolveBodyReach()

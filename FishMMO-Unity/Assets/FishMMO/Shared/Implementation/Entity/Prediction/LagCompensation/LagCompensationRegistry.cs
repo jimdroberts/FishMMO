@@ -557,6 +557,24 @@ namespace FishMMO.Shared
 				return false;
 			}
 
+			/// <summary>
+			/// Adds the places of the players recorded inside the box [<paramref name="min"/>, <paramref name="max"/>] to
+			/// <paramref name="into"/>, in the order they were recorded.
+			/// </summary>
+			public void CollectPlayers(Vector3 min, Vector3 max, List<int> into)
+			{
+				Vector3[] at = positions;
+				bool[] isPlayer = players;
+				for (int i = 0; i < Count; i++)
+				{
+					Vector3 p = at[i];
+					if (isPlayer[i] && p.x >= min.x && p.x <= max.x && p.z >= min.z && p.z <= max.z && p.y >= min.y && p.y <= max.y)
+					{
+						into.Add(i);
+					}
+				}
+			}
+
 			/// <summary>Adds every recorded player's position to <paramref name="into"/>.</summary>
 			public int CopyPlayers(List<Vector3> into)
 			{

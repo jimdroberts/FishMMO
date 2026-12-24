@@ -284,6 +284,102 @@ namespace FishMMO.Shared
 			StaminaConsumedTick.Value = resources.StaminaConsumedTick;
 		}
 
+
+		/// <summary>
+		/// Records the fields of <paramref name="data"/> that differ from <paramref name="written"/>.
+		/// </summary>
+		/// <remarks>
+		/// Assigning a member costs a history slot and a comparison when the tick is sent, even when the value is the same, and
+		/// most of these hold still from tick to tick. Server only: a client's replay writes past ticks, which must each hold
+		/// their own value. The comparison is exact (<see cref="Vector3.Equals(Vector3)"/>, not <c>==</c>).
+		/// </remarks>
+		/// <param name="data">The tick's values.</param>
+		/// <param name="written">The values these members were last given.</param>
+		public void WriteChanged(in CharacterReconcileData data, in CharacterReconcileData written)
+		{
+			if (data.AbilityID != written.AbilityID)
+			{
+				AbilityID.Value = data.AbilityID;
+			}
+			if (data.RemainingTicks != written.RemainingTicks)
+			{
+				RemainingTicks.Value = data.RemainingTicks;
+			}
+			if (data.ChargedHoldTicks != written.ChargedHoldTicks)
+			{
+				ChargedHoldTicks.Value = data.ChargedHoldTicks;
+			}
+			if (data.Seed != written.Seed)
+			{
+				Seed.Value = data.Seed;
+			}
+			if (data.PackedFlagsAndSlot != written.PackedFlagsAndSlot)
+			{
+				PackedFlagsAndSlot.Value = data.PackedFlagsAndSlot;
+			}
+			if (data.RngS0 != written.RngS0)
+			{
+				RngS0.Value = data.RngS0;
+			}
+			if (data.RngS1 != written.RngS1)
+			{
+				RngS1.Value = data.RngS1;
+			}
+			if (data.RngS2 != written.RngS2)
+			{
+				RngS2.Value = data.RngS2;
+			}
+			if (data.RngS3 != written.RngS3)
+			{
+				RngS3.Value = data.RngS3;
+			}
+			ref readonly CharacterAttributeResourceState resources = ref data.ResourceState;
+			ref readonly CharacterAttributeResourceState writtenResources = ref written.ResourceState;
+			if (resources.NextRegenTick != writtenResources.NextRegenTick)
+			{
+				NextRegenTick.Value = resources.NextRegenTick;
+			}
+			if (resources.Health != writtenResources.Health)
+			{
+				Health.Value = resources.Health;
+			}
+			if (resources.MaxHealth != writtenResources.MaxHealth)
+			{
+				MaxHealth.Value = resources.MaxHealth;
+			}
+			if (resources.Mana != writtenResources.Mana)
+			{
+				Mana.Value = resources.Mana;
+			}
+			if (resources.MaxMana != writtenResources.MaxMana)
+			{
+				MaxMana.Value = resources.MaxMana;
+			}
+			if (resources.Stamina != writtenResources.Stamina)
+			{
+				Stamina.Value = resources.Stamina;
+			}
+			if (resources.MaxStamina != writtenResources.MaxStamina)
+			{
+				MaxStamina.Value = resources.MaxStamina;
+			}
+			if (resources.Breath != writtenResources.Breath)
+			{
+				Breath.Value = resources.Breath;
+			}
+			if (resources.HealthConsumedTick != writtenResources.HealthConsumedTick)
+			{
+				HealthConsumedTick.Value = resources.HealthConsumedTick;
+			}
+			if (resources.ManaConsumedTick != writtenResources.ManaConsumedTick)
+			{
+				ManaConsumedTick.Value = resources.ManaConsumedTick;
+			}
+			if (resources.StaminaConsumedTick != writtenResources.StaminaConsumedTick)
+			{
+				StaminaConsumedTick.Value = resources.StaminaConsumedTick;
+			}
+		}
 		/// <summary>Reads the scalar fields into <paramref name="data"/> (a restore: the server's values of the restored tick).</summary>
 		public void Read(ref CharacterReconcileData data)
 		{
@@ -449,6 +545,120 @@ namespace FishMMO.Shared
 			MotionYaw.Value = state.MotionYaw;
 		}
 
+
+		/// <summary>
+		/// Records the fields of <paramref name="state"/> that differ from <paramref name="written"/>, apart from its pose.
+		/// </summary>
+		/// <remarks>
+		/// Assigning a member costs a history slot and a comparison when the tick is sent, even when the value is the same, and
+		/// most of these hold still from tick to tick. Server only: a client's replay writes past ticks, which must each hold
+		/// their own value. The comparison is exact (<see cref="Vector3.Equals(Vector3)"/>, not <c>==</c>).
+		/// </remarks>
+		/// <param name="state">The tick's values.</param>
+		/// <param name="written">The values these members were last given.</param>
+		public void WriteChanged(in KinematicCharacterController.KinematicCharacterMotorState state, in KinematicCharacterController.KinematicCharacterMotorState written)
+		{
+			if (!state.BaseVelocity.Equals(written.BaseVelocity))
+			{
+				BaseVelocity.Value = state.BaseVelocity;
+			}
+			if (state.CurrentPlatformID != written.CurrentPlatformID)
+			{
+				CurrentPlatformID.Value = state.CurrentPlatformID;
+			}
+			if (state.MustUnground != written.MustUnground)
+			{
+				MustUnground.Value = state.MustUnground;
+			}
+			if (state.MustUngroundTime != written.MustUngroundTime)
+			{
+				MustUngroundTime.Value = state.MustUngroundTime;
+			}
+			if (state.LastMovementIterationFoundAnyGround != written.LastMovementIterationFoundAnyGround)
+			{
+				LastMovementIterationFoundAnyGround.Value = state.LastMovementIterationFoundAnyGround;
+			}
+			if (state.GroundingStatus.FoundAnyGround != written.GroundingStatus.FoundAnyGround)
+			{
+				FoundAnyGround.Value = state.GroundingStatus.FoundAnyGround;
+			}
+			if (state.GroundingStatus.IsStableOnGround != written.GroundingStatus.IsStableOnGround)
+			{
+				IsStableOnGround.Value = state.GroundingStatus.IsStableOnGround;
+			}
+			if (state.GroundingStatus.SnappingPrevented != written.GroundingStatus.SnappingPrevented)
+			{
+				SnappingPrevented.Value = state.GroundingStatus.SnappingPrevented;
+			}
+			if (!state.GroundingStatus.GroundNormal.Equals(written.GroundingStatus.GroundNormal))
+			{
+				GroundNormal.Value = state.GroundingStatus.GroundNormal;
+			}
+			if (!state.GroundingStatus.InnerGroundNormal.Equals(written.GroundingStatus.InnerGroundNormal))
+			{
+				InnerGroundNormal.Value = state.GroundingStatus.InnerGroundNormal;
+			}
+			if (!state.GroundingStatus.OuterGroundNormal.Equals(written.GroundingStatus.OuterGroundNormal))
+			{
+				OuterGroundNormal.Value = state.GroundingStatus.OuterGroundNormal;
+			}
+			if (!state.AttachedRigidbodyVelocity.Equals(written.AttachedRigidbodyVelocity))
+			{
+				AttachedRigidbodyVelocity.Value = state.AttachedRigidbodyVelocity;
+			}
+			if (state.IsCrouching != written.IsCrouching)
+			{
+				IsCrouching.Value = state.IsCrouching;
+			}
+			if (state.JumpRequested != written.JumpRequested)
+			{
+				JumpRequested.Value = state.JumpRequested;
+			}
+			if (state.TimeSinceLastAbleToJump != written.TimeSinceLastAbleToJump)
+			{
+				TimeSinceLastAbleToJump.Value = state.TimeSinceLastAbleToJump;
+			}
+			if (state.TimeSinceJumpRequested != written.TimeSinceJumpRequested)
+			{
+				TimeSinceJumpRequested.Value = state.TimeSinceJumpRequested;
+			}
+			if (state.IsSwimming != written.IsSwimming)
+			{
+				IsSwimming.Value = state.IsSwimming;
+			}
+			if (state.ClimbOutTicks != written.ClimbOutTicks)
+			{
+				ClimbOutTicks.Value = state.ClimbOutTicks;
+			}
+			if (state.Climbable != written.Climbable)
+			{
+				Climbable.Value = state.Climbable;
+			}
+			if (state.ClimbPhase != written.ClimbPhase)
+			{
+				ClimbPhase.Value = state.ClimbPhase;
+			}
+			if (state.ClimbTicks != written.ClimbTicks)
+			{
+				ClimbTicks.Value = state.ClimbTicks;
+			}
+			if (state.IsFlying != written.IsFlying)
+			{
+				IsFlying.Value = state.IsFlying;
+			}
+			if (state.MotionTicks != written.MotionTicks)
+			{
+				MotionTicks.Value = state.MotionTicks;
+			}
+			if (state.MotionSpeed != written.MotionSpeed)
+			{
+				MotionSpeed.Value = state.MotionSpeed;
+			}
+			if (state.MotionYaw != written.MotionYaw)
+			{
+				MotionYaw.Value = state.MotionYaw;
+			}
+		}
 		/// <summary>Reads every field apart from the pose into <paramref name="state"/> (a restore).</summary>
 		public void Read(ref KinematicCharacterController.KinematicCharacterMotorState state)
 		{
