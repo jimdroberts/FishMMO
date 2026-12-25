@@ -499,11 +499,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			tickPhaseMeter = ServerTickPhaseMeter.TryStart(Server);
 			// The overload brake reads the clock the meter just turned on, from the first pulse.
 			ResetLoadBrake();
-			// How hosted scenes advance physics (SceneServer.cfg PhysicsStep; Simulate unless it says SyncOnly).
-			string physicsStep = null;
-			Server.Configuration?.TryGetString("PhysicsStep", out physicsStep);
-			_ = Log.Info("SceneServerSystem", $"Physics step: {PhysicsTicker.Configure(physicsStep)}.");
-			PhysicsTicker.Attach(Server.NetworkWrapper.NetworkManager);
+			// Nucleus steps the hosted scenes' physics, as often as this server scene's UnityPhysicsManager says.
+			_ = Log.Info("SceneServerSystem", $"Hosted scenes' physics step: {HostedScenePhysics.Attach(Server.NetworkWrapper.NetworkManager)}.");
 			// Whether this process takes queued world scenes (SceneServer.cfg SceneClaims; anything but "false" takes them).
 			string sceneClaims = null;
 			Server.Configuration?.TryGetString("SceneClaims", out sceneClaims);
@@ -586,7 +583,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			ServerSwitches.Add("InterestPace", () => InterestBroadphase.Pace, value => InterestBroadphase.Pace = value, Server.Configuration);
 			ServerSwitches.Add("ResourceScanQuickOut", () => CharacterAttributeController.ResourceScanQuickOut, value => CharacterAttributeController.ResourceScanQuickOut = value, Server.Configuration);
 			ServerSwitches.AddCheck("ResourceScanQuickOut", () => CharacterAttributeController.ResourceScanQuickOutsChecked, () => CharacterAttributeController.ResourceScanQuickOutDisagreements);
-			// Characters' bodies out of PhysX contact pairs (only with PhysicsStep=SyncOnly, where nothing reads them); queries still find them.
+			// Characters' bodies out of PhysX contact pairs (only when hosted scenes are not stepped every tick, where nothing reads them); queries still find them.
 			ServerSwitches.Add("CharacterContacts", () => CharacterContacts.Mode, value => CharacterContacts.Mode = value, Server.Configuration);
 			ServerSwitches.AddCheck("CharacterContacts", () => CharacterContacts.Checked, () => CharacterContacts.Missed);
 			ServerSwitches.Add("MotorKernel", () => MotorKernelBatch.Mode, value => MotorKernelBatch.Mode = value, Server.Configuration);

@@ -1,7 +1,8 @@
 using System.Collections.Generic;
-using System.IO;
 using FishMMO.Server.Implementation;
 using FishMMO.Shared;
+using Nucleus.Integrations.Unity.Managers.Physics;
+using Nucleus.Integrations.Unity.Physics;
 using NUnit.Framework;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
@@ -9,65 +10,40 @@ using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 namespace FishMMO.UnitTests
 {
 	/// <summary>
-	/// Stage 1b of the connection plan: the scene server stops stepping physics. The tick timer showed a full
-	/// PhysicsScene.Simulate per hosted scene holding the main thread for about 7.5 ms a tick at 20 players while doing
-	/// next to nothing (no dynamic bodies anywhere); now moved colliders are synced once a tick and scene teleporters,
-	/// the only trigger users, are polled. PhysicsStep=Simulate in SceneServer.cfg brings the old step back.
+	/// The scene server steps its hosted scenes every five seconds, by Nucleus's own setting: no dynamic body is simulated there,
+	/// and moved colliders are synced every tick anyway. Scene teleporters, the only trigger users, are polled instead.
 	/// </summary>
 	[TestFixture]
-	public class PhysicsStepModeTests
+	public class HostedScenePhysicsTests
 	{
-		private PhysicsTicker.StepMode before;
-
-		[SetUp]
-		public void SetUp() => before = PhysicsTicker.Mode;
-
-		[TearDown]
-		public void TearDown() => PhysicsTicker.Configure(before.ToString());
-
-		[TestCase(null, PhysicsTicker.StepMode.Simulate)]
-		[TestCase("", PhysicsTicker.StepMode.Simulate)]
-		[TestCase("SyncOnly", PhysicsTicker.StepMode.SyncOnly)]
-		[TestCase("nonsense", PhysicsTicker.StepMode.Simulate)]
-		[TestCase(" synconly ", PhysicsTicker.StepMode.SyncOnly)]
-		[TestCase("Simulate", PhysicsTicker.StepMode.Simulate)]
-		[TestCase(" simulate ", PhysicsTicker.StepMode.Simulate)]
-		public void TheSetting_PicksTheMode_SimulateUnlessItSaysSyncOnly(string value, PhysicsTicker.StepMode expected)
-		{
-			Assert.AreEqual(expected, PhysicsTicker.Configure(value));
-			Assert.AreEqual(expected, PhysicsTicker.Mode);
-		}
-
 		[Test]
-		public void TeleportersPoll_OnlyWhenTheStepIsSkipped()
+		public void TheServerScene_StepsHostedScenesEveryFiveSeconds()
 		{
-			PhysicsTicker.Configure("SyncOnly");
-			Assert.IsTrue(SceneTeleporter.PollWithoutPhysics, "nothing steps the scene, so no trigger fires: teleporters are polled");
-			PhysicsTicker.Configure("Simulate");
-			Assert.IsFalse(SceneTeleporter.PollWithoutPhysics, "a stepped world fires the trigger itself: polling would fire twice");
-		}
-
-		[Test]
-		public void AHostedScene_TakesOneFullStepEveryFiveSeconds_AndNotTwoOnOneTick()
-		{
-			const uint rate = 20;
-			for (uint scene = 0; scene < 10; scene++)
+			UnityEngine.SceneManagement.Scene scene = UnityEditor.SceneManagement.EditorSceneManager.OpenPreviewScene("Assets/Scenes/Server/SceneServer.unity");
+			try
 			{
-				int steps = 0;
-				for (uint tick = 1; tick <= rate * PhysicsTicker.SyncOnlyStepSeconds; tick++)
+				var managers = new List<UnityPhysicsManager>();
+				foreach (GameObject root in scene.GetRootGameObjects())
 				{
-					if (!PhysicsTicker.IsStepDue(tick, scene * 7, rate))
-					{
-						continue;
-					}
-					steps++;
-					for (uint other = 0; other < scene; other++)
-					{
-						Assert.IsFalse(PhysicsTicker.IsStepDue(tick, other * 7, rate), $"scenes {other} and {scene} both step on tick {tick}");
-					}
+					managers.AddRange(root.GetComponentsInChildren<UnityPhysicsManager>(true));
 				}
-				Assert.AreEqual(1, steps, $"scene {scene}");
+				Assert.AreEqual(1, managers.Count, "without one of its own the scene gets Nucleus's default, a full step every tick");
+				Assert.AreEqual(StackedWorldSimulationInterval.Long, managers[0].StackedWorldSimulationInterval);
+				Assert.AreEqual(PhysicsExecutionMode.NucleusStepped, managers[0].ExecutionMode, "contact sensors are checked on the tick only then");
 			}
+			finally
+			{
+				UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene);
+			}
+		}
+
+		[TestCase(StackedWorldSimulationInterval.EveryTick, false)]
+		[TestCase(StackedWorldSimulationInterval.Short, true)]
+		[TestCase(StackedWorldSimulationInterval.Long, true)]
+		[TestCase(StackedWorldSimulationInterval.Never, true)]
+		public void TeleportersArePolled_UnlessEveryTickIsStepped(StackedWorldSimulationInterval interval, bool polled)
+		{
+			Assert.AreEqual(polled, HostedScenePhysics.PollsTeleporters(interval), "a stepped world fires the trigger itself: polling would fire twice");
 		}
 
 		[Test]

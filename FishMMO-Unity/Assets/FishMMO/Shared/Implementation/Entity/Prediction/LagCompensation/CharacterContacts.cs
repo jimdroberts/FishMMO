@@ -28,7 +28,7 @@ namespace FishMMO.Shared
 	/// <para>
 	/// <b>Why it changes nothing.</b> Nothing on the server reads contacts: no OnCollision callback, contact event or contact
 	/// read, and the only trigger callback (a scene teleporter's) stands down when the teleporters are polled
-	/// (<see cref="SceneTeleporter.PollWithoutPhysics"/>, the SyncOnly step), the only time anything is dropped. No query
+	/// (<see cref="SceneTeleporter.PollWithoutPhysics"/>, scenes not stepped every tick), the only time anything is dropped. No query
 	/// answers differently either, not even in the order of its hits, which readers depend on (a region's callbacks run in
 	/// overlap order, a scene teleporter's poll teleports in it, a closest hit between equal distances goes to whichever is met
 	/// first): CharacterContactsTests.DroppingAndRestoringBodies_ChangesNoAnswer asks every kind of query and batch command in

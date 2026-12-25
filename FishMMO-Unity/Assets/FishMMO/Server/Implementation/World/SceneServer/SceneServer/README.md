@@ -64,7 +64,7 @@ The subsystem uses a split execution model:
 - **Waypoint scene audit hook** — after a scene reports ready, `WaypointSceneAudit.Audit(sceneName, sceneHandle, cache)` is deferred one main-thread turn so it runs after every scene `NetworkObject`'s `OnStartServer`. It is a diagnostic, not a gate: a refused enqueue simply skips the audit
 - **Character count integration** — connect/load increments and disconnect decrements tracked per scene instance via `SceneInstanceDetails.AddCharacterCount`; `LastExitAt` updated when a scene becomes empty for stale detection
 - **Connection routing helpers** — `TryLoadSceneForConnection` and `UnloadSceneForConnection` manage per-connection scene visibility through FishNet
-- **PhysicsTicker setup** — `PhysicsTicker.Attach` watches scenes load and, with `PhysicsStep=SyncOnly`, steps each one itself every 5 s instead of every tick
+- **Hosted scene physics** — `HostedScenePhysics.Attach` reads how often Nucleus steps the hosted scenes (Stacked World Simulation Interval on `SceneServer.unity`'s `UnityPhysicsManager`, Long) and polls the scene teleporters when that is not every tick
 - **Scene handle reuse safety** — all handle→details mappings are removed on unload; documented at both Add and Remove sites to prevent stale resolution after handle reuse
 - **PendingSceneInfo struct** — merges `SceneData`, `EnqueuedAt` and `RowCreatedAt` into a single map entry, eliminating dual-map sync risk
 - **Enumerate-then-remove safety** — `SweepExpiredPendingScenes` collects IDs into a buffer before removal; pattern documented inline
@@ -287,7 +287,7 @@ flowchart LR
 │  ProcessScene(scene, sceneType, worldServerID)               │
 │    1. Add to nested WorldScenes hierarchy                    │
 │    2. Add to flat SceneInstanceByHandle + SceneNameByHandle  │
-│    (PhysicsTicker took its physics steps over on load)       │
+│    (HostedScenePhysics hands its physics driver to lane 0)   │
 └──────────────────────────────────────────────────────────────┘
 
 ┌──────────────────────────────────────────────────────────────┐

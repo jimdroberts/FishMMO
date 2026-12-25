@@ -111,7 +111,7 @@ and the scene server creates one at start (`Server.AdoptDeclaredModuleSystems`; 
 - **Periodic callback system** — `IPeriodicUpdateSystem` with register/unregister/update-interval; enumeration-safe dispatch. A new callback's first run lands at a random point in its first interval, so work registered on the same frame (saves, snapshots, sweeps) does not fire on the same frame forever. Each run receives the real time elapsed since the previous one, not the nominal interval, and the overshoot is carried into the next period so a timer does not drift slow; after a hitch longer than a whole interval it runs once, not in a burst.
 - **Main-thread queue helper** — generic `MainThreadQueueHelper.Drain<T>` / `TryEnqueue<T>` for marshalling async work back to Unity's main thread.
 - **Address resolution** — `ServerAddressProvider` resolves IPv4/IPv6 bind addresses from the transport layer with optional overrides.
-- **Physics ticker** — `PhysicsTicker` takes hosted scenes' physics steps over from Nucleus when `PhysicsStep=SyncOnly`: colliders are synced every tick and each scene takes a full step every 5 s.
+- **Hosted scene physics** — Nucleus syncs colliders every tick and steps each hosted scene every 5 s (Stacked World Simulation Interval on `SceneServer.unity`'s `UnityPhysicsManager`). `HostedScenePhysics` polls the scene teleporters, whose triggers would fire seconds late, and has the first lane serve every scene's physics driver.
 - **Server launcher** — `ServerLauncher` loads Addressable scenes by command-line argument (`LOGIN`, `WORLD`, `SCENE`) or a configurable boot list.
 - **Window title updater** — `ServerWindowTitleUpdater` periodically sets the OS process/console title with transport type, connection state, and client count (Windows, Linux, macOS).
 - **Dual account manager strategy** — `SrpAccountManager` for SRP-authenticated login servers; `TokenAccountManager` for token-authenticated world/scene servers.
@@ -389,7 +389,7 @@ Implementation/
 ├── UnitySyncOverAsync.cs                        # Bounded, deadlock-safe blocking wait (shutdown paths only)
 ├── ServerAddressProvider.cs                     # Local/public server address resolution
 ├── PeriodicCallbackData.cs                      # Periodic callback timing state, elapsed time, fault log, cached name
-├── PhysicsTicker.cs                             # Hosted scenes' physics steps (PhysicsStep)
+├── HostedScenePhysics.cs                        # Teleporter polling and physics drivers of hosted scenes
 ├── ServerLauncher.cs                            # Bootstrap: CLI args -> Addressable scene loading
 ├── ServerWindowTitleUpdater.cs                  # OS-native window/process title updater
 ├── ServerWindowTitleUpdaterRuntimeData.cs       # Runtime state for window title updater

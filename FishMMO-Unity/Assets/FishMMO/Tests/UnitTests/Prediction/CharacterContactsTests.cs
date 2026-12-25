@@ -145,7 +145,7 @@ namespace FishMMO.UnitTests
 						world.Others[i].position = Point(moves, 6f, 0.2f, 2f);
 					}
 					Physics.SyncTransforms();
-					// The occasional full step a SyncOnly server still takes, where the pairs are made: dropped through every other one.
+					// The occasional full step a server still takes, where the pairs are made: dropped through every other one.
 					bool droppedThroughStep = step % 10 == 9;
 					if (step % 5 == 4)
 					{

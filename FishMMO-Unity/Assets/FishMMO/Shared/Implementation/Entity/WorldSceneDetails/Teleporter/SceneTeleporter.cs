@@ -17,7 +17,7 @@ namespace FishMMO.Shared
 		public string DestinationID;
 
 		/// <summary>
-		/// True when the server does not step physics (PhysicsTicker in SyncOnly mode): trigger callbacks never fire then, so
+		/// True when the server does not step its scenes every tick (HostedScenePhysics): trigger callbacks come seconds late then, so
 		/// the server calls <see cref="PollAll"/> once a tick instead and the trigger callback stands down.
 		/// </summary>
 		public static bool PollWithoutPhysics;

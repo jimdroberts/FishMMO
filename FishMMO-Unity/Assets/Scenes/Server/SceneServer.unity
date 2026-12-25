@@ -136,6 +136,7 @@ GameObject:
   - component: {fileID: 8097462252018206295}
   - component: {fileID: 6307715529140862231}
   - component: {fileID: 6307715529140862232}
+  - component: {fileID: 6307715529140862233}
   m_Layer: 0
   m_Name: NucleusManager
   m_TagString: Untagged
@@ -353,6 +354,22 @@ MonoBehaviour:
   _maximumPacketBytes: 0
   _maximumPacketsPerSecond: 500
   _maximumBytesPerSecond: 2097152
+--- !u!114 &6307715529140862233
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1735362428}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 402fd7546eeb2e243b767a748c15689c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Nucleus.Integrations.Unity::Nucleus.Integrations.Unity.Managers.Physics.UnityPhysicsManager
+  _executionMode: 0
+  _stackedWorldSimulationInterval: 2
+  _replayPhysicsMode: 0
+  _matchFixedDeltaTimeToTickRateEnabled: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
