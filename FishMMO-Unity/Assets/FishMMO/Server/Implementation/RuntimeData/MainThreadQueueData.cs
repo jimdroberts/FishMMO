@@ -17,6 +17,11 @@ namespace FishMMO.Server.Implementation
 	{
 		private readonly Queue<Action> queue = new Queue<Action>();
 		private readonly object lockObj = new object();
+		/// <summary>The queue's count, written under the lock and read without it.</summary>
+		private volatile int pending;
+
+		/// <inheritdoc/>
+		public bool HasPending => pending != 0;
 
 		/// <summary>
 		/// Reusable scratch list for draining actions, avoiding per-call allocation.
@@ -41,6 +46,7 @@ namespace FishMMO.Server.Implementation
 			lock (lockObj)
 			{
 				queue.Clear();
+				pending = 0;
 			}
 		}
 
@@ -67,6 +73,7 @@ namespace FishMMO.Server.Implementation
 					return false;
 				}
 				queue.Enqueue(action);
+				pending = queue.Count;
 				return true;
 			}
 		}
@@ -98,6 +105,7 @@ namespace FishMMO.Server.Implementation
 				{
 					drainBuffer.Add(queue.Dequeue());
 				}
+				pending = queue.Count;
 			}
 
 			int drained = drainBuffer.Count;

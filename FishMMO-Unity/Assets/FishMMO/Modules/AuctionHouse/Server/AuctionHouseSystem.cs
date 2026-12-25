@@ -176,7 +176,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		protected override void OnUpdate(float deltaTime)
 		{
 			DrainMainThreadQueue<IAuctionHouseSystemMainThreadQueueData>(maxMainThreadActionsPerFrame, false);
-			if (Server.DataContainerRegistry.TryGet<IAuctionHouseSystemRuntimeData>(out var runtimeData))
+			if (TryGetContainer<IAuctionHouseSystemRuntimeData>(out var runtimeData))
 			{
 				runtimeData.IngressGuard.Sweep(debounceSweepIntervalSeconds, debounceEntryTtlSeconds, debounceSweepMaxRemovals);
 			}

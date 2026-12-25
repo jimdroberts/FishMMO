@@ -122,7 +122,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		protected override void OnUpdate(float deltaTime)
 		{
 			DrainMainThreadQueue<IWaypointTravelSystemMainThreadQueueData>(maxMainThreadActionsPerFrame, drainAll: false);
-			if (Server.DataContainerRegistry.TryGet<IWaypointTravelSystemRuntimeData>(out var runtimeData))
+			if (TryGetContainer<IWaypointTravelSystemRuntimeData>(out var runtimeData))
 			{
 				runtimeData.IngressGuard.Sweep(ingressSweepIntervalSeconds, ingressEntryTtlSeconds, ingressSweepMaxRemovals);
 			}

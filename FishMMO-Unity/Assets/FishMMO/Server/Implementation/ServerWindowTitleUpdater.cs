@@ -91,7 +91,7 @@ namespace FishMMO.Server.Implementation
 				return;
 			}
 
-			if (!Server.DataContainerRegistry.TryGet<ServerWindowTitleUpdaterRuntimeData>(out var runtimeData))
+			if (!TryGetContainer<ServerWindowTitleUpdaterRuntimeData>(out var runtimeData))
 			{
 				return;
 			}
@@ -113,7 +113,7 @@ namespace FishMMO.Server.Implementation
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public void UpdateWindowTitle()
 		{
-			if (!Server.DataContainerRegistry.TryGet<ServerWindowTitleUpdaterRuntimeData>(out var runtimeData))
+			if (!TryGetContainer<ServerWindowTitleUpdaterRuntimeData>(out var runtimeData))
 			{
 				return;
 			}

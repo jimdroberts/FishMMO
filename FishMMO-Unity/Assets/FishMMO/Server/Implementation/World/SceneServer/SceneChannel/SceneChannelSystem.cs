@@ -315,7 +315,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void SweepIngressGuard()
 		{
-			if (Server.DataContainerRegistry.TryGet<ISceneChannelSystemRuntimeData>(out var runtimeData))
+			if (TryGetContainer<ISceneChannelSystemRuntimeData>(out var runtimeData))
 			{
 				runtimeData.IngressGuard.Sweep(ingressSweepIntervalSeconds, ingressEntryTtlSeconds, ingressSweepMaxRemovals);
 			}
@@ -335,7 +335,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			DrainMainThreadQueue(drainAll: false);
 			SweepIngressGuard();
 
-			if (!Server.DataContainerRegistry.TryGet<ISceneChannelSystemRuntimeData>(out var runtimeData))
+			if (!TryGetContainer<ISceneChannelSystemRuntimeData>(out var runtimeData))
 			{
 				return;
 			}
@@ -1328,7 +1328,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void SweepSceneCaches()
 		{
-			if (!Server.DataContainerRegistry.TryGet<SceneChannelSystemRuntimeData>(out var runtimeData))
+			if (!TryGetContainer<SceneChannelSystemRuntimeData>(out var runtimeData))
 			{
 				return;
 			}

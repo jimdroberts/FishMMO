@@ -564,7 +564,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 		/// <param name="deltaTime">Time elapsed since last frame.</param>
 		protected override void OnUpdate(float deltaTime)
 		{
-			if (!Server.DataContainerRegistry.TryGet<WorldSceneSystemRuntimeData>(out var runtimeData))
+			if (!TryGetContainer<WorldSceneSystemRuntimeData>(out var runtimeData))
 			{
 				return;
 			}
@@ -609,7 +609,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				runtimeData.NextWaitQueueUpdate = runtimeData.WaitQueueRateSeconds;
 
 				if (Server.Database?.ServiceRegistry != null &&
-					Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var mappingData))
+					TryGetContainer<IWorldSceneMappingData<Connection>>(out var mappingData))
 				{
 					StartQueueProcessing(mappingData, runtimeData);
 				}

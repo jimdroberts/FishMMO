@@ -98,7 +98,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <inheritdoc />
 		protected override void OnUpdate(float deltaTime)
 		{
-			if (Server.DataContainerRegistry.TryGet<IAbilityCraftingSystemRuntimeData>(out var runtimeData))
+			if (TryGetContainer<IAbilityCraftingSystemRuntimeData>(out var runtimeData))
 			{
 				runtimeData.IngressGuard.Sweep(debounceSweepIntervalSeconds, debounceEntryTtlSeconds, debounceSweepMaxRemovals);
 			}

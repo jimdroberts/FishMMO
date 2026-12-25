@@ -229,7 +229,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		protected override void OnUpdate(float deltaTime)
 		{
 			DrainMainThreadQueue<IDuelSystemMainThreadQueueData>(maxMainThreadActionsPerFrame, false);
-			if (Server.DataContainerRegistry.TryGet<IDuelSystemRuntimeData>(out var runtimeData))
+			if (TryGetContainer<IDuelSystemRuntimeData>(out var runtimeData))
 			{
 				runtimeData.IngressGuard.Sweep(ingressSweepIntervalSeconds, ingressEntryTtlSeconds, ingressSweepMaxRemovals);
 			}

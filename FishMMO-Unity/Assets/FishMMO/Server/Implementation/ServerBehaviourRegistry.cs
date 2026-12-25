@@ -150,6 +150,7 @@ namespace FishMMO.Server.Implementation
 			}
 
 			components.Clear();
+			Version++;
 
 			Log.Debug(RegistryName, "All behaviours deinitialized");
 		}

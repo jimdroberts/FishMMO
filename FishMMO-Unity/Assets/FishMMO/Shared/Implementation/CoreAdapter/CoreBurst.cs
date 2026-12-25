@@ -95,7 +95,7 @@ namespace FishMMO.Shared
 				Declined++;
 				return NativeRunPlan.Managed;
 			}
-			if (Ranges(count, batchSize) <= 1 || JobsUtility.JobWorkerCount == 0)
+			if (Ranges(count, batchSize) <= 1 || UnityJobRunner.AlwaysInline || JobsUtility.JobWorkerCount == 0)
 			{
 				MainThreadRuns++;
 				return NativeRunPlan.MainThread;

@@ -239,7 +239,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			DrainMainThreadQueue(drainAll: false);
 			ServerObjectCaps.Update();
 
-			if (Server.DataContainerRegistry.TryGet<IPetSystemRuntimeData>(out var runtimeData))
+			if (TryGetContainer<IPetSystemRuntimeData>(out var runtimeData))
 			{
 				runtimeData.IngressGuard.Sweep(ingressSweepIntervalSeconds, ingressEntryTtlSeconds, ingressSweepMaxRemovals);
 			}

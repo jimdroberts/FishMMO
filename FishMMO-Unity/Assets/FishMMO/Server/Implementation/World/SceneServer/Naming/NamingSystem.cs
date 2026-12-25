@@ -360,7 +360,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void SweepCaches()
 		{
-			if (!Server.DataContainerRegistry.TryGet<INamingSystemRuntimeData>(out var runtimeData))
+			if (!TryGetContainer<INamingSystemRuntimeData>(out var runtimeData))
 			{
 				return;
 			}
@@ -383,7 +383,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			runtimeData.GuildNameByIdInFlight.SweepStale(now, InFlightStaleAfter);
 			runtimeData.CharacterByNameInFlight.SweepStale(now, InFlightStaleAfter);
 
-			if (Server.DataContainerRegistry.TryGet<INamingSystemMappingData>(out var mappingData))
+			if (TryGetContainer<INamingSystemMappingData>(out var mappingData))
 			{
 				mappingData.SweepAllCaches(now, TimeSpan.FromSeconds(cacheTtlSeconds), cacheSweepMaxScan, cacheSweepMaxRemove);
 			}

@@ -200,7 +200,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			DrainMainThreadQueue<IMercenarySystemMainThreadQueueData>(maxMainThreadActionsPerFrame, false);
 			ServerObjectCaps.Update();
-			if (Server.DataContainerRegistry.TryGet<IMercenarySystemRuntimeData>(out var runtimeData))
+			if (TryGetContainer<IMercenarySystemRuntimeData>(out var runtimeData))
 			{
 				runtimeData.IngressGuard.Sweep(ingressSweepIntervalSeconds, ingressEntryTtlSeconds, ingressSweepMaxRemovals);
 			}

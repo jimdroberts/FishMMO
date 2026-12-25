@@ -82,6 +82,7 @@ namespace FishMMO.Server.Implementation
 			}
 
 			components.Clear();
+			Version++;
 
 			Log.Debug(RegistryName, "All data containers deinitialized");
 		}

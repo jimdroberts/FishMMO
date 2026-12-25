@@ -268,7 +268,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		protected override void OnUpdate(float deltaTime)
 		{
-			if (Server.DataContainerRegistry.TryGet<ICharacterInventorySystemRuntimeData>(out var runtimeData))
+			if (TryGetContainer<ICharacterInventorySystemRuntimeData>(out var runtimeData))
 			{
 				runtimeData.IngressGuard.Sweep(ingressSweepIntervalSeconds, ingressEntryTtlSeconds, ingressSweepMaxRemovals);
 			}
@@ -2845,7 +2845,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mappingData))
+			if (!TryGetContainer(out ICharacterMappingData<Connection> mappingData))
 			{
 				return;
 			}
@@ -2949,7 +2949,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			if (dueSlices == 0 ||
-				!Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> mappingData))
+				!TryGetContainer(out ICharacterMappingData<Connection> mappingData))
 			{
 				return;
 			}

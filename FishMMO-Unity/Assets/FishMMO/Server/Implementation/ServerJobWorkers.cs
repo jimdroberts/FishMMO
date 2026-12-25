@@ -33,13 +33,50 @@ namespace FishMMO.Server.Implementation
 			if (Default < 0)
 			{
 				Default = JobsUtility.JobWorkerCount;
+				full = Default;
 			}
 			if (!TryParse(value, JobsUtility.JobWorkerMaximumCount, out int count))
 			{
 				return $"Job workers: {JobsUtility.JobWorkerCount} (default).";
 			}
 			JobsUtility.JobWorkerCount = count;
+			full = count;
 			return $"Job workers: {JobsUtility.JobWorkerCount} (set; default {Default}, maximum {JobsUtility.JobWorkerMaximumCount}).";
+		}
+
+		/// <summary>
+		/// The load (the main thread's share of the tick budget) under which one worker is enough, and the one from which a
+		/// quiet server takes all of them back.
+		/// </summary>
+		public const double QuietLoad = 0.10, WakeLoad = 0.15;
+
+		/// <summary>The workers in use when the server is not quiet: the setting's, or Unity's own count.</summary>
+		private static int full = -1;
+
+		/// <summary>True while only one worker runs because there is little to do.</summary>
+		public static bool Quiet { get; private set; }
+
+		/// <summary>Whether a server that was <paramref name="quiet"/> is so at <paramref name="load"/>; never with a scene on its way.</summary>
+		internal static bool NextQuiet(bool quiet, double load, bool scenesOpening) =>
+			!scenesOpening && (quiet ? load < WakeLoad : load < QuietLoad);
+
+		/// <summary>
+		/// One worker while quiet, all of them otherwise. Main thread.
+		/// </summary>
+		/// <remarks>
+		/// With a handful of players each job is a few microseconds of work, and waking threads for it cost more than the work:
+		/// with 30 real players on two servers, five workers took 2.9% of a core and one took 1.1%, and the main threads were no
+		/// busier. One rather than none: with none, what a scene builds in the background would run on the main thread.
+		/// </remarks>
+		public static void SetQuiet(bool quiet)
+		{
+			if (full < 0 || quiet == Quiet || (quiet && full <= 1))
+			{
+				return;
+			}
+			Quiet = quiet;
+			FishMMO.Shared.UnityJobRunner.AlwaysInline = quiet;
+			JobsUtility.JobWorkerCount = quiet ? 1 : full;
 		}
 
 		/// <summary>The setting's count, clamped to 0..<paramref name="maximum"/>; false when unset or not a number.</summary>

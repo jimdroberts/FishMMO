@@ -140,7 +140,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		protected override void OnUpdate(float deltaTime)
 		{
 			DrainMainThreadQueue(drainAll: false);
-			if (Server.DataContainerRegistry.TryGet<IMatchmakingSystemRuntimeData>(out var runtimeData))
+			if (TryGetContainer<IMatchmakingSystemRuntimeData>(out var runtimeData))
 			{
 				runtimeData.IngressGuard.Sweep(debounceSweepIntervalSeconds, debounceEntryTtlSeconds, debounceSweepMaxRemovals);
 			}

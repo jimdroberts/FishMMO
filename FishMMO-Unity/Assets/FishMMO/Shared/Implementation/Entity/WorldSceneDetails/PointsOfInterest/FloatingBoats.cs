@@ -332,8 +332,22 @@ namespace FishMMO.Shared
 			Fleet.Remove(this);
 		}
 
+#if UNITY_SERVER
+		/// <summary>The tick the boats were last placed for.</summary>
+		private uint placedTick;
+#endif
+
 		private void LateUpdate()
 		{
+#if UNITY_SERVER
+			// Nothing is drawn here, and what the server needs of a boat follows the tick: the frames between ticks change nothing.
+			uint thisTick = WeatherQuery.CurrentTick;
+			if (thisTick != 0u && thisTick == placedTick)
+			{
+				return;
+			}
+			placedTick = thisTick;
+#endif
 			Camera camera = Camera.main;
 			Vector3 eye = camera != null ? camera.transform.position : Vector3.zero;
 			double now = WorldMotion.Seconds;

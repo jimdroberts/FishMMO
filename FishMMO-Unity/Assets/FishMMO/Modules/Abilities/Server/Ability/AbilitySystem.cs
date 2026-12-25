@@ -234,7 +234,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		protected override void OnUpdate(float deltaTime)
 		{
-			if (Server.DataContainerRegistry.TryGet<IAbilitySystemRuntimeData>(out var runtimeData))
+			if (TryGetContainer<IAbilitySystemRuntimeData>(out var runtimeData))
 			{
 				runtimeData.IngressGuard.Sweep(ingressSweepIntervalSeconds, ingressEntryTtlSeconds, ingressSweepMaxRemovals);
 			}

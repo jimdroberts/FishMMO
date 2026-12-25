@@ -163,7 +163,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			DrainMainThreadQueue<ILeaderboardSystemMainThreadQueueData>(maxMainThreadActionsPerFrame, drainAll: false);
 
-			if (!Server.DataContainerRegistry.TryGet<ILeaderboardSystemRuntimeData>(out var runtimeData))
+			if (!TryGetContainer<ILeaderboardSystemRuntimeData>(out var runtimeData))
 			{
 				return;
 			}

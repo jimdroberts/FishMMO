@@ -211,7 +211,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void DrainIncomingChatQueue(bool drainAll)
 		{
-			if (!Server.DataContainerRegistry.TryGet(out IChatSystemRuntimeData runtimeData))
+			if (!TryGetContainer(out IChatSystemRuntimeData runtimeData))
 			{
 				return;
 			}
@@ -250,7 +250,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * The map is populated at the same moment the object is spawned, so nothing is
 				 * lost by preferring it. */
 				IPlayerCharacter sender = null;
-				if (Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var chatCharMapping))
+				if (TryGetContainer<ICharacterMappingData<Connection>>(out var chatCharMapping))
 				{
 					chatCharMapping.ConnectionCharacters.TryGetValue(entry.Connection, out sender);
 				}

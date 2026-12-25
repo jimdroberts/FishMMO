@@ -39,7 +39,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			loadTick = 0;
 			loadReadAt = double.NaN;
 			SetBusy(false);
+			ServerJobWorkers.SetQuiet(false);
 		}
+
+		/// <summary>Whether a server with little to do runs one job worker (<see cref="ServerJobWorkers.SetQuiet"/>). The QuietWorkers switch.</summary>
+		private bool quietWorkers = true;
+
+		/// <summary>Scene loads under way.</summary>
+		private int scenesLoading;
 
 		/// <summary>Whether a busy server slows what can wait (<see cref="SetBusy"/>). The BusyPace switch.</summary>
 		private bool paceFollowsLoad = true;
@@ -108,6 +115,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			loadPhases = phases;
 			loadTick = tick;
 
+			// The last window as well as the smoothed load, so a crowd arriving at once has every worker within one pulse.
+			ServerJobWorkers.SetQuiet(quietWorkers && window > 0.0 && ServerJobWorkers.NextQuiet(ServerJobWorkers.Quiet,
+				System.Math.Max(loadMeter.Load, loadMeter.LastWindowLoad), openingScenes.Count > 0 || scenesLoading > 0));
 			SetBusy(paceFollowsLoad && SceneServerPlacementPolicy.NextBusy(ObserverStreamingPolicy.IsBusy, loadMeter.Load));
 
 			switch (loadBrake.Update(now, loadMeter.Load, loadMeter.Behind))

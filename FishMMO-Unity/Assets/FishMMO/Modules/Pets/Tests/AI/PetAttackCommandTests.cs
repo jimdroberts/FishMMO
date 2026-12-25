@@ -111,10 +111,10 @@ namespace FishMMO.UnitTests.AI
 
 			int resolver = pets.IndexOf("private static bool TryResolveFrameTarget(", StringComparison.Ordinal);
 			LogAssert.IsTrue(resolver >= 0 &&
-				pets.IndexOf("NetworkObjects.TryGetSpawned(objectId", resolver, StringComparison.Ordinal) > resolver &&
+				pets.IndexOf("NetworkObjects.TryGetSpawned(owner.NetworkObject.FirstSystem?.CoreManager, objectId", resolver, StringComparison.Ordinal) > resolver &&
 				pets.IndexOf("targetObject.gameObject.scene != owner.GameObject.scene", resolver, StringComparison.Ordinal) > resolver &&
 				pets.IndexOf("TargetController.MAX_TARGET_DISTANCE", resolver, StringComparison.Ordinal) > resolver,
-				"a claimed id must resolve to a spawned object in the owner's scene within targeting range");
+				"a claimed id must resolve to a spawned object in the owner's lane and scene within targeting range");
 		}
 
 		[Test]

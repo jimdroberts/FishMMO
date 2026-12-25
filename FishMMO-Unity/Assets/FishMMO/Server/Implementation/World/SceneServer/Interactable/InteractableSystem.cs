@@ -163,7 +163,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </summary>
 		private void SweepDebounceTrackers()
 		{
-			if (Server.DataContainerRegistry.TryGet<IInteractableSystemRuntimeData>(out var runtimeData))
+			if (TryGetContainer<IInteractableSystemRuntimeData>(out var runtimeData))
 			{
 				runtimeData.IngressGuard.Sweep(debounceSweepIntervalSeconds, debounceEntryTtlSeconds, debounceSweepMaxRemovals);
 			}

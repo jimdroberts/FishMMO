@@ -22,6 +22,9 @@ namespace FishMMO.Server.Implementation
 		/// </summary>
 		protected Dictionary<Type, TServerComponent> components = new Dictionary<Type, TServerComponent>();
 
+		/// <inheritdoc/>
+		public int Version { get; protected set; }
+
 		/// <summary>
 		/// Name of the registry for logging purposes. Override in derived classes.
 		/// </summary>
@@ -37,6 +40,7 @@ namespace FishMMO.Server.Implementation
 			if (component == null)
 				return;
 
+			Version++;
 			Type concreteType = component.GetType();
 
 			// Register under concrete type if not already present
@@ -74,6 +78,7 @@ namespace FishMMO.Server.Implementation
 			if (component == null)
 				return;
 
+			Version++;
 			Type concreteType = component.GetType();
 
 			// Remove concrete type

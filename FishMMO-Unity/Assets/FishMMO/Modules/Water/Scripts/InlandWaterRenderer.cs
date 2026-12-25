@@ -97,6 +97,7 @@ namespace FishMMO.Water
 			ReleaseChannelFlow();
 		}
 
+#if !UNITY_SERVER // shader numbers, keywords and wakes: nothing a server needs
 		private void Update()
 		{
 			/* The shared world-motion clock, wrapped where a float still resolves a millisecond. It was a
@@ -114,6 +115,7 @@ namespace FishMMO.Water
 			// Where the lakes and rivers stand and run round the camera, for the plants rooted in them (Channel).
 			UpdateChannelFlow();
 		}
+#endif
 
 		/// <summary>
 		/// The sea's global quality keywords, set here too for a scene with lakes and no sea. Where there is

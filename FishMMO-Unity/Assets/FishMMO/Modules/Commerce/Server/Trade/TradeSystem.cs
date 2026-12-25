@@ -237,7 +237,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			DrainMainThreadQueue(drainAll: false);
 
-			if (Server.DataContainerRegistry.TryGet<ITradeSystemRuntimeData>(out var runtimeData))
+			if (TryGetContainer<ITradeSystemRuntimeData>(out var runtimeData))
 			{
 				runtimeData.IngressGuard.Sweep(ingressSweepIntervalSeconds, ingressEntryTtlSeconds, ingressSweepMaxRemovals);
 			}

@@ -1738,6 +1738,11 @@ namespace FishMMO.Collision
 			}
 		}
 
+		/// <summary>
+		/// Up to this many poses are read on the calling thread: about 10 us of work, less than waking the job workers costs.
+		/// </summary>
+		private const int PosesReadHere = 1024;
+
 		/// <summary>Remakes the transform access for the current candidates; every pose is read on the next check.</summary>
 		private void RemakePoseAccess()
 		{
@@ -1954,7 +1959,15 @@ namespace FishMMO.Collision
 			}
 			if (candidates.Count > 0)
 			{
-				new PoseChangeJob { Last = lastPose, Changed = poseChanged }.ScheduleReadOnly(poseAccess, 64).Complete();
+				var poses = new PoseChangeJob { Last = lastPose, Changed = poseChanged };
+				if (candidates.Count <= PosesReadHere)
+				{
+					poses.RunReadOnly(poseAccess);
+				}
+				else
+				{
+					poses.ScheduleReadOnly(poseAccess, 64).Complete();
+				}
 			}
 			bool anyMoving = false;
 			// A switch announced since the last check: everything is asked whether it is solid.

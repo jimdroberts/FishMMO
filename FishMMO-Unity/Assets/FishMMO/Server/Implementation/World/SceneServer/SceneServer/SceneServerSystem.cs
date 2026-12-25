@@ -580,6 +580,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			ServerSwitches.AddCheck("PlayerTickRows", () => PlayerWalk.RowsChecked, () => PlayerWalk.RowsDisagreed);
 			// Slower while the main thread is busy; off keeps the usual pace at any load.
 			ServerSwitches.Add("BusyPace", () => paceFollowsLoad, value => { paceFollowsLoad = value; SetBusy(value && ObserverStreamingPolicy.IsBusy); }, Server.Configuration);
+			// One job worker while there is little to do; off keeps them all.
+			ServerSwitches.Add("QuietWorkers", () => quietWorkers, value => { quietWorkers = value; if (!value) { ServerJobWorkers.SetQuiet(false); } }, Server.Configuration);
 			// How often who sees what is looked at again, to measure what the looking costs.
 			ServerSwitches.Add("InterestPace", () => InterestBroadphase.Pace, value => InterestBroadphase.Pace = value, Server.Configuration);
 			ServerSwitches.Add("ResourceScanQuickOut", () => CharacterAttributeController.ResourceScanQuickOut, value => CharacterAttributeController.ResourceScanQuickOut = value, Server.Configuration);
@@ -1794,6 +1796,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			uint networkSceneHandle = NetworkSystem.UnsetSceneHandle;
 			CoreManager coreManager = NetworkLanes.ManagerForNewScene(Server.NetworkWrapper.NetworkManager);
+			// A scene builds its terrain and collision on the job workers: a quiet server takes all of them back for it.
+			scenesLoading++;
+			ServerJobWorkers.SetQuiet(false);
 			try
 			{
 				networkSceneHandle = await NetworkScenes.OpenSceneAsync(coreManager, sceneName);
@@ -1801,6 +1806,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			catch (Exception ex)
 			{
 				_ = Log.Error("SceneServerSystem", $"Error loading scene {sceneName} (SceneID={sceneDataKey}): {ex}");
+			}
+			finally
+			{
+				scenesLoading--;
 			}
 			// Back on the main thread (the await keeps Unity's context). Nothing awaits this task, so a fault is logged here.
 			try

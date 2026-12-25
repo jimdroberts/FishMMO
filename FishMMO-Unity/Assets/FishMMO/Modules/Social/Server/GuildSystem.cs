@@ -522,7 +522,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void DrainMainThreadQueue(bool drainAll)
 		{
-			MainThreadQueueHelper.Drain<IGuildSystemMainThreadQueueData>(Server, maxMainThreadActionsPerFrame, drainAll);
+			DrainMainThreadQueue<IGuildSystemMainThreadQueueData>(maxMainThreadActionsPerFrame, drainAll);
 		}
 
 		/// <summary>
@@ -573,7 +573,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void SweepIngressGuards()
 		{
-			if (Server.DataContainerRegistry.TryGet(out IGuildSystemRuntimeData runtimeData))
+			if (TryGetContainer(out IGuildSystemRuntimeData runtimeData))
 			{
 				runtimeData.IngressGuard.Sweep(ingressSweepIntervalSeconds, ingressEntryTtlSeconds, ingressSweepMaxRemovals);
 			}
@@ -584,7 +584,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void SweepPendingInvitations()
 		{
-			if (!Server.DataContainerRegistry.TryGet<IGuildSystemRuntimeData>(out var runtimeData))
+			if (!TryGetContainer<IGuildSystemRuntimeData>(out var runtimeData))
 			{
 				return;
 			}

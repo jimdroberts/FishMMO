@@ -17,6 +17,9 @@ namespace FishMMO.Server.Core
 		/// <returns><c>true</c> if the action was enqueued; <c>false</c> if the queue is at capacity.</returns>
 		bool TryEnqueue(Action action);
 
+		/// <summary>True while anything is queued. Reads no lock, so a drain that finds it false costs next to nothing.</summary>
+		bool HasPending { get; }
+
 		/// <summary>
 		/// Drains all queued actions, executing them on the calling thread.
 		/// Must be called from the main Unity thread (e.g., in OnLateUpdate).

@@ -732,7 +732,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private void SweepCombatMeters()
 		{
 			if (Server == null ||
-				!Server.DataContainerRegistry.TryGet<IPartyCombatMeterData>(out var meterData))
+				!TryGetContainer<IPartyCombatMeterData>(out var meterData))
 			{
 				return;
 			}
@@ -867,7 +867,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void SweepIngressGuards()
 		{
-			if (Server.DataContainerRegistry.TryGet(out IPartySystemRuntimeData runtimeData))
+			if (TryGetContainer(out IPartySystemRuntimeData runtimeData))
 			{
 				runtimeData.IngressGuard.Sweep(ingressSweepIntervalSeconds, ingressEntryTtlSeconds, ingressSweepMaxRemovals);
 			}
@@ -878,7 +878,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void SweepPendingInvitations()
 		{
-			if (!Server.DataContainerRegistry.TryGet(out IPartySystemRuntimeData runtimeData))
+			if (!TryGetContainer(out IPartySystemRuntimeData runtimeData))
 			{
 				return;
 			}

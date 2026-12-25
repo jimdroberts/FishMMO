@@ -36,6 +36,9 @@ namespace FishMMO.Shared
 		private static Exception firstFault;
 		private static int running;
 
+		/// <summary>True to run every call on the calling thread: a server with little to do, where waking workers costs more than the work.</summary>
+		public static bool AlwaysInline;
+
 		/// <summary>Calls that ran their ranges on workers, and calls that ran inline.</summary>
 		public static long ParallelCalls, InlineCalls;
 
@@ -49,7 +52,7 @@ namespace FishMMO.Shared
 			int batch = Math.Max(1, batchSize);
 			int ranges = (count + batch - 1) / batch;
 			// Inside a job (a nested call) is tested before the worker count, which Unity answers on the main thread only.
-			if (ranges == 1 || Volatile.Read(ref running) != 0 || JobsUtility.IsExecutingJob ||
+			if (ranges == 1 || AlwaysInline || Volatile.Read(ref running) != 0 || JobsUtility.IsExecutingJob ||
 				JobsUtility.JobWorkerCount == 0 || Interlocked.CompareExchange(ref running, 1, 0) != 0)
 			{
 				InlineCalls++;

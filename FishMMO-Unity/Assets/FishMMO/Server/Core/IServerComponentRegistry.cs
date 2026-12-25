@@ -28,6 +28,9 @@ namespace FishMMO.Server.Core
 		/// <param name="component">The component instance to unregister.</param>
 		void Unregister<T>(T component) where T : class, TServerComponent;
 
+		/// <summary>Counts up whenever what is registered changes, so a caller can keep what it looked up.</summary>
+		int Version { get; }
+
 		/// <summary>
 		/// Attempts to get a registered component instance.
 		/// </summary>

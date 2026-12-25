@@ -168,9 +168,27 @@ namespace FishMMO.Server.Implementation
 		protected void DrainMainThreadQueue<TQueue>(int maxActions, bool drainAll)
 			where TQueue : class, IMainThreadQueueData
 		{
+			// About 25 systems ask this every frame, and nearly always there is nothing: leave before the clock is read.
+			if (!TryGetContainer<TQueue>(out TQueue queue) || !queue.HasPending)
+			{
+				return;
+			}
 			TickPhaseClock.Stamp started = TickPhaseClock.Now();
 			MainThreadQueueHelper.Drain<TQueue>(Server, maxActions, drainAll);
 			TickPhaseClock.AddSpot(TickPhaseClock.Spot.MainThreadQueue, started);
+		}
+
+		/// <summary>
+		/// The server's data container of type <typeparamref name="T"/>, remembered between calls. For work done every frame,
+		/// main thread only; anywhere else ask <c>Server.DataContainerRegistry</c>.
+		/// </summary>
+		/// <remarks>
+		/// <c>DataContainerRegistry.TryGet</c> is a generic interface method: under IL2CPP every call finds its code through
+		/// hash lookups, then looks the type up again, about 0.8 us in all. Every system asks each frame, players or not.
+		/// </remarks>
+		protected bool TryGetContainer<T>(out T container) where T : class, IRuntimeDataContainer
+		{
+			return KeptContainers.TryGet(Server?.DataContainerRegistry, out container);
 		}
 
 		/// <summary>
