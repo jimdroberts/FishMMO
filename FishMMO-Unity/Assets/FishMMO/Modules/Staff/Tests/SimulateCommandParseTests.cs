@@ -53,6 +53,18 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void Stepped_IsLinked_AndNeedsARunLength()
+		{
+			StaffSystem.SimulatedSettings settings = Parse("1500 30 stepped combat copies:6", out _);
+			LogAssert.IsTrue(settings.Stepped);
+			LogAssert.IsTrue(settings.Linked && settings.Connected, "the clients that take turns with the server are linked ones");
+			LogAssert.IsTrue(settings.Describe().Contains("taking turns with the server"));
+			LogAssert.IsFalse(Parse("1500 30 linked", out _).Stepped);
+			LogAssert.IsFalse(StaffSystem.TryParseSimulationOptions("1500 stepped".Split(' '), out _, out _, out string problem));
+			LogAssert.IsTrue(problem.Contains("stepped"));
+		}
+
+		[Test]
 		public void At_SetsThePlace_AndSaysSo()
 		{
 			LogAssert.IsFalse(Parse("1000 120 combat", out _).At.HasValue, "Round whoever asked, unless told otherwise.");

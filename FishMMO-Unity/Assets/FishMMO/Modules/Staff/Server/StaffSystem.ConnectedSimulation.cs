@@ -239,7 +239,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (--batch.CopiesLoading == 0)
 				{
 					// The spawn ramp starts once every copy is in.
-					batch.QueuedAt = MonotonicClock.NowSeconds;
+					batch.QueuedAt = SteppedFrames.NowSeconds;
 				}
 			}
 		}
@@ -317,7 +317,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				spawned = true;
 				if (settings.Activity == SimulatedActivity.Combat)
 				{
-					ArmConnectedFighter(player, MonotonicClock.NowSeconds);
+					ArmConnectedFighter(player, SteppedFrames.NowSeconds);
 				}
 				connectedPlayers.Add(player);
 				simulatedPlayers.Add(instance);
@@ -368,7 +368,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			double now = MonotonicClock.NowSeconds;
+			double now = SteppedFrames.NowSeconds;
 			float forward = MoveAxisCompression.Quantize(1f);
 			for (int i = connectedPlayers.Count - 1; i >= 0; --i)
 			{

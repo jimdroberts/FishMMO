@@ -5,8 +5,13 @@ using FishMMO.Server.Implementation;
 using FishMMO.Shared;
 using Nucleus.Connections;
 using Nucleus.Managers.Core;
+using Nucleus.Integrations.Unity;
+using Nucleus.Integrations.Unity.Systems;
 using Nucleus.Managers.NetworkLoop;
+using Nucleus.Serializers;
+using Nucleus.Systems;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace FishMMO.UnitTests
 {
@@ -411,6 +416,84 @@ namespace FishMMO.UnitTests
 			Assert.AreSame(managers[2].NetworkLoopManager, NetworkLanes.Clock(managers[2].NetworkLoopManager));
 			CollectionAssert.AreEqual(new[] { managers[2] }, NetworkLanes.Managers(managers[2]));
 			Assert.AreSame(managers[2], NetworkLanes.ManagerForNewScene(managers[2]));
+		}
+
+		private static byte[] Written(UnityTransformSpawnPayload payload, NetworkSystem networkSystem)
+		{
+			Writer writer = WriterPool.Rent(null);
+			try
+			{
+				payload.WriteSpawnPayload(writer, networkSystem);
+				PackedBytes packed = writer.ToPackedBytes();
+				return packed.Bytes.ToArray();
+			}
+			finally
+			{
+				WriterPool.Return(writer);
+			}
+		}
+
+		[Test]
+		public void ASpawnWrittenBesideTheLanes_IsTheOneNucleusWrites_WithoutItsTransform()
+		{
+			GameObject body = new GameObject("Spawned");
+			try
+			{
+				body.transform.SetPositionAndRotation(new Vector3(812.25f, -3.5f, 1204.75f), Quaternion.Euler(0f, 137f, 12f));
+				body.transform.localScale = new Vector3(1f, 2f, 0.5f);
+				NetworkSystem networkSystem = NucleusStandIns.System(managers[0]);
+				// No object is linked to it, so Nucleus's payload writes what it is given.
+				byte[] expected = Written(new UnityTransformSpawnPayload
+				{
+					Position = body.transform.position,
+					Rotation = body.transform.rotation,
+					Scale = body.transform.localScale,
+				}, networkSystem);
+
+				LanePoseSpawnPayload payload = LanePoseSpawnPayload.For(body.AddComponent<NetworkSystemObject>());
+				// Where it started, not where it is: nothing tells a lane that a thing no streaming entry follows has moved.
+				body.transform.position = Vector3.zero;
+				byte[] written = null;
+				managers[Lanes - 1].NetworkLoopManager.RegisterNetworkLoopStepCallbacks(new Recorder(NetworkLoopSteps.LateSerialize)
+				{
+					Then = _ =>
+					{
+						// Touching a Transform here throws on any thread but the main one; the comparison below then finds nothing written.
+						Assert.IsTrue(NetworkLanes.InParallelStep);
+						written = Written(payload, networkSystem);
+					},
+				});
+				Frame(50f);
+				CollectionAssert.AreEqual(expected, written);
+			}
+			finally
+			{
+				UnityEngine.Object.DestroyImmediate(body);
+			}
+		}
+
+		[Test]
+		public void EveryLane_TakesTheSharedPrefabPool()
+		{
+			// Nucleus refuses one custom pool under two managers, so each has a door of its own to it.
+			try
+			{
+				foreach (CoreManager manager in managers)
+				{
+					NucleusUnity.Initialize(manager);
+				}
+				foreach (CoreManager manager in managers)
+				{
+					Assert.DoesNotThrow(() => PersistentPool.InstallFor(manager));
+				}
+			}
+			finally
+			{
+				foreach (CoreManager manager in managers)
+				{
+					NucleusUnity.Deinitialize(manager);
+				}
+			}
 		}
 	}
 }

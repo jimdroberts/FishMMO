@@ -52,6 +52,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 		private readonly Dictionary<int, Joining> joining = new Dictionary<int, Joining>();
 		private readonly List<Worker> workers = new List<Worker>();
 		private readonly SceneObjectsHidden sceneObjectsHidden;
+		private readonly int freeThreads;
+		private readonly CountdownEvent turnsLeft = new CountdownEvent(1);
+		private volatile bool takesTurns;
 		private int nextWorker;
 
 		/// <summary>Clients stepped now.</summary>
@@ -63,9 +66,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 		/// <summary>Exceptions the workers caught.</summary>
 		public long Failures { get { long failures = 0; foreach (Worker worker in workers) { failures += Interlocked.Read(ref worker.Failures); } return failures; } }
 
-		public HarnessClients(CoreManager server, IClientAuthenticator authenticator, int threads)
+		/// <param name="server">The server's first CoreManager.</param>
+		/// <param name="authenticator">The server's own authenticator, for everyone else.</param>
+		/// <param name="threads">Threads the clients share while they run beside the server.</param>
+		/// <param name="turnThreads">Threads they share while they take turns with it, when the whole processor is theirs.</param>
+		public HarnessClients(CoreManager server, IClientAuthenticator authenticator, int threads, int turnThreads)
 		{
 			this.server = server;
+			freeThreads = threads;
 			sceneObjectsHidden = new SceneObjectsHidden(this);
 			HarnessAuthenticator harnessAuthenticator = new HarnessAuthenticator(this, authenticator);
 			foreach (CoreManager coreManager in NetworkLanes.Managers(server))
@@ -82,10 +90,45 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 				way.Server.SceneManager.ConnectionSceneLoadStateChanged += Server_OnSceneLoadStateChanged;
 				way.Transport.ConnectAsync(NetworkRole.Server).GetAwaiter().GetResult();
 			}
-			for (int i = 0; i < threads; ++i)
+			for (int i = 0; i < Math.Max(threads, turnThreads); ++i)
 			{
-				workers.Add(new Worker(i, 1000f / server.NetworkLoopManager.TickRate));
+				workers.Add(new Worker(this, i, 1000f / server.NetworkLoopManager.TickRate));
 			}
+		}
+
+		/// <summary>
+		/// Whether the clients take a tick only when they are told to (<see cref="TakeTurn"/>) instead of by the clock. Set
+		/// before a run's clients join, which are then dealt to every thread.
+		/// </summary>
+		public bool TakesTurns
+		{
+			get => takesTurns;
+			set
+			{
+				if (takesTurns == value)
+				{
+					return;
+				}
+				takesTurns = value;
+				if (!value)
+				{
+					foreach (Worker worker in workers)
+					{
+						worker.Turn.Release();
+					}
+				}
+			}
+		}
+
+		/// <summary>One tick of every client, on their own threads, while the caller waits.</summary>
+		public void TakeTurn()
+		{
+			turnsLeft.Reset(workers.Count);
+			foreach (Worker worker in workers)
+			{
+				worker.Turn.Release();
+			}
+			turnsLeft.Wait();
 		}
 
 		/// <summary>Whether <paramref name="connection"/> is one of these clients.</summary>
@@ -113,7 +156,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 			Way way = ways.Find(candidate => ReferenceEquals(candidate.Server, coreManager)) ?? ways[0];
 			joining[number] = new Joining { Client = client, Way = way, SceneHandle = sceneHandle, Ready = ready };
 			uint tickRate = server.NetworkLoopManager.TickRate;
-			Worker worker = workers[nextWorker++ % workers.Count];
+			Worker worker = workers[nextWorker++ % (takesTurns ? workers.Count : freeThreads)];
 			client.Leave = () => worker.Remove(number);
 			// Built on its worker, so no part of the client is ever made or run on the main thread.
 			worker.Add(number, () => client.Peer = new HarnessClient(way.Hub, number, tickRate, serverSendInterval, clientSendInterval, redundancy));
@@ -199,6 +242,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 		/// <summary>One thread stepping its share of the clients, each once a tick, spread over the tick.</summary>
 		private sealed class Worker
 		{
+			/// <summary>Let through once a turn.</summary>
+			public readonly SemaphoreSlim Turn = new SemaphoreSlim(0);
+			private readonly HarnessClients owner;
 			private readonly object gate = new object();
 			private readonly List<(int Number, Func<HarnessClient> Make)> adding = new List<(int, Func<HarnessClient>)>();
 			private readonly List<int> removing = new List<int>();
@@ -208,8 +254,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 			public long Failures;
 			public volatile int Count;
 
-			public Worker(int index, float tickMilliseconds)
+			public Worker(HarnessClients owner, int index, float tickMilliseconds)
 			{
+				this.owner = owner;
 				this.tickMilliseconds = tickMilliseconds;
 				new Thread(Run) { IsBackground = true, Name = $"Load harness {index}", Priority = ThreadPriority.BelowNormal }.Start();
 			}
@@ -236,6 +283,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 				double roundStart = 0d;
 				while (true)
 				{
+					if (owner.takesTurns)
+					{
+						Turn.Wait();
+						if (owner.takesTurns)
+						{
+							TakeChanges();
+							for (int i = 0; i < clients.Count; ++i)
+							{
+								Step(clients[i]);
+							}
+							owner.turnsLeft.Signal();
+						}
+						roundStart = clock.Elapsed.TotalMilliseconds;
+						continue;
+					}
 					TakeChanges();
 					for (int i = 0; i < clients.Count; ++i)
 					{
@@ -244,17 +306,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 						{
 							Thread.Sleep((int)wait);
 						}
-						try
-						{
-							clients[i].Step(tickMilliseconds);
-						}
-						catch (Exception exception)
-						{
-							if (Interlocked.Increment(ref Failures) <= 3)
-							{
-								Log.Error("LoadHarness", $"Client {clients[i].Number} threw: {exception}");
-							}
-						}
+						Step(clients[i]);
 					}
 					roundStart += tickMilliseconds;
 					double left = roundStart - clock.Elapsed.TotalMilliseconds;
@@ -267,6 +319,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 						Interlocked.Increment(ref LateRounds);
 						// Not caught up by running faster: real clients that fall behind do not either.
 						roundStart = clock.Elapsed.TotalMilliseconds;
+					}
+				}
+			}
+
+			private void Step(HarnessClient client)
+			{
+				try
+				{
+					client.Step(tickMilliseconds);
+				}
+				catch (Exception exception)
+				{
+					if (Interlocked.Increment(ref Failures) <= 3)
+					{
+						Log.Error("LoadHarness", $"Client {client.Number} threw: {exception}");
 					}
 				}
 			}

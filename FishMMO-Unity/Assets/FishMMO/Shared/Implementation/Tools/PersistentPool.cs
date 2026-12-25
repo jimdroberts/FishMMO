@@ -79,6 +79,18 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
+		/// Makes this pool the prefab pool of one more CoreManager of this process, a lane (<see cref="NetworkLanes"/>).
+		/// </summary>
+		/// <remarks>
+		/// Nucleus wants a pool of its own for each manager, so that no manager is handed another's instance. This one keeps them
+		/// apart by lane itself, so each lane gets a door of its own to the one pool, which the prewarmed instances then serve too.
+		/// </remarks>
+		public static void InstallFor(CoreManager coreManager)
+		{
+			NucleusUnity.SetPrefabPool(coreManager, new LaneDoor());
+		}
+
+		/// <summary>
 		/// Finds a registered networked prefab by its identity.
 		/// </summary>
 		/// <param name="prefabBundleId">The prefab's bundle (<see cref="NetworkSystemObject.PrefabBundleId"/>).</param>
@@ -460,6 +472,16 @@ namespace FishMMO.Shared
 			poolRootGameObject.SetActive(false);
 			Object.DontDestroyOnLoad(poolRootGameObject);
 			poolRoot = poolRootGameObject.transform;
+		}
+
+		/// <summary>One lane's way to the shared pool.</summary>
+		private sealed class LaneDoor : INetworkPrefabPool
+		{
+			public GameObject Rent(GameObject prefabGameObject, ushort prefabBundleId, ushort prefabLocalId, Vector3 position, Quaternion rotation, Vector3 scale) =>
+				pool.Rent(prefabGameObject, prefabBundleId, prefabLocalId, position, rotation, scale);
+
+			public void Return(GameObject pooledGameObject, ushort prefabBundleId, ushort prefabLocalId) =>
+				pool.Return(pooledGameObject, prefabBundleId, prefabLocalId);
 		}
 	}
 }

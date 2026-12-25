@@ -13,14 +13,14 @@ namespace FishMMO.Shared
 	public static class NetworkObjects
 	{
 		/// <summary>
-		/// The object whose system has <paramref name="id"/> on this peer (server or client), from the integration's CoreManager.
+		/// The object whose system has <paramref name="id"/> on this peer (server or client), from the CoreManager at work.
 		/// False for <see cref="NetworkSystem.UnsetId"/>, an Id no started system holds, or a system no object carries.
 		/// </summary>
 		/// <remarks>
 		/// For clients. A server may have several CoreManagers, each numbering its systems from 1 (<see cref="NetworkLanes"/>):
-		/// it names the one the Id came from.
+		/// it names the one the Id came from. Without a name the calling thread's lane answers.
 		/// </remarks>
-		public static bool TryGetSpawned(uint id, out NetworkSystemObject networkObject) => TryGetSpawned(NucleusUnity.CoreManager, id, out networkObject);
+		public static bool TryGetSpawned(uint id, out NetworkSystemObject networkObject) => TryGetSpawned(NetworkLanes.CurrentManager(NucleusUnity.CoreManager), id, out networkObject);
 
 		/// <summary>
 		/// The object whose system has <paramref name="id"/> on <paramref name="coreManager"/>'s peer. False for

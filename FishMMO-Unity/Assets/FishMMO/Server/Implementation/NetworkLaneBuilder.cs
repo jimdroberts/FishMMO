@@ -48,11 +48,6 @@ namespace FishMMO.Server.Implementation
 			{
 				return;
 			}
-			if (!NetworkLanes.TryBeginSessions(out string reason))
-			{
-				Log.Warning("NetworkLanes", $"{wanted} lanes were asked for, but {reason}. The server runs in one.");
-				return;
-			}
 
 			List<UnityCoreManager> managers = new List<UnityCoreManager> { first };
 			for (int i = 1; i < wanted; i++)
@@ -116,6 +111,7 @@ namespace FishMMO.Server.Implementation
 			{
 				UnityEngine.Object.DestroyImmediate(driver);
 			}
+			PersistentPool.InstallFor(manager.CoreManager);
 			AddressableSceneProcessor.Install(manager, true);
 			manager.CoreManager.SceneManager.JoinPlacement = JoinScenePlacement.None;
 			return manager;

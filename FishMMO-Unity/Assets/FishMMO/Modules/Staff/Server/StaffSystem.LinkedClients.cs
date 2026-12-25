@@ -38,6 +38,45 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private IReadOnlyList<CoreManager> linkedInterest;
 		private long linkedSpawnsAtStart;
 
+		/// <summary>Has the server and the run's clients take turns from here on, when the run asks for it and nothing is loading any more.</summary>
+		private void StartStepping(PendingSimulatedSpawns batch)
+		{
+			if (batch.Settings.Stepped && !SteppedFrames.IsOn)
+			{
+				linkedClients.TakesTurns = true;
+				SteppedFrames.Start(batch.NetworkManager.NetworkLoopManager.TickRate, linkedClients.TakeTurn);
+			}
+		}
+
+		/// <summary>Lets the server and the clients run side by side again.</summary>
+		private void StopStepping()
+		{
+			SteppedFrames.Stop();
+			if (linkedClients != null)
+			{
+				linkedClients.TakesTurns = false;
+			}
+		}
+
+		/// <summary>The report's line on a stepped run: what the server's ticks took with the processor to themselves.</summary>
+		private static string DescribeStepped(List<float> frames, double tickMilliseconds, double heldSeconds)
+		{
+			if (frames.Count == 0)
+			{
+				return "Stepped: no tick was measured (the load never settled).";
+			}
+			frames.Sort();
+			double sum = 0.0;
+			foreach (float frame in frames)
+			{
+				sum += frame;
+			}
+			double average = sum / frames.Count;
+			return $"Stepped: the server took each tick alone, and its clients theirs in between. {frames.Count} ticks after the load, whole frames: {average:0.00} ms each, " +
+				$"{100.0 * average / tickMilliseconds:0.0}% of a tick's {tickMilliseconds:0} ms; 19 in 20 under {frames[(int)((frames.Count - 1) * 0.95)]:0.0} ms, the worst {frames[frames.Count - 1]:0.0} ms. " +
+				$"The clients' turns took {1000.0 * heldSeconds / frames.Count:0.0} ms each and are in none of it but the processor's total. Rates are by the game's clock.";
+		}
+
 		/// <summary>Opens the clients' way in, once a process. Null when ready, else what is wrong.</summary>
 		private string PrepareLinkedClients(CoreManager networkManager)
 		{
@@ -47,7 +86,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					return "This server has no authenticator to put the simulated clients in front of.";
 				}
-				linkedClients = new HarnessClients(networkManager, authenticator, LinkedClientThreads);
+				linkedClients = new HarnessClients(networkManager, authenticator, LinkedClientThreads, SystemInfo.processorCount);
 			}
 			linkedLateAtStart = linkedClients.LateRounds;
 			linkedFailuresAtStart = linkedClients.Failures;
@@ -107,7 +146,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return false;
 			}
-			if (MonotonicClock.NowSeconds - batch.AllInAt < LinkedClientJoinSeconds)
+			if (SteppedFrames.NowSeconds - batch.AllInAt < LinkedClientJoinSeconds)
 			{
 				return true;
 			}
@@ -135,7 +174,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			long late = linkedClients.LateRounds - linkedLateAtStart;
 			long failures = linkedClients.Failures - linkedFailuresAtStart;
-			return $"{linkedClients.Count} client(s) on {LinkedClientThreads} threads of this process" +
+			return $"{linkedClients.Count} client(s) on {(linkedClients.TakesTurns ? SystemInfo.processorCount : LinkedClientThreads)} threads of this process" +
 				(late > 0 ? $", which fell a tick behind {late} time(s): the machine, not the server, was full" : ", all on time") +
 				(failures > 0 ? $", with {failures} failure(s) (see the log)" : string.Empty) +
 				$". {(LinkedSpawns() - linkedSpawnsAtStart) / seconds:0} object(s) a second came into some player's range and were sent whole." +

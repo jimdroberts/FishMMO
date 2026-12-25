@@ -20,6 +20,11 @@ namespace FishMMO.Server.Implementation
 	/// tick, with queries of their own. So a hosted scene's driver is moved out of the scene
 	/// (<see cref="TakeOver"/>) instead of being switched off: the sensors keep working and the world is stepped only when
 	/// <see cref="Step"/> does it. Nucleus still syncs moved colliders every tick.
+	/// <para>
+	/// On a server split into lanes (<see cref="NetworkLanes"/>) every scene's driver is served by the first lane, in either mode
+	/// (<see cref="GiveToFirstLane"/>): Nucleus calls Unity's physics from the lane's own steps, and only the first lane takes
+	/// those on the main thread.
+	/// </para>
 	/// Main thread only.
 	/// </remarks>
 	public static class PhysicsTicker
@@ -85,18 +90,21 @@ namespace FishMMO.Server.Implementation
 
 		/// <summary>
 		/// Starts taking hosted scenes' steps over as they load, when the mode is <see cref="StepMode.SyncOnly"/>; does nothing
-		/// otherwise. Call once, after <see cref="Configure"/> and before the first scene loads.
+		/// otherwise, except on a split server. Call once, after <see cref="Configure"/> and before the first scene loads.
 		/// </summary>
 		public static void Attach(CoreManager manager)
 		{
 			Detach();
-			if (Mode != StepMode.SyncOnly || manager == null || manager.NetworkLoopManager == null)
+			if ((Mode != StepMode.SyncOnly && !NetworkLanes.IsSplit) || manager == null || manager.NetworkLoopManager == null)
 			{
 				return;
 			}
-			coreManager = manager;
-			stepper = new Stepper();
-			NetworkLanes.Register(manager.NetworkLoopManager, stepper);
+			coreManager = NetworkLanes.Primary(manager);
+			if (Mode == StepMode.SyncOnly)
+			{
+				stepper = new Stepper();
+				NetworkLanes.Register(coreManager.NetworkLoopManager, stepper);
+			}
 			SceneManager.sceneLoaded += OnSceneLoaded;
 			SceneManager.sceneUnloaded += OnSceneUnloaded;
 		}
@@ -118,11 +126,44 @@ namespace FishMMO.Server.Implementation
 		private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
 		{
 			PhysicsScene physics = scene.GetPhysicsScene();
-			if (physics.IsValid() && physics != Physics.defaultPhysicsScene)
+			if (!physics.IsValid() || physics == Physics.defaultPhysicsScene)
 			{
-				// The loader adds the driver after this event; the handler runs when it registers.
-				PhysicsSimulationDriver.RegisterDriverReadyHandler(scene, driver => TakeOver(scene, driver), coreManager);
+				return;
 			}
+			if (NetworkLanes.IsSplit)
+			{
+				// The loader has added the driver by now, and it is the scene's own CoreManager that knows it.
+				PhysicsSimulationDriver own = PhysicsSimulationDriver.ResolveForScene(scene);
+				if (own == null)
+				{
+					_ = Log.Error("PhysicsTicker", $"'{scene.name}' has no physics driver, so its contact sensors report nothing.");
+					return;
+				}
+				GiveToFirstLane(own);
+				if (Mode == StepMode.SyncOnly)
+				{
+					TakeOver(scene, own);
+				}
+				return;
+			}
+			// Runs now when the loader has added the driver already, or when it does.
+			PhysicsSimulationDriver.RegisterDriverReadyHandler(scene, driver => TakeOver(scene, driver), coreManager);
+		}
+
+		/// <summary>
+		/// Has the first lane serve a scene's driver, whichever lane opened the scene. The contact sensors that joined the driver
+		/// as the scene loaded stay with it. One switched on later would ask its own lane for a driver and find none, so nothing
+		/// on a split server may switch a sensor off and on again (<c>Region.SkipEmptyServerCheck</c>).
+		/// </summary>
+		private static void GiveToFirstLane(PhysicsSimulationDriver driver)
+		{
+			if (ReferenceEquals(NetworkLanes.ManagerOf(driver.gameObject.scene, coreManager), coreManager))
+			{
+				return;
+			}
+			driver.enabled = false;
+			driver.ExpectedCoreManager = coreManager;
+			driver.enabled = true;
 		}
 
 		/// <summary>

@@ -417,10 +417,12 @@ namespace FishMMO.Shared
 		/// with no player anywhere near most of them. Regions only answer to players, so while none stood within reach of
 		/// this one at the last recording pass and nothing is inside, the overlap is skipped: an empty sensor raises nothing as
 		/// it is switched off or on, so the region sees exactly what it did. The region switches the component.
+		/// A server split into lanes leaves it on: a sensor switched on there would look for its scene's physics driver in its
+		/// own lane, and every driver is served by the first one. Few regions still have a sensor by now (<see cref="TryTakeServerPass"/>).
 		/// </remarks>
 		private void SkipEmptyServerCheck()
 		{
-			if (networkTrigger == null || Collider == null || !IsServerStarted)
+			if (networkTrigger == null || Collider == null || NetworkLanes.IsSplit || !IsServerStarted)
 			{
 				return;
 			}

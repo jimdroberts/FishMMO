@@ -490,14 +490,16 @@ namespace FishMMO.Server.Implementation
 	[DefaultExecutionOrder(-10000)]
 	public sealed class NetworkLaneDriver : MonoBehaviour
 	{
-		private const float MillisecondsPerSecond = 1000f;
-
 		/// <summary>The loop to step.</summary>
 		public NetworkLaneLoop Loop { get; set; }
 
-		private void Update() => Loop?.Early(Time.unscaledDeltaTime * MillisecondsPerSecond);
+		private void Update() => Loop?.Early(SteppedFrames.FrameMilliseconds());
 
-		private void LateUpdate() => Loop?.Late(Time.unscaledDeltaTime * MillisecondsPerSecond);
+		private void LateUpdate()
+		{
+			Loop?.Late(SteppedFrames.FrameMilliseconds());
+			SteppedFrames.EndFrame();
+		}
 
 		private void OnDestroy()
 		{

@@ -81,9 +81,6 @@ namespace FishMMO.Shared
 		[ThreadStatic]
 		private static int currentPlusOne;
 
-		/// <summary>Names the integration's manager for the calling thread (<c>NucleusUnity.SetCurrentCoreManager</c>).</summary>
-		private static Action<CoreManager> setCurrentCoreManager;
-
 		private static int mainThreadId;
 
 		/// <summary>True while the parallel steps run.</summary>
@@ -110,63 +107,8 @@ namespace FishMMO.Shared
 		#region Setting up
 
 		/// <summary>
-		/// Whether this build's Nucleus integration can serve several CoreManagers, readied for it when it can.
-		/// </summary>
-		/// <remarks>
-		/// The integration as it ships serves one. The two members needed are looked up by name, so FishMMO builds against
-		/// either, and a server on the integration as shipped runs in one lane.
-		/// </remarks>
-		/// <param name="reason">Why not, when it cannot.</param>
-		public static bool TryBeginSessions(out string reason)
-		{
-			const BindingFlags flags = BindingFlags.Public | BindingFlags.Static;
-			MethodInfo begin = typeof(NucleusUnity).GetMethod("BeginSessions", flags);
-			MethodInfo setCurrent = typeof(NucleusUnity).GetMethod("SetCurrentCoreManager", flags);
-			if (begin == null || setCurrent == null || typeof(NucleusUnity).GetMethod("SetDefaultCoreManager", flags) == null)
-			{
-				reason = "this Nucleus integration serves one CoreManager";
-				return false;
-			}
-			if (!(begin.Invoke(null, null) is bool begun) || !begun)
-			{
-				reason = "the integration has no CoreManager yet";
-				return false;
-			}
-			setCurrentCoreManager = (Action<CoreManager>)Delegate.CreateDelegate(typeof(Action<CoreManager>), setCurrent);
-			FieldInfo spawnPoseReader = typeof(NucleusUnity).GetField("SpawnPoseReader", flags);
-			if (spawnPoseReader == null)
-			{
-				reason = "the integration reads a spawning object's Transform on any thread";
-				return false;
-			}
-			spawnPoseReader.SetValue(null, Delegate.CreateDelegate(spawnPoseReader.FieldType,
-				typeof(NetworkLanes).GetMethod(nameof(TryReadSpawnPose), BindingFlags.NonPublic | BindingFlags.Static)));
-			reason = null;
-			return true;
-		}
-
-		/// <summary>
-		/// Where an object being spawned for a client stands, while the lanes write at once and no Transform may be read. One the
-		/// registry does not have stays where it was linked, which is right for what it does not have: things placed in a scene.
-		/// </summary>
-		/// <returns>False outside a parallel step: the Transform is read.</returns>
-		[UnityEngine.Scripting.Preserve]
-		private static bool TryReadSpawnPose(NetworkSystemObject networkObject, ref Vector3 position, ref Quaternion rotation, ref Vector3 scale)
-		{
-			if (!inParallelStep)
-			{
-				return false;
-			}
-			if (ObserverStreamingRegistry.Get(networkObject) is ObserverStreamingEntry entry)
-			{
-				entry.GetPoseNow(out position, out rotation, out scale);
-			}
-			return true;
-		}
-
-		/// <summary>
 		/// Splits the process over <paramref name="unityCoreManagers"/>, the first being the one it started with.
-		/// Called once, before any scene is open, after <see cref="TryBeginSessions"/>.
+		/// Called once, before any scene is open.
 		/// </summary>
 		public static void Split(IReadOnlyList<UnityCoreManager> unityCoreManagers)
 		{
@@ -185,11 +127,15 @@ namespace FishMMO.Shared
 					SceneManager = unityCoreManagers[i].GetComponent<UnitySceneManager>(),
 				};
 			}
-			typeof(NucleusUnity).GetMethod("SetDefaultCoreManager", BindingFlags.Public | BindingFlags.Static)?.Invoke(null, new object[] { made[0].CoreManager });
+			// Each manager made itself the integration's default as it was built. The first one stays it.
+			NucleusUnity.Initialize(made[0].CoreManager);
+			// Asked for an object that wakes in no lane's scene: one from the pool, before it is moved to its own.
+			NucleusUnity.CoreManagerResolver = _ => IsSplit ? lanes[Current].CoreManager : null;
 			mainThreadId = Thread.CurrentThread.ManagedThreadId;
 			FindSharedReceiving();
 			Take(made);
 			SetCurrentLane(0);
+			LanePoseSpawnPayload.Install(made);
 		}
 
 		/// <summary>Test seam: splits over bare CoreManagers, with no Unity component behind them.</summary>
@@ -220,7 +166,7 @@ namespace FishMMO.Shared
 			lanes = Array.Empty<Lane>();
 			managers = Array.Empty<CoreManager>();
 			currentPlusOne = 0;
-			setCurrentCoreManager = null;
+			NucleusUnity.CoreManagerResolver = null;
 			startReceivingState = null;
 			stopReceivingState = null;
 			inParallelStep = false;
@@ -590,7 +536,6 @@ namespace FishMMO.Shared
 		public static void SetCurrentLane(int lane)
 		{
 			currentPlusOne = lane + 1;
-			setCurrentCoreManager?.Invoke(lanes[lane].CoreManager);
 		}
 
 		#endregion

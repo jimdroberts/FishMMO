@@ -80,6 +80,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public bool Linked;
 
 			/// <summary>
+			/// Whether the server and those clients take turns (stepped; linked only), so the server's ticks are timed with the
+			/// processor to themselves (<see cref="SteppedFrames"/>).
+			/// </summary>
+			public bool Stepped;
+
+			/// <summary>
 			/// Copies of the scene the players are dealt across (copies:N, connected only): the admin's own and N - 1 stacked
 			/// copies the run opens, each with its own physics scene and NPCs, the way a scene server hosts instances.
 			/// </summary>
@@ -107,7 +113,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				string.Join(" ", Compared.ConvertAll(c => $"{c.Name}={(second ? c.Second : c.First)}"));
 
 			public string Describe() =>
-				$"{(Connected ? (Activity == SimulatedActivity.Combat ? "connected players, walking and casting at each other" : "connected players, walking") : Activity == SimulatedActivity.Combat ? "combat, two teams" : "walking")}, within {Radius:0} m{(At.HasValue ? FormattableString.Invariant($" of {At.Value.x:0.#}/{At.Value.y:0.#}/{At.Value.z:0.#}") : string.Empty)}{(Linked ? ", each with a client of its own" : string.Empty)}{(Chat ? ", chatting" : string.Empty)}{(Wake ? ", waking NPCs" : string.Empty)}{(Copies > 1 ? $", dealt across {Copies} copies of the scene" : string.Empty)}{(Lean ? ", traffic not counted by type" : string.Empty)}{(Compared.Count > 0 ? $", comparing {DescribeCompared(false)} with {DescribeCompared(true)}" : string.Empty)}";
+				$"{(Connected ? (Activity == SimulatedActivity.Combat ? "connected players, walking and casting at each other" : "connected players, walking") : Activity == SimulatedActivity.Combat ? "combat, two teams" : "walking")}, within {Radius:0} m{(At.HasValue ? FormattableString.Invariant($" of {At.Value.x:0.#}/{At.Value.y:0.#}/{At.Value.z:0.#}") : string.Empty)}{(Linked ? ", each with a client of its own" : string.Empty)}{(Stepped ? ", taking turns with the server" : string.Empty)}{(Chat ? ", chatting" : string.Empty)}{(Wake ? ", waking NPCs" : string.Empty)}{(Copies > 1 ? $", dealt across {Copies} copies of the scene" : string.Empty)}{(Lean ? ", traffic not counted by type" : string.Empty)}{(Compared.Count > 0 ? $", comparing {DescribeCompared(false)} with {DescribeCompared(true)}" : string.Empty)}";
 		}
 
 		/// <summary>One simulated player the upkeep looks after: its team, its chatter, its replacement when it falls.</summary>
@@ -231,6 +237,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public int Gc0, Gc1, Gc2;
 			/// <summary>When the last frame was timed, and the server's tick then.</summary>
 			public double LastFrameAt;
+			/// <summary>Real seconds spent between stepped frames until then, and since the load settled.</summary>
+			public double HeldAtLastFrame, SteppedHeldSeconds;
+			/// <summary>How long each stepped frame since the load settled took, in milliseconds.</summary>
+			public readonly List<float> SteppedFrameTimes = new List<float>();
 			public uint LastFrameTick;
 			/// <summary>Frames after the load that ran more than one tick because the server had fallen behind, and the most ticks one ran.</summary>
 			public int CatchUpFrames;
@@ -379,6 +389,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Reply(character, "Connected players walk or fight: no chat or wake with connected.");
 				return;
 			}
+			if (settings.Stepped && FishMMO.Server.Implementation.NetworkLaneBuilder.Loop == null)
+			{
+				Reply(character, "stepped needs a server with more than one network lane (NetworkLanes).");
+				return;
+			}
 			if (settings.Copies > 1 && !settings.Connected)
 			{
 				Reply(character, "copies:N is for connected players: add connected.");
@@ -400,7 +415,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (seconds > 0 && (simulationRun != null || simulationRunPending))
 			{
 				Reply(character, simulationRun != null
-					? $"A timed run is already measuring ({simulationRun.EndsAt - MonotonicClock.NowSeconds:0} s left). /admin simclear ends it early."
+					? $"A timed run is already measuring ({simulationRun.EndsAt - SteppedFrames.NowSeconds:0} s left). /admin simclear ends it early."
 					: "A timed run's players are still spawning. /admin simclear stops it.");
 				return;
 			}
@@ -478,7 +493,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Requested = requested,
 				Total = count,
 				Remaining = count,
-				QueuedAt = MonotonicClock.NowSeconds,
+				QueuedAt = SteppedFrames.NowSeconds,
 				Origin = origin,
 				Scene = scene,
 				Run = run,
@@ -628,7 +643,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			if (batch.CopiesLoading > 0)
 			{
-				if (MonotonicClock.NowSeconds - batch.QueuedAt > HarnessCopyLoadSeconds)
+				if (SteppedFrames.NowSeconds - batch.QueuedAt > HarnessCopyLoadSeconds)
 				{
 					Reply(batch.Admin, $"{batch.CopiesLoading} scene cop{(batch.CopiesLoading == 1 ? "y" : "ies")} did not load in {HarnessCopyLoadSeconds:0} s; the simulation stopped.");
 					CancelPendingSimulatedSpawns();
@@ -636,9 +651,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 				return;
 			}
+			StartStepping(batch);
 			if (batch.Remaining > 0)
 			{
-				double now = MonotonicClock.NowSeconds;
+				double now = SteppedFrames.NowSeconds;
 				int due = SimulatedSpawnRamp.SpawnsDue(batch.Total, batch.Total - batch.Remaining, now - batch.QueuedAt);
 				for (int i = 0; i < due && batch.Remaining > 0; ++i)
 				{
@@ -679,6 +695,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void CancelPendingSimulatedSpawns()
 		{
+			StopStepping();
 			pendingSpawns = null;
 			simulationRunPending = false;
 		}
@@ -689,6 +706,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void DespawnRunPlayers(SimulationRun run, CoreManager networkManager)
 		{
+			StopStepping();
 			SendConnectedPlayersOff(run);
 			// Connected players leave over the next frames (ReleaseLeavingPlayers), a few milliseconds' worth a frame.
 			if (run.Settings == null || !run.Settings.Connected)
@@ -734,7 +752,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * measurement, and UpdateSimulationRun leaves out this frame's own delta (it timed the frame before). */
 				run.RampSeconds = ramp;
 				run.FrameTimingStarted = false;
-				run.StartedAt = MonotonicClock.NowSeconds;
+				run.StartedAt = SteppedFrames.NowSeconds;
 				run.EndsAt = run.StartedAt + seconds;
 				run.SettleSeconds = SettleSecondsFor(seconds);
 				run.SettlesAt = run.StartedAt + run.SettleSeconds;
@@ -891,14 +909,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * frame timing starts with the next one. */
 				run.FrameTimingStarted = true;
 				run.LastFrameAt = MonotonicClock.NowSeconds;
+				run.HeldAtLastFrame = SteppedFrames.HeldSeconds;
 				run.LastFrameTick = ServerTick();
 				return;
 			}
 			/* Timed here from one call to the next: the engine's delta is capped, so a long freeze would read as a short one. What
 			 * has been collected and ticked since the last call belongs to this same stretch. */
-			double now = MonotonicClock.NowSeconds;
-			double frameSeconds = now - run.LastFrameAt;
-			run.LastFrameAt = now;
+			double timedAt = MonotonicClock.NowSeconds, held = SteppedFrames.HeldSeconds;
+			double heldSeconds = held - run.HeldAtLastFrame;
+			double frameSeconds = timedAt - run.LastFrameAt - heldSeconds;
+			run.LastFrameAt = timedAt;
+			run.HeldAtLastFrame = held;
+			double now = SteppedFrames.NowSeconds;
 			uint tick = ServerTick();
 			int ticks = unchecked((int)(tick - run.LastFrameTick));
 			run.LastFrameTick = tick;
@@ -920,6 +942,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				run.WorstFrameGcGeneration = -1;
 				ObserverStreamingRegistry.ResetLongestPass();
 			}
+			if (run.Settled && SteppedFrames.IsOn)
+			{
+				run.SteppedFrameTimes.Add((float)(1000.0 * frameSeconds));
+				run.SteppedHeldSeconds += heldSeconds;
+			}
 			UpdateSwitchTrial(run, now);
 			if (frameSeconds > run.LongestFrame)
 			{
@@ -940,7 +967,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			if (MonotonicClock.NowSeconds >= run.EndsAt)
+			if (now >= run.EndsAt)
 			{
 				FinishSimulationRun(early: false);
 			}
@@ -1001,7 +1028,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 			EndSwitchTrial(run);
-			double seconds = Math.Max(1.0, MonotonicClock.NowSeconds - run.StartedAt);
+			double seconds = Math.Max(1.0, SteppedFrames.NowSeconds - run.StartedAt);
 			string cpuText = run.CpuAtStart.HasValue && TryReadProcessCpuTime(out TimeSpan cpuEnd)
 				? $"{100.0 * (cpuEnd - run.CpuAtStart.Value).TotalSeconds / seconds:0}% of one core"
 				: "unavailable on this platform";
@@ -1058,6 +1085,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				$"Hit claims: {claimsAgreed} agreed (the server had made the hit), {claimsGranted} granted, {claimsRefused} refused; casts held for late input on {blankCastTicks} tick(s), {blankCastCancels} cancelled for input that never came.",
 				$"Byte budget {(ObserverStreamingPolicy.ByteBudget > 0 ? $"{ObserverStreamingPolicy.ByteBudget} B/s per viewer" : "off")}; last pass left out {ObserverStreamingRegistry.LastPassByteEvicted}, slowed {ObserverStreamingRegistry.LastPassByteSlowed}.",
 			};
+			if (run.Settings != null && run.Settings.Stepped)
+			{
+				lines.Insert(1, DescribeStepped(run.SteppedFrameTimes, 1000.0 / networkManager.NetworkLoopManager.TickRate, run.SteppedHeldSeconds));
+			}
 			// Timed for the window only.
 			CombatPartClock.Enabled = false;
 			if (run.Settings != null && run.Settings.Compared.Count > 0)
@@ -1247,7 +1278,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		/// <summary>
 		/// Reads what follows the count, in any order: up to two numbers (the run's seconds, 0 for untimed, then the radius in
-		/// metres) and the words <c>walk</c>, <c>combat</c>, <c>chat</c>, <c>wake</c>, <c>connected</c>, <c>linked</c>, <c>copies:N</c>, <c>at:x/y/z</c>, <c>lean</c> and <c>ab:Name=first/second</c>.
+		/// metres) and the words <c>walk</c>, <c>combat</c>, <c>chat</c>, <c>wake</c>, <c>connected</c>, <c>linked</c>, <c>stepped</c>, <c>copies:N</c>, <c>at:x/y/z</c>, <c>lean</c> and <c>ab:Name=first/second</c>.
 		/// </summary>
 		internal static bool TryParseSimulationOptions(string[] words, out int seconds, out SimulatedSettings settings, out string problem)
 		{
@@ -1308,6 +1339,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						settings.Connected = true;
 						settings.Linked = true;
 						break;
+					case "stepped":
+						settings.Connected = true;
+						settings.Linked = true;
+						settings.Stepped = true;
+						break;
 					case "lean":
 						settings.Lean = true;
 						break;
@@ -1348,6 +1384,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						problem = SimulationUsage;
 						return false;
 				}
+			}
+			if (settings.Stepped && seconds <= 0)
+			{
+				problem = "stepped measures a timed run: give the run's seconds.";
+				return false;
 			}
 			if (settings.Compared.Count > 0 && seconds <= 0)
 			{
@@ -1420,7 +1461,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		private const string SimulationUsage =
-			"/admin simulate <count> [seconds, 0 untimed] [walk|combat] [radius m] [chat] [wake] [connected] [copies:N] [at:x/y/z] [lean] [ab:Name=first/second], e.g. /admin simulate 100 120 combat 150 chat. wake: they wake NPCs as players do. connected: player characters on the players' step (up to 3000), their input written by the server, walking or casting; no connection each, so no traffic of their own. copies:N (connected only): the players dealt across this scene and N - 1 stacked copies of it the run opens and closes. at:x/y/z: they gather there instead of round you. lean: the traffic is not counted by message type, which costs main-thread time. ab: a timed run takes turns with two values of a server switch and reports what each costs the main thread.";
+			"/admin simulate <count> [seconds, 0 untimed] [walk|combat] [radius m] [chat] [wake] [connected] [linked] [stepped] [copies:N] [at:x/y/z] [lean] [ab:Name=first/second], e.g. /admin simulate 100 120 combat 150 chat. wake: they wake NPCs as players do. connected: player characters on the players' step (up to 3000), their input written by the server, walking or casting; no connection each, so no traffic of their own. linked: connected, each with a real client in this process. stepped: linked, and the server and the clients take turns, so its ticks are timed with the processor to themselves (a server with more than one network lane). copies:N (connected only): the players dealt across this scene and N - 1 stacked copies of it the run opens and closes. at:x/y/z: they gather there instead of round you. lean: the traffic is not counted by message type, which costs main-thread time. ab: a timed run takes turns with two values of a server switch and reports what each costs the main thread.";
 
 		/// <summary>
 		/// A point on the NavMesh within the radius of the origin, the ground's height found by the NavMesh rather than
@@ -1512,7 +1553,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Origin = origin,
 				Scene = scene,
 				Run = run,
-				NextChatAt = MonotonicClock.NowSeconds + UnityEngine.Random.Range(1f, SimulatedChatMaxSeconds),
+				NextChatAt = SteppedFrames.NowSeconds + UnityEngine.Random.Range(1f, SimulatedChatMaxSeconds),
 			};
 			simulatedPlayers.Add(instance);
 			run?.Spawned.Add(instance);
@@ -1560,7 +1601,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			double now = MonotonicClock.NowSeconds;
+			double now = SteppedFrames.NowSeconds;
 			if (now < nextSimulatedUpkeepAt)
 			{
 				return;

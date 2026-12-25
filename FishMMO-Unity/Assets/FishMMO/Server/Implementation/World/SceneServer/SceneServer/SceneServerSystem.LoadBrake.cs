@@ -94,7 +94,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			double now = MonotonicClock.NowSeconds;
+			double now = SteppedFrames.NowSeconds;
 			TickPhaseClock.Snapshot phases = TickPhaseClock.Capture();
 			uint tick = networkLoopManager.Tick;
 			if (!double.IsNaN(loadReadAt))
