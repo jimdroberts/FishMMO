@@ -80,7 +80,7 @@ namespace FishMMO.Shared
 			/// <summary>Every <see cref="EvaluationIntervalTicks"/> ticks.</summary>
 			Regular,
 			/// <summary>
-			/// Once a ranking pass, <see cref="ObserverStreamingPolicy.RescheduleIntervalTicks"/>. The usual pace: the visibility
+			/// Once a ranking pass, <see cref="ObserverStreamingPolicy.PassIntervalTicks"/>. The usual pace: the visibility
 			/// ranking behind the budget has nothing new to say in between, so a quicker look mostly repeats its answers, and
 			/// looking is the largest single cost of a full scene server.
 			/// </summary>
@@ -106,7 +106,7 @@ namespace FishMMO.Shared
 				{
 					interestManager.EvaluationIntervalTicks =
 						value == LookPace.Slow ? SlowEvaluationIntervalTicks :
-						value == LookPace.WithRanking ? ObserverStreamingPolicy.RescheduleIntervalTicks :
+						value == LookPace.WithRanking ? ObserverStreamingPolicy.PassIntervalTicks :
 						EvaluationIntervalTicks;
 				}
 			}

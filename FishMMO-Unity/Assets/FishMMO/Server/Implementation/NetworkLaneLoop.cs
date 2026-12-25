@@ -203,10 +203,11 @@ namespace FishMMO.Server.Implementation
 					Receive(step, delta);
 					return;
 				}
-				if (step == NetworkLoopSteps.EarlyFixedUpdate && NetworkLanes.IsReadingShared)
+				if ((step == NetworkLoopSteps.EarlyFixedUpdate || step == NetworkLoopSteps.LateFixedUpdate) && NetworkLanes.IsReadingShared)
 				{
 					// The first lane carries the game's own turns, which come before any other lane's. The others only read their
-					// players' input here (CharacterPredictionController); what follows from it is done on this thread, lane after lane.
+					// players' input in the early step, and record their frames in the late one (CharacterPredictionController); what
+					// follows from either is done on this thread, lane after lane.
 					StepLane(loops[0], 0, step, delta);
 					Parallel(step, delta, null, 1);
 					return;

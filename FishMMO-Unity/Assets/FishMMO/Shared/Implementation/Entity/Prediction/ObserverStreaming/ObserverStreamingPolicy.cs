@@ -365,6 +365,23 @@ namespace FishMMO.Shared
 		public static uint RescheduleIntervalTicks { get; set; } = 15;
 
 		/// <summary>
+		/// True while the server is busy: who sees whom is settled half as often (<see cref="PassIntervalTicks"/>). Ranking the
+		/// viewers and looking at the pairs is a fifth of a full server's work, and a crowd's answers seldom change in between.
+		/// A blow still pins at once, whatever the pace. Set by the scene server from its measured load.
+		/// </summary>
+		public static bool IsBusy { get; set; }
+
+		/// <summary>Ticks between scheduling passes now: <see cref="RescheduleIntervalTicks"/>, twice that while <see cref="IsBusy"/>.</summary>
+		public static uint PassIntervalTicks => IsBusy ? RescheduleIntervalTicks * 2 : RescheduleIntervalTicks;
+
+		/// <summary>
+		/// Whether a ranking records the send interval it gives each pair (<see cref="ObserverStreamingEntry.GetEffectiveInterval"/>).
+		/// Off: Nucleus sends an object to all who see it at one pace, so nothing reads them. The byte budget still counts with
+		/// them when it decides who is left out.
+		/// </summary>
+		public static bool RecordsSendIntervals { get; set; }
+
+		/// <summary>
 		/// Spreads each scheduling pass over its <see cref="RescheduleIntervalTicks"/> ticks: the pass refreshes every entry,
 		/// applies density and builds each scene's grid on its first tick, then ranks a share of the viewers on every tick
 		/// until the last one, which publishes what readers see (nearest viewer distances, the pass's counts). Off runs the

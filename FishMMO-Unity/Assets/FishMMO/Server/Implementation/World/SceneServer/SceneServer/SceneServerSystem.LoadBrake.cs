@@ -2,6 +2,7 @@ using FishMMO.Logging;
 using FishMMO.Server.Core;
 using FishMMO.Shared;
 using Nucleus.Managers.NetworkLoop;
+using UnityEngine.Scripting;
 
 namespace FishMMO.Server.Implementation.World.SceneServer
 {
@@ -37,6 +38,42 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			loadPhases = default;
 			loadTick = 0;
 			loadReadAt = double.NaN;
+			SetBusy(false);
+		}
+
+		/// <summary>Whether a busy server slows what can wait (<see cref="SetBusy"/>). The BusyPace switch.</summary>
+		private bool paceFollowsLoad = true;
+
+		/// <summary>The garbage collector's share of a frame when the server is not busy, in nanoseconds: the engine's own; 0 before the first change.</summary>
+		private ulong usualCollectorSlice;
+
+		/// <summary>The same while it is busy. Collections take longer and overlap more allocations; the frames keep their time.</summary>
+		private const ulong BusyCollectorSlice = 1_000_000;
+
+		/// <summary>
+		/// Sets the pace of what can wait: who sees whom (<see cref="ObserverStreamingPolicy.IsBusy"/>) and the incremental
+		/// garbage collector's share of each frame.
+		/// </summary>
+		private void SetBusy(bool busy)
+		{
+			if (ObserverStreamingPolicy.IsBusy == busy)
+			{
+				return;
+			}
+			ObserverStreamingPolicy.IsBusy = busy;
+			// Set again, as it follows the ranking's interval.
+			InterestBroadphase.Pace = InterestBroadphase.Pace;
+			if (GarbageCollector.isIncremental)
+			{
+				if (usualCollectorSlice == 0)
+				{
+					usualCollectorSlice = GarbageCollector.incrementalTimeSliceNanoseconds;
+				}
+				GarbageCollector.incrementalTimeSliceNanoseconds = busy ? BusyCollectorSlice : usualCollectorSlice;
+			}
+			_ = Log.Info("SceneServerSystem", busy
+				? $"Busy: the main thread uses {loadMeter.Load * 100.0:0}% of the tick budget. Who sees whom is settled every {ObserverStreamingPolicy.PassIntervalTicks} ticks until it is under {SceneServerPlacementPolicy.CalmLoad * 100.0:0}%."
+				: $"No longer busy: who sees whom is settled every {ObserverStreamingPolicy.PassIntervalTicks} ticks.");
 		}
 
 		/// <summary>
@@ -70,6 +107,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			loadReadAt = now;
 			loadPhases = phases;
 			loadTick = tick;
+
+			SetBusy(paceFollowsLoad && SceneServerPlacementPolicy.NextBusy(ObserverStreamingPolicy.IsBusy, loadMeter.Load));
 
 			switch (loadBrake.Update(now, loadMeter.Load, loadMeter.Behind))
 			{

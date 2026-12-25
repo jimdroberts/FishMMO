@@ -31,6 +31,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 		private CharacterReplicateDataComponent inputMembers;
 		private NetworkSystem inputSystem;
 
+		/// <summary>
+		/// Whether a client keeps the ticks a player's client needs to replay after a correction. These predict nothing, so off
+		/// they only do less; on they are as dear as the engine makes any client. Their threads share the server's processor, so
+		/// what they cost shows in what a run measures. The LinkedClientHistory switch.
+		/// </summary>
+		public static bool KeepsPredictionHistory = true;
+
+		/// <summary>The history a member keeps anyway.</summary>
+		private const int SpectatorHistoryTicks = 2;
+
 		/// <summary>The client's number, which its link carries.</summary>
 		public int Number { get; }
 
@@ -41,6 +51,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 		{
 			Number = number;
 			coreManager = new CoreManager(tickRate, loop);
+			if (!KeepsPredictionHistory)
+			{
+				// Read as members are made, so before any system comes.
+				coreManager.SystemManager.PredictionHistoryTicks = SpectatorHistoryTicks;
+			}
 			NetworkSendSchedule.EnableDefaultGrouping(coreManager, asServer: false);
 			NetworkSendSchedule.Apply(coreManager, serverSendInterval, clientSendInterval, asServer: false);
 			NetworkSendSchedule.ApplyClientRedundancy(coreManager, redundancy);

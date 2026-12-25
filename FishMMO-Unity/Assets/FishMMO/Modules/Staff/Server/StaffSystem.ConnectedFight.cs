@@ -121,7 +121,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			Vector3 aim = player.Opponent.Character.Transform.position + Vector3.up * HarnessChestMetres - (position + Vector3.up * HarnessEyeMetres);
+			Vector3 aim = player.Opponent.Position + Vector3.up * HarnessChestMetres - (position + Vector3.up * HarnessEyeMetres);
 			if (aim.sqrMagnitude > 0.0001f)
 			{
 				data.AimDirection = AimDirectionCompression.Quantize(aim.normalized);
@@ -142,7 +142,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					continue;
 				}
-				float sqr = (other.Character.Transform.position - position).sqrMagnitude;
+				float sqr = (other.Position - position).sqrMagnitude;
 				if (sqr < bestSqr)
 				{
 					bestSqr = sqr;

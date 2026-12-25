@@ -62,6 +62,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			RegisterGameMasterCommands();
 			InitializeGameMasterPresence(characterSystem);
 			RegisterSupportCommands();
+			ServerSwitches.Add("LinkedClientHistory", () => LoadHarness.HarnessClient.KeepsPredictionHistory, value => LoadHarness.HarnessClient.KeepsPredictionHistory = value, Server.Configuration);
 
 			Log.Debug("StaffSystem", "Initialized");
 			return ServerComponentInitializationStatus.Initialized;

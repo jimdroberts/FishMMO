@@ -392,7 +392,7 @@ namespace FishMMO.Shared
 			if (NetworkLanes.InParallelStep)
 			{
 				// Read beside other lanes, where nothing in the scene may move.
-				heldStep = (stepDelta, simulationContext);
+				heldStep = (stepDelta, simulationContext, false);
 				NetworkLanes.AfterParallel(this);
 				return;
 			}
@@ -402,13 +402,21 @@ namespace FishMMO.Shared
 			RecordTickVelocity(stepDelta.Tick, LastCompletedTickVelocity);
 		}
 
-		/// <summary>The step held for the main thread by <see cref="OnEarlyFixedUpdate"/>.</summary>
-		private (StepDelta Delta, SimulationContext Context) heldStep;
+		/// <summary>The step held for the main thread by <see cref="OnEarlyFixedUpdate"/> or <see cref="OnLateFixedUpdate"/>.</summary>
+		private (StepDelta Delta, SimulationContext Context, bool IsEnd) heldStep;
 
 		/// <inheritdoc/>
 		void IAfterParallelStep.AfterParallelStep()
 		{
-			if (NetworkSystem is not null)
+			if (NetworkSystem is null)
+			{
+				return;
+			}
+			if (heldStep.IsEnd)
+			{
+				OnLateFixedUpdate(heldStep.Delta, heldStep.Context);
+			}
+			else
 			{
 				OnEarlyFixedUpdate(heldStep.Delta, heldStep.Context);
 			}
@@ -419,6 +427,12 @@ namespace FishMMO.Shared
 		{
 			if (simulationContext.Type == SimulationType.None)
 			{
+				return;
+			}
+			if (NetworkLanes.InParallelStep)
+			{
+				heldStep = (stepDelta, simulationContext, true);
+				NetworkLanes.AfterParallel(this);
 				return;
 			}
 			CreateReconcile();

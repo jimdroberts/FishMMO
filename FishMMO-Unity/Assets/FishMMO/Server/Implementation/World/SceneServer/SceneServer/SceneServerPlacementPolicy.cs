@@ -78,6 +78,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Default <see cref="LoadReleaseSeconds"/>.</summary>
 		public const float DefaultLoadReleaseSeconds = 30f;
 
+		/// <summary>
+		/// The load from which the server spares its main thread (<see cref="NextBusy"/>), under the brake's: the savings come
+		/// before players are turned away.
+		/// </summary>
+		public const float BusyLoad = 0.5f;
+
+		/// <summary>The load under which a busy server goes back to its usual pace. Lower than what the savings bring it down to.</summary>
+		public const float CalmLoad = 0.35f;
+
+		/// <summary>Whether a server that was <paramref name="busy"/> is so at <paramref name="load"/>.</summary>
+		public static bool NextBusy(bool busy, double load) => busy ? load > CalmLoad : load >= BusyLoad;
+
 		/// <summary>Default <see cref="LoadSmoothingSeconds"/>.</summary>
 		public const float DefaultLoadSmoothingSeconds = 10f;
 

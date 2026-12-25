@@ -675,8 +675,15 @@ namespace FishMMO.Shared
 				return false;
 			}
 			Transform body = history.Body;
-			return !ReferenceEquals(body, queryExclude) && (body.position - queryCenter).sqrMagnitude <= queryReach * queryReach &&
-				history.TryResolve(queryTarget, out snapshot);
+			if (ReferenceEquals(body, queryExclude))
+			{
+				return false;
+			}
+			// Recorded further inside than a body can have moved since: it is within reach wherever it stands, and is not asked.
+			float surelyWithin = queryReach - LagCompensationRegistry.RecordedSlack;
+			bool within = surelyWithin > 0f && (recorded - queryCenter).sqrMagnitude <= surelyWithin * surelyWithin ||
+				(body.position - queryCenter).sqrMagnitude <= queryReach * queryReach;
+			return within && history.TryResolve(queryTarget, out snapshot);
 		}
 
 		/// <inheritdoc cref="RewoundBodies.IsRewoundAway"/>

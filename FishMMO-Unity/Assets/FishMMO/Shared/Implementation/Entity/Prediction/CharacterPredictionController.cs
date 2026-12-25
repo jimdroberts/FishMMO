@@ -975,6 +975,13 @@ namespace FishMMO.Shared
 		/// <inheritdoc/>
 		void IAfterParallelStep.AfterParallelStep()
 		{
+			if (recordedBeside > 0)
+			{
+				// Once for each time it asked, as the frames were recorded.
+				recordedBeside--;
+				FinishRecordOnMain();
+				return;
+			}
 			if (heldSteps != null && heldSteps.Count > 0)
 			{
 				RunHeldSteps();
@@ -1260,6 +1267,8 @@ namespace FishMMO.Shared
 		{
 			/// <summary>The input is not read yet: the step is taken from its start.</summary>
 			public bool IsWhole;
+			/// <summary>It is the end of the step (<see cref="OnLateFixedUpdate"/>), taken from its start.</summary>
+			public bool IsEnd;
 			public StepDelta StepDelta;
 			public SimulationContext Context;
 			public CharacterReplicateData Input;
@@ -1281,7 +1290,14 @@ namespace FishMMO.Shared
 			for (int i = 0; i < heldSteps.Count; i++)
 			{
 				HeldStep step = heldSteps[i];
-				if (step.IsWhole)
+				if (step.IsEnd)
+				{
+					if (NetworkSystem is not null)
+					{
+						OnLateFixedUpdate(step.StepDelta, step.Context);
+					}
+				}
+				else if (step.IsWhole)
 				{
 					// Gone since: what an earlier character's step did ended this one's system.
 					if (NetworkSystem is not null)
@@ -1361,6 +1377,14 @@ namespace FishMMO.Shared
 		/// <param name="simulationContext">The pass the step belongs to.</param>
 		protected override void OnLateFixedUpdate(StepDelta stepDelta, SimulationContext simulationContext)
 		{
+			if (NetworkLanes.InParallelStep)
+			{
+				if (!TryRecordBeside(simulationContext))
+				{
+					HoldStep(new HeldStep { IsEnd = true, StepDelta = stepDelta, Context = simulationContext });
+				}
+				return;
+			}
 			if (simulationContext.Type == SimulationType.None)
 			{
 				// An observed character, player or NPC, stands where the server last put it: a player through its motor, an NPC
@@ -1440,6 +1464,31 @@ namespace FishMMO.Shared
 			}
 			RecordFrame(CurrentReplicateTickSnapshot);
 			RunServerTickHooks();
+		}
+
+		/// <summary>Frames recorded by <see cref="TryRecordBeside"/> whose hooks have not run yet.</summary>
+		private int recordedBeside;
+
+		/// <summary>
+		/// Server split into lanes: the end of a player's step beside the other lanes', when nothing of it reaches past the
+		/// player: its step is over, and an earlier frame of this life has laid out what a frame is made of. Its hooks wait for
+		/// the main thread (<see cref="IAfterParallelStep.AfterParallelStep"/>).
+		/// </summary>
+		/// <returns>False, with nothing done, for anything else: the main thread takes the whole of it.</returns>
+		private bool TryRecordBeside(SimulationContext simulationContext)
+		{
+			if (!hasWrittenFrame || !reportSourceResolved || deferredController >= 0 || resumePending || simulationContext.Type == SimulationType.None ||
+				!IsStarted(NetworkRole.Server) ||
+				ResolveTickMode(true, serverDrivenInput, IsController(ControllerType.Client), NetworkSystem.ObserverPredictionEnabled) != TickMode.Predicted)
+			{
+				return false;
+			}
+			PendingReplicateTickSnapshot = NetworkLoopManager.UnsetTick;
+			reportSource?.AdvanceReconcileReports();
+			RecordFrame(CurrentReplicateTickSnapshot);
+			recordedBeside++;
+			NetworkLanes.AfterParallel(this);
+			return true;
 		}
 
 		/// <summary>Server split into lanes: the frame of the tick just stepped, on the lane's thread (<see cref="LaneRecordingPass"/>).</summary>

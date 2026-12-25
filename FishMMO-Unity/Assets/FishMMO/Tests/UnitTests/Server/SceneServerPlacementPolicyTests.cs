@@ -179,6 +179,42 @@ namespace FishMMO.UnitTests
 				"at all and the queue would grow without bound.");
 		}
 
+		/// <summary>A server becomes busy at the busy load and stays so until it is under the calm one, so it doesn't flicker.</summary>
+		[Test]
+		public void Busy_HoldsBetweenTheTwoLoads()
+		{
+			const double between = (SceneServerPlacementPolicy.BusyLoad + SceneServerPlacementPolicy.CalmLoad) / 2.0;
+			LogAssert.IsFalse(SceneServerPlacementPolicy.NextBusy(false, between), "A calm server under the busy load must stay calm.");
+			LogAssert.IsTrue(SceneServerPlacementPolicy.NextBusy(false, SceneServerPlacementPolicy.BusyLoad), "Reaching the busy load must make it busy.");
+			LogAssert.IsTrue(SceneServerPlacementPolicy.NextBusy(true, between), "The savings bring the load down; that must not end them.");
+			LogAssert.IsFalse(SceneServerPlacementPolicy.NextBusy(true, SceneServerPlacementPolicy.CalmLoad), "At the calm load it must go back to the usual pace.");
+		}
+
+		/// <summary>The savings come before players are turned away.</summary>
+		[Test]
+		public void Busy_ComesBeforeTheBrake()
+		{
+			LogAssert.IsTrue(SceneServerPlacementPolicy.BusyLoad < SceneServerPlacementPolicy.DefaultSoftLoad, "The server must save time before it slows placement.");
+		}
+
+		/// <summary>A busy server settles who sees whom half as often, and goes back to its usual pace afterwards.</summary>
+		[Test]
+		public void Busy_HalvesTheSchedulingPace()
+		{
+			bool was = FishMMO.Shared.ObserverStreamingPolicy.IsBusy;
+			try
+			{
+				FishMMO.Shared.ObserverStreamingPolicy.IsBusy = false;
+				uint usual = FishMMO.Shared.ObserverStreamingPolicy.PassIntervalTicks;
+				FishMMO.Shared.ObserverStreamingPolicy.IsBusy = true;
+				LogAssert.AreEqual(usual * 2, FishMMO.Shared.ObserverStreamingPolicy.PassIntervalTicks, "A busy server's pass must take twice the ticks.");
+			}
+			finally
+			{
+				FishMMO.Shared.ObserverStreamingPolicy.IsBusy = was;
+			}
+		}
+
 		[Test]
 		public void AFreshScene_IsLeftForAPeerWithClearlyLessToDo()
 		{

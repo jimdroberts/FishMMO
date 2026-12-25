@@ -1195,7 +1195,7 @@ namespace FishMMO.Shared
 			}
 			if (due && !ObserverStreamingPolicy.SpreadPass)
 			{
-				nextPassTick = tick + ObserverStreamingPolicy.RescheduleIntervalTicks;
+				nextPassTick = tick + ObserverStreamingPolicy.PassIntervalTicks;
 				RunPass();
 				return;
 			}
@@ -1215,7 +1215,7 @@ namespace FishMMO.Shared
 						EndPass();
 						PruneAfterPass();
 					}
-					nextPassTick = tick + ObserverStreamingPolicy.RescheduleIntervalTicks;
+					nextPassTick = tick + ObserverStreamingPolicy.PassIntervalTicks;
 					BeginPass();
 				}
 				uint ticksLeft = System.Math.Max(1u, nextPassTick - tick);
@@ -1706,6 +1706,7 @@ namespace FishMMO.Shared
 			batchHasBlowClock = HasBlowClock;
 			batchBlowTick = BlowClockTick;
 			batchAppliesLimits = ApplyLimitsOnWorkers;
+			batchRecordsIntervals = ObserverStreamingPolicy.RecordsSendIntervals;
 			if (batchAppliesLimits)
 			{
 				// Each viewer's list from its last ranking, looked up here: the map is the main thread's.
@@ -1863,6 +1864,9 @@ namespace FishMMO.Shared
 		/// <summary>Whether the batch under way sets intervals on the ranking threads (<see cref="ApplyLimitsOnWorkers"/> as the batch began).</summary>
 		private static bool batchAppliesLimits;
 
+		/// <summary>Whether the batch under way records send intervals (<see cref="ObserverStreamingPolicy.RecordsSendIntervals"/> as it began).</summary>
+		private static bool batchRecordsIntervals;
+
 		/// <summary>Viewers whose intervals were set on their ranking's thread, and those left to the main thread.</summary>
 		public static long LimitsAppliedWithRanking, LimitsAppliedOnMain;
 
@@ -1946,7 +1950,10 @@ namespace FishMMO.Shared
 		/// <summary>Records a send interval for the ranking to give (<see cref="ApplyRanking"/> sets it on the entry).</summary>
 		private static void LimitLater(ViewerRanking ranking, RankScratch scratch, int index, byte interval, ObserverStreamingEntry.IntervalOrigin origin)
 		{
-			ranking.Limits.Add((scratch.Entries[scratch.Candidates[index].EntryIndex], interval, origin));
+			if (batchRecordsIntervals)
+			{
+				ranking.Limits.Add((scratch.Entries[scratch.Candidates[index].EntryIndex], interval, origin));
+			}
 			scratch.Assigned[index] = interval;
 		}
 

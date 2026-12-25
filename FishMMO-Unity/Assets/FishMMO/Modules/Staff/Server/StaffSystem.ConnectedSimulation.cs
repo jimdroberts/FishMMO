@@ -90,6 +90,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			/// <summary>The client that controls it (linked), or null: the server drives it.</summary>
 			public LoadHarness.HarnessLinkedClient Client;
 
+			/// <summary>Where it stands, read from its motor: asking the engine for every player every tick shows in what is measured.</summary>
+			public Vector3 Position => Character.KCCPlayer is { Motor: not null } movement ? movement.Motor.TransientPosition : Character.Transform.position;
+
 			/// <summary>The character's step: this tick's input. A cast is asked for once, however many steps read it.</summary>
 			public void WriteInput(uint tick, ref CharacterReplicateData input)
 			{
@@ -109,7 +112,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyStateUpdate;
 
 			/// <inheritdoc/>
-			public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => staff.Harness_OnPreTick();
+			public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => staff.Harness_TimedPreTick();
+		}
+
+		/// <summary>What the test itself has cost the main thread, in <see cref="System.Diagnostics.Stopwatch"/> ticks: the inputs it makes up. Not a cost of the players.</summary>
+		private long harnessOwnTicks;
+
+		/// <summary><see cref="harnessOwnTicks"/> and the server's tick as the run's window opened.</summary>
+		private long harnessOwnAtStart;
+		private uint harnessTickAtStart;
+
+		private void Harness_TimedPreTick()
+		{
+			long started = System.Diagnostics.Stopwatch.GetTimestamp();
+			Harness_OnPreTick();
+			harnessOwnTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
 		}
 
 		private readonly List<ConnectedSimulatedPlayer> connectedPlayers = new List<ConnectedSimulatedPlayer>();
@@ -368,7 +385,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					player.Character.TeleporterName = string.Empty;
 				}
-				Vector3 position = player.Character.Transform.position;
+				Vector3 position = player.Position;
 				Vector3 toTarget = player.Target - position;
 				toTarget.y = 0f;
 				if (now >= player.RetargetAt || toTarget.sqrMagnitude < 4f)
@@ -525,6 +542,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			harnessConnectedAtStart = ConnectedSimulatedCount;
 			harnessHeldAtStart = HarnessHeldTicks();
 			harnessCastsAtStart = harnessCastsAsked;
+			harnessOwnAtStart = harnessOwnTicks;
+			harnessTickAtStart = HarnessNewestTick();
 			linkedSpawnsAtStart = LinkedSpawns();
 			harnessAbortReason = null;
 		}
@@ -564,9 +583,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 			long casts = harnessCastsAsked - harnessCastsAtStart;
+			double ownMilliseconds = (harnessOwnTicks - harnessOwnAtStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1u, HarnessNewestTick() - harnessTickAtStart);
 			lines.Add($"Connected players: {harnessConnectedAtStart} player character(s) on the players' step, " +
 				(run.Settings != null && run.Settings.Linked ? "each controlled by a client of its own; " : "their input written by this server each tick; ") +
-				$"{casts} casts asked ({casts / seconds:0.0}/s). " +
+				$"{casts} casts asked ({casts / seconds:0.0}/s). Making their inputs up took {ownMilliseconds:0.00} ms of each tick, the test's own cost. " +
 				(run.Settings != null && run.Settings.Linked ? DescribeLinkedClients(seconds) : "No connection each, so nothing was written for them: their traffic is the bot clients' to measure.") +
 				DescribeStoppedPlayers(run, harnessHeldAtStart));
 		}
