@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using FishMMO.Core;
 using Nucleus.Connections;
 using Nucleus.Integrations.Unity.Interest;
 using Nucleus.Integrations.Unity.Systems;
@@ -116,9 +114,10 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// The distance rule of a <see cref="ClassifiedDistanceCondition"/>, built once per object system by the prefab's
-	/// <c>NetworkInterestObject</c>: a viewer within the object's range spawns it, one beyond the range plus the hide margin
-	/// despawns it, and a pet's owner observes it at any distance (flying away despawned it).
+	/// The rule of a <see cref="ClassifiedDistanceCondition"/>, built once per object system by the prefab's
+	/// <c>NetworkInterestObject</c>. A viewer within the object's range spawns it when their visibility budget has room for it,
+	/// one beyond the range plus the hide margin despawns it, and a pet's owner observes it at any distance (flying away
+	/// despawned it).
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -128,33 +127,26 @@ namespace FishMMO.Shared
 	/// registered and gives a registered character its classification.
 	/// </para>
 	/// <para>
-	/// Whether the viewer already observes the object, which widens the range by the hide margin, is the object system's
-	/// <see cref="NetworkSystem.GetInterestMembership"/>. A pair never resolved reads as streamed, so a viewer's first
-	/// admission is measured against the wider edge: at most one evaluation interval of an object just past the range.
+	/// <b>Range first, then budget, in one rule.</b> The budget is the registry's ranking
+	/// (<see cref="ObserverStreamingRegistry.IsWithinVisibilityBudget(ObserverStreamingRegistry.ViewerLookup, int, bool, out bool)"/>)
+	/// and used to be asked by the world's <see cref="ObserverBudgetInterestCondition"/> alone, which found the same viewer and
+	/// object again for every pair. That rule still answers for objects without this one. Only the system the object is filed
+	/// under is budgeted; an object's other systems answer by range.
 	/// </para>
 	/// <para>
-	/// The viewer's position is that of the first object it controls (its character), read once a tick. A viewer controlling
-	/// nothing yet (still loading in) is outside every range;
-	/// a connection's own character is exempt from every condition whatever this says.
+	/// <b>What a pair costs.</b> This is asked about every player near every object, so whatever is the same for all of them is
+	/// read once a tick: the object here (<see cref="ReadObject"/>), the viewer in <see cref="InterestViewers"/>. Whether the
+	/// viewer already has the object, which widens both the range and the budget, is this rule's own last answer
+	/// (<see cref="ShownTo"/>).
+	/// </para>
+	/// <para>
+	/// A viewer no pass has ranked yet has just arrived. It is shown everything in range, out to the wider edge, so the first
+	/// seconds of a session are not spent in an empty world that pops in all at once. A viewer controlling nothing yet (still
+	/// loading in) is outside every range; a connection's own character is exempt from every condition whatever this says.
 	/// </para>
 	/// </remarks>
 	public sealed class ClassifiedDistanceInterestCondition : IBroadphaseRule
 	{
-		/// <summary>One viewer's position, as read on <see cref="Tick"/>.</summary>
-		private struct ViewerPosition
-		{
-			public uint Tick;
-			public bool Found;
-			public Vector3 Position;
-		}
-
-		/// <summary>Each viewer's position this tick: every object asks about the same viewers in a pass.</summary>
-		/// <remarks>Keyed by the connection, which is pooled; the tick tells a stale record apart.</remarks>
-		private static readonly Dictionary<Connection, ViewerPosition> viewerPositions = new Dictionary<Connection, ViewerPosition>(KeyComparers.For<Connection>());
-
-		/// <summary>Scratch for a viewer's controlled systems. Interest resolves on the loop thread only.</summary>
-		private static readonly List<NetworkSystem> controlledScratch = new List<NetworkSystem>();
-
 		private readonly ClassifiedDistanceCondition settings;
 
 		/// <summary>The object this condition's system belongs to, once resolved.</summary>
@@ -166,6 +158,18 @@ namespace FishMMO.Shared
 		/// <summary>This object's streaming entry, as of <see cref="ObserverStreamingRegistry.EntriesVersion"/> (looked up once, not per observer).</summary>
 		private ObserverStreamingEntry entry;
 		private uint entryVersion;
+
+		/// <summary>Who the last answer was yes for.</summary>
+		private ShownTo shownTo;
+
+		/* The object as of objectTick, for every viewer asked about in that tick's pass. */
+		private uint objectTick;
+		private bool isObjectRead;
+		private Vector3 position;
+		private float showSqr;
+		private float hideSqr;
+		private int? budgetedId;
+		private bool mayHaveOwner;
 
 		public ClassifiedDistanceInterestCondition(ClassifiedDistanceCondition settings)
 		{
@@ -181,34 +185,72 @@ namespace FishMMO.Shared
 		/// <inheritdoc/>
 		public InterestResult Evaluate(NetworkSystem networkSystem, Connection connection)
 		{
-			if (networkSystem == null || connection == null || settings == null)
+			if (networkSystem is null || connection is null || settings is null)
 			{
 				return InterestResult.None;
 			}
-			if (networkObject == null && !NetworkSystemObject.TryGetLinkedObject(networkSystem, out networkObject))
+			CoreManager coreManager = networkSystem.CoreManager;
+			uint tick = coreManager.NetworkLoopManager.Tick;
+			if ((!isObjectRead || objectTick != tick) && !ReadObject(networkSystem, tick))
 			{
 				return InterestResult.None;
 			}
 
-			if (companion.OwnerSees(networkObject, connection))
+			if (mayHaveOwner && companion.OwnerSees(networkObject, connection))
 			{
 				return InterestResult.Spawn(true);
 			}
 
+			ref InterestViewers.Viewer viewer = ref InterestViewers.Of(coreManager, connection, tick);
+			int slot = InterestViewers.SlotOf(connection);
+			bool wasShown = shownTo[slot];
+			bool isShown = viewer.Found && IsShown((viewer.Position - position).sqrMagnitude, showSqr, hideSqr, viewer.Lookup, budgetedId, wasShown);
+			if (isShown != wasShown)
+			{
+				shownTo.Set(slot, isShown);
+			}
+			return InterestResult.Spawn(isShown);
+		}
+
+		/// <summary>The answer for one pair: in range, and within the viewer's budget when the object is budgeted.</summary>
+		/// <param name="distanceSqr">From the viewer's character to the object, squared.</param>
+		/// <param name="showSqr">The distance the object comes into view at, squared.</param>
+		/// <param name="hideSqr">The distance it goes out of view at, squared.</param>
+		/// <param name="lookup">The viewer's ranking.</param>
+		/// <param name="budgetedId">The object's id in the ranking, or null when the budget has no say.</param>
+		/// <param name="wasShown">The last answer for the pair.</param>
+		/// <returns>True when the viewer is to have the object.</returns>
+		internal static bool IsShown(float distanceSqr, float showSqr, float hideSqr, ObserverStreamingRegistry.ViewerLookup lookup, int? budgetedId, bool wasShown)
+		{
+			bool isRanked = lookup.Ranked;
+			if (distanceSqr > (wasShown || !isRanked ? hideSqr : showSqr))
+			{
+				return false;
+			}
+			return !isRanked || !budgetedId.HasValue ||
+				ObserverStreamingRegistry.IsWithinVisibilityBudget(lookup, budgetedId.Value, wasShown, out _);
+		}
+
+		/// <summary>Reads what every pair of this object needs, once a tick. False while the system has no object.</summary>
+		private bool ReadObject(NetworkSystem networkSystem, uint tick)
+		{
+			isObjectRead = false;
+			if (networkObject == null && !NetworkSystemObject.TryGetLinkedObject(networkSystem, out networkObject))
+			{
+				return false;
+			}
 			ResolveEntry();
 
-			if (!TryGetViewerPosition(networkSystem.CoreManager, connection, out Vector3 viewerPosition))
-			{
-				return InterestResult.Spawn(false);
-			}
-
-			float maximumDistance = entry != null && entry.HasDistanceCondition ? entry.AppliedRange : settings.GetMaximumDistance();
-			if (networkSystem.GetInterestMembership(connection) == InterestMembership.Streamed)
-			{
-				maximumDistance *= 1f + settings.GetHideDistancePercent();
-			}
-			Vector3 position = networkObject.transform.position;
-			return InterestResult.Spawn((viewerPosition - position).sqrMagnitude <= maximumDistance * maximumDistance);
+			float range = entry != null && entry.HasDistanceCondition ? entry.AppliedRange : settings.GetMaximumDistance();
+			float hideRange = range * (1f + settings.GetHideDistancePercent());
+			showSqr = range * range;
+			hideSqr = hideRange * hideRange;
+			position = networkObject.transform.position;
+			budgetedId = entry != null && ReferenceEquals(networkObject.FirstSystem, networkSystem) ? entry.ObjectId : (int?)null;
+			mayHaveOwner = companion.MayHaveOwner(networkObject);
+			objectTick = tick;
+			isObjectRead = true;
+			return true;
 		}
 
 		/// <summary>Files the object with the registry, or gives its entry the classification, when the entries changed since last asked.</summary>
@@ -236,32 +278,6 @@ namespace FishMMO.Shared
 			networkObject = networkSystemObject;
 			ResolveEntry();
 			return !companion.HasOwner(networkSystemObject);
-		}
-
-		/// <summary>Where <paramref name="connection"/>'s character is this tick, or false while it controls nothing.</summary>
-		internal static bool TryGetViewerPosition(CoreManager coreManager, Connection connection, out Vector3 position)
-		{
-			uint tick = coreManager.NetworkLoopManager.Tick;
-			if (viewerPositions.TryGetValue(connection, out ViewerPosition cached) && cached.Tick == tick)
-			{
-				position = cached.Position;
-				return cached.Found;
-			}
-			bool found = false;
-			position = default;
-			int count = coreManager.InterestManager.GetControlledSystems(connection, controlledScratch);
-			for (int i = 0; i < count; ++i)
-			{
-				if (NetworkSystemObject.TryGetLinkedObject(controlledScratch[i], out NetworkSystemObject controlled) && controlled != null)
-				{
-					position = controlled.transform.position;
-					found = true;
-					break;
-				}
-			}
-			controlledScratch.Clear();
-			viewerPositions[connection] = new ViewerPosition { Tick = tick, Found = found, Position = position };
-			return found;
 		}
 	}
 }

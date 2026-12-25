@@ -555,7 +555,8 @@ namespace FishMMO.Shared
 		public static bool IsWithinVisibilityBudget(Connection viewer, int observedObjectId, bool currentlyVisible, out bool hasRanking)
 			=> IsWithinVisibilityBudget(LookupFor(viewer), observedObjectId, currentlyVisible, out hasRanking);
 
-		private static bool IsWithinVisibilityBudget(ViewerLookup viewer, int observedObjectId, bool currentlyVisible, out bool hasRanking)
+		/// <summary><see cref="IsWithinVisibilityBudget(int, int, bool, out bool)"/> for a viewer already looked up. Main thread only.</summary>
+		internal static bool IsWithinVisibilityBudget(ViewerLookup viewer, int observedObjectId, bool currentlyVisible, out bool hasRanking)
 		{
 			ViewerPairs pairs = viewer.Pairs;
 			hasRanking = pairs != null && pairs.Ranked;

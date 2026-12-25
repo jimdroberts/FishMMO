@@ -78,7 +78,8 @@ namespace FishMMO.Shared
 	/// <remarks>
 	/// <para>
 	/// Only the object's first system answers (the one its <see cref="ObserverStreamingEntry"/> is filed under); every other
-	/// member abstains.
+	/// member abstains. So does an object with a <see cref="ClassifiedDistanceInterestCondition"/>, whose own rule asks the
+	/// budget once the viewer is in range: for almost everything in the world this rule is only <c>/gm invis</c>.
 	/// </para>
 	/// <para>
 	/// A viewer no pass has ranked yet (it has just connected, or the scheduler has not reached it) keeps what it has: an
@@ -113,7 +114,8 @@ namespace FishMMO.Shared
 			/* Characters register themselves from OnStartServer, and a classified object is filed by its own distance
 			 * condition on first evaluation. Either way an object with no entry is admitted: during the spawn window a
 			 * character's entry does not exist yet, and an unclassified object never will. */
-			if (!ObserverStreamingRegistry.TryGetEntry(networkSystem, out ObserverStreamingEntry entry))
+			ObserverStreamingEntry entry = EntryOf(networkSystem);
+			if (entry == null || entry.HasDistanceCondition)
 			{
 				return InterestResult.None;
 			}
@@ -129,6 +131,22 @@ namespace FishMMO.Shared
 				connection, entry.ObjectId, currentlyAdded, out bool hasRanking);
 
 			return InterestResult.Spawn(hasRanking ? withinBudget : currentlyAdded);
+		}
+
+		/// <summary>The entry last looked up: an object is asked about once for every player near it, one after another.</summary>
+		private NetworkSystem lastSystem;
+		private ObserverStreamingEntry lastEntry;
+		private uint lastVersion;
+
+		private ObserverStreamingEntry EntryOf(NetworkSystem networkSystem)
+		{
+			if (!ReferenceEquals(lastSystem, networkSystem) || lastVersion != ObserverStreamingRegistry.EntriesVersion)
+			{
+				ObserverStreamingRegistry.TryGetEntry(networkSystem, out lastEntry);
+				lastSystem = networkSystem;
+				lastVersion = ObserverStreamingRegistry.EntriesVersion;
+			}
+			return lastEntry;
 		}
 	}
 }

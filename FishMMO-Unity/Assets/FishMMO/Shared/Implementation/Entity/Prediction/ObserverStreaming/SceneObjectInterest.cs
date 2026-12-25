@@ -227,6 +227,9 @@ namespace FishMMO.Shared
 		private Vector3 position;
 		private bool hasPosition;
 
+		/// <summary>Who the object was last kept started for.</summary>
+		private ShownTo shownTo;
+
 		/// <summary>Creates the rule for one scene object.</summary>
 		/// <param name="networkObject">The scene object.</param>
 		public SceneObjectInterestCondition(NetworkSystemObject networkObject)
@@ -252,7 +255,7 @@ namespace FishMMO.Shared
 		/// <inheritdoc/>
 		public InterestResult Evaluate(NetworkSystem networkSystem, Connection connection)
 		{
-			if (networkSystem == null || connection == null)
+			if (networkSystem is null || connection is null)
 			{
 				return InterestResult.None;
 			}
@@ -265,12 +268,19 @@ namespace FishMMO.Shared
 				position = networkObject.transform.position;
 				hasPosition = true;
 			}
-			if (!ClassifiedDistanceInterestCondition.TryGetViewerPosition(networkSystem.CoreManager, connection, out Vector3 viewerPosition))
+			CoreManager coreManager = networkSystem.CoreManager;
+			ref InterestViewers.Viewer viewer = ref InterestViewers.Of(coreManager, connection, coreManager.NetworkLoopManager.Tick);
+			if (!viewer.Found)
 			{
 				return InterestResult.None;
 			}
-			bool isStreamed = networkSystem.GetInterestMembership(connection) == InterestMembership.Streamed;
-			bool isStarted = SceneObjectInterest.IsStarted(viewerPosition, position, isStreamed);
+			int slot = InterestViewers.SlotOf(connection);
+			bool wasStarted = shownTo[slot];
+			bool isStarted = SceneObjectInterest.IsStarted(viewer.Position, position, wasStarted);
+			if (isStarted != wasStarted)
+			{
+				shownTo.Set(slot, isStarted);
+			}
 			return SceneObjectInterest.IsCullingSafe ? InterestResult.Spawn(isStarted) : InterestResult.Start(isStarted);
 		}
 	}

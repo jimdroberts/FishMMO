@@ -35,6 +35,17 @@ namespace FishMMO.Shared
 			return IsOwner(OwnerOf(networkObject), connection);
 		}
 
+		/// <summary>Whether <paramref name="networkObject"/> is the kind of thing that can be a companion, now or later.</summary>
+		public bool MayHaveOwner(NetworkSystemObject networkObject)
+		{
+			if (networkObject == null)
+			{
+				return false;
+			}
+			OwnerOf(networkObject);
+			return npc != null;
+		}
+
 		/// <summary>Whether <paramref name="networkObject"/> is somebody's companion now.</summary>
 		public bool HasOwner(NetworkSystemObject networkObject) => networkObject != null && OwnerOf(networkObject) != null;
 
