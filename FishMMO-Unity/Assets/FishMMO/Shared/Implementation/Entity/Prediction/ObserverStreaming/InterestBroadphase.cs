@@ -53,8 +53,8 @@ namespace FishMMO.Shared
 		public const float CutoffMargin = 25f;
 
 		/// <summary>
-		/// Ticks between two looks at the same pair. The visibility ranking behind the budget runs every
-		/// <see cref="ObserverStreamingPolicy.RescheduleIntervalTicks"/> ticks, so asking much more often repeats its answers.
+		/// Ticks between two looks at the same pair at <see cref="LookPace.Regular"/>, quicker than the server looks by itself
+		/// (<see cref="Pace"/>).
 		/// </summary>
 		public const uint EvaluationIntervalTicks = 10;
 
@@ -63,6 +63,44 @@ namespace FishMMO.Shared
 
 		/// <summary>The block each scene copy is measured in, by its network handle, numbered as they are first met.</summary>
 		private static readonly Dictionary<uint, int> blockByScene = new Dictionary<uint, int>(KeyComparers.UInt);
+
+		/// <summary>How often a pair is looked at again. A load test compares the paces within one run.</summary>
+		public enum LookPace
+		{
+			/// <summary>Every <see cref="EvaluationIntervalTicks"/> ticks.</summary>
+			Regular,
+			/// <summary>
+			/// Once a ranking pass, <see cref="ObserverStreamingPolicy.RescheduleIntervalTicks"/>. The usual pace: the visibility
+			/// ranking behind the budget has nothing new to say in between, so a quicker look mostly repeats its answers, and
+			/// looking is the largest single cost of a full scene server.
+			/// </summary>
+			WithRanking,
+			/// <summary>Every <see cref="SlowEvaluationIntervalTicks"/> ticks, to see what the looking itself costs.</summary>
+			Slow,
+		}
+
+		/// <summary>Ticks between two looks at the same pair at <see cref="LookPace.Slow"/>.</summary>
+		public const uint SlowEvaluationIntervalTicks = 60;
+
+		private static InterestManager installedOn;
+		private static LookPace pace = LookPace.WithRanking;
+
+		/// <summary>The pace the scene server looks at pairs at.</summary>
+		public static LookPace Pace
+		{
+			get => pace;
+			set
+			{
+				pace = value;
+				if (installedOn != null)
+				{
+					installedOn.EvaluationIntervalTicks =
+						value == LookPace.Slow ? SlowEvaluationIntervalTicks :
+						value == LookPace.WithRanking ? ObserverStreamingPolicy.RescheduleIntervalTicks :
+						EvaluationIntervalTicks;
+				}
+			}
+		}
 
 		private static uint lastScene;
 		private static Vector3 lastOffset;
@@ -75,6 +113,8 @@ namespace FishMMO.Shared
 		private static void ResetState()
 		{
 			IsInstalled = false;
+			installedOn = null;
+			pace = LookPace.WithRanking;
 			blockByScene.Clear();
 			lastScene = NetworkSystem.UnsetSceneHandle;
 			lastOffset = Vector3.zero;
@@ -93,7 +133,8 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			interestManager.EvaluationIntervalTicks = EvaluationIntervalTicks;
+			installedOn = interestManager;
+			Pace = pace;
 			interestManager.SetInterestTechnique(InterestTechnique.SpatialBroadphase, InterestAxes.Xyz);
 			IsInstalled = interestManager.Technique == InterestTechnique.SpatialBroadphase;
 			if (IsInstalled)

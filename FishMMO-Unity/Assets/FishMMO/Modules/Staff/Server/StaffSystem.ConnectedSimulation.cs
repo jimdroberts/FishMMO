@@ -87,6 +87,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public CharacterReplicateData Input;
 			/// <summary>The writer handed to the character's controller (made once, so the hand-off allocates nothing per tick).</summary>
 			public CharacterPredictionController.ServerInputWriter Writer;
+			/// <summary>The client that controls it (linked), or null: the server drives it.</summary>
+			public LoadHarness.HarnessLinkedClient Client;
 
 			/// <summary>The character's step: this tick's input. A cast is asked for once, however many steps read it.</summary>
 			public void WriteInput(uint tick, ref CharacterReplicateData input)
@@ -229,7 +231,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// one (its Core entity, its fields, its scene's physics), given its input writer, and spawned into the scene with no
 		/// controlling client. Everything is undone if a step fails. False when it did not join.
 		/// </summary>
-		private bool SpawnConnectedPlayer(CoreManager networkManager, Scene scene, Vector3 origin, SimulatedSettings settings, int number, SimulationRun run)
+		private bool SpawnConnectedPlayer(CoreManager networkManager, Scene scene, Vector3 origin, SimulatedSettings settings, int number, SimulationRun run) =>
+			settings.Linked ? JoinLinkedClient(networkManager, scene, origin, settings, number, run) : SpawnConnectedPlayer(networkManager, scene, origin, settings, number, run, null);
+
+		private bool SpawnConnectedPlayer(CoreManager networkManager, Scene scene, Vector3 origin, SimulatedSettings settings, int number, SimulationRun run, LoadHarness.HarnessLinkedClient client)
 		{
 			if (!TryPickSimulatedSpawnPoint(origin, settings.Radius, out Vector3 position))
 			{
@@ -279,11 +284,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					Target = position,
 					Run = run,
 					Scene = scene.handle,
+					Client = client,
 				};
-				player.Writer = player.WriteInput;
-				// Before the spawn: its first tick already has input (standing, until the next tick's start fills it).
-				prediction.ServerInput = player.Writer;
-				if (!PersistentPool.Spawn(instance, null, scene))
+				if (client == null)
+				{
+					player.Writer = player.WriteInput;
+					// Before the spawn: its first tick already has input (standing, until the next tick's start fills it).
+					prediction.ServerInput = player.Writer;
+				}
+				if (!PersistentPool.Spawn(instance, client?.Connection, scene))
 				{
 					return false;
 				}
@@ -380,6 +389,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				};
 				AddFightInput(player, position, now, ref data);
 				player.Input = data;
+				player.Client?.Peer?.SetInput(data);
 			}
 		}
 
@@ -412,7 +422,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			foreach (ConnectedSimulatedPlayer player in connectedPlayers)
 			{
 				KCCPlayer movement = player.Run == run && IsSpawned(player.Instance) ? player.Character.KCCPlayer : null;
-				if (movement == null || !IsStopped(movement.LastSteppedInputTick, newest))
+				// A client's own ticks are not the server's to compare with; its lost ones are in the counts.
+				if (movement == null || player.Client != null || !IsStopped(movement.LastSteppedInputTick, newest))
 				{
 					continue;
 				}
@@ -440,7 +451,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private void ReleaseConnectedPlayer(ConnectedSimulatedPlayer player)
 		{
-			if (player.Prediction != null && player.Prediction.ServerInput == player.Writer)
+			if (player.Prediction != null && player.Writer != null && player.Prediction.ServerInput == player.Writer)
 			{
 				player.Prediction.ServerInput = null;
 			}
@@ -449,6 +460,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				PersistentPool.Despawn(harnessNetworkManager, player.Instance);
 			}
 			simulatedPlayers.Remove(player.Instance);
+			player.Client?.Leave();
 		}
 
 		/// <summary>The connected players of <paramref name="run"/> stop playing now and leave over the next frames.</summary>
@@ -512,6 +524,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			harnessConnectedAtStart = ConnectedSimulatedCount;
 			harnessHeldAtStart = HarnessHeldTicks();
 			harnessCastsAtStart = harnessCastsAsked;
+			linkedSpawnsAtStart = LinkedSpawns();
 			harnessAbortReason = null;
 		}
 
@@ -550,8 +563,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 			long casts = harnessCastsAsked - harnessCastsAtStart;
-			lines.Add($"Connected players: {harnessConnectedAtStart} player character(s) on the players' step, their input written by this server each tick; " +
-				$"{casts} casts asked ({casts / seconds:0.0}/s). No connection each, so nothing was written for them: their traffic is the bot clients' to measure." +
+			lines.Add($"Connected players: {harnessConnectedAtStart} player character(s) on the players' step, " +
+				(run.Settings != null && run.Settings.Linked ? "each controlled by a client of its own; " : "their input written by this server each tick; ") +
+				$"{casts} casts asked ({casts / seconds:0.0}/s). " +
+				(run.Settings != null && run.Settings.Linked ? DescribeLinkedClients(seconds) : "No connection each, so nothing was written for them: their traffic is the bot clients' to measure.") +
 				DescribeStoppedPlayers(run, harnessHeldAtStart));
 		}
 	}

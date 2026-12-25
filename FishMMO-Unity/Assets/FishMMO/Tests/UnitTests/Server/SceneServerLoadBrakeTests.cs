@@ -391,7 +391,7 @@ namespace FishMMO.UnitTests
 				}
 			}
 			StringAssert.Contains("NetworkScenes.OpenSceneAsync(networkManager, sceneName)", ProjectFiles.ReadAllText(harness[1]), "the harness opens its own copies");
-			StringAssert.Contains("PersistentPool.Spawn(instance, null, scene)", ProjectFiles.ReadAllText(harness[2]), "and spawns its players into them itself");
+			StringAssert.Contains("PersistentPool.Spawn(instance, client?.Connection, scene)", ProjectFiles.ReadAllText(harness[2]), "and spawns its players into them itself");
 		}
 
 		#endregion

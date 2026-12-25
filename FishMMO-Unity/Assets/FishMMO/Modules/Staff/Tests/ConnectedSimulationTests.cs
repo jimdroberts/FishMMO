@@ -39,7 +39,7 @@ namespace FishMMO.UnitTests.Staff
 
 		/// <summary>
 		/// Harness characters must never reach the database: a negative id, and never in the online character maps the
-		/// periodic save, the lease refresh and the session tokens read. They spawn with no controlling connection, and the
+		/// periodic save, the lease refresh and the session tokens read. They spawn with no controlling connection unless a simulated client (linked) has one for them, and the
 		/// input writer is hooked up before the spawn, so the first tick already has input.
 		/// </summary>
 		[Test]
@@ -52,8 +52,8 @@ namespace FishMMO.UnitTests.Staff
 			StringAssert.DoesNotContain("ConnectionCharacters", harness);
 			StringAssert.DoesNotContain("SessionToken", harness);
 			StringAssert.DoesNotContain("OnSpawnCharacter", harness);
-			int spawn = harness.IndexOf("PersistentPool.Spawn(instance, null, scene)", StringComparison.Ordinal);
-			Assert.Greater(spawn, 0, "spawned with no controlling connection");
+			int spawn = harness.IndexOf("PersistentPool.Spawn(instance, client?.Connection, scene)", StringComparison.Ordinal);
+			Assert.Greater(spawn, 0, "spawned with no controlling connection, or its own simulated client's (linked)");
 			int writer = harness.IndexOf("prediction.ServerInput = player.Writer;", StringComparison.Ordinal);
 			Assert.Greater(writer, 0, "the server writes its input");
 			Assert.Less(writer, spawn, "the input writer is set before the spawn");

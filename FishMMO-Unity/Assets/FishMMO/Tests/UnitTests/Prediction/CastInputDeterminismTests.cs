@@ -2,6 +2,7 @@ using FishMMO.Shared;
 using NUnit.Framework;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
+using WireRoundTrip = FishMMO.UnitTests.Harness.WireRoundTrip;
 
 namespace FishMMO.UnitTests
 {
@@ -104,42 +105,75 @@ namespace FishMMO.UnitTests
 		#region Server authority.
 
 		/// <summary>
-		/// The server refuses client input that no real client produces: non-finite move axes and a non-finite aim.
+		/// Nothing a client can send decodes to an axis or an aim that is not finite, or to an axis beyond the clamp that
+		/// follows it; and the server refuses a facing the game does not define.
 		/// </summary>
 		/// <remarks>
-		/// <para>
-		/// The input rides Predict members of <see cref="CharacterReplicateDataComponent"/>, written by the controlling
-		/// client. A move axis is a plain float there, so nothing in the encoding bounds it: the component's write
-		/// validator refuses a NaN or an infinity, and the controller clamps the axes' magnitude to one before it moves
-		/// the motor. The owner quantises its own axes and aim before it writes them, so an honest client never sends
-		/// what is refused here.
-		/// </para>
+		/// The input rides packed in the Predict members of <see cref="CharacterReplicateDataComponent"/>: an axis is a signed
+		/// byte and an aim four bytes, so a hostile client has no NaN or infinity to send. The controller clamps the axes'
+		/// magnitude to one before it moves the motor, which takes the one packed value just past it (-128).
 		/// </remarks>
 		[Test]
-		public void ReplicateInput_RefusesNonFiniteAxesAndAim()
+		public void ReplicateInput_CannotCarryANumberThatIsNotFinite()
 		{
-			CharacterReplicateDataComponent component = new CharacterReplicateDataComponent();
-
-			foreach (float hostile in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity })
+			for (int packed = sbyte.MinValue; packed <= sbyte.MaxValue; packed++)
 			{
-				LogAssert.AreEqual(Nucleus.Components.MemberWriteAction.Reject,
-					component.ValidateMemberWrite(component.MoveAxisForward, hostile, null),
-					$"A forward axis of {hostile} must be refused.");
-				LogAssert.AreEqual(Nucleus.Components.MemberWriteAction.Reject,
-					component.ValidateMemberWrite(component.MoveAxisRight, hostile, null),
-					$"A right axis of {hostile} must be refused.");
+				float axis = MoveAxisCompression.Decode((sbyte)packed);
+				LogAssert.IsTrue(axis >= -1.01f && axis <= 1f, $"The packed axis {packed} decoded to {axis}.");
+			}
+			foreach (uint packed in new[] { 1u, 2u, 0x0000FFFFu, 0x80008000u, 0xFFFF0000u, 0xFFFFFFFFu, 0xDEADBEEFu })
+			{
+				Vector3 aim = AimDirectionCompression.DecodeOptional(packed);
+				LogAssert.IsTrue(Mathf.Abs(aim.magnitude - 1f) < 1e-3f, $"The packed aim {packed:X8} decoded to {aim.ToString("F6")}.");
+			}
+			LogAssert.AreEqual(Vector3.zero, AimDirectionCompression.DecodeOptional(AimDirectionCompression.None), "No aim is no aim.");
+
+			CharacterReplicateDataComponent component = new CharacterReplicateDataComponent();
+			LogAssert.AreEqual(Nucleus.Components.MemberWriteAction.Reject,
+				component.ValidateMemberWrite(component.Move, new CharacterMoveInput { Facing = CharacterReplicateDataComponent.MaximumFacing + 1 }, null),
+				"A facing the game does not define must be refused.");
+			LogAssert.AreEqual(Nucleus.Components.MemberWriteAction.Accept,
+				component.ValidateMemberWrite(component.Move, new CharacterMoveInput { Forward = MoveAxisCompression.Encode(0.75f), Facing = CharacterReplicateDataComponent.MaximumFacing }, null),
+				"What an honest owner writes is accepted.");
+			LogAssert.AreEqual(Nucleus.Components.MemberWriteAction.Accept,
+				component.ValidateMemberWrite(component.Aim, new CharacterAimInput { AimDirection = AimDirectionCompression.EncodeOptional(Vector3.forward) }, null),
+				"What an honest owner aims is accepted.");
+		}
+
+		/// <summary>
+		/// The four parts of an input arrive as they were sent, with every field in use and with none.
+		/// </summary>
+		[Test]
+		public void ReplicateInput_ArrivesAsItWasSent()
+		{
+			var move = new CharacterMoveInput { Forward = 127, Right = -127, Facing = 2, MoveFlags = 0x155 };
+			CharacterMoveInput moveRead = WireRoundTrip.RoundTrip(move);
+			LogAssert.AreEqual(move, moveRead, "Movement.");
+			LogAssert.AreEqual(default(CharacterMoveInput), WireRoundTrip.RoundTrip(default(CharacterMoveInput)), "No movement.");
+
+			var view = new CharacterViewInput { ViewTickOffset = 65535, ViewTickFraction = 255 };
+			LogAssert.AreEqual(view, WireRoundTrip.RoundTrip(view), "The exact view tick.");
+			view = new CharacterViewInput { ViewOffsetTicks = 7, ViewOffsetFraction = 128 };
+			LogAssert.AreEqual(view, WireRoundTrip.RoundTrip(view), "The round trip claim.");
+
+			foreach (Vector3 direction in new[] { Vector3.forward, Vector3.up, Vector3.down, new Vector3(0.3f, -0.8f, 0.52f), Vector3.zero })
+			{
+				Vector3 aim = direction == Vector3.zero ? direction : AimDirectionCompression.Quantize(direction);
+				var sent = new CharacterAimInput { AimDirection = AimDirectionCompression.EncodeOptional(aim), HeadingOffset = -321 };
+				CharacterAimInput read = WireRoundTrip.RoundTrip(sent);
+				LogAssert.AreEqual(sent, read, "The aim.");
+				Vector3 decoded = AimDirectionCompression.DecodeOptional(read.AimDirection);
+				LogAssert.IsTrue(aim.x.Equals(decoded.x) && aim.y.Equals(decoded.y) && aim.z.Equals(decoded.z),
+					$"An aim the owner rounded must come back to the last bit: {aim.ToString("R")} became {decoded.ToString("R")}.");
 			}
 
-			LogAssert.AreEqual(Nucleus.Components.MemberWriteAction.Reject,
-				component.ValidateMemberWrite(component.AimDirection, new Vector3(float.NaN, 0f, 1f), null),
-				"A NaN aim must be refused.");
-
-			LogAssert.AreEqual(Nucleus.Components.MemberWriteAction.Accept,
-				component.ValidateMemberWrite(component.MoveAxisForward, MoveAxisCompression.Quantize(0.75f), null),
-				"A quantised axis, what an honest owner writes, is accepted.");
-			LogAssert.AreEqual(Nucleus.Components.MemberWriteAction.Accept,
-				component.ValidateMemberWrite(component.AimDirection, AimDirectionCompression.Quantize(Vector3.forward), null),
-				"A quantised aim, what an honest owner writes, is accepted.");
+			var press = new CharacterPressInput
+			{
+				ActivationFlags = 0x5A, QueuedAbilityID = -9_000_000_000L, ConvergenceDistance = 200, AimOriginRight = -55, AimOriginUp = 12,
+				HitClaimVictim = int.MaxValue, HitClaimSpawnAge = 40000, HitClaimObject = 9, EquipmentRequest = 3, EquipmentIndex = -2,
+			};
+			LogAssert.AreEqual(press, WireRoundTrip.RoundTrip(press), "Every press at once.");
+			LogAssert.AreEqual(default(CharacterPressInput), WireRoundTrip.RoundTrip(default(CharacterPressInput)), "No press.");
 		}
 
 		/// <summary>

@@ -60,11 +60,14 @@ namespace FishMMO.UnitTests
 		public void TheExactViewTickRidesTheReplicateInput()
 		{
 			string source = Read("Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterPredictionControllerComponent.cs");
-			LogAssert.IsTrue(source.Contains("public readonly NetworkMember<ushort> ViewTickOffset = new(role: PredictionRole.Predict);") &&
-				source.Contains("public readonly NetworkMember<byte> ViewTickFraction = new(role: PredictionRole.Predict);"),
-				"the whole ticks and the fraction are input members");
-			LogAssert.IsTrue(source.Contains("ViewTickOffset.Value = input.ViewTickOffset;") &&
-				source.Contains("ViewTickFraction.Value = input.ViewTickFraction;"),
+			LogAssert.IsTrue(source.Contains("public readonly NetworkMember<CharacterViewInput> View = new(role: PredictionRole.Predict);"),
+				"the view is an input member, held over a lost tick");
+			LogAssert.AreEqual(typeof(ushort), typeof(CharacterViewInput).GetField(nameof(CharacterViewInput.ViewTickOffset)).FieldType,
+				"the whole ticks are in it");
+			LogAssert.AreEqual(typeof(byte), typeof(CharacterViewInput).GetField(nameof(CharacterViewInput.ViewTickFraction)).FieldType,
+				"and the fraction");
+			LogAssert.IsTrue(source.Contains("ViewTickOffset = input.ViewTickOffset,") &&
+				source.Contains("ViewTickFraction = input.ViewTickFraction,"),
 				"and the input writes both");
 		}
 	}

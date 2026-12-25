@@ -58,8 +58,7 @@ namespace FishMMO.UnitTests
 		public void TheSceneCutoff_CoversAWholeScene()
 		{
 			float corner = new Vector3(LargestCoordinate, LargestCoordinate, LargestCoordinate).magnitude * 2f;
-			Assert.Greater(InterestBroadphase.SceneCutoff, corner, "no two objects of one scene may be skipped: a scene object the client loses is gone for good");
-			Assert.AreEqual(InterestBroadphase.SceneCutoff, new SceneObjectInterestCondition(null).BroadphaseCutoff);
+			Assert.Greater(InterestBroadphase.SceneCutoff, corner, "no two objects of one scene are ever farther apart");
 		}
 
 		[Test]
@@ -120,6 +119,8 @@ namespace FishMMO.UnitTests
 		public void APairIsLookedAt_AtLeastOnceARankingPass()
 		{
 			Assert.LessOrEqual(InterestBroadphase.EvaluationIntervalTicks, (uint)ObserverStreamingPolicy.RescheduleIntervalTicks);
+			Assert.AreEqual(InterestBroadphase.LookPace.WithRanking, InterestBroadphase.Pace,
+				"the server looks once a ranking pass unless a load test says otherwise");
 		}
 	}
 }

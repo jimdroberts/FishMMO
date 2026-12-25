@@ -14,7 +14,8 @@ namespace FishMMO.Shared
 	/// packet received), steps that stop the world kept <see cref="StopGapMilliseconds"/> apart, and a line in the log
 	/// (<c>[Collector]</c>) for every
 	/// step that held the program up for <see cref="SlowStepMilliseconds"/> or longer. Unity's own files are not touched: the changed ones
-	/// are written under Library and laid over the originals by a compiler flag.
+	/// are written under Library and laid over the originals by a compiler flag. One edit is to IL2CPP's runtime rather than to
+	/// its collector: what a volatile read or write costs (<see cref="RuntimeEdits"/>).
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -460,11 +461,46 @@ STATIC void GC_unregister_my_thread_inner(GC_thread me)
           /* Treat as detached")
 		};
 
+		/// <summary>The changes to IL2CPP's own runtime, in <see cref="RuntimeFolder"/>.</summary>
+		/// <remarks>
+		/// IL2CPP puts a full barrier (a locked instruction or mfence, tens of cycles) on every read and write of a volatile field.
+		/// .NET asks only for acquire and release, which an x86-64 processor gives every load and store by itself: there the
+		/// compiler alone must be kept from moving them. It is paid on every lookup in a Dictionary or HashSet that was not given a
+		/// comparer (the default comparer is a volatile static), so all the networking library's bookkeeping pays it. An explicit
+		/// Thread.MemoryBarrier and the Interlocked calls take another path and stay full barriers.
+		/// </remarks>
+		public static readonly IReadOnlyList<Edit> RuntimeEdits = new[]
+		{
+			new Edit("il2cpp-codegen.cpp",
+@"void il2cpp_codegen_memory_barrier()
+{
+    il2cpp::vm::Thread::FullMemoryBarrier();
+}",
+@"void il2cpp_codegen_memory_barrier()
+{
+    /* FISHMMO EDIT: volatile is acquire and release, which x86-64 gives every load and store. */
+#if defined(__x86_64__)
+    __asm__ __volatile__ ("""" : : : ""memory"");
+#else
+    il2cpp::vm::Thread::FullMemoryBarrier();
+#endif
+}"),
+		};
+
+		/// <summary>Where the collector's files are, under Unity's il2cpp folder.</summary>
+		public const string CollectorFolder = "external/bdwgc";
+
+		/// <summary>Where the files of <see cref="RuntimeEdits"/> are, under Unity's il2cpp folder.</summary>
+		public const string RuntimeFolder = "libil2cpp/codegen";
+
 		/// <summary><paramref name="source"/> with the edits for <paramref name="file"/>; throws when one does not match exactly once.</summary>
-		public static string Apply(string file, string source)
+		public static string Apply(string file, string source) => Apply(Edits, file, source);
+
+		/// <summary><paramref name="source"/> with those of <paramref name="edits"/> that are for <paramref name="file"/>.</summary>
+		public static string Apply(IReadOnlyList<Edit> edits, string file, string source)
 		{
 			bool windowsLines = source.Contains("\r\n");
-			foreach (Edit edit in Edits)
+			foreach (Edit edit in edits)
 			{
 				if (edit.File != file)
 				{
@@ -474,7 +510,7 @@ STATIC void GC_unregister_my_thread_inner(GC_thread me)
 				int at = source.IndexOf(find, StringComparison.Ordinal);
 				if (at < 0 || source.IndexOf(find, at + 1, StringComparison.Ordinal) >= 0)
 				{
-					throw new InvalidOperationException($"The garbage collector's {file} is not the one ServerCollectorPatch was written for " +
+					throw new InvalidOperationException($"IL2CPP's {file} is not the one ServerCollectorPatch was written for " +
 						$"({(at < 0 ? "no match" : "several matches")} for \"{edit.Find.Trim().Split('\n')[0].Trim()}\"). Carry the edit over to this Unity version.");
 				}
 				source = source.Substring(0, at) + Lines(edit.Replace, windowsLines) + source.Substring(at + find.Length);
@@ -484,38 +520,63 @@ STATIC void GC_unregister_my_thread_inner(GC_thread me)
 
 		/// <summary>
 		/// Writes the changed files under <paramref name="outputRoot"/> and returns the IL2CPP arguments that compile them in
-		/// place of those in <paramref name="collectorFolder"/>. The folder is named after the contents, so a changed edit is a
-		/// changed argument and the build compiles the collector again.
+		/// place of those in <paramref name="il2CppFolder"/> (Unity's own). The folder is named after the contents, so a changed
+		/// edit is a changed argument and the build compiles the runtime again.
 		/// </summary>
-		public static string Prepare(string collectorFolder, string outputRoot)
+		public static string Prepare(string il2CppFolder, string outputRoot)
 		{
-			collectorFolder = Path.GetFullPath(collectorFolder).Replace('\\', '/');
-			var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
-			foreach (Edit edit in Edits)
+			il2CppFolder = Path.GetFullPath(il2CppFolder).Replace('\\', '/');
+			var changed = new SortedDictionary<string, SortedDictionary<string, string>>(StringComparer.Ordinal)
 			{
-				if (!files.ContainsKey(edit.File))
+				[CollectorFolder] = Changed(Edits, il2CppFolder + "/" + CollectorFolder),
+				[RuntimeFolder] = Changed(RuntimeEdits, il2CppFolder + "/" + RuntimeFolder),
+			};
+			var all = new SortedDictionary<string, string>(StringComparer.Ordinal);
+			foreach (SortedDictionary<string, string> files in changed.Values)
+			{
+				foreach (KeyValuePair<string, string> file in files)
 				{
-					files[edit.File] = Apply(edit.File, File.ReadAllText(Path.Combine(collectorFolder, edit.File), Latin1));
+					all.Add(file.Key, file.Value);
 				}
 			}
 
-			string folder = Path.Combine(Path.GetFullPath(outputRoot), Hash(files)).Replace('\\', '/');
+			string folder = Path.Combine(Path.GetFullPath(outputRoot), Hash(all)).Replace('\\', '/');
 			Directory.CreateDirectory(folder);
-			var contents = new StringBuilder();
-			foreach (KeyValuePair<string, string> file in files)
+			var roots = new StringBuilder();
+			foreach (KeyValuePair<string, SortedDictionary<string, string>> root in changed)
 			{
-				File.WriteAllText(Path.Combine(folder, file.Key), file.Value, Latin1);
-				contents.Append(contents.Length == 0 ? "" : ",\n")
-					.Append($"  {{ \"name\": \"{file.Key}\", \"type\": \"file\", \"external-contents\": \"{folder}/{file.Key}\" }}");
+				var contents = new StringBuilder();
+				foreach (KeyValuePair<string, string> file in root.Value)
+				{
+					File.WriteAllText(Path.Combine(folder, file.Key), file.Value, Latin1);
+					contents.Append(contents.Length == 0 ? "" : ",\n")
+						.Append($"  {{ \"name\": \"{file.Key}\", \"type\": \"file\", \"external-contents\": \"{folder}/{file.Key}\" }}");
+				}
+				roots.Append(roots.Length == 0 ? "" : ",\n")
+					.Append("{ \"name\": \"").Append(il2CppFolder).Append('/').Append(root.Key)
+					.Append("\", \"type\": \"directory\", \"contents\": [\n").Append(contents).Append("\n] }");
 			}
 			string overlay = folder + "/overlay.yaml";
-			File.WriteAllText(overlay, "{ \"version\": 0, \"case-sensitive\": \"true\", \"roots\": [ { \"name\": \"" + collectorFolder +
-				"\", \"type\": \"directory\", \"contents\": [\n" + contents + "\n] } ] }\n");
+			File.WriteAllText(overlay, "{ \"version\": 0, \"case-sensitive\": \"true\", \"roots\": [\n" + roots + "\n] }\n");
 			if (overlay.IndexOf(' ') >= 0)
 			{
-				throw new InvalidOperationException($"The server's garbage collector cannot be built from a path with a space in it: {overlay}");
+				throw new InvalidOperationException($"The server's changed runtime cannot be built from a path with a space in it: {overlay}");
 			}
 			return $"--compiler-flags=\"-DPARALLEL_MARK -DMAX_PRIOR_ATTEMPTS={FinishAttempts} -DGC_SLOW_STEP_MS={SlowStepMilliseconds} -DGC_STOP_GAP_MS={StopGapMilliseconds} -ivfsoverlay{overlay}\"";
+		}
+
+		/// <summary>The files <paramref name="edits"/> change in <paramref name="folder"/>, by name, with their new contents.</summary>
+		private static SortedDictionary<string, string> Changed(IReadOnlyList<Edit> edits, string folder)
+		{
+			var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+			foreach (Edit edit in edits)
+			{
+				if (!files.ContainsKey(edit.File))
+				{
+					files[edit.File] = Apply(edits, edit.File, File.ReadAllText(Path.Combine(folder, edit.File), Latin1));
+				}
+			}
+			return files;
 		}
 
 		/// <summary>

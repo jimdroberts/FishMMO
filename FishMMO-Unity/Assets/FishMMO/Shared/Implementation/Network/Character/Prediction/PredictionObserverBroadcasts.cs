@@ -341,44 +341,15 @@ namespace FishMMO.Shared
 			set => PackedNormal = EncodeNormal(value);
 		}
 
-		/// <summary>
-		/// The <see cref="PackedNormal"/> word for "no normal": a zero-length or non-finite vector, and
-		/// a struct left at its default.
-		/// </summary>
-		private const uint NoNormal = 0u;
-
-		/// <summary>
-		/// Where straight down goes, since <see cref="AimDirectionCompression.Encode"/> writes it as
-		/// <c>0</c>, which <see cref="NoNormal"/> takes. Pitch index 0 (a pole) with yaw 1: the packer
-		/// pins the yaw of both poles to 0, so it never writes this word itself.
-		/// </summary>
-		private const uint StraightDown = 1u;
-
 		/// <summary>Packs a hit normal into the word <see cref="PackedNormal"/> carries.</summary>
 		/// <param name="normal">The normal. Need not be normalised; zero or non-finite packs as "no normal".</param>
 		/// <returns>The packed word.</returns>
-		public static uint EncodeNormal(Vector3 normal)
-		{
-			float sqrMagnitude = normal.sqrMagnitude;
-			if (!(sqrMagnitude >= 1e-12f) || float.IsInfinity(sqrMagnitude))
-			{
-				return NoNormal;
-			}
-			uint packed = AimDirectionCompression.Encode(normal);
-			return packed == NoNormal ? StraightDown : packed;
-		}
+		public static uint EncodeNormal(Vector3 normal) => AimDirectionCompression.EncodeOptional(normal);
 
 		/// <summary>Unpacks a word written by <see cref="EncodeNormal"/>.</summary>
 		/// <param name="packed">The packed word.</param>
 		/// <returns>A unit normal, or <c>Vector3.zero</c> for "no normal".</returns>
-		public static Vector3 DecodeNormal(uint packed)
-		{
-			if (packed == NoNormal)
-			{
-				return Vector3.zero;
-			}
-			return AimDirectionCompression.Decode(packed == StraightDown ? 0u : packed);
-		}
+		public static Vector3 DecodeNormal(uint packed) => AimDirectionCompression.DecodeOptional(packed);
 
 		/// <summary>
 		/// True when an ECA ACTION resolved this impact rather than the object's own sweep.

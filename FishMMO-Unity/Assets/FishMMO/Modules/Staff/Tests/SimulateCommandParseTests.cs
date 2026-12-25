@@ -93,6 +93,16 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void Linked_GivesEachConnectedPlayerAClient()
+		{
+			LogAssert.IsFalse(Parse("200 120 connected", out _).Linked, "No clients unless asked.");
+			StaffSystem.SimulatedSettings settings = Parse("1000 60 linked combat copies:5", out _);
+			LogAssert.IsTrue(settings.Linked);
+			LogAssert.IsTrue(settings.Connected, "A client controls a connected player.");
+			LogAssert.IsTrue(settings.Describe().Contains(", each with a client of its own"), settings.Describe());
+		}
+
+		[Test]
 		public void ConnectedCombat_SaysThePlayersCast()
 		{
 			StaffSystem.SimulatedSettings settings = Parse("1000 120 connected combat copies:5", out _);

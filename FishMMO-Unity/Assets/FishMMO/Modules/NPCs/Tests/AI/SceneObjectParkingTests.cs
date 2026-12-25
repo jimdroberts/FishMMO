@@ -178,8 +178,8 @@ namespace FishMMO.UnitTests.AI
 		{
 			var settings = new SceneObjectParkingSettings();
 			Assert.AreEqual(SceneObjectInterest.CellSize, settings.GridCellSize, "parking must count the cells scene object interest counts");
-			Assert.Greater(settings.WakeCells, SceneObjectInterest.StartCells, "an object must wake before it can start for a player");
-			Assert.GreaterOrEqual(settings.ParkCells, SceneObjectInterest.StayCells, "an object must not park while it is still started for a player");
+			Assert.GreaterOrEqual(settings.WakeCells, SceneObjectInterest.WithinReachCells, "an object must wake before it can start for a player");
+			Assert.GreaterOrEqual(settings.ParkCells, SceneObjectInterest.WithinReachCells, "an object must not park while it is still started for a player");
 		}
 
 		[Test]

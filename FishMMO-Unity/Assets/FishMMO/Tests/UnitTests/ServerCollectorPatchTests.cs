@@ -12,7 +12,9 @@ namespace FishMMO.UnitTests
 	/// </summary>
 	public class ServerCollectorPatchTests
 	{
-		private static string Collector => Path.Combine(EditorApplication.applicationContentsPath, "il2cpp/external/bdwgc");
+		private static string Il2Cpp => Path.Combine(EditorApplication.applicationContentsPath, "il2cpp");
+
+		private static string Collector => Path.Combine(Il2Cpp, ServerCollectorPatch.CollectorFolder);
 
 		[Test]
 		public void EveryEdit_LandsInTheInstalledCollector()
@@ -20,7 +22,7 @@ namespace FishMMO.UnitTests
 			string output = Path.Combine(Path.GetTempPath(), "fishmmo-collector-" + Guid.NewGuid().ToString("N"));
 			try
 			{
-				string arguments = ServerCollectorPatch.Prepare(Collector, output);
+				string arguments = ServerCollectorPatch.Prepare(Il2Cpp, output);
 				string folder = Directory.GetDirectories(output)[0].Replace('\\', '/');
 
 				StringAssert.Contains("-DPARALLEL_MARK ", arguments);
@@ -32,7 +34,14 @@ namespace FishMMO.UnitTests
 					StringAssert.Contains(edit.Replace.Replace("\r\n", "\n"), File.ReadAllText(folder + "/" + edit.File).Replace("\r\n", "\n"));
 					StringAssert.Contains(folder + "/" + edit.File, overlay);
 				}
-				Assert.AreEqual(arguments, ServerCollectorPatch.Prepare(Collector, output), "the same source gives the same arguments, so nothing is compiled again");
+				StringAssert.Contains("\"name\": \"" + Collector.Replace('\\', '/') + "\"", overlay);
+				StringAssert.Contains("\"name\": \"" + Il2Cpp.Replace('\\', '/') + "/" + ServerCollectorPatch.RuntimeFolder + "\"", overlay);
+				foreach (ServerCollectorPatch.Edit edit in ServerCollectorPatch.RuntimeEdits)
+				{
+					StringAssert.Contains(edit.Replace.Replace("\r\n", "\n"), File.ReadAllText(folder + "/" + edit.File).Replace("\r\n", "\n"));
+					StringAssert.Contains(folder + "/" + edit.File, overlay);
+				}
+				Assert.AreEqual(arguments, ServerCollectorPatch.Prepare(Il2Cpp, output), "the same source gives the same arguments, so nothing is compiled again");
 			}
 			finally
 			{
@@ -134,6 +143,22 @@ namespace FishMMO.UnitTests
 			string tooSoon = Body(source, "static GC_bool GC_stop_too_soon(void)");
 			StringAssert.Contains("GC_last_stop_cost_ms >= GC_SLOW_STEP_MS", tooSoon);
 			StringAssert.Contains("GC_real_ms() - GC_last_stop_ms < GC_STOP_GAP_MS", tooSoon);
+		}
+
+		/// <summary>
+		/// Only what a volatile field costs is changed, and only where the processor orders loads and stores by itself; the full
+		/// barrier behind Thread.MemoryBarrier and Interlocked is another function and stays as Unity wrote it.
+		/// </summary>
+		[Test]
+		public void OnlyTheVolatileBarrier_IsWeakened()
+		{
+			string file = Path.Combine(Il2Cpp, ServerCollectorPatch.RuntimeFolder, "il2cpp-codegen.cpp");
+			string source = File.ReadAllText(file).Replace("\r\n", "\n");
+			string patched = ServerCollectorPatch.Apply(ServerCollectorPatch.RuntimeEdits, "il2cpp-codegen.cpp", source);
+			string body = Body(patched, "void il2cpp_codegen_memory_barrier()");
+			StringAssert.Contains("#if defined(__x86_64__)\n    __asm__ __volatile__ (\"\" : : : \"memory\");\n#else\n    il2cpp::vm::Thread::FullMemoryBarrier();\n#endif", body);
+			Assert.AreEqual(Body(source, "void il2cpp_codegen_read_memory_barrier()"), Body(patched, "void il2cpp_codegen_read_memory_barrier()"));
+			Assert.AreEqual(1, ServerCollectorPatch.RuntimeEdits.Count);
 		}
 
 		[Test]

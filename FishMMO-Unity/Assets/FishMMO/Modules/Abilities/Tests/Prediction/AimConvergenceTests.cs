@@ -167,52 +167,90 @@ namespace FishMMO.UnitTests
 		/// <summary>The component the tick's input travels in, as the project has it.</summary>
 		private const string ReplicateComponentSource = "Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterPredictionControllerComponent.cs";
 
+		/// <summary>The four Predict members the input is grouped into.</summary>
+		private static readonly (string Member, Type Type)[] InputMembers =
+		{
+			(nameof(CharacterReplicateDataComponent.Move), typeof(CharacterMoveInput)),
+			(nameof(CharacterReplicateDataComponent.View), typeof(CharacterViewInput)),
+			(nameof(CharacterReplicateDataComponent.Aim), typeof(CharacterAimInput)),
+			(nameof(CharacterReplicateDataComponent.Press), typeof(CharacterPressInput)),
+		};
+
+		/// <summary>What a field of the input is called where it is packed under a name of its own.</summary>
+		private static string PackedName(string field) => field switch
+		{
+			nameof(CharacterReplicateData.MoveAxisForward) => nameof(CharacterMoveInput.Forward),
+			nameof(CharacterReplicateData.MoveAxisRight) => nameof(CharacterMoveInput.Right),
+			_ => field,
+		};
+
 		/// <summary>
-		/// Every input field, the heading offset and the rare launch-line and claim fields included, travels in a Predict
-		/// member of its own on <see cref="CharacterReplicateDataComponent"/>, and the component writes and reads each one.
+		/// Every input field, the heading offset and the rare launch-line and claim fields included, travels in exactly one of
+		/// the Predict members of <see cref="CharacterReplicateDataComponent"/>, and the component writes and reads each one.
 		/// </summary>
 		/// <remarks>
-		/// A member of its own is what lets a heading offset change alone, or hold still while the aim turns: each member
-		/// carries its own change, so a steady offset costs nothing and a changed one is sent whatever else did not change.
-		/// A field the component does not write and read back would reach the owner's prediction and never the server's.
+		/// A field the component does not write and read back would reach the owner's prediction and never the server's. The
+		/// members are few on purpose: the server handles each of them for every player on every tick, changed or not.
 		/// </remarks>
 		[Test]
-		public void EveryInputField_TravelsInAPredictMemberOfItsOwn()
+		public void EveryInputField_TravelsInOnePredictMember()
 		{
 			string source = ProjectFiles.ReadAllText(ReplicateComponentSource);
+			foreach ((string member, Type type) in InputMembers)
+			{
+				LogAssert.IsTrue(System.Text.RegularExpressions.Regex.IsMatch(source,
+						@"NetworkMember<" + type.Name + "> " + member + @" = new\(role: PredictionRole\.Predict"),
+					$"{member} must be a Predict member: input the owner writes and every peer simulates.");
+			}
 			int fields = 0;
 			foreach (FieldInfo field in typeof(CharacterReplicateData).GetFields(BindingFlags.Instance | BindingFlags.Public))
 			{
 				fields++;
-				FieldInfo member = typeof(CharacterReplicateDataComponent).GetField(field.Name, BindingFlags.Instance | BindingFlags.Public);
-				LogAssert.IsNotNull(member, $"{field.Name} has no member on the replicate component: it would never be sent.");
-				LogAssert.AreEqual(typeof(Nucleus.Components.NetworkMember<>).MakeGenericType(field.FieldType), member.FieldType,
-					$"{field.Name} must travel as a member of its own type.");
+				string packed = PackedName(field.Name);
+				int carriers = 0;
+				foreach ((string _, Type type) in InputMembers)
+				{
+					carriers += type.GetField(packed, BindingFlags.Instance | BindingFlags.Public) != null ? 1 : 0;
+				}
+				LogAssert.AreEqual(1, carriers, $"{field.Name} must travel in exactly one input member.");
 				LogAssert.IsTrue(System.Text.RegularExpressions.Regex.IsMatch(source,
-						@"NetworkMember<\w+> " + field.Name + @" = new\(role: PredictionRole\.Predict"),
-					$"{field.Name} must be a Predict member: input the owner writes and every peer simulates.");
-				LogAssert.IsTrue(source.Contains($"{field.Name}.Value = input.{field.Name};"),
+						@"\b" + packed + @" = (\w+\.\w+\()?input\." + field.Name + @"\)?,"),
 					$"The component must write {field.Name} from the owner's input.");
-				LogAssert.IsTrue(source.Contains($"input.{field.Name} = {field.Name}.Value;"),
+				LogAssert.IsTrue(System.Text.RegularExpressions.Regex.IsMatch(source,
+						@"input\." + field.Name + @" = (\w+\.\w+\()?(move|view|aim|press)\." + packed + @"\)?;"),
 					$"The component must read {field.Name} back into the simulated input.");
 			}
 			LogAssert.IsTrue(fields >= 20, $"Only {fields} input fields were found; the scan is wrong.");
+			int members = 0;
+			foreach (FieldInfo member in typeof(CharacterReplicateDataComponent).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
+			{
+				members += member.FieldType.IsGenericType && member.FieldType.GetGenericTypeDefinition() == typeof(Nucleus.Components.NetworkMember<>) ? 1 : 0;
+			}
+			LogAssert.AreEqual(InputMembers.Length, members, "A new input field belongs in one of the groups, not in a member of its own.");
 		}
 
 		/// <summary>
-		/// A hit claim happens on its own tick only: on a server tick whose input never arrived the last input is carried
-		/// forward, but never its claim, or the server would run it a second time.
+		/// A press, a launch line or a hit claim happens on its own tick only: on a server tick whose input never arrived the
+		/// last input is carried forward, but never these, or the server would run them a second time.
 		/// </summary>
 		[Test]
-		public void TheHitClaim_IsNeverCarriedForward()
+		public void PressesAndClaims_AreNeverCarriedForward()
 		{
 			string source = ProjectFiles.ReadAllText(ReplicateComponentSource);
+			LogAssert.IsTrue(System.Text.RegularExpressions.Regex.IsMatch(source,
+					@"NetworkMember<CharacterPressInput> Press = new\(role: PredictionRole\.Predict, isCarriedForward: false\)"),
+				"The presses must be declared isCarriedForward: false.");
 			foreach (string name in new[] { nameof(CharacterReplicateData.HitClaimVictim), nameof(CharacterReplicateData.HitClaimSpawnAge),
-				nameof(CharacterReplicateData.HitClaimObject) })
+				nameof(CharacterReplicateData.HitClaimObject), nameof(CharacterReplicateData.ConvergenceDistance), nameof(CharacterReplicateData.AimOriginRight),
+				nameof(CharacterReplicateData.AimOriginUp), nameof(CharacterReplicateData.ActivationFlags), nameof(CharacterReplicateData.QueuedAbilityID),
+				nameof(CharacterReplicateData.EquipmentRequest), nameof(CharacterReplicateData.EquipmentIndex) })
 			{
-				LogAssert.IsTrue(System.Text.RegularExpressions.Regex.IsMatch(source,
-						@"NetworkMember<\w+> " + name + @" = new\(role: PredictionRole\.Predict, isCarriedForward: false\)"),
-					$"{name} must be declared isCarriedForward: false: a claim must not survive into the next input.");
+				LogAssert.IsNotNull(typeof(CharacterPressInput).GetField(name), $"{name} must be among the presses.");
+			}
+			foreach (string member in new[] { "Move", "View", "Aim" })
+			{
+				LogAssert.IsTrue(System.Text.RegularExpressions.Regex.IsMatch(source, member + @" = new\(role: PredictionRole\.Predict\);"),
+					$"{member} is held over a lost tick.");
 			}
 		}
 

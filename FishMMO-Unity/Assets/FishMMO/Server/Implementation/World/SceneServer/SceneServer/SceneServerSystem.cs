@@ -578,6 +578,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			ServerSwitches.Add("RankingSetsIntervals", () => ObserverStreamingRegistry.ApplyLimitsOnWorkers, value => ObserverStreamingRegistry.ApplyLimitsOnWorkers = value, Server.Configuration);
 			ServerSwitches.AddCheck("HeldResourcePushes", () => CharacterAttributeController.HeldPushesChecked, () => CharacterAttributeController.HeldPushDisagreements);
 			ServerSwitches.AddCheck("PlayerTickRows", () => PlayerWalk.RowsChecked, () => PlayerWalk.RowsDisagreed);
+			// How often who sees what is looked at again, to measure what the looking costs.
+			ServerSwitches.Add("InterestPace", () => InterestBroadphase.Pace, value => InterestBroadphase.Pace = value, Server.Configuration);
 			ServerSwitches.Add("ResourceScanQuickOut", () => CharacterAttributeController.ResourceScanQuickOut, value => CharacterAttributeController.ResourceScanQuickOut = value, Server.Configuration);
 			ServerSwitches.AddCheck("ResourceScanQuickOut", () => CharacterAttributeController.ResourceScanQuickOutsChecked, () => CharacterAttributeController.ResourceScanQuickOutDisagreements);
 			// Characters' bodies out of PhysX contact pairs (only with PhysicsStep=SyncOnly, where nothing reads them); queries still find them.

@@ -140,6 +140,40 @@ namespace FishMMO.Shared
 				Mathf.Cos(yawRadians) * cosPitch);
 		}
 
+		/// <summary>What <see cref="EncodeOptional"/> packs "no direction" as: a zero-length or non-finite vector.</summary>
+		public const uint None = 0u;
+
+		/// <summary>
+		/// Where <see cref="EncodeOptional"/> puts straight down, which <see cref="Encode"/> writes as <see cref="None"/>. Pitch
+		/// index 0 (a pole) with yaw 1: the packer pins the yaw of both poles to 0, so it never writes this word itself.
+		/// </summary>
+		private const uint StraightDown = 1u;
+
+		/// <summary>
+		/// <see cref="Encode"/> for a direction that may be missing: a zero-length or non-finite vector packs as
+		/// <see cref="None"/>, which a value left at its default is too, rather than as the fallback direction.
+		/// </summary>
+		public static uint EncodeOptional(Vector3 direction)
+		{
+			float sqrMagnitude = direction.sqrMagnitude;
+			if (!(sqrMagnitude >= 1e-12f) || float.IsInfinity(sqrMagnitude))
+			{
+				return None;
+			}
+			uint packed = Encode(direction);
+			return packed == None ? StraightDown : packed;
+		}
+
+		/// <summary>Unpacks a word written by <see cref="EncodeOptional"/>: a unit direction, or <c>Vector3.zero</c> for none.</summary>
+		public static Vector3 DecodeOptional(uint packed)
+		{
+			if (packed == None)
+			{
+				return Vector3.zero;
+			}
+			return Decode(packed == StraightDown ? 0u : packed);
+		}
+
 		/// <summary>
 		/// Rounds a direction onto the wire's representable set.
 		/// </summary>

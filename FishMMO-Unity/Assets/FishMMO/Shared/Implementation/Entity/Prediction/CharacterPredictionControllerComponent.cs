@@ -1,144 +1,226 @@
 using System;
 using Nucleus.Components;
 using Nucleus.Connections;
+using Nucleus.Serializers;
 using UnityEngine;
 
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// The tick's input (<see cref="CharacterReplicateData"/>), one Predict member per field: written by the controlling client on
-	/// its live tick, sent to the server with the client's tick, and read back by every peer that simulates the tick
-	/// (<see cref="CharacterPredictionController"/>).
+	/// What the character is steered with, held from tick to tick: a lost tick repeats it.
+	/// </summary>
+	public struct CharacterMoveInput
+	{
+		/// <summary><see cref="CharacterReplicateData.MoveAxisForward"/>, packed by <see cref="MoveAxisCompression"/>.</summary>
+		public sbyte Forward;
+
+		/// <summary><see cref="CharacterReplicateData.MoveAxisRight"/>, packed by <see cref="MoveAxisCompression"/>.</summary>
+		public sbyte Right;
+
+		/// <summary><see cref="CharacterReplicateData.Facing"/>: <see cref="FacingMode"/> plus one, 0 for none chosen.</summary>
+		public byte Facing;
+
+		/// <summary><see cref="CharacterReplicateData.MoveFlags"/> (a carried tick clears its one-shot flags, <see cref="KCCMoveFlagsHelper"/>).</summary>
+		public int MoveFlags;
+	}
+
+	/// <summary>
+	/// The tick the client was drawing its peers at. Apart from the rest because it moves on almost every tick of a fight.
+	/// </summary>
+	public struct CharacterViewInput
+	{
+		/// <summary><see cref="CharacterReplicateData.ViewTickOffset"/>.</summary>
+		public ushort ViewTickOffset;
+
+		/// <summary><see cref="CharacterReplicateData.ViewTickFraction"/>.</summary>
+		public byte ViewTickFraction;
+
+		/// <summary><see cref="CharacterReplicateData.ViewOffsetTicks"/>; zero, and a bit, whenever the exact tick is given.</summary>
+		[SkipIfDefault]
+		public byte ViewOffsetTicks;
+
+		/// <summary><see cref="CharacterReplicateData.ViewOffsetFraction"/>; zero, and a bit, whenever the exact tick is given.</summary>
+		[SkipIfDefault]
+		public byte ViewOffsetFraction;
+	}
+
+	/// <summary>
+	/// Where the character aims, and how far its body stands turned from that.
+	/// </summary>
+	public struct CharacterAimInput
+	{
+		/// <summary>
+		/// <see cref="CharacterReplicateData.AimDirection"/>, packed by <see cref="AimDirectionCompression.EncodeOptional"/>: the
+		/// four bytes the owner already rounded its aim to. Uncompressed, because a direction fills all 32 bits.
+		/// </summary>
+		[Compression(Nucleus.Serializers.CompressionLevel.Uncompressed)]
+		public uint AimDirection;
+
+		/// <summary><see cref="CharacterReplicateData.HeadingOffset"/>; near zero for a camera on the character's line.</summary>
+		[SkipIfDefault]
+		public short HeadingOffset;
+	}
+
+	/// <summary>
+	/// What happens on one tick only: a press, a projectile's launch line, a hit claim, an equipment request. Default on almost
+	/// every tick, when the whole of it costs one bit; on the others each field that is not used costs one.
+	/// </summary>
+	public struct CharacterPressInput
+	{
+		/// <summary><see cref="CharacterReplicateData.ActivationFlags"/>.</summary>
+		[SkipIfDefault]
+		public int ActivationFlags;
+
+		/// <summary><see cref="CharacterReplicateData.QueuedAbilityID"/>.</summary>
+		[SkipIfDefault]
+		public long QueuedAbilityID;
+
+		/// <summary><see cref="CharacterReplicateData.ConvergenceDistance"/>.</summary>
+		[SkipIfDefault]
+		public byte ConvergenceDistance;
+
+		/// <summary><see cref="CharacterReplicateData.AimOriginRight"/>.</summary>
+		[SkipIfDefault]
+		public sbyte AimOriginRight;
+
+		/// <summary><see cref="CharacterReplicateData.AimOriginUp"/>.</summary>
+		[SkipIfDefault]
+		public sbyte AimOriginUp;
+
+		/// <summary><see cref="CharacterReplicateData.HitClaimVictim"/>.</summary>
+		[SkipIfDefault]
+		public int HitClaimVictim;
+
+		/// <summary><see cref="CharacterReplicateData.HitClaimSpawnAge"/>.</summary>
+		[SkipIfDefault]
+		public ushort HitClaimSpawnAge;
+
+		/// <summary><see cref="CharacterReplicateData.HitClaimObject"/>.</summary>
+		[SkipIfDefault]
+		public byte HitClaimObject;
+
+		/// <summary><see cref="CharacterReplicateData.EquipmentRequest"/>.</summary>
+		[SkipIfDefault]
+		public byte EquipmentRequest;
+
+		/// <summary><see cref="CharacterReplicateData.EquipmentIndex"/>.</summary>
+		[SkipIfDefault]
+		public short EquipmentIndex;
+	}
+
+	/// <summary>
+	/// The tick's input (<see cref="CharacterReplicateData"/>) in four Predict members, grouped by what changes together: written
+	/// by the controlling client on its live tick, sent to the server with the client's tick, and read back by every peer that
+	/// simulates the tick (<see cref="CharacterPredictionController"/>).
 	/// </summary>
 	/// <remarks>
 	/// <para>
+	/// <b>Four, not one a field.</b> The server reads, judges, keeps the history of and hands back every Predict member of every
+	/// player on every tick, whether or not it changed, so what a member costs is mostly that it exists. A member that did not
+	/// change is one bit on the wire, one that did is sent whole; the groups are drawn so that little is sent beside what changed.
+	/// </para>
+	/// <para>
 	/// On a server tick whose input never arrived the controller carries the last input forward
-	/// (<see cref="NetworkComponent.TryCarryForwardLastState(bool)"/>), except the one-tick presses, declared
+	/// (<see cref="NetworkComponent.TryCarryForwardLastState(bool)"/>), except <see cref="Press"/>, declared
 	/// <c>isCarriedForward: false</c>: an ability or equipment request, a projectile's launch line or a hit claim, happens on
 	/// its own tick only. A projectile spawned on a lost tick then launches along the aim from the eye, the line both peers
 	/// rebuild when no launch line is given.
 	/// </para>
 	/// <para>
 	/// The only component a client writes. Every member is the controller's own input, so its writes are accepted; a facing the
-	/// game does not define is refused.
+	/// game does not define is refused. Axes and aim are packed, so no number a client sends decodes to one that is not finite.
 	/// </para>
 	/// </remarks>
 	[Audience(ComponentAudience.ControllerOnly)]
 	public partial class CharacterReplicateDataComponent : NetworkComponent,
-		IMemberWriteValidator<float>, IMemberWriteValidator<int>, IMemberWriteValidator<byte>, IMemberWriteValidator<ushort>,
-		IMemberWriteValidator<Vector3>, IMemberWriteValidator<short>, IMemberWriteValidator<sbyte>, IMemberWriteValidator<long>
+		IMemberWriteValidator<CharacterMoveInput>, IMemberWriteValidator<CharacterViewInput>,
+		IMemberWriteValidator<CharacterAimInput>, IMemberWriteValidator<CharacterPressInput>
 	{
-		/// <summary><see cref="CharacterReplicateData.MoveAxisForward"/>.</summary>
-		public readonly NetworkMember<float> MoveAxisForward = new(role: PredictionRole.Predict);
+		/// <summary>The axes, the movement flags and the facing.</summary>
+		public readonly NetworkMember<CharacterMoveInput> Move = new(role: PredictionRole.Predict);
 
-		/// <summary><see cref="CharacterReplicateData.MoveAxisRight"/>.</summary>
-		public readonly NetworkMember<float> MoveAxisRight = new(role: PredictionRole.Predict);
+		/// <summary>The tick the client was drawing its peers at.</summary>
+		public readonly NetworkMember<CharacterViewInput> View = new(role: PredictionRole.Predict);
 
-		/// <summary><see cref="CharacterReplicateData.MoveFlags"/> (a carried tick clears its one-shot flags, <see cref="KCCMoveFlagsHelper"/>).</summary>
-		public readonly NetworkMember<int> MoveFlags = new(role: PredictionRole.Predict);
+		/// <summary>The aim and the body's heading beside it.</summary>
+		public readonly NetworkMember<CharacterAimInput> Aim = new(role: PredictionRole.Predict);
 
-		/// <summary><see cref="CharacterReplicateData.ViewOffsetTicks"/>.</summary>
-		public readonly NetworkMember<byte> ViewOffsetTicks = new(role: PredictionRole.Predict);
+		/// <summary>The one-tick presses, claims and requests; never carried onto a tick whose input was lost.</summary>
+		public readonly NetworkMember<CharacterPressInput> Press = new(role: PredictionRole.Predict, isCarriedForward: false);
 
-		/// <summary><see cref="CharacterReplicateData.ViewOffsetFraction"/>.</summary>
-		public readonly NetworkMember<byte> ViewOffsetFraction = new(role: PredictionRole.Predict);
-
-		/// <summary><see cref="CharacterReplicateData.ViewTickOffset"/>.</summary>
-		public readonly NetworkMember<ushort> ViewTickOffset = new(role: PredictionRole.Predict);
-
-		/// <summary><see cref="CharacterReplicateData.ViewTickFraction"/>.</summary>
-		public readonly NetworkMember<byte> ViewTickFraction = new(role: PredictionRole.Predict);
-
-		/// <summary><see cref="CharacterReplicateData.AimDirection"/> (already quantised by <see cref="AimDirectionCompression"/>).</summary>
-		public readonly NetworkMember<Vector3> AimDirection = new(role: PredictionRole.Predict);
-
-		/// <summary><see cref="CharacterReplicateData.HeadingOffset"/>.</summary>
-		public readonly NetworkMember<short> HeadingOffset = new(role: PredictionRole.Predict);
-
-		/// <summary><see cref="CharacterReplicateData.ConvergenceDistance"/>; the launch line is one-shot, so never carried.</summary>
-		public readonly NetworkMember<byte> ConvergenceDistance = new(role: PredictionRole.Predict, isCarriedForward: false);
-
-		/// <summary><see cref="CharacterReplicateData.AimOriginRight"/>; part of the one-shot launch line, never carried.</summary>
-		public readonly NetworkMember<sbyte> AimOriginRight = new(role: PredictionRole.Predict, isCarriedForward: false);
-
-		/// <summary><see cref="CharacterReplicateData.AimOriginUp"/>; part of the one-shot launch line, never carried.</summary>
-		public readonly NetworkMember<sbyte> AimOriginUp = new(role: PredictionRole.Predict, isCarriedForward: false);
-
-		/// <summary><see cref="CharacterReplicateData.HitClaimVictim"/>; a claim is made on one tick only.</summary>
-		public readonly NetworkMember<int> HitClaimVictim = new(role: PredictionRole.Predict, isCarriedForward: false);
-
-		/// <summary><see cref="CharacterReplicateData.HitClaimSpawnAge"/>.</summary>
-		public readonly NetworkMember<ushort> HitClaimSpawnAge = new(role: PredictionRole.Predict, isCarriedForward: false);
-
-		/// <summary><see cref="CharacterReplicateData.HitClaimObject"/>.</summary>
-		public readonly NetworkMember<byte> HitClaimObject = new(role: PredictionRole.Predict, isCarriedForward: false);
-
-		/// <summary><see cref="CharacterReplicateData.ActivationFlags"/>; a press, so never carried.</summary>
-		public readonly NetworkMember<int> ActivationFlags = new(role: PredictionRole.Predict, isCarriedForward: false);
-
-		/// <summary><see cref="CharacterReplicateData.QueuedAbilityID"/>; a press, so never carried.</summary>
-		public readonly NetworkMember<long> QueuedAbilityID = new(role: PredictionRole.Predict, isCarriedForward: false);
-
-		/// <summary><see cref="CharacterReplicateData.EquipmentRequest"/>; one request per tick, never carried.</summary>
-		public readonly NetworkMember<byte> EquipmentRequest = new(role: PredictionRole.Predict, isCarriedForward: false);
-
-		/// <summary><see cref="CharacterReplicateData.EquipmentIndex"/>.</summary>
-		public readonly NetworkMember<short> EquipmentIndex = new(role: PredictionRole.Predict, isCarriedForward: false);
-
-		/// <summary><see cref="CharacterReplicateData.Facing"/>: <see cref="FacingMode"/> plus one, 0 for none chosen.</summary>
-		public readonly NetworkMember<byte> Facing = new(role: PredictionRole.Predict);
-
-		/// <summary>The largest <see cref="Facing"/> the game defines: the last <see cref="FacingMode"/> plus one.</summary>
+		/// <summary>The largest <see cref="CharacterMoveInput.Facing"/> the game defines: the last <see cref="FacingMode"/> plus one.</summary>
 		public const byte MaximumFacing = (byte)FacingMode.Movement + 1;
 
-		/// <summary>Writes every member from <paramref name="input"/> (the controlling client's live tick).</summary>
+		/// <summary>
+		/// Writes every member from <paramref name="input"/> (the controlling client's live tick). The caller simulates what
+		/// <see cref="Read"/> gives back, which is what the server will.
+		/// </summary>
 		public void Write(in CharacterReplicateData input)
 		{
-			MoveAxisForward.Value = input.MoveAxisForward;
-			MoveAxisRight.Value = input.MoveAxisRight;
-			MoveFlags.Value = input.MoveFlags;
-			ViewOffsetTicks.Value = input.ViewOffsetTicks;
-			ViewOffsetFraction.Value = input.ViewOffsetFraction;
-			ViewTickOffset.Value = input.ViewTickOffset;
-			ViewTickFraction.Value = input.ViewTickFraction;
-			AimDirection.Value = input.AimDirection;
-			HeadingOffset.Value = input.HeadingOffset;
-			ConvergenceDistance.Value = input.ConvergenceDistance;
-			AimOriginRight.Value = input.AimOriginRight;
-			AimOriginUp.Value = input.AimOriginUp;
-			HitClaimVictim.Value = input.HitClaimVictim;
-			HitClaimSpawnAge.Value = input.HitClaimSpawnAge;
-			HitClaimObject.Value = input.HitClaimObject;
-			ActivationFlags.Value = input.ActivationFlags;
-			QueuedAbilityID.Value = input.QueuedAbilityID;
-			EquipmentRequest.Value = input.EquipmentRequest;
-			EquipmentIndex.Value = input.EquipmentIndex;
-			Facing.Value = input.Facing;
+			Move.Value = new CharacterMoveInput
+			{
+				Forward = MoveAxisCompression.Encode(input.MoveAxisForward),
+				Right = MoveAxisCompression.Encode(input.MoveAxisRight),
+				Facing = input.Facing,
+				MoveFlags = input.MoveFlags,
+			};
+			View.Value = new CharacterViewInput
+			{
+				ViewTickOffset = input.ViewTickOffset,
+				ViewTickFraction = input.ViewTickFraction,
+				ViewOffsetTicks = input.ViewOffsetTicks,
+				ViewOffsetFraction = input.ViewOffsetFraction,
+			};
+			Aim.Value = new CharacterAimInput
+			{
+				AimDirection = AimDirectionCompression.EncodeOptional(input.AimDirection),
+				HeadingOffset = input.HeadingOffset,
+			};
+			Press.Value = new CharacterPressInput
+			{
+				ActivationFlags = input.ActivationFlags,
+				QueuedAbilityID = input.QueuedAbilityID,
+				ConvergenceDistance = input.ConvergenceDistance,
+				AimOriginRight = input.AimOriginRight,
+				AimOriginUp = input.AimOriginUp,
+				HitClaimVictim = input.HitClaimVictim,
+				HitClaimSpawnAge = input.HitClaimSpawnAge,
+				HitClaimObject = input.HitClaimObject,
+				EquipmentRequest = input.EquipmentRequest,
+				EquipmentIndex = input.EquipmentIndex,
+			};
 		}
 
 		/// <summary>Reads every member into <paramref name="input"/> (every simulated tick; the tick itself is the caller's).</summary>
 		public void Read(ref CharacterReplicateData input)
 		{
-			input.MoveAxisForward = MoveAxisForward.Value;
-			input.MoveAxisRight = MoveAxisRight.Value;
-			input.MoveFlags = MoveFlags.Value;
-			input.ViewOffsetTicks = ViewOffsetTicks.Value;
-			input.ViewOffsetFraction = ViewOffsetFraction.Value;
-			input.ViewTickOffset = ViewTickOffset.Value;
-			input.ViewTickFraction = ViewTickFraction.Value;
-			input.AimDirection = AimDirection.Value;
-			input.HeadingOffset = HeadingOffset.Value;
-			input.ConvergenceDistance = ConvergenceDistance.Value;
-			input.AimOriginRight = AimOriginRight.Value;
-			input.AimOriginUp = AimOriginUp.Value;
-			input.HitClaimVictim = HitClaimVictim.Value;
-			input.HitClaimSpawnAge = HitClaimSpawnAge.Value;
-			input.HitClaimObject = HitClaimObject.Value;
-			input.ActivationFlags = ActivationFlags.Value;
-			input.QueuedAbilityID = QueuedAbilityID.Value;
-			input.EquipmentRequest = EquipmentRequest.Value;
-			input.EquipmentIndex = EquipmentIndex.Value;
-			input.Facing = Facing.Value;
+			CharacterMoveInput move = Move.Value;
+			input.MoveAxisForward = MoveAxisCompression.Decode(move.Forward);
+			input.MoveAxisRight = MoveAxisCompression.Decode(move.Right);
+			input.Facing = move.Facing;
+			input.MoveFlags = move.MoveFlags;
+
+			CharacterViewInput view = View.Value;
+			input.ViewTickOffset = view.ViewTickOffset;
+			input.ViewTickFraction = view.ViewTickFraction;
+			input.ViewOffsetTicks = view.ViewOffsetTicks;
+			input.ViewOffsetFraction = view.ViewOffsetFraction;
+
+			CharacterAimInput aim = Aim.Value;
+			input.AimDirection = AimDirectionCompression.DecodeOptional(aim.AimDirection);
+			input.HeadingOffset = aim.HeadingOffset;
+
+			CharacterPressInput press = Press.Value;
+			input.ActivationFlags = press.ActivationFlags;
+			input.QueuedAbilityID = press.QueuedAbilityID;
+			input.ConvergenceDistance = press.ConvergenceDistance;
+			input.AimOriginRight = press.AimOriginRight;
+			input.AimOriginUp = press.AimOriginUp;
+			input.HitClaimVictim = press.HitClaimVictim;
+			input.HitClaimSpawnAge = press.HitClaimSpawnAge;
+			input.HitClaimObject = press.HitClaimObject;
+			input.EquipmentRequest = press.EquipmentRequest;
+			input.EquipmentIndex = press.EquipmentIndex;
 		}
 
 		/// <summary>Accepts the controller's own input; anything that is not a Predict member is the server's.</summary>
@@ -146,42 +228,20 @@ namespace FishMMO.Shared
 			role == PredictionRole.Predict ? MemberWriteAction.Accept : MemberWriteAction.Reject;
 
 		/// <inheritdoc />
-		public MemberWriteAction ValidateMemberWrite(NetworkMember<float> networkMember, float proposedValue, Connection writingClientConnection) =>
-			float.IsNaN(proposedValue) || float.IsInfinity(proposedValue) ? MemberWriteAction.Reject : AcceptInput(networkMember.Role);
+		/// <remarks>A facing the game does not define would reach the motor as an unhandled mode.</remarks>
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<CharacterMoveInput> networkMember, CharacterMoveInput proposedValue, Connection writingClientConnection) =>
+			proposedValue.Facing > MaximumFacing ? MemberWriteAction.Reject : AcceptInput(networkMember.Role);
 
 		/// <inheritdoc />
-		public MemberWriteAction ValidateMemberWrite(NetworkMember<int> networkMember, int proposedValue, Connection writingClientConnection) =>
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<CharacterViewInput> networkMember, CharacterViewInput proposedValue, Connection writingClientConnection) =>
 			AcceptInput(networkMember.Role);
 
 		/// <inheritdoc />
-		public MemberWriteAction ValidateMemberWrite(NetworkMember<byte> networkMember, byte proposedValue, Connection writingClientConnection)
-		{
-			// A facing the game does not define would reach the motor as an unhandled mode.
-			if (ReferenceEquals(networkMember, Facing) && proposedValue > MaximumFacing)
-			{
-				return MemberWriteAction.Reject;
-			}
-			return AcceptInput(networkMember.Role);
-		}
-
-		/// <inheritdoc />
-		public MemberWriteAction ValidateMemberWrite(NetworkMember<ushort> networkMember, ushort proposedValue, Connection writingClientConnection) =>
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<CharacterAimInput> networkMember, CharacterAimInput proposedValue, Connection writingClientConnection) =>
 			AcceptInput(networkMember.Role);
 
 		/// <inheritdoc />
-		public MemberWriteAction ValidateMemberWrite(NetworkMember<Vector3> networkMember, Vector3 proposedValue, Connection writingClientConnection) =>
-			float.IsNaN(proposedValue.x) || float.IsNaN(proposedValue.y) || float.IsNaN(proposedValue.z) ? MemberWriteAction.Reject : AcceptInput(networkMember.Role);
-
-		/// <inheritdoc />
-		public MemberWriteAction ValidateMemberWrite(NetworkMember<short> networkMember, short proposedValue, Connection writingClientConnection) =>
-			AcceptInput(networkMember.Role);
-
-		/// <inheritdoc />
-		public MemberWriteAction ValidateMemberWrite(NetworkMember<sbyte> networkMember, sbyte proposedValue, Connection writingClientConnection) =>
-			AcceptInput(networkMember.Role);
-
-		/// <inheritdoc />
-		public MemberWriteAction ValidateMemberWrite(NetworkMember<long> networkMember, long proposedValue, Connection writingClientConnection) =>
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<CharacterPressInput> networkMember, CharacterPressInput proposedValue, Connection writingClientConnection) =>
 			AcceptInput(networkMember.Role);
 	}
 

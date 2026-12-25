@@ -74,6 +74,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public bool Connected;
 
 			/// <summary>
+			/// Whether each connected player is a client's (linked; connected only): a Nucleus client of its own in this process
+			/// controls it, sends its input and receives its state (<see cref="LoadHarness.HarnessClients"/>).
+			/// </summary>
+			public bool Linked;
+
+			/// <summary>
 			/// Copies of the scene the players are dealt across (copies:N, connected only): the admin's own and N - 1 stacked
 			/// copies the run opens, each with its own physics scene and NPCs, the way a scene server hosts instances.
 			/// </summary>
@@ -101,7 +107,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				string.Join(" ", Compared.ConvertAll(c => $"{c.Name}={(second ? c.Second : c.First)}"));
 
 			public string Describe() =>
-				$"{(Connected ? (Activity == SimulatedActivity.Combat ? "connected players, walking and casting at each other" : "connected players, walking") : Activity == SimulatedActivity.Combat ? "combat, two teams" : "walking")}, within {Radius:0} m{(At.HasValue ? FormattableString.Invariant($" of {At.Value.x:0.#}/{At.Value.y:0.#}/{At.Value.z:0.#}") : string.Empty)}{(Chat ? ", chatting" : string.Empty)}{(Wake ? ", waking NPCs" : string.Empty)}{(Copies > 1 ? $", dealt across {Copies} copies of the scene" : string.Empty)}{(Lean ? ", traffic not counted by type" : string.Empty)}{(Compared.Count > 0 ? $", comparing {DescribeCompared(false)} with {DescribeCompared(true)}" : string.Empty)}";
+				$"{(Connected ? (Activity == SimulatedActivity.Combat ? "connected players, walking and casting at each other" : "connected players, walking") : Activity == SimulatedActivity.Combat ? "combat, two teams" : "walking")}, within {Radius:0} m{(At.HasValue ? FormattableString.Invariant($" of {At.Value.x:0.#}/{At.Value.y:0.#}/{At.Value.z:0.#}") : string.Empty)}{(Linked ? ", each with a client of its own" : string.Empty)}{(Chat ? ", chatting" : string.Empty)}{(Wake ? ", waking NPCs" : string.Empty)}{(Copies > 1 ? $", dealt across {Copies} copies of the scene" : string.Empty)}{(Lean ? ", traffic not counted by type" : string.Empty)}{(Compared.Count > 0 ? $", comparing {DescribeCompared(false)} with {DescribeCompared(true)}" : string.Empty)}";
 		}
 
 		/// <summary>One simulated player the upkeep looks after: its team, its chatter, its replacement when it falls.</summary>
@@ -421,6 +427,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (!measureOnly && settings.Connected)
 			{
 				string harnessProblem = PrepareConnectedHarness(networkManager);
+				if (harnessProblem == null && settings.Linked)
+				{
+					harnessProblem = PrepareLinkedClients(networkManager);
+				}
 				if (harnessProblem == null && settings.Activity == SimulatedActivity.Combat)
 				{
 					harnessProblem = PrepareConnectedFight(networkManager);
@@ -651,6 +661,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					// This frame holds the last spawns; the window opens next frame.
 					batch.AllInAt = now;
 				}
+				return;
+			}
+			if (WaitForLinkedClients(batch))
+			{
 				return;
 			}
 			pendingSpawns = null;
@@ -1227,7 +1241,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		/// <summary>
 		/// Reads what follows the count, in any order: up to two numbers (the run's seconds, 0 for untimed, then the radius in
-		/// metres) and the words <c>walk</c>, <c>combat</c>, <c>chat</c>, <c>wake</c>, <c>connected</c>, <c>copies:N</c>, <c>at:x/y/z</c>, <c>lean</c> and <c>ab:Name=first/second</c>.
+		/// metres) and the words <c>walk</c>, <c>combat</c>, <c>chat</c>, <c>wake</c>, <c>connected</c>, <c>linked</c>, <c>copies:N</c>, <c>at:x/y/z</c>, <c>lean</c> and <c>ab:Name=first/second</c>.
 		/// </summary>
 		internal static bool TryParseSimulationOptions(string[] words, out int seconds, out SimulatedSettings settings, out string problem)
 		{
@@ -1283,6 +1297,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						break;
 					case "connected":
 						settings.Connected = true;
+						break;
+					case "linked":
+						settings.Connected = true;
+						settings.Linked = true;
 						break;
 					case "lean":
 						settings.Lean = true;

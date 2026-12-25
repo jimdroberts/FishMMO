@@ -1198,6 +1198,8 @@ namespace FishMMO.Shared
 						NoteInputChanges(in input);
 					}
 					Component0.Write(input);
+					// What the wire carries is what is simulated, here as on the server and in every replay of this tick.
+					Component0.Read(ref input);
 					state = ReplicateState.Ticked | ReplicateState.Created;
 					tick = stepDelta.Tick;
 				}

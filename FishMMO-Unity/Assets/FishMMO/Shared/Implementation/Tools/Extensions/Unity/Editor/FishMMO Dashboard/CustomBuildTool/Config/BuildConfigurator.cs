@@ -216,7 +216,7 @@ namespace FishMMO.Shared.CustomBuildTool.Config
 				PlayerSettings.GetScriptingBackend(NamedBuildTarget.Server) == ScriptingImplementation.IL2CPP)
 			{
 				il2CppArguments += " " + ServerCollectorPatch.Prepare(
-					System.IO.Path.Combine(EditorApplication.applicationContentsPath, "il2cpp/external/bdwgc"), "Library/FishMMO/ServerCollector");
+					System.IO.Path.Combine(EditorApplication.applicationContentsPath, "il2cpp"), "Library/FishMMO/ServerCollector");
 				Log.Debug("BuildConfigurator", $"Server garbage collector: {il2CppArguments}");
 			}
 			PlayerSettings.SetAdditionalIl2CppArgs(il2CppArguments);

@@ -9,7 +9,7 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// The tick's input as the parts read and write it. It travels as the Predict members of
-	/// <see cref="CharacterReplicateDataComponent"/>, one per field: <see cref="CharacterPredictionController"/> writes them on
+	/// <see cref="CharacterReplicateDataComponent"/>, grouped by what changes together: <see cref="CharacterPredictionController"/> writes them on
 	/// the controlling client's live tick and reads them back on every simulated tick.
 	/// </remarks>
 	public struct CharacterReplicateData
