@@ -55,7 +55,7 @@ namespace FishMMO.UnitTests
 				"internal void OnServerRevokeTokenBroadcastReceived(",
 				"revokeRateLimiter.TryBegin(");
 
-			LogAssert.IsTrue(body.Contains("if (!conn.IsAuthenticated && !connectionStartTimes.ContainsKey(conn.Id) && !(Core?.IsAuthPending(conn) ?? false))"),
+			LogAssert.IsTrue(body.Contains("if (!conn.IsAuthenticated && !connectionStartTimes.ContainsKey(conn.Key()) && !(Core?.IsAuthPending(conn) ?? false))"),
 				"the revoke gate must admit an authenticated connection, one inside its handshake window, and one past its handshake that is still signing in");
 		}
 

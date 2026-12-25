@@ -324,7 +324,7 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(4, followUps, "both hits, the redirect and the destruction follow the start's audience");
 
 			string payload = ProjectFiles.ReadAllText(root + "Ability/AbilityController.Networking.cs");
-			LogAssert.IsTrue(payload.Contains("CombatEffectAudience.Remember(Character, entry.AbilityID, entry.SpawnTick, connection);"),
+			LogAssert.IsTrue(payload.Contains("CombatEffectAudience.Remember(caster, entry.AbilityID, entry.SpawnTick, connection);"),
 				"an observer handed an object in flight joins its audience");
 
 			string audience = ProjectFiles.ReadAllText(root + "Network/CombatEffectAudience.cs");

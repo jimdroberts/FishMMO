@@ -36,10 +36,15 @@ namespace FishMMO.Database.Data
 		public readonly int Difficulty;
 		/// <summary>True when the owning party has hidden this instance from the dungeon finder.</summary>
 		public readonly bool IsPrivate;
+		/// <summary>
+		/// Which of the hosting scene server's ports serves this scene, counted from its registered port: players connect to
+		/// that port plus this. 0 on a server that listens on one port.
+		/// </summary>
+		public readonly int Lane;
 		/// <summary>Timestamp when scene was created.</summary>
 		public readonly DateTime TimeCreated;
 
-		public SceneData(long id, long sceneServerID, long worldServerID, string sceneName, long sceneHandle, int sceneStatus, int sceneType, long characterID, int characterCount, DateTime timeCreated, long partyID = 0, int difficulty = 0, bool isPrivate = false)
+		public SceneData(long id, long sceneServerID, long worldServerID, string sceneName, long sceneHandle, int sceneStatus, int sceneType, long characterID, int characterCount, DateTime timeCreated, long partyID = 0, int difficulty = 0, bool isPrivate = false, int lane = 0)
 		{
 			ID = id;
 			SceneServerID = sceneServerID;
@@ -54,6 +59,7 @@ namespace FishMMO.Database.Data
 			PartyID = partyID;
 			Difficulty = difficulty;
 			IsPrivate = isPrivate;
+			Lane = lane;
 		}
 	}
 }

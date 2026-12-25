@@ -4059,7 +4059,7 @@ namespace FishMMO.Shared
 			AbilitySpawnPose resolvedPose = pose ?? ResolveSpawnPose(caster, ability, abilitySpawner, targetInfo, aimOrigin, aimDirection, launch);
 			/* Made in the cast's scene, where it stands. A server that draws nothing copies the prefab's template without
 			 * its visuals, which is inactive already. */
-			GameObject source = AbilityServerTemplates.SourceFor(template.AbilityObjectPrefab, NucleusUnity.CoreManager);
+			GameObject source = AbilityServerTemplates.SourceFor(template.AbilityObjectPrefab, NetworkLanes.Primary(NucleusUnity.CoreManager));
 			GameObject go = Instantiate(source, resolvedPose.Position, resolvedPose.Rotation,
 				new InstantiateParameters { scene = caster.GameObject.scene });
 			if (go.activeSelf)

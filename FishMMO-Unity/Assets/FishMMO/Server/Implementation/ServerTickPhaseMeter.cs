@@ -38,6 +38,7 @@ namespace FishMMO.Server.Implementation
 		private readonly Action<float> onReport;
 		private double windowStart;
 		private TickPhaseClock.Snapshot last;
+		private NetworkLaneLoop.Times lastLaneTimes;
 		private bool stopped;
 
 		/// <summary>A frame this long is logged on its own, with where its time went: at 20 ticks a second one is due every 50 ms, so the server is close to falling behind.</summary>
@@ -70,6 +71,7 @@ namespace FishMMO.Server.Implementation
 			TickPhaseClock.SlowFrameMilliseconds = SlowFrameMilliseconds;
 			TickPhaseClock.OnSlowFrame += meter.onSlowFrame;
 			meter.last = TickPhaseClock.Capture();
+			meter.lastLaneTimes = NetworkLaneBuilder.Loop?.Capture() ?? default;
 			TickPhaseClock.TakeWorstTickMilliseconds();
 			meter.windowStart = MonotonicClock.NowSeconds;
 			periodic.RegisterPeriodicCallback(ReportIntervalSeconds, meter.onReport);
@@ -175,6 +177,13 @@ namespace FishMMO.Server.Implementation
 			string slow = slowFrames > 0 ? $", {slowFrames} frame(s) of {SlowFrameMilliseconds:0} ms or longer" : string.Empty;
 			slowFrames = 0;
 			_ = Log.Info(LogCategory, Describe(window, seconds, TickPhaseClock.TakeWorstTickMilliseconds()) + slow);
+			NetworkLaneLoop lanes = NetworkLaneBuilder.Loop;
+			if (lanes != null)
+			{
+				NetworkLaneLoop.Times times = lanes.Capture();
+				_ = Log.Info(LogCategory, lanes.Describe(lastLaneTimes, times, window.NetworkTicks) + ".");
+				lastLaneTimes = times;
+			}
 		}
 
 		/// <summary>

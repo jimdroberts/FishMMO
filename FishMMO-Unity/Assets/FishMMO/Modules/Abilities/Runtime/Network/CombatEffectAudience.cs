@@ -389,7 +389,7 @@ namespace FishMMO.Shared
 
 		private static bool TryGetServer(ICharacter caster, out CoreManager networkManager)
 		{
-			networkManager = caster != null && caster.IsSpawned && caster.NetworkSystem != null ? NucleusUnity.CoreManager : null;
+			networkManager = caster != null && caster.IsSpawned && caster.NetworkSystem != null ? caster.NetworkSystem.CoreManager : null;
 			return networkManager != null && networkManager.TransportManager.IsServerStarted;
 		}
 

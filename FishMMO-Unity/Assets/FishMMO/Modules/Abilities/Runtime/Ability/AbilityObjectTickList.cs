@@ -178,11 +178,14 @@ namespace FishMMO.Shared
 		/// </remarks>
 		internal static void Join(NetworkLoopManager networkLoopManager, AbilityObject abilityObject)
 		{
+			// Asked of its caster's own loop, which is the one running its systems now.
+			bool duringOnTick = networkLoopManager.SimulationType != SimulationType.None;
+			networkLoopManager = NetworkLanes.Clock(networkLoopManager);
 			if (!byNetworkLoopManager.TryGetValue(networkLoopManager, out AbilityObjectTickList list))
 			{
 				byNetworkLoopManager[networkLoopManager] = list = new AbilityObjectTickList(networkLoopManager);
 			}
-			list.Add(abilityObject, networkLoopManager.SimulationType != SimulationType.None);
+			list.Add(abilityObject, duringOnTick);
 		}
 
 		/// <inheritdoc />
@@ -200,7 +203,7 @@ namespace FishMMO.Shared
 			if (!subscribed && networkLoopManager != null)
 			{
 				subscribed = true;
-				networkLoopManager.RegisterNetworkLoopStepCallbacks(this);
+				NetworkLanes.Register(networkLoopManager, this);
 			}
 		}
 
@@ -313,7 +316,7 @@ namespace FishMMO.Shared
 				return;
 			}
 			subscribed = false;
-			networkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
+			NetworkLanes.Unregister(networkLoopManager, this);
 		}
 	}
 }

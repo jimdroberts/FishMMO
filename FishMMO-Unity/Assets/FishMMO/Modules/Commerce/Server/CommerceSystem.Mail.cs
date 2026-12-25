@@ -41,10 +41,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), out long guardKey))
 			{
 				return;
 			}
@@ -146,7 +146,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 			TryEnqueueMainThread(() =>
 			{
-				if (conn == null || !conn.IsUsable || conn.Id != connId)
+				if (conn == null || !conn.IsUsable || conn.Key() != connId)
 				{
 					return;
 				}
@@ -172,7 +172,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (character == null)
@@ -186,7 +186,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), out long guardKey))
 			{
 				SendMailSendResult(conn, false, MailFailureReason.ServerError);
 				return;
@@ -609,7 +609,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						}
 					}
 
-					if (!conn.IsUsable || conn.Id != connId)
+					if (!conn.IsUsable || conn.Key() != connId)
 					{
 						return;
 					}
@@ -633,7 +633,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			IPlayerCharacter character = conn.FirstObject().GetComponent<IPlayerCharacter>();
 			if (character == null)
@@ -647,7 +647,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), out long guardKey))
 			{
 				SendMailClaimResult(conn, connId, msg.MailID, false, MailFailureReason.ServerError);
 				return;
@@ -804,7 +804,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			MailFailureReason reason = MailFailureReason.ServerError;
 			try
 			{
-				if (conn == null || !conn.IsUsable || conn.Id != connId || character == null)
+				if (conn == null || !conn.IsUsable || conn.Key() != connId || character == null)
 				{
 					return;
 				}
@@ -917,7 +917,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </remarks>
 		private void GrantMailAttachment(Connection conn, uint connId, IPlayerCharacter character, long mailID, CharacterMailAttachmentData attachment)
 		{
-			if (conn == null || !conn.IsUsable || conn.Id != connId || character == null)
+			if (conn == null || !conn.IsUsable || conn.Key() != connId || character == null)
 			{
 				Log.Error("CommerceSystem", $"Mail attachment claimed for MailID={mailID} but the claimer had gone; the attachment was lost.");
 				return;
@@ -972,7 +972,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </summary>
 		private void SendMailClaimResult(Connection conn, uint connId, long mailID, bool success, MailFailureReason reason)
 		{
-			if (conn == null || !conn.IsUsable || conn.Id != connId)
+			if (conn == null || !conn.IsUsable || conn.Key() != connId)
 			{
 				return;
 			}
@@ -995,10 +995,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), out long guardKey))
 			{
 				return;
 			}

@@ -35,8 +35,9 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <typeparam name="T">The state behaviour the prefab carries.</typeparam>
 		/// <param name="state">The instance's behaviour, or null.</param>
+		/// <param name="scene">The scene it will be spawned in; default for a global object, which belongs to the lane at work.</param>
 		/// <returns>True when an instance was rented.</returns>
-		public static bool TryRent<T>(out T state) where T : NucleusBehaviourBase
+		public static bool TryRent<T>(out T state, Scene scene = default) where T : NucleusBehaviourBase
 		{
 			state = null;
 			NetworkSystemObject prefab = FindPrefab(typeof(T));
@@ -44,7 +45,7 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			NetworkSystemObject instance = PersistentPool.GetPooledInstantiated(prefab, Vector3.zero, Quaternion.identity);
+			NetworkSystemObject instance = PersistentPool.GetPooledInstantiated(prefab, Vector3.zero, Quaternion.identity, scene);
 			if (instance == null)
 			{
 				return false;

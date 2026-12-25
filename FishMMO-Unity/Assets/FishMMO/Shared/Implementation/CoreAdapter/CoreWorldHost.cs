@@ -111,6 +111,8 @@ namespace FishMMO.Shared
 		/// </summary>
 		public static bool TryGetOrStart(CoreManager coreManager, SimulationSide side, out CoreWorldHost host)
 		{
+			// One game world however many CoreManagers its scenes are split over.
+			coreManager = NetworkLanes.Primary(coreManager);
 			if (TryGet(coreManager, side, out host))
 			{
 				return true;
@@ -133,7 +135,7 @@ namespace FishMMO.Shared
 		public static bool TryGet(CoreManager coreManager, SimulationSide side, out CoreWorldHost host)
 		{
 			host = null;
-			return coreManager != null && hosts.TryGetValue((coreManager, side), out host) && host.running;
+			return coreManager != null && hosts.TryGetValue((NetworkLanes.Primary(coreManager), side), out host) && host.running;
 		}
 
 		private static bool IsSideStarted(CoreManager coreManager, SimulationSide side) =>
@@ -157,7 +159,7 @@ namespace FishMMO.Shared
 		{
 			hosts[(coreManager, Side)] = this;
 			networkLoopManager = coreManager.NetworkLoopManager;
-			networkLoopManager.RegisterNetworkLoopStepCallbacks(this);
+			NetworkLanes.Register(networkLoopManager, this);
 			if (Side == SimulationSide.Server)
 			{
 				coreManager.TransportManager.ConnectionLocalStateChanged += OnServerConnectionState;
@@ -185,7 +187,7 @@ namespace FishMMO.Shared
 			}
 			if (networkLoopManager != null)
 			{
-				networkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
+				NetworkLanes.Unregister(networkLoopManager, this);
 			}
 			coreManager.TransportManager.ConnectionLocalStateChanged -= OnServerConnectionState;
 			coreManager.TransportManager.ConnectionLocalStateChanged -= OnClientConnectionState;

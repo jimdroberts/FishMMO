@@ -48,11 +48,12 @@ namespace FishMMO.Shared
 		/// <summary>Adds a player's check to <paramref name="networkLoopManager"/>'s list.</summary>
 		public static Entry Join(NetworkLoopManager networkLoopManager, Action check)
 		{
+			networkLoopManager = NetworkLanes.Clock(networkLoopManager);
 			if (!lists.TryGetValue(networkLoopManager, out PlayerMountChecks list))
 			{
 				list = new PlayerMountChecks { networkLoopManager = networkLoopManager };
 				lists[networkLoopManager] = list;
-				networkLoopManager.RegisterNetworkLoopStepCallbacks(list);
+				NetworkLanes.Register(networkLoopManager, list);
 			}
 			return list.Add(check, MountController.ServerStartGraceTicks);
 		}
@@ -91,7 +92,7 @@ namespace FishMMO.Shared
 			bucket.RemoveAt(last);
 			if (--list.count == 0 && !ReferenceEquals(list.networkLoopManager, null))
 			{
-				list.networkLoopManager.UnregisterNetworkLoopStepCallbacks(list);
+				NetworkLanes.Unregister(list.networkLoopManager, list);
 				lists.Remove(list.networkLoopManager);
 			}
 		}

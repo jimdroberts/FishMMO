@@ -96,7 +96,7 @@ namespace FishMMO.Server.Implementation
 			}
 			coreManager = manager;
 			stepper = new Stepper();
-			manager.NetworkLoopManager.RegisterNetworkLoopStepCallbacks(stepper);
+			NetworkLanes.Register(manager.NetworkLoopManager, stepper);
 			SceneManager.sceneLoaded += OnSceneLoaded;
 			SceneManager.sceneUnloaded += OnSceneUnloaded;
 		}
@@ -108,7 +108,7 @@ namespace FishMMO.Server.Implementation
 			SceneManager.sceneUnloaded -= OnSceneUnloaded;
 			if (stepper != null && coreManager != null && coreManager.NetworkLoopManager != null)
 			{
-				coreManager.NetworkLoopManager.UnregisterNetworkLoopStepCallbacks(stepper);
+				NetworkLanes.Unregister(coreManager.NetworkLoopManager, stepper);
 			}
 			stepper = null;
 			coreManager = null;

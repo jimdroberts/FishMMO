@@ -30,7 +30,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			 * before the throttle is an answer the throttle does not cover: a dead or teleporting
 			 * client spamming a chest slot got one reply and one log line per packet. Keyed on the
 			 * connection, the guard needs no character to be taken. */
-			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), out long guardKey))
 			{
 				SendContainerResult(conn, msg.InteractableID, msg.Slot, false, ContainerFailureReason.ServerError);
 				return;

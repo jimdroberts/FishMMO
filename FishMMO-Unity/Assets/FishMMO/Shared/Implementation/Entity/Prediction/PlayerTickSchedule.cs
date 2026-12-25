@@ -190,6 +190,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		public static PlayerTickSchedule For(NetworkLoopManager timeManager)
 		{
+			timeManager = NetworkLanes.Clock(timeManager);
 			if (timeManager == null)
 			{
 				return null;
@@ -198,7 +199,7 @@ namespace FishMMO.Shared
 			{
 				schedule = new PlayerTickSchedule { timeManager = timeManager };
 				schedules[timeManager] = schedule;
-				timeManager.RegisterNetworkLoopStepCallbacks(schedule);
+				NetworkLanes.Register(timeManager, schedule);
 			}
 			return schedule;
 		}

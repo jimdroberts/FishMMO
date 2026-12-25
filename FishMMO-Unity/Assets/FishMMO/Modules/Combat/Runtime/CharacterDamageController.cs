@@ -772,7 +772,7 @@ namespace FishMMO.Shared
 						continue;
 					}
 					// By Id, not by reference: the observer set and the system may hold separate Connection objects for one player.
-					switch (CombatEventRules.ResolveDelivery(entry.Kind, sourceOwner != null && conn.Id == sourceOwner.Id))
+					switch (CombatEventRules.ResolveDelivery(entry.Kind, sourceOwner != null && conn.Key() == sourceOwner.Key()))
 					{
 						case CombatEventRules.Delivery.Reliable:
 							combatEventReliableRecipients.Add(conn);

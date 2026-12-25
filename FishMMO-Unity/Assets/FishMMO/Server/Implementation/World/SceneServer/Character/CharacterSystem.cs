@@ -1,4 +1,5 @@
 using Nucleus.Connections;
+using Nucleus.Managers.Core;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -186,7 +187,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.NetworkWrapper.RegisterBroadcast<ClientValidatedSceneBroadcast>(OnClientValidatedSceneBroadcastReceived);
 			Server.NetworkWrapper.RegisterBroadcast<ClientSceneLoadProgressBroadcast>(OnClientSceneLoadProgressBroadcastReceived);
 			// The client's scene loads and unloads, as the authority records them.
-			Server.NetworkWrapper.NetworkManager.SceneManager.ConnectionSceneLoadStateChanged += SceneManager_OnConnectionSceneLoadStateChanged;
+			foreach (CoreManager coreManager in NetworkLanes.Managers(Server.NetworkWrapper.NetworkManager))
+			{
+				coreManager.SceneManager.ConnectionSceneLoadStateChanged += SceneManager_OnConnectionSceneLoadStateChanged;
+			}
 			Server.NetworkWrapper.RegisterBroadcast<RequestLeaveInstanceBroadcast>(OnClientRequestLeaveInstanceBroadcastReceived);
 			Server.NetworkWrapper.RegisterBroadcast<RequestInstanceDetailsBroadcast>(OnClientRequestInstanceDetailsBroadcastReceived);
 			Server.NetworkWrapper.RegisterBroadcast<InstanceKickBroadcast>(OnClientInstanceKickBroadcastReceived);
@@ -218,7 +222,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			// Server manager events. Nucleus raises ClientAuthenticated once the client is placed in its join scenes, which
 			// FishMMO leaves empty, so this is the client's start-scene acknowledgement. See startScenesAckedClientIds.
-			ServerManager.ClientAuthenticated += ServerManager_OnClientAuthenticated;
+			foreach (CoreManager coreManager in NetworkLanes.Managers(ServerManager.CoreManager))
+			{
+				coreManager.ServerManager.ClientAuthenticated += ServerManager_OnClientAuthenticated;
+			}
 
 			// Connection state events
 			SubscribeToConnectionEvents();
@@ -310,7 +317,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// Network broadcasts
 			Server.NetworkWrapper.UnregisterBroadcast<ClientValidatedSceneBroadcast>(OnClientValidatedSceneBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<ClientSceneLoadProgressBroadcast>(OnClientSceneLoadProgressBroadcastReceived);
-			Server.NetworkWrapper.NetworkManager.SceneManager.ConnectionSceneLoadStateChanged -= SceneManager_OnConnectionSceneLoadStateChanged;
+			foreach (CoreManager coreManager in NetworkLanes.Managers(Server.NetworkWrapper.NetworkManager))
+			{
+				coreManager.SceneManager.ConnectionSceneLoadStateChanged -= SceneManager_OnConnectionSceneLoadStateChanged;
+			}
 			Server.NetworkWrapper.UnregisterBroadcast<RequestLeaveInstanceBroadcast>(OnClientRequestLeaveInstanceBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<RequestInstanceDetailsBroadcast>(OnClientRequestInstanceDetailsBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<InstanceKickBroadcast>(OnClientInstanceKickBroadcastReceived);
@@ -319,7 +329,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.NetworkWrapper.UnregisterBroadcast<DismissBuffBroadcast>(OnClientDismissBuffBroadcastReceived);
 
 			// Server manager events
-			ServerManager.ClientAuthenticated -= ServerManager_OnClientAuthenticated;
+			foreach (CoreManager coreManager in NetworkLanes.Managers(ServerManager.CoreManager))
+			{
+				coreManager.ServerManager.ClientAuthenticated -= ServerManager_OnClientAuthenticated;
+			}
 
 			// Connection state events
 			UnsubscribeFromConnectionEvents();

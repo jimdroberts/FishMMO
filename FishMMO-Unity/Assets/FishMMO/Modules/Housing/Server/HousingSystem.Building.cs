@@ -379,7 +379,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			long characterID = player.ID;
 
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			// EnqueuePersistence: a finish has already ended the session in memory, so the state move must run.
 			EnqueuePersistence(async () =>
@@ -624,7 +624,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			long plotID = plot.PlotID;
 			long characterID = player.ID;
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			/* The room is taken now, on the main thread, before anything else can be tested against
 			 * this plot — see reservedPlacements. It is only a reservation: the piece itself joins the
@@ -749,7 +749,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			long plotID = plot.PlotID;
 			long characterID = player.ID;
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			if (!TryEnqueueAsyncWork(async () =>
 			{

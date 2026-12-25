@@ -21,7 +21,11 @@ namespace FishMMO.UnitTests
 			public InterestEffect Effects { get; set; }
 			public float BroadphaseCutoff => 100f;
 			public InterestResult Answer;
-			public bool PrepareBroadphase(NetworkSystem networkSystem, NetworkSystemObject networkObject) => true;
+			public bool PrepareBroadphase(NetworkSystem networkSystem, NetworkSystemObject networkObject, out Vector3 standsAt)
+			{
+				standsAt = default;
+				return true;
+			}
 			public InterestResult Evaluate(NetworkSystem networkSystem, Connection connection) => Answer;
 		}
 

@@ -337,7 +337,7 @@ namespace FishMMO.Database.Npgsql.Services.Interfaces
 		/// scene instance created for somebody else.
 		/// </para>
 		/// </remarks>
-		Task<DatabaseResult> SetReadyAsync(long sceneId, long sceneServerId, long worldServerId, string sceneName, long sceneHandle, CancellationToken cancellationToken = default);
+		Task<DatabaseResult> SetReadyAsync(long sceneId, long sceneServerId, long worldServerId, string sceneName, long sceneHandle, int lane = 0, CancellationToken cancellationToken = default);
 
 		/// <summary>
 		/// Updates the character count for a scene (heartbeat).

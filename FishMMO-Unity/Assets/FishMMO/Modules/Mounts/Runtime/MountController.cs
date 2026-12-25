@@ -276,7 +276,7 @@ namespace FishMMO.Shared
 			{
 				serverTickStep ??= new ServerTickStep { Controller = this };
 				serverTickLoop = NetworkLoopManager;
-				serverTickLoop.RegisterNetworkLoopStepCallbacks(serverTickStep);
+				NetworkLanes.Register(serverTickLoop, serverTickStep);
 				serverTickHooked = true;
 			}
 		}
@@ -320,7 +320,7 @@ namespace FishMMO.Shared
 		{
 			if (serverTickHooked && serverTickLoop != null)
 			{
-				serverTickLoop.UnregisterNetworkLoopStepCallbacks(serverTickStep);
+				NetworkLanes.Unregister(serverTickLoop, serverTickStep);
 			}
 			serverTickLoop = null;
 			serverTickHooked = false;

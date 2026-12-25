@@ -104,7 +104,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			ChatChannel channel = msg.Channel;
 			Connection senderConn = sender?.Owner;
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint senderConnId = senderConn != null ? senderConn.Id : 0;
+			uint senderConnId = senderConn != null ? senderConn.Key() : 0;
 			string characterName = sender?.CharacterName ?? string.Empty;
 			string accountName = sender?.Account ?? string.Empty;
 			long worldServerID = sender != null ? sender.WorldServerID : 0;
@@ -216,7 +216,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					TryEnqueueMainThread(() =>
 					{
-						if (senderConn == null || !senderConn.IsUsable || senderConn.Id != senderConnId)
+						if (senderConn == null || !senderConn.IsUsable || senderConn.Key() != senderConnId)
 						{
 							return;
 						}
@@ -238,7 +238,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				TryEnqueueMainThread(() =>
 				{
 					// if the sender exists then we can send a return message if the target character is valid
-					if (senderConn != null && senderConn.IsUsable && senderConn.Id == senderConnId)
+					if (senderConn != null && senderConn.IsUsable && senderConn.Key() == senderConnId)
 					{
 						// are we messaging ourself?
 						if (senderID == targetID)

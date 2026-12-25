@@ -102,7 +102,7 @@ namespace FishMMO.Shared
 		/// <summary>Registers on the network's loop if it has not yet (the network may start after the objects).</summary>
 		public static void Ensure()
 		{
-			CoreManager coreManager = NucleusUnity.CoreManager;
+			CoreManager coreManager = NetworkLanes.Primary(NucleusUnity.CoreManager);
 			if (attached && ReferenceEquals(network, coreManager))
 			{
 				return;
@@ -114,7 +114,7 @@ namespace FishMMO.Shared
 			}
 			network = coreManager;
 			time = coreManager.NetworkLoopManager;
-			time.RegisterNetworkLoopStepCallbacks(tickStart);
+			NetworkLanes.Register(time, tickStart);
 			CharacterPredictionController.OnPreReplicate += OnPreReplicate;
 			attached = true;
 		}
@@ -123,7 +123,7 @@ namespace FishMMO.Shared
 		{
 			if (!ReferenceEquals(time, null))
 			{
-				time.UnregisterNetworkLoopStepCallbacks(tickStart);
+				NetworkLanes.Unregister(time, tickStart);
 			}
 			CharacterPredictionController.OnPreReplicate -= OnPreReplicate;
 			network = null;

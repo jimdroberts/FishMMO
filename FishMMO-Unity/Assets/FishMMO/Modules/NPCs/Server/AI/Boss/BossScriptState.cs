@@ -3,6 +3,7 @@ using UnityEngine;
 using FishMMO.Logging;
 using Nucleus.Integrations.Unity.Systems;
 using Nucleus.Managers.Core;
+using Nucleus.Managers.Server;
 using Nucleus.Transports;
 using UnityEngine.SceneManagement;
 using FishMMO.Shared.Core;
@@ -258,12 +259,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				return;
 			}
 			string said = FormatAnnouncement(text, controller.Character.Name);
-			if (said == null || controller.ServerManager == null || !controller.Character.IsSpawned)
+			ServerManager serverManager = controller.Character.NetworkSystem?.CoreManager?.ServerManager;
+			if (said == null || serverManager == null || !controller.Character.IsSpawned)
 			{
 				return;
 			}
 			Log.Info("BossScriptState", $"[BOSS] {controller.gameObject.name}: {said}");
-			controller.ServerManager.SendMessage(Channel.Reliable, new ChatBroadcast()
+			serverManager.SendMessage(Channel.Reliable, new ChatBroadcast()
 			{
 				Channel = ChatChannel.System,
 				Text = said,
@@ -644,7 +646,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <returns>The add's brain, or null when nothing was spawned or it has none.</returns>
 		private static AIController SpawnAdd(CoreManager networkManager, AIBrainHost host, NetworkSystemObject prefab, NPCSpawnableSettings settings, Scene scene, Vector3 position, Quaternion rotation)
 		{
-			NetworkSystemObject instance = PersistentPool.GetPooledInstantiated(prefab, position, rotation);
+			NetworkSystemObject instance = PersistentPool.GetPooledInstantiated(prefab, position, rotation, scene);
 			if (instance == null)
 			{
 				Log.Warning("BossScriptState", $"The pool produced no instance of add '{prefab.name}'; is it in the network prefab collection?");

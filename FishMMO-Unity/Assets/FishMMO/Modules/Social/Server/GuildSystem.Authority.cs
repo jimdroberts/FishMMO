@@ -252,7 +252,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			TryEnqueueMainThread(() =>
 			{
 				// Connections are pooled: a changed Id means this object now belongs to another client.
-				if (conn == null || !conn.IsUsable || conn.Id != connId || Server == null || conn.FirstObject() == null)
+				if (conn == null || !conn.IsUsable || conn.Key() != connId || Server == null || conn.FirstObject() == null)
 				{
 					return;
 				}

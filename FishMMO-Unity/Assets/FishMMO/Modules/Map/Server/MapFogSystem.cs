@@ -203,7 +203,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			tracks.Remove(character.ID);
 			if (conn != null)
 			{
-				nextRequestTime.Remove(conn.Id);
+				nextRequestTime.Remove(conn.Key());
 			}
 		}
 
@@ -407,18 +407,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			float now = Time.unscaledTime;
-			if (nextRequestTime.TryGetValue(conn.Id, out float next) && now < next)
+			if (nextRequestTime.TryGetValue(conn.Key(), out float next) && now < next)
 			{
 				return;
 			}
-			nextRequestTime[conn.Id] = now + RequestCooldownSeconds;
+			nextRequestTime[conn.Key()] = now + RequestCooldownSeconds;
 
 			Track track = null;
 			foreach (Track candidate in tracks.Values)
 			{
-				if (candidate.Connection.Id == conn.Id)
+				if (candidate.Connection.Key() == conn.Key())
 				{
 					track = candidate;
 					break;
@@ -459,7 +459,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 				mainThread.Enqueue(() =>
 				{
-					if (conn.IsUsable && conn.Id == connId)
+					if (conn.IsUsable && conn.Key() == connId)
 					{
 						conn.SendMessage(Channel.Reliable, new FogOfWarSceneBroadcast { SceneName = sceneName, Data = stored ?? Array.Empty<byte>() });
 					}

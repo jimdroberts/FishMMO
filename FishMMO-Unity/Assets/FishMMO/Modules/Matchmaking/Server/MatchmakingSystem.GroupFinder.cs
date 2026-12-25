@@ -371,9 +371,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			}
 
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginIngressGuard(conn.Id, GroupFinderQueueOperation, GroupFinderQueueDebounceMilliseconds, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), GroupFinderQueueOperation, GroupFinderQueueDebounceMilliseconds, out long guardKey))
 			{
 				SendGroupFinderRefusal(conn, GroupFinderRefusalReason.OnCooldown);
 				return;
@@ -534,7 +534,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					{
 						if (groupFinderEntries.TryGetValue(characterID, out GroupFinderEntry existing))
 						{
-							if (conn.Id == connId)
+							if (conn.Key() == connId)
 							{
 								SendGroupFinderStatus(conn, existing, existing.State, GroupFinderRefusalReason.None, Math.Max(0, existing.LastSentWaitingCount));
 							}
@@ -554,7 +554,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				DungeonRequestContext captured = context;
 				TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null)
+					if (conn == null || !conn.IsUsable || conn.Key() != connId || conn.FirstObject() == null)
 					{
 						// Gone between the insert and now. The disconnect hook, or the sweep, removes the row.
 						return;
@@ -610,9 +610,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginIngressGuard(conn.Id, GroupFinderLeaveOperation, GroupFinderLeaveDebounceMilliseconds, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), GroupFinderLeaveOperation, GroupFinderLeaveDebounceMilliseconds, out long guardKey))
 			{
 				return;
 			}
@@ -849,7 +849,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			{
 				GroupFinderEntry entry = kvp.Value;
 
-				bool alive = entry.Connection != null && entry.Connection.IsUsable && entry.Connection.Id == entry.ConnectionId &&
+				bool alive = entry.Connection != null && entry.Connection.IsUsable && entry.Connection.Key() == entry.ConnectionId &&
 					entry.Character != null && entry.Character.IsSpawned;
 				if (!alive)
 				{
@@ -1447,7 +1447,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					}
 
 					// Only when the number moves. The widget keeps showing the last one.
-					if (entry.LastSentWaitingCount != reportedWaiting && entry.Connection.Id == entry.ConnectionId)
+					if (entry.LastSentWaitingCount != reportedWaiting && entry.Connection.Key() == entry.ConnectionId)
 					{
 						SendGroupFinderStatus(entry.Connection, entry, GroupFinderState.Waiting, GroupFinderRefusalReason.None, reportedWaiting);
 					}
@@ -1502,7 +1502,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return false;
 			}
 
-			if (waiter.Connection.Id != waiter.ConnectionId ||
+			if (waiter.Connection.Key() != waiter.ConnectionId ||
 				await partySystem.TryAddCharacterToPartyAsync(waiter.Connection, waiter.CharacterID, run.PartyID, waiter.HealthPCT) != PartyJoinOutcome.Joined)
 			{
 				/* A release that fails leaves the row matched to a run whose party refused them.
@@ -1631,7 +1631,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				entry.MatchedAt = now;
 				entry.MatchedPartyID = partyID;
 				entry.MatchedInstanceID = instanceID;
-				if (entry.Connection.Id == entry.ConnectionId)
+				if (entry.Connection.Key() == entry.ConnectionId)
 				{
 					SendGroupFinderStatus(entry.Connection, entry, GroupFinderState.Matched, GroupFinderRefusalReason.None, entry.GroupSize);
 				}
@@ -1640,7 +1640,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			Connection conn = entry.Connection;
 			IPlayerCharacter character = entry.Character;
 
-			bool alive = conn != null && conn.IsUsable && conn.Id == entry.ConnectionId &&
+			bool alive = conn != null && conn.IsUsable && conn.Key() == entry.ConnectionId &&
 				character != null && character.IsSpawned;
 			if (!alive)
 			{
@@ -1736,7 +1736,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 					TryEnqueueMainThread(() =>
 					{
-						if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null)
+						if (conn == null || !conn.IsUsable || conn.Key() != connId || conn.FirstObject() == null)
 						{
 							return;
 						}
@@ -1793,7 +1793,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </summary>
 		private void SendGroupFinderRefusal(Connection conn, uint connId, GroupFinderRefusalReason reason, SceneType kind = SceneType.Group)
 		{
-			if (conn == null || !conn.IsUsable || conn.Id != connId)
+			if (conn == null || !conn.IsUsable || conn.Key() != connId)
 			{
 				return;
 			}

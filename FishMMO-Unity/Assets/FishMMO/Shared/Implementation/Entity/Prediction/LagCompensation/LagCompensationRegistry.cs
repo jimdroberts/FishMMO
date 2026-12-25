@@ -704,6 +704,7 @@ namespace FishMMO.Shared
 
 			public static Recorder For(NetworkLoopManager networkLoopManager)
 			{
+				networkLoopManager = NetworkLanes.Clock(networkLoopManager);
 				if (!byNetworkLoopManager.TryGetValue(networkLoopManager, out Recorder recorder))
 				{
 					// A stopped loop (a finished play-mode run) leaves its recorder behind; drop the empty ones that no longer run first.
@@ -720,14 +721,17 @@ namespace FishMMO.Shared
 					{
 						foreach (NetworkLoopManager key in dead)
 						{
-							key.UnregisterNetworkLoopStepCallbacks(byNetworkLoopManager[key]);
+							NetworkLanes.Unregister(key, byNetworkLoopManager[key]);
 							byNetworkLoopManager.Remove(key);
 						}
 					}
 					recorder = new Recorder { networkLoopManager = networkLoopManager };
 					byNetworkLoopManager[networkLoopManager] = recorder;
-					networkLoopManager.RegisterNetworkLoopStepCallbacks(recorder);
-					ObserverStreamingRegistry.SetCompanion(networkLoopManager, recorder.RecordOnce, HitPoseBatch.FinishProbes);
+					NetworkLanes.Register(networkLoopManager, recorder);
+					if (!NetworkLanes.IsSplit)
+					{
+						ObserverStreamingRegistry.SetCompanion(networkLoopManager, recorder.RecordOnce, HitPoseBatch.FinishProbes);
+					}
 				}
 				return recorder;
 			}
@@ -849,21 +853,33 @@ namespace FishMMO.Shared
 			/// The recorder's turn in LateSerialize. When the visibility ranking still has its own turn to come (callbacks of one
 			/// step run in registration order), the pass is left to run beside it, while the workers rank
 			/// (<see cref="ObserverStreamingRegistry.SetCompanion"/>); the ranking's turn always runs it. Nothing between the two
-			/// turns reads what the pass records.
+			/// turns reads what the pass records. On a server split into lanes the pass runs beside the lanes' writing instead,
+			/// which reads nothing it records and moves nothing it reads.
 			/// </summary>
 			private void PostTick()
 			{
+				if (NetworkLanes.Beside(recordNow ??= RecordNow))
+				{
+					return;
+				}
 				if (!ObserverStreamingRegistry.RunsCompanionLater(networkLoopManager))
 				{
-					try
-					{
-						RecordOnce();
-					}
-					finally
-					{
-						// Whatever comes next in the step may move colliders.
-						HitPoseBatch.FinishProbes();
-					}
+					RecordNow();
+				}
+			}
+
+			private Action recordNow;
+
+			private void RecordNow()
+			{
+				try
+				{
+					RecordOnce();
+				}
+				finally
+				{
+					// Whatever comes next in the step may move colliders.
+					HitPoseBatch.FinishProbes();
 				}
 			}
 

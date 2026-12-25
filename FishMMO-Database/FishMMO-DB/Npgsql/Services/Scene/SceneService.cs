@@ -122,10 +122,10 @@ namespace FishMMO.Database.Npgsql.Services
 		/// </summary>
 		private const string SceneRowColumnsSql =
 			"s.id, s.world_server_id, s.scene_server_id, s.scene_name, s.scene_handle, s.scene_status, s.scene_type, " +
-			"s.character_id, s.character_count, s.time_created, s.party_id, s.difficulty, s.is_private";
+			"s.character_id, s.character_count, s.time_created, s.party_id, s.difficulty, s.is_private, s.lane";
 
 		/// <summary>Number of columns in <see cref="SceneRowColumnsSql"/>.</summary>
-		private const int SceneRowColumnCount = 13;
+		private const int SceneRowColumnCount = 14;
 
 		/// <summary>
 		/// Maps one row laid out as <see cref="SceneRowColumnsSql"/>, starting at ordinal 0.
@@ -145,7 +145,8 @@ namespace FishMMO.Database.Npgsql.Services
 				timeCreated: DateTime.SpecifyKind(reader.GetDateTime(9), DateTimeKind.Utc),
 				partyID: reader.GetInt64(10),
 				difficulty: reader.GetInt32(11),
-				isPrivate: reader.GetBoolean(12));
+				isPrivate: reader.GetBoolean(12),
+				lane: reader.GetInt32(13));
 		}
 
 		/// <summary>
@@ -666,6 +667,7 @@ namespace FishMMO.Database.Npgsql.Services
 			long worldServerId,
 			string sceneName,
 			long sceneHandle,
+			int lane = 0,
 			CancellationToken cancellationToken = default)
 		{
 			if (sceneId <= 0 || sceneServerId <= 0 || worldServerId <= 0 || string.IsNullOrWhiteSpace(sceneName))
@@ -696,7 +698,8 @@ namespace FishMMO.Database.Npgsql.Services
 					UPDATE {TableName}
 					SET scene_status = {{4}},
 						scene_server_id = {{5}},
-						scene_handle = {{6}}
+						scene_handle = {{6}},
+						lane = {{7}}
 					FROM claimable_scene
 					WHERE {TableName}.id = claimable_scene.id
 					RETURNING {TableName}.id";
@@ -704,7 +707,7 @@ namespace FishMMO.Database.Npgsql.Services
 				var claimedId = await ExecuteReturningOrDefaultAsync(
 					dbContext,
 					claimSql,
-					new object[] { sceneId, worldServerId, sceneName, (int)SceneStatus.Loading, (int)SceneStatus.Ready, sceneServerId, sceneHandle },
+					new object[] { sceneId, worldServerId, sceneName, (int)SceneStatus.Loading, (int)SceneStatus.Ready, sceneServerId, sceneHandle, lane },
 					reader => reader.GetInt64(0),
 					cancellationToken).ConfigureAwait(false);
 
@@ -1352,7 +1355,8 @@ namespace FishMMO.Database.Npgsql.Services
 				timeCreated: entity.TimeCreated,
 				partyID: entity.PartyID,
 				difficulty: entity.Difficulty,
-				isPrivate: entity.IsPrivate
+				isPrivate: entity.IsPrivate,
+				lane: entity.Lane
 			);
 		}
 	}

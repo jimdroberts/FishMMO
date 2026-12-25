@@ -364,7 +364,7 @@ namespace FishMMO.Shared
 		/// <param name="tickDelta">Seconds per tick.</param>
 		private static bool TryGetSharedTick(out CoreManager coreManager, out uint tick, out double tickDelta)
 		{
-			coreManager = NucleusUnity.CoreManager;
+			coreManager = NetworkLanes.Primary(NucleusUnity.CoreManager);
 			tickDelta = 0.0;
 			if (coreManager == null || !coreManager.TryGetServerTick(out tick))
 			{

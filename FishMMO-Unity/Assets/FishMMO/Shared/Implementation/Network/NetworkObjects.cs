@@ -16,6 +16,10 @@ namespace FishMMO.Shared
 		/// The object whose system has <paramref name="id"/> on this peer (server or client), from the integration's CoreManager.
 		/// False for <see cref="NetworkSystem.UnsetId"/>, an Id no started system holds, or a system no object carries.
 		/// </summary>
+		/// <remarks>
+		/// For clients. A server may have several CoreManagers, each numbering its systems from 1 (<see cref="NetworkLanes"/>):
+		/// it names the one the Id came from.
+		/// </remarks>
 		public static bool TryGetSpawned(uint id, out NetworkSystemObject networkObject) => TryGetSpawned(NucleusUnity.CoreManager, id, out networkObject);
 
 		/// <summary>
@@ -38,10 +42,10 @@ namespace FishMMO.Shared
 		/// The object of a system <paramref name="connection"/> controls, or null when it controls none. Only player characters
 		/// are client controlled, and every system a character holds is on its one object, so this is the connection's character.
 		/// </summary>
-		/// <remarks>Answered on the server, from the integration's CoreManager.</remarks>
+		/// <remarks>Answered on the server, from the connection's own CoreManager.</remarks>
 		public static NetworkSystemObject FirstObject(this Connection connection)
 		{
-			CoreManager coreManager = NucleusUnity.CoreManager;
+			CoreManager coreManager = connection?.CoreManager;
 			if (coreManager == null ||
 				!coreManager.InterestManager.TryGetControlledSystems(connection, out IReadOnlyCollection<NetworkSystem> controlledSystems))
 			{

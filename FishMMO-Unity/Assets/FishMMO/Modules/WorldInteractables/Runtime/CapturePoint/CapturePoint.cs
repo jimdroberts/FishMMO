@@ -138,7 +138,7 @@ namespace FishMMO.Shared
 			if (networkLoopManager != null && tickNetworkLoopManager == null)
 			{
 				decayTickStep ??= new DecayTickStep { CapturePoint = this };
-				networkLoopManager.RegisterNetworkLoopStepCallbacks(decayTickStep);
+				NetworkLanes.Register(networkLoopManager, decayTickStep);
 				tickNetworkLoopManager = networkLoopManager;
 			}
 		}
@@ -168,7 +168,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			tickNetworkLoopManager.UnregisterNetworkLoopStepCallbacks(decayTickStep);
+			NetworkLanes.Unregister(tickNetworkLoopManager, decayTickStep);
 			tickNetworkLoopManager = null;
 		}
 

@@ -25,6 +25,13 @@ namespace FishMMO.Shared
 		private NPC npc;
 		private bool resolved;
 
+		/// <summary>The check for an object whose character is known: <paramref name="npc"/> is null for one that is no NPC.</summary>
+		public CompanionVisibility(NPC npc)
+		{
+			this.npc = npc;
+			resolved = true;
+		}
+
 		/// <summary>Whether <paramref name="connection"/> owns the character whose companion <paramref name="networkObject"/> is.</summary>
 		public bool OwnerSees(NetworkSystemObject networkObject, Connection connection)
 		{
@@ -63,12 +70,15 @@ namespace FishMMO.Shared
 		/// <summary>The rule itself, as a pure function: the companion's owner is this connection's character.</summary>
 		public static bool IsOwner(ICharacter companionOwner, Connection connection)
 		{
-			if (companionOwner == null || connection == null || companionOwner.GameObject == null)
+			if (companionOwner == null || connection == null || IsGone(companionOwner))
 			{
 				return false;
 			}
 			Connection ownerConnection = companionOwner.Owner;
 			return ownerConnection != null && !ownerConnection.IsIdUnset && ReferenceEquals(ownerConnection, connection);
 		}
+
+		/// <summary>Whether the character's object was destroyed.</summary>
+		private static bool IsGone(ICharacter character) => character is UnityEngine.Object component ? component == null : character.GameObject == null;
 	}
 }

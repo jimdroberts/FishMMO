@@ -44,7 +44,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// </remarks>
 	public partial class CharacterPredictionController : NucleusBehaviour<NetworkSystem, CharacterReplicateDataComponent, CharacterReconcileDataComponent, KinematicCharacterMotorStateComponent, CharacterMotorPoseComponent>,
-		ICharacterPart, IServerStepStaged, IServerStepWaker, IPlayerStepped
+		ICharacterPart, IServerStepStaged, IServerStepWaker, IPlayerStepped, IAfterParallelStep
 	{
 		/// <summary>
 		/// Snapshot of the local tick (<see cref="NetworkLoopManager.Tick"/>, the server's own on the server) captured by the
@@ -528,7 +528,7 @@ namespace FishMMO.Shared
 				FishMMO.Logging.Log.Warning(
 					"CharacterPredictionController",
 					$"AI character '{gameObject.name}' was spawned with a controlling connection " +
-					$"(connection {host.Owner.Id}). Server-side AI input will be ignored and the " +
+					$"(connection {host.Owner.Key()}). Server-side AI input will be ignored and the " +
 					"character will never act. Spawn AI characters without a controller.");
 			}
 
@@ -965,11 +965,30 @@ namespace FishMMO.Shared
 		/// pushes) is settled by a step.</summary>
 		private void OnInterestChanged(Connection connection, InterestMembership previousInterestMembership, InterestMembership currentInterestMembership)
 		{
-			if (currentInterestMembership == InterestMembership.Streamed)
+			// Interest is resolved for every lane at once, and the schedule is the whole server's.
+			if (currentInterestMembership == InterestMembership.Streamed && stepSchedule != null && IsNapping && !NetworkLanes.AfterParallel(this))
 			{
 				WakeServerStep();
 			}
 		}
+
+		/// <inheritdoc/>
+		void IAfterParallelStep.AfterParallelStep()
+		{
+			if (heldSteps != null && heldSteps.Count > 0)
+			{
+				RunHeldSteps();
+				return;
+			}
+			// Asked for a second step of the same tick, which the first call took too.
+			if (stepSchedule != null)
+			{
+				WakeServerStep();
+			}
+		}
+
+		/// <summary>The pose observers are sent, which on the server holds where the character stands after every tick; null before the system links.</summary>
+		internal CharacterMotorPoseComponent Pose => Component3;
 
 		/// <summary>Resets the latched view offset to "nothing to compensate".</summary>
 		private void ClearViewOffset()
@@ -1142,6 +1161,14 @@ namespace FishMMO.Shared
 				return;
 			}
 
+			bool isReadOnly = NetworkLanes.InParallelStep;
+			if (isReadOnly && !(isServer && networkSystem.IsSimulatedOnControllerTicks))
+			{
+				// Not a remote client's input to read: the whole step waits for the main thread.
+				HoldStep(new HeldStep { IsWhole = true, StepDelta = stepDelta, Context = simulationContext });
+				return;
+			}
+
 			CurrentRemoteTick = simulationContext.RemoteTick;
 			if (simulationType == SimulationType.Replayed)
 			{
@@ -1220,7 +1247,54 @@ namespace FishMMO.Shared
 				}
 			}
 			input.SetTick(tick);
+			if (isReadOnly)
+			{
+				HoldStep(new HeldStep { Input = input, State = state });
+				return;
+			}
 			Replicate(input, state);
+		}
+
+		/// <summary>A step begun beside other lanes (<see cref="NetworkLanes.InParallelStep"/>), for the main thread to go on with.</summary>
+		private struct HeldStep
+		{
+			/// <summary>The input is not read yet: the step is taken from its start.</summary>
+			public bool IsWhole;
+			public StepDelta StepDelta;
+			public SimulationContext Context;
+			public CharacterReplicateData Input;
+			public ReplicateState State;
+		}
+
+		/// <summary>The steps of this tick held for the main thread, in their order. More than one only when Nucleus runs two of a client's ticks in one.</summary>
+		private List<HeldStep> heldSteps;
+
+		private void HoldStep(in HeldStep step)
+		{
+			heldSteps ??= new List<HeldStep>(1);
+			heldSteps.Add(step);
+			NetworkLanes.AfterParallel(this);
+		}
+
+		private void RunHeldSteps()
+		{
+			for (int i = 0; i < heldSteps.Count; i++)
+			{
+				HeldStep step = heldSteps[i];
+				if (step.IsWhole)
+				{
+					// Gone since: what an earlier character's step did ended this one's system.
+					if (NetworkSystem is not null)
+					{
+						OnEarlyFixedUpdate(step.StepDelta, step.Context);
+					}
+				}
+				else if (IsServerStarted)
+				{
+					Replicate(step.Input, step.State);
+				}
+			}
+			heldSteps.Clear();
 		}
 
 		/// <summary>
@@ -1359,8 +1433,26 @@ namespace FishMMO.Shared
 			{
 				reportSource.AdvanceReconcileReports();
 			}
+			// The first frame of a life lays out what later ones only read, some of it shared by every character: here and now.
+			if (hasWrittenFrame && LaneRecordingPass.Take(this))
+			{
+				return;
+			}
 			RecordFrame(CurrentReplicateTickSnapshot);
 			RunServerTickHooks();
+		}
+
+		/// <summary>Server split into lanes: the frame of the tick just stepped, on the lane's thread (<see cref="LaneRecordingPass"/>).</summary>
+		internal void RecordOnLane() => RecordFrame(CurrentReplicateTickSnapshot);
+
+		/// <summary>Server split into lanes: what follows the frame, on the main thread.</summary>
+		internal void FinishRecordOnMain()
+		{
+			// Gone since: a hook of another character's ended this one.
+			if (IsServerStarted)
+			{
+				RunServerTickHooks();
+			}
 		}
 
 		/// <summary>The pass that writes this NPC's pose on the server; null for a player, on a client, and until its first late step.</summary>
@@ -1434,7 +1526,11 @@ namespace FishMMO.Shared
 				}
 				catch (Exception ex)
 				{
-					ReportReplicateFailure(controllers[i], ex);
+					IPredictableController failed = controllers[i];
+					if (!NetworkLanes.Defer(() => ReportReplicateFailure(failed, ex)))
+					{
+						ReportReplicateFailure(failed, ex);
+					}
 				}
 			}
 			bool isServer = IsServerStarted;

@@ -75,7 +75,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return false;
 			}
-			if (!housingIngressGuard.TryBegin(conn.Id, (byte)operation, housingDebounceMilliseconds, out long guardKey, housingGlobalRateMilliseconds))
+			if (!housingIngressGuard.TryBegin(conn.Key(), (byte)operation, housingDebounceMilliseconds, out long guardKey, housingGlobalRateMilliseconds))
 			{
 				return false;
 			}
@@ -266,7 +266,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void SendHousingResult(Connection conn, uint connId, long plotID, HousingResult result)
 		{
-			if (conn == null || !conn.IsUsable || conn.Id != connId)
+			if (conn == null || !conn.IsUsable || conn.Key() != connId)
 			{
 				return;
 			}
@@ -583,7 +583,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			long plotID = foundation.PlotID;
 
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			if (ids.Count == 0 || !TryEnqueueAsyncWork(() => SendAccessListWithNamesAsync(conn, connId, plotID, entries, ids), player.ID))
 			{
 				// Nobody to name, or the worker is full: the list goes out as it is rather than not at all.
@@ -628,7 +628,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			if (!TryEnqueueHousingMainThread(() =>
 			{
-				if (conn != null && conn.IsUsable && conn.Id == connId && TryGetHousingController(conn, out HousingController housingController))
+				if (conn != null && conn.IsUsable && conn.Key() == connId && TryGetHousingController(conn, out HousingController housingController))
 				{
 					housingController.SetAccessList(plotID, entries);
 				}
@@ -688,11 +688,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			FetchVault(player,
 				(entries, fees) =>
 				{
-					if (conn.IsUsable && conn.Id == connId)
+					if (conn.IsUsable && conn.Key() == connId)
 					{
 						SendVault(conn, entries, fees);
 					}

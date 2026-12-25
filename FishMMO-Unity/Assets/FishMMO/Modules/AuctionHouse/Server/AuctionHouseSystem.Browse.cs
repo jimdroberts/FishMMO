@@ -23,7 +23,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			IPlayerCharacter character = request.Character;
 			if (!AtAuctioneer(character, msg.InteractableID) || !TryBeginGuard(conn, Operation.Search, out long guardKey))
 			{
@@ -59,7 +59,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				int total = result.Data.TotalCount;
 				TryEnqueueMainThread(() =>
 				{
-					if (conn != null && conn.IsUsable && conn.Id == connId)
+					if (conn != null && conn.IsUsable && conn.Key() == connId)
 					{
 						Server.NetworkWrapper.Broadcast(conn, new AuctionSearchResultBroadcast()
 						{
@@ -82,7 +82,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			if (!AtAuctioneer(request.Character, msg.InteractableID) || !TryBeginGuard(conn, Operation.MyListings, out long guardKey))
 			{
 				return;
@@ -115,7 +115,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			TryEnqueueMainThread(() =>
 			{
 				// Connections are pooled: a changed Id means this object now belongs to another client.
-				if (conn == null || !conn.IsUsable || conn.Id != connId)
+				if (conn == null || !conn.IsUsable || conn.Key() != connId)
 				{
 					return;
 				}
@@ -134,7 +134,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			if (BaseItemTemplate.Get<BaseItemTemplate>(msg.TemplateID) == null ||
 				!AtAuctioneer(request.Character, msg.InteractableID) ||
 				!TryBeginGuard(conn, Operation.PriceHint, out long guardKey))
@@ -162,7 +162,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				AuctionPriceHintData hint = result.Data;
 				TryEnqueueMainThread(() =>
 				{
-					if (conn != null && conn.IsUsable && conn.Id == connId)
+					if (conn != null && conn.IsUsable && conn.Key() == connId)
 					{
 						Server.NetworkWrapper.Broadcast(conn, new AuctionPriceHintBroadcast()
 						{

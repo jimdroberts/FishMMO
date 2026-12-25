@@ -1213,7 +1213,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				team?.Remove(seat.Connection);
 			}
 			seat.Connection = connection;
-			seat.ConnectionId = connection != null ? connection.Id : 0;
+			seat.ConnectionId = connection != null ? connection.Key() : 0;
 
 			if (connection == null || team == null)
 			{
@@ -1269,7 +1269,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			// Connections are pooled: a teammate whose connection now belongs to another client (a changed Id) leaves the set.
 			foreach (ArenaSeatState teammate in state.Seats.Values)
 			{
-				if (teammate.Team == seat.Team && teammate.Connection != null && teammate.Connection.Id != teammate.ConnectionId)
+				if (teammate.Team == seat.Team && teammate.Connection != null && teammate.Connection.Key() != teammate.ConnectionId)
 				{
 					SyncSeatConnection(state, teammate, null);
 				}
@@ -1688,7 +1688,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 			/* One answer per seat is enforced below by seat.Answered; this bounds what an
 			 * unanswered seat can cost per packet before that check. Synchronous handler. */
-			if (!TryBeginIngressGuard(conn.Id, ArenaReadyOperation, ArenaReadyDebounceMilliseconds, out long readyGuardKey))
+			if (!TryBeginIngressGuard(conn.Key(), ArenaReadyOperation, ArenaReadyDebounceMilliseconds, out long readyGuardKey))
 			{
 				return;
 			}
@@ -1747,7 +1747,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		{
 			foreach (ArenaSeatState seat in state.Seats.Values)
 			{
-				if (seat.Dropped || !seat.Present || seat.Connection == null || !seat.Connection.IsUsable || seat.Connection.Id != seat.ConnectionId)
+				if (seat.Dropped || !seat.Present || seat.Connection == null || !seat.Connection.IsUsable || seat.Connection.Key() != seat.ConnectionId)
 				{
 					continue;
 				}
@@ -2242,7 +2242,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 			foreach (ArenaSeatState seat in state.Seats.Values)
 			{
-				if (seat.Present && seat.Connection != null && seat.Connection.Id == seat.ConnectionId)
+				if (seat.Present && seat.Connection != null && seat.Connection.Key() == seat.ConnectionId)
 				{
 					SendSystemMessage(seat.Connection, $"The match was cancelled: {reason}. You will be returned to the world.");
 				}

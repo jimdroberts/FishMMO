@@ -36,7 +36,7 @@ namespace FishMMO.Shared
 	/// worst at high ping, worst near the edges.
 	/// </para>
 	/// </remarks>
-	public class KCCPlatform : NucleusBehaviour<KCCPlatformComponent>, ISceneObject
+	public class KCCPlatform : NucleusBehaviour<KCCPlatformComponent>, ISceneObject, IAfterParallelStep
 	{
 		/// <summary>
 		/// Movement speed of the platform in units per second.
@@ -389,10 +389,29 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			if (NetworkLanes.InParallelStep)
+			{
+				// Read beside other lanes, where nothing in the scene may move.
+				heldStep = (stepDelta, simulationContext);
+				NetworkLanes.AfterParallel(this);
+				return;
+			}
 			Step((float)base.CoreManager.NetworkLoopManager.TickDelta());
 
 			// Keyed by the tick that just ran (the replayed tick during a replay), so a rider simulating that tick can ask for the same value.
 			RecordTickVelocity(stepDelta.Tick, LastCompletedTickVelocity);
+		}
+
+		/// <summary>The step held for the main thread by <see cref="OnEarlyFixedUpdate"/>.</summary>
+		private (StepDelta Delta, SimulationContext Context) heldStep;
+
+		/// <inheritdoc/>
+		void IAfterParallelStep.AfterParallelStep()
+		{
+			if (NetworkSystem is not null)
+			{
+				OnEarlyFixedUpdate(heldStep.Delta, heldStep.Context);
+			}
 		}
 
 		/// <summary>Records the tick's result (<see cref="CreateReconcile"/>), on every peer that simulated it.</summary>

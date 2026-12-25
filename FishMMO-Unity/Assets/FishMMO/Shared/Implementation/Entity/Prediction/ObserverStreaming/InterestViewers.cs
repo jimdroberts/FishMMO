@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using KinematicCharacterController;
 using Nucleus.Connections;
 using Nucleus.Integrations.Unity.Systems;
 using Nucleus.Managers.Core;
@@ -14,7 +15,12 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// Every object asks about the same connections in a pass, tens of thousands of pairs a tick on a full server, and finding
-	/// the connection in a dictionary was most of what an answer cost. Interest resolves on the loop thread only.
+	/// the connection in a dictionary was most of what an answer cost.
+	/// <para>
+	/// A server split into lanes resolves interest for all of them at once, where neither Unity nor the ranking's shared maps may
+	/// be asked. <see cref="Prepare"/> then reads every connection on the main thread first, and the pass only finds the records.
+	/// Each lane has its own, since each numbers its connections from 1.
+	/// </para>
 	/// </remarks>
 	internal static class InterestViewers
 	{
@@ -30,18 +36,35 @@ namespace FishMMO.Shared
 			public Vector3 Position;
 			/// <summary>Its visibility ranking.</summary>
 			public ObserverStreamingRegistry.ViewerLookup Lookup;
+			/// <summary>Whether its character is staff. Read by <see cref="Prepare"/> only, and only while somebody is hidden.</summary>
+			public bool IsStaff;
+			/// <summary>The first system the connection controls and the motor its character stands by, kept while it is the same one.</summary>
+			internal NetworkSystem Controlled;
+			internal uint ControlledId;
+			internal KinematicCharacterMotor Motor;
 		}
 
 		/// <summary>The most records kept. Connections beyond it share them, which costs a reread and never a wrong answer.</summary>
 		private const int MaximumRecords = 1 << 16;
 
-		private static Viewer[] viewers = new Viewer[256];
+		/// <summary>The records of each lane; the first lane's are the only ones while the server is not split.</summary>
+		private static readonly Viewer[][] viewersByLane = MakeViewers();
+
+		private static Viewer[][] MakeViewers()
+		{
+			Viewer[][] made = new Viewer[NetworkLanes.MaximumLanes][];
+			for (int i = 0; i < made.Length; i++)
+			{
+				made[i] = new Viewer[256];
+			}
+			return made;
+		}
 
 		/// <summary>Scratch for a connection's controlled systems.</summary>
 		private static readonly List<NetworkSystem> controlledScratch = new List<NetworkSystem>();
 
 		/// <summary>The record <paramref name="connection"/> is kept in, which <see cref="ShownTo"/> is indexed by too.</summary>
-		public static int SlotOf(Connection connection) => (int)(connection.Id & (MaximumRecords - 1));
+		public static int SlotOf(Connection connection) => (int)(connection.Key() & (MaximumRecords - 1));
 
 		/// <summary>The connection's record, read again on the first call of a tick.</summary>
 		/// <param name="coreManager">The server.</param>
@@ -50,34 +73,96 @@ namespace FishMMO.Shared
 		/// <returns>The record. Do not keep it past the next call.</returns>
 		public static ref Viewer Of(CoreManager coreManager, Connection connection, uint tick)
 		{
-			int slot = SlotOf(connection);
-			if (slot >= viewers.Length)
+			if (NetworkLanes.InParallelStep)
 			{
-				Array.Resize(ref viewers, Mathf.NextPowerOfTwo(slot + 1));
+				return ref Prepared(connection);
 			}
-			ref Viewer viewer = ref viewers[slot];
+			ref Viewer viewer = ref RecordOf(NetworkLanes.Current, connection);
 			if (viewer.Tick != tick || !ReferenceEquals(viewer.Connection, connection))
 			{
 				viewer.Connection = connection;
 				viewer.Tick = tick;
-				viewer.Found = TryReadPosition(coreManager, connection, out viewer.Position);
+				viewer.Found = TryReadPosition(coreManager, connection, ref viewer);
 				viewer.Lookup = ObserverStreamingRegistry.LookupFor(connection);
 			}
 			return ref viewer;
 		}
 
-		/// <summary>Where the first object <paramref name="connection"/> controls (its character) stands.</summary>
-		private static bool TryReadPosition(CoreManager coreManager, Connection connection, out Vector3 position)
+		/// <summary>The connection's record as <see cref="Prepare"/> read it. A connection it did not meet is found nowhere.</summary>
+		internal static ref Viewer Prepared(Connection connection)
 		{
-			position = default;
+			ref Viewer viewer = ref RecordOf(NetworkLanes.Current, connection);
+			if (!ReferenceEquals(viewer.Connection, connection))
+			{
+				viewer = new Viewer { Connection = connection };
+			}
+			return ref viewer;
+		}
+
+		private static ref Viewer RecordOf(int lane, Connection connection)
+		{
+			int slot = SlotOf(connection);
+			if (slot >= viewersByLane[lane].Length)
+			{
+				Array.Resize(ref viewersByLane[lane], Mathf.NextPowerOfTwo(slot + 1));
+			}
+			return ref viewersByLane[lane][slot];
+		}
+
+		/// <summary>Reads every connection of every lane. On the main thread, before the lanes resolve interest at once.</summary>
+		public static void Prepare()
+		{
+			bool isAnyoneHidden = !GameMasterInvisibility.IsEmpty;
+			for (int lane = 0; lane < NetworkLanes.All.Count; lane++)
+			{
+				CoreManager coreManager = NetworkLanes.All[lane].CoreManager;
+				uint tick = coreManager.NetworkLoopManager.Tick;
+				foreach (Connection connection in coreManager.TransportManager.ActiveConnections)
+				{
+					if (connection is null || connection.IsIdUnset)
+					{
+						continue;
+					}
+					ref Viewer viewer = ref RecordOf(lane, connection);
+					viewer.Connection = connection;
+					viewer.Tick = tick;
+					viewer.Found = TryReadPosition(coreManager, connection, ref viewer);
+					viewer.Lookup = ObserverStreamingRegistry.LookupFor(connection);
+					viewer.IsStaff = isAnyoneHidden && GameMasterInvisibility.IsStaff(connection);
+				}
+			}
+		}
+
+		/// <summary>
+		/// Where the first object <paramref name="connection"/> controls (its character) stands: by its motor, which is where the
+		/// server has it after a tick, or else by its Transform.
+		/// </summary>
+		private static bool TryReadPosition(CoreManager coreManager, Connection connection, ref Viewer viewer)
+		{
+			NetworkSystem known = viewer.Controlled;
+			if (known is not null && known.IsStarted && known.Id == viewer.ControlledId && ReferenceEquals(known.ControllerConnection, connection))
+			{
+				viewer.Position = viewer.Motor.TransientPosition;
+				return true;
+			}
+			viewer.Controlled = null;
+			viewer.Motor = null;
+			viewer.Position = default;
 			bool found = false;
 			int count = coreManager.InterestManager.GetControlledSystems(connection, controlledScratch);
 			for (int i = 0; i < count; ++i)
 			{
-				if (NetworkSystemObject.TryGetLinkedObject(controlledScratch[i], out NetworkSystemObject controlled) && controlled != null)
+				NetworkSystem system = controlledScratch[i];
+				if (NetworkSystemObject.TryGetLinkedObject(system, out NetworkSystemObject controlled) && controlled != null)
 				{
-					position = controlled.transform.position;
+					viewer.Position = controlled.transform.position;
 					found = true;
+					if (system.IsStarted && controlled.TryGetComponent(out KCCPlayer player) && player.Motor != null)
+					{
+						viewer.Controlled = system;
+						viewer.ControlledId = system.Id;
+						viewer.Motor = player.Motor;
+					}
 					break;
 				}
 			}
@@ -87,7 +172,13 @@ namespace FishMMO.Shared
 
 		/// <summary>Forgets every connection (domain reload disabled between play sessions).</summary>
 		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-		private static void ResetState() => viewers = new Viewer[256];
+		private static void ResetState()
+		{
+			for (int i = 0; i < viewersByLane.Length; i++)
+			{
+				viewersByLane[i] = new Viewer[256];
+			}
+		}
 	}
 
 	/// <summary>

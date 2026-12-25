@@ -143,8 +143,11 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			systemManager.SystemStarted += OnSystemStarted;
-			networkManager.NetworkLoopManager.RegisterNetworkLoopStepCallbacks(beforeInterestPass);
+			foreach (CoreManager coreManager in NetworkLanes.Managers(networkManager))
+			{
+				coreManager.SystemManager.SystemStarted += OnSystemStarted;
+			}
+			NetworkLanes.Register(networkManager.NetworkLoopManager, beforeInterestPass);
 			_ = Log.Info("SceneObjectInterest", IsCullingSafe
 				? $"Objects placed in a scene are taken from players more than {StayMetres:0} m away."
 				: $"Objects placed in a scene pause for players more than {StayMetres:0} m away; this engine would destroy them if they were taken away.");
@@ -157,8 +160,11 @@ namespace FishMMO.Shared
 			SystemManager systemManager = networkManager?.SystemManager;
 			if (systemManager != null)
 			{
-				systemManager.SystemStarted -= OnSystemStarted;
-				networkManager.NetworkLoopManager.UnregisterNetworkLoopStepCallbacks(beforeInterestPass);
+				foreach (CoreManager coreManager in NetworkLanes.Managers(networkManager))
+				{
+					coreManager.SystemManager.SystemStarted -= OnSystemStarted;
+				}
+				NetworkLanes.Unregister(networkManager.NetworkLoopManager, beforeInterestPass);
 			}
 			ResetState();
 		}
@@ -196,7 +202,7 @@ namespace FishMMO.Shared
 				}
 				Attach(networkSystem, networkObject);
 				++AttachedCount;
-				if (reportedScenes.Add(networkSystem.SceneHandle))
+				if (reportedScenes.Add(NetworkLanes.KeyFor(Math.Max(0, NetworkLanes.IndexOf(networkSystem.CoreManager)), networkSystem.SceneHandle)))
 				{
 					_ = Log.Info("SceneObjectInterest", $"The objects placed in '{networkObject.gameObject.scene.name}' ({networkSystem.SceneHandle}) replicate only to players near them.");
 				}
@@ -221,11 +227,9 @@ namespace FishMMO.Shared
 	/// <remarks>One instance per system, as Nucleus expects of a condition that remembers anything about its system.</remarks>
 	public sealed class SceneObjectInterestCondition : IBroadphaseRule
 	{
-		private readonly NetworkSystemObject networkObject;
-
 		/// <summary>The object's position, read once: scene objects stay where they were placed.</summary>
-		private Vector3 position;
-		private bool hasPosition;
+		private readonly Vector3 position;
+		private readonly bool hasPosition;
 
 		/// <summary>Who the object was last kept started for.</summary>
 		private ShownTo shownTo;
@@ -234,7 +238,8 @@ namespace FishMMO.Shared
 		/// <param name="networkObject">The scene object.</param>
 		public SceneObjectInterestCondition(NetworkSystemObject networkObject)
 		{
-			this.networkObject = networkObject;
+			hasPosition = networkObject != null;
+			position = hasPosition ? networkObject.transform.position : default;
 		}
 
 		/// <inheritdoc/>
@@ -250,23 +255,18 @@ namespace FishMMO.Shared
 			: InterestBroadphase.SceneCutoff;
 
 		/// <inheritdoc/>
-		public bool PrepareBroadphase(NetworkSystem networkSystem, NetworkSystemObject networkSystemObject) => true;
+		public bool PrepareBroadphase(NetworkSystem networkSystem, NetworkSystemObject networkSystemObject, out Vector3 standsAt)
+		{
+			standsAt = position;
+			return hasPosition;
+		}
 
 		/// <inheritdoc/>
 		public InterestResult Evaluate(NetworkSystem networkSystem, Connection connection)
 		{
-			if (networkSystem is null || connection is null)
+			if (networkSystem is null || connection is null || !hasPosition)
 			{
 				return InterestResult.None;
-			}
-			if (!hasPosition)
-			{
-				if (networkObject == null)
-				{
-					return InterestResult.None;
-				}
-				position = networkObject.transform.position;
-				hasPosition = true;
 			}
 			CoreManager coreManager = networkSystem.CoreManager;
 			ref InterestViewers.Viewer viewer = ref InterestViewers.Of(coreManager, connection, coreManager.NetworkLoopManager.Tick);

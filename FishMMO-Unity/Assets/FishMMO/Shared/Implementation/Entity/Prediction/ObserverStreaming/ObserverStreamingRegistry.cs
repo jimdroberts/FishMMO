@@ -78,7 +78,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>A connection's client id, the key the per-viewer state is kept by.</summary>
-		private static int ClientIdOf(Connection connection) => (int)connection.Id;
+		private static int ClientIdOf(Connection connection) => (int)connection.Key();
 
 		/// <summary>A connection that is still a client (its id is set).</summary>
 		private static bool IsValid(Connection connection) => connection is not null && !connection.IsIdUnset;
@@ -343,7 +343,16 @@ namespace FishMMO.Shared
 		private static NetworkLoopManager timeManager;
 
 		/// <summary>The server manager whose departing clients <see cref="OnClientDisconnecting"/> forgets, while anything is registered.</summary>
-		private static ServerManager serverManager;
+		private static readonly List<ServerManager> serverManagers = new List<ServerManager>();
+
+		private static void ReleaseServerManagers()
+		{
+			foreach (ServerManager serverManager in serverManagers)
+			{
+				serverManager.ClientDisconnecting -= onClientDisconnecting;
+			}
+			serverManagers.Clear();
+		}
 
 		/// <summary>The <see cref="NetworkLoopSteps.LateSerialize"/> callback the passes run from.</summary>
 		private static readonly PostTickCallback postTickCallback = new PostTickCallback();
@@ -438,13 +447,6 @@ namespace FishMMO.Shared
 			public ViewerPairs Pairs;
 			/// <summary>The ranking's number (<see cref="ViewerPairs.Gen"/>).</summary>
 			public uint Gen;
-			/// <summary>The objects this ranking pinned and found engaged, in the order it found them (resource wants).</summary>
-			public readonly List<int> PinnedIds = new List<int>();
-			public readonly List<int> EngagedIds = new List<int>();
-			/// <summary>The viewer's pins and engaged objects at its last ranking (resource wants); null while not recorded.</summary>
-			public HashSet<int> LastWants;
-			/// <summary>What this ranking added to the pins and engaged objects, found on the ranking's thread.</summary>
-			public readonly List<int> AddedWants = new List<int>();
 			public readonly List<(ObserverStreamingEntry Entry, byte Interval, ObserverStreamingEntry.IntervalOrigin Origin)> Limits =
 				new List<(ObserverStreamingEntry, byte, ObserverStreamingEntry.IntervalOrigin)>();
 			public bool NearCombat;
@@ -472,10 +474,6 @@ namespace FishMMO.Shared
 				Connection = null;
 				Pairs = null;
 				Gen = 0u;
-				PinnedIds.Clear();
-				EngagedIds.Clear();
-				LastWants = null;
-				AddedWants.Clear();
 				Limits.Clear();
 				NearCombat = false;
 				HarmTarget = null;
@@ -719,12 +717,15 @@ namespace FishMMO.Shared
 			CoreManager coreManager = entry.NetworkSystem != null ? entry.NetworkSystem.CoreManager : null;
 			if (timeManager == null && coreManager != null && coreManager.NetworkLoopManager != null)
 			{
-				timeManager = coreManager.NetworkLoopManager;
-				timeManager.RegisterNetworkLoopStepCallbacks(postTickCallback);
-				serverManager = coreManager.ServerManager;
-				if (serverManager != null)
+				timeManager = NetworkLanes.Clock(coreManager.NetworkLoopManager);
+				NetworkLanes.Register(timeManager, postTickCallback);
+				foreach (CoreManager server in NetworkLanes.Managers(coreManager))
 				{
-					serverManager.ClientDisconnecting += onClientDisconnecting;
+					if (server.ServerManager != null)
+					{
+						serverManagers.Add(server.ServerManager);
+						server.ServerManager.ClientDisconnecting += onClientDisconnecting;
+					}
 				}
 				nextPassTick = timeManager.Tick;
 				// Registered in the middle of a step, its first turn is the next tick's: nothing is left to it on this one.
@@ -951,13 +952,9 @@ namespace FishMMO.Shared
 
 			if (registeredCount == 0 && timeManager != null)
 			{
-				timeManager.UnregisterNetworkLoopStepCallbacks(postTickCallback);
+				NetworkLanes.Unregister(timeManager, postTickCallback);
 				timeManager = null;
-				if (serverManager != null)
-				{
-					serverManager.ClientDisconnecting -= onClientDisconnecting;
-					serverManager = null;
-				}
+				ReleaseServerManagers();
 			}
 		}
 
@@ -1068,7 +1065,6 @@ namespace FishMMO.Shared
 			ViewerMapsChanged();
 			movedEntries.Clear();
 			rankedClientIds.Clear();
-			ClearResourceWants();
 			nearCombatClientIds.Clear();
 			ForgetViewerPairs();
 			pendingBlowAdmissions.Clear();
@@ -1406,60 +1402,10 @@ namespace FishMMO.Shared
 			{
 				pairs.Blows++;
 			}
-			NoteResourceWant(connection, otherId);
 			if (!known || !IsObservedBy(other, connection))
 			{
 				pendingBlowAdmissions.Add((connection, other));
 			}
-		}
-
-		/// <summary>
-		/// True when <paramref name="viewer"/> should be kept current on the resources (health, mana, stamina) of the
-		/// object: its target, anything pinned (party, fights, own pets), anything within reach of its abilities, or
-		/// anything it struck or was struck by. False for everyone else, who has no bar for it.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// Reach, not just the bars on screen: the viewer's own hits are predicted against its copy of the victim's health
-		/// (PredictedCombatEvents), so anything it could strike must be current before the first blow.
-		/// </para>
-		/// <para>
-		/// The target is read live from the viewer's entry rather than from the last pass's pins, so a newly hovered
-		/// character's bar is brought current on the next resource scan instead of up to a pass later. True whenever the
-		/// viewer has not been ranked yet (no pass since it arrived) or <see cref="ObserverStreamingPolicy.ResourceInterest"/> is off.
-		/// </para>
-		/// </remarks>
-		public static bool WantsLiveResources(Connection viewer, int objectId)
-		{
-			if (!ObserverStreamingPolicy.ResourceInterest || viewer is null)
-			{
-				return true;
-			}
-			ViewerLookup lookup = LookupFor(viewer);
-			if (!lookup.Ranked)
-			{
-				return true;
-			}
-			NetworkSystemObject viewerObject = viewer.FirstObject();
-			if (viewerObject != null)
-			{
-				ObserverStreamingEntry viewerEntry = ViewerEntryOf(lookup, viewerObject);
-				if (viewerEntry != null && viewerEntry.CurrentTargetObjectId == objectId)
-				{
-					return true;
-				}
-			}
-			ViewerPairs pairs = lookup.Pairs;
-			int cell = pairs.Cells.IndexOf(objectId);
-			if (cell < 0)
-			{
-				return false;
-			}
-			ref VisibilityPair pair = ref pairs.Cells.At(cell);
-			return VisibilityPairRules.Has(pair, pairs.Gen, VisibilityPairRules.Pinned) ||
-				VisibilityPairRules.Has(pair, pairs.Gen, VisibilityPairRules.Engaged) ||
-				(HasBlowClock && (pair.Holds & VisibilityPairRules.Blow) != 0 &&
-					BlowClockTick - pair.BlowTick <= ObserverStreamingPolicy.BlowMemoryTicks);
 		}
 
 		/// <summary>True when the viewer struck or was struck by the object within <see cref="ObserverStreamingPolicy.BlowMemoryTicks"/>.</summary>
@@ -1739,7 +1685,6 @@ namespace FishMMO.Shared
 			pairs.NextRanking();
 			ranking.Pairs = pairs;
 			ranking.Gen = pairs.Gen;
-			ranking.LastWants = ResourceWantsLastFor(viewerConnection);
 		}
 
 		/// <summary>
@@ -1822,7 +1767,6 @@ namespace FishMMO.Shared
 			try
 			{
 				RankViewer(ranking, Scratch);
-				DiffResourceWants(ranking);
 				// Records that hold nothing any more, and pairs left with nothing in them, go: this viewer's cells only.
 				VisibilityPairRules.Compact(ranking.Pairs.Cells, ranking.Gen, batchNow, MinimumHiddenTicks);
 				if (batchAppliesLimits)
@@ -1887,7 +1831,6 @@ namespace FishMMO.Shared
 			rankedClientIds.Add(clientId);
 			ranking.Pairs.Ranked = true;
 			rankedThisPass.Add(clientId);
-			NoteRankedResourceWants(ranking);
 
 			passPinned += ranking.Pinned;
 			passLimitedPairs += ranking.LimitedPairs;
@@ -2035,7 +1978,6 @@ namespace FishMMO.Shared
 					departed.Ranked = false;
 				}
 				nearCombatClientIds.Remove(departedViewers[i]);
-				NoteViewerUnranked(departedViewers[i]);
 			}
 			departedViewers.Clear();
 			foreach (int clientId in limitedByClientId.Keys)
@@ -2373,7 +2315,6 @@ namespace FishMMO.Shared
 				if (candidates[c].Engaged)
 				{
 					cells.At(candidates[c].Cell).Flags |= VisibilityPairRules.Engaged;
-					ranking.EngagedIds.Add(candidates[c].ObjectId);
 				}
 			}
 			ranking.NearCombat = IsNearCombat(viewer.InCombat, candidates);
@@ -2520,7 +2461,6 @@ namespace FishMMO.Shared
 			if (pinned)
 			{
 				ranking.Pairs.Cells.At(cell).Flags |= VisibilityPairRules.Pinned;
-				ranking.PinnedIds.Add(objectId);
 				ranking.Pinned++;
 			}
 

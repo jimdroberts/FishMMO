@@ -24,7 +24,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			IPlayerCharacter character = request.Character;
 			// Checked here rather than by the gate, so the window is told instead of waiting for an answer that never comes.
 			if (!CharacterStateValidation.CanAct(character))
@@ -119,7 +119,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							{
 								Refund(conn, characterID, escrow, AuctionRules.Describe(AuctionOperation.Post, final));
 							}
-							if (!conn.IsUsable || conn.Id != connId)
+							if (!conn.IsUsable || conn.Key() != connId)
 							{
 								return;
 							}
@@ -205,7 +205,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			IPlayerCharacter character = request.Character;
 			// Checked here rather than by the gate, so the window is told instead of waiting for an answer that never comes.
 			if (!CharacterStateValidation.CanAct(character))
@@ -298,7 +298,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 							{
 								Refund(conn, characterID, escrow, AuctionRules.Describe(AuctionOperation.Buy, final));
 							}
-							if (!conn.IsUsable || conn.Id != connId)
+							if (!conn.IsUsable || conn.Key() != connId)
 							{
 								return;
 							}
@@ -353,7 +353,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			IPlayerCharacter character = request.Character;
 			// Checked here rather than by the gate, so the window is told instead of waiting for an answer that never comes.
 			if (!CharacterStateValidation.CanAct(character))

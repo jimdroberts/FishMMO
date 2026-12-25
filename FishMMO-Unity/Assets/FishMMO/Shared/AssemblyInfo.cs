@@ -45,3 +45,4 @@ using System.Runtime.CompilerServices;
 // The hitbox bake and the lag-compensation wiring tool read the body's clip rules (CharacterBody.ResolveInputClip) and write
 // a history's hitbox binding.
 [assembly: InternalsVisibleTo("FishMMO.Shared.Tools.Editor")]
+[assembly: InternalsVisibleTo("FishMMO.Staff.Tests")]

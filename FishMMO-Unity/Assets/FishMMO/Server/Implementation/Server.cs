@@ -193,7 +193,14 @@ namespace FishMMO.Server.Implementation
 			Configuration = new FileServerConfiguration();
 			ServerEvents = new ServerEvents();
 
-			CoreServer = new CoreServer(Configuration, ServerEvents);
+			var coreServer = new CoreServer(Configuration, ServerEvents);
+			CoreServer = coreServer;
+			/* Only a scene server opens world scenes, so only it has anything to split. Before the first frame: every lane must
+			 * be on the same tick, and nothing may have joined the first one's loop alone. */
+			if (coreServer.LoadConfiguration(gameObject.scene.name) == ServerType.Scene)
+			{
+				NetworkLaneBuilder.Split(unityCoreManager, Configuration);
+			}
 			NetworkWrapper = new NucleusNetworkWrapper(unityCoreManager, Configuration, this);
 
 			// Subscribe server-initialized log handlers.

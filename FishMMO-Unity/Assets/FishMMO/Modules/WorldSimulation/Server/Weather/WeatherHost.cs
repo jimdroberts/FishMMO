@@ -263,7 +263,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Weather
 			{
 				return;
 			}
-			if (!SceneStateObjects.TryRent(out WeatherTimelineState state))
+			if (!SceneStateObjects.TryRent(out WeatherTimelineState state, sw.Scene))
 			{
 				// No prefab carries it (reported once): the scene's weather runs here, and its clients see none of it.
 				sw.StateRefused = true;

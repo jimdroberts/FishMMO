@@ -375,9 +375,51 @@ namespace FishMMO.Shared
 			Transform = networkObject.transform;
 			Character = character;
 			IsPlayer = character is IPlayerCharacter;
-			Position = networkObject.transform.position;
+			networkObject.TryGetComponent(out poseSource);
+			Companion = new CompanionVisibility(character as NPC);
+			ReadPose();
 			SceneHandle = GameObject.scene.handle;
 			distanceLod = networkObject.GetComponent<NetworkTransformDistanceLod>();
+		}
+
+		/// <summary>The character's own networking, when the object is one.</summary>
+		private readonly CharacterPredictionController poseSource;
+
+		/// <summary>The rotation and scale read with <see cref="Position"/>.</summary>
+		private Quaternion rotation = Quaternion.identity;
+		private Vector3 scale = Vector3.one;
+
+		/// <summary>Reads where the object stands. Main thread.</summary>
+		internal void ReadPose()
+		{
+			if (Transform != null)
+			{
+				Transform.GetPositionAndRotation(out Vector3 position, out rotation);
+				Position = position;
+				scale = Transform.localScale;
+			}
+		}
+
+		/// <summary>
+		/// Where the object stands, without asking Unity: a character's pose of this tick, and for anything else (which stays
+		/// where it was put) the last one read.
+		/// </summary>
+		internal Vector3 PositionNow
+		{
+			get
+			{
+				CharacterMotorPoseComponent pose = poseSource is null ? null : poseSource.Pose;
+				return pose is null ? Position : pose.Position.Value;
+			}
+		}
+
+		/// <summary>As <see cref="PositionNow"/>, with the rotation and the local scale.</summary>
+		internal void GetPoseNow(out Vector3 position, out Quaternion rotation, out Vector3 scale)
+		{
+			CharacterMotorPoseComponent pose = poseSource is null ? null : poseSource.Pose;
+			position = pose is null ? Position : pose.Position.Value;
+			rotation = pose is null ? this.rotation : pose.Rotation.Value;
+			scale = this.scale;
 		}
 
 		/// <summary>
@@ -479,7 +521,6 @@ namespace FishMMO.Shared
 			InCombat = damageController != null && damageController.IsInCombat;
 			LongestAbilityRange = abilityController != null ? abilityController.LongestKnownAbilityRange : 0f;
 
-			long previousTargetObjectId = CurrentTargetObjectId;
 			CurrentTargetObjectId = 0;
 			if (targetController != null)
 			{
@@ -504,17 +545,10 @@ namespace FishMMO.Shared
 					}
 				}
 			}
-			// A new target wants its live resources at once (ObserverStreamingRegistry.ResourceWants).
-			if (CurrentTargetObjectId != 0 && CurrentTargetObjectId != previousTargetObjectId && IsPlayer && NetworkObject != null &&
-				CurrentTargetObjectId >= int.MinValue && CurrentTargetObjectId <= int.MaxValue)
-			{
-				ObserverStreamingRegistry.NoteResourceWant(ObserverStreamingRegistry.OwnerOf(NetworkObject), (int)CurrentTargetObjectId);
-			}
 
 			Vector3 previous = Position;
 			Vector3 previousForward = forward;
 			Vector3 position;
-			Quaternion rotation;
 			if (isProbe)
 			{
 				position = ProbePosition;
@@ -825,7 +859,7 @@ namespace FishMMO.Shared
 				firstSend,
 				GetEffectiveInterval(connection),
 				tick,
-				(int)connection.Id);
+				(int)connection.Key());
 		}
 	}
 }

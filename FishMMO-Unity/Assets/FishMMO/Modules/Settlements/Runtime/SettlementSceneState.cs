@@ -141,7 +141,7 @@ namespace FishMMO.Shared
 		private void Read()
 		{
 			SettlementSceneComponent component = base.Component;
-			if (component == null || base.NetworkSystem == null || !NetworkScenes.TryGetScene(base.NetworkSystem.SceneHandle, out Scene scene))
+			if (component == null || base.NetworkSystem == null || !NetworkScenes.TryGetScene(base.CoreManager, base.NetworkSystem.SceneHandle, out Scene scene))
 			{
 				return;
 			}

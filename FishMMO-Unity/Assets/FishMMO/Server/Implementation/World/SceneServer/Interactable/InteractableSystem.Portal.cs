@@ -650,7 +650,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			portalScratch.Clear();
 			PortalRegistry.Collect(scene.handle, portalScratch);
 			bool spawned = portalSceneStates.TryGetValue(scene.handle, out PortalSceneState state) && state != null;
-			if (!spawned && (!AnyWorldPortal(portalScratch) || !CanSpawnPortalSceneState(scene) || !SceneStateObjects.TryRent(out state)))
+			if (!spawned && (!AnyWorldPortal(portalScratch) || !CanSpawnPortalSceneState(scene) || !SceneStateObjects.TryRent(out state, scene)))
 			{
 				portalScratch.Clear();
 				return;

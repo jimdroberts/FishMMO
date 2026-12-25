@@ -478,7 +478,7 @@ namespace FishMMO.Shared
 			}
 
 			flushTickStep ??= new FlushTickStep { Controller = this };
-			networkLoopManager.RegisterNetworkLoopStepCallbacks(flushTickStep);
+			NetworkLanes.Register(networkLoopManager, flushTickStep);
 			flushTickSubscribed = true;
 		}
 
@@ -497,7 +497,7 @@ namespace FishMMO.Shared
 			NetworkLoopManager networkLoopManager = base.NetworkLoopManager;
 			if (networkLoopManager != null)
 			{
-				networkLoopManager.UnregisterNetworkLoopStepCallbacks(flushTickStep);
+				NetworkLanes.Unregister(networkLoopManager, flushTickStep);
 			}
 		}
 

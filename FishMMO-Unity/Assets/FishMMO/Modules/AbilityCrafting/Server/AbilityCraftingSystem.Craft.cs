@@ -64,7 +64,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			}
 
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			// validate connection character
 			if (conn.FirstObject() == null)
@@ -99,7 +99,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), out long guardKey))
 			{
 				SendCraftResult(conn, msg.TemplateID, AbilityCraftFailure.Busy);
 				return;
@@ -327,7 +327,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						return true;
 					}
 					Log.Warning("AbilityCraftingSystem", $"AbilityCraft: charge of {price} refused for CharID={payer.ID}.");
-					if (conn.IsUsable && conn.Id == connId)
+					if (conn.IsUsable && conn.Key() == connId)
 					{
 						SendCraftResult(conn, msg.TemplateID, AbilityCraftFailure.InsufficientFunds);
 					}
@@ -338,7 +338,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				 * written. Nothing to refund: the charge is settled only on a grant that landed. */
 				void AnswerRejectedCraft(IPlayerCharacter _)
 				{
-					if (!conn.IsUsable || conn.Id != connId)
+					if (!conn.IsUsable || conn.Key() != connId)
 					{
 						return;
 					}
@@ -372,7 +372,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						 * and is handled by the ability controller, has already gone out by the time
 						 * this runs; this is what the crafting panel reads to release its submit lock
 						 * and say what the craft cost. */
-						if (conn.IsUsable && conn.Id == connId)
+						if (conn.IsUsable && conn.Key() == connId)
 						{
 							SendCraftResult(conn, msg.TemplateID, AbilityCraftFailure.None, price);
 						}

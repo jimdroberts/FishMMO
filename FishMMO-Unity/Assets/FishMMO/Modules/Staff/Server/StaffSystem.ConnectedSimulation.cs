@@ -158,7 +158,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				harnessTicker ??= new HarnessTicker(this);
 				harnessNetworkManager = networkManager;
-				networkManager.NetworkLoopManager.RegisterNetworkLoopStepCallbacks(harnessTicker);
+				NetworkLanes.Register(networkManager.NetworkLoopManager, harnessTicker);
 				harnessTicking = true;
 			}
 			return null;
@@ -181,6 +181,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private async Task OpenHarnessCopyAsync(CoreManager networkManager, string sceneName, PendingSimulatedSpawns batch)
 		{
 			uint handle;
+			networkManager = NetworkLanes.ManagerForNewScene(networkManager);
 			try
 			{
 				handle = await NetworkScenes.OpenSceneAsync(networkManager, sceneName);
@@ -190,7 +191,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Log.Error("SceneServerSystem", $"A simulation copy of '{sceneName}' failed to open: {ex}");
 				handle = NetworkSystem.UnsetSceneHandle;
 			}
-			if (handle == NetworkSystem.UnsetSceneHandle || !NetworkScenes.TryGetScene(handle, out Scene copy))
+			if (handle == NetworkSystem.UnsetSceneHandle || !NetworkScenes.TryGetScene(networkManager, handle, out Scene copy))
 			{
 				// Left counted as loading: the batch gives up when its wait runs out (HarnessCopyLoadSeconds).
 				Log.Warning("SceneServerSystem", $"A simulation copy of '{sceneName}' did not open.");
@@ -243,7 +244,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			RaceTemplate race = harnessRaces[number % harnessRaces.Count];
 			NetworkSystemObject prefab = race.Prefab.GetComponent<NetworkSystemObject>();
 			Quaternion rotation = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
-			NetworkSystemObject instance = PersistentPool.GetPooledInstantiated(prefab, position, rotation);
+			NetworkSystemObject instance = PersistentPool.GetPooledInstantiated(prefab, position, rotation, scene);
 			if (instance == null)
 			{
 				return false;
@@ -512,7 +513,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			if (connectedPlayers.Count == 0 && harnessTicking)
 			{
-				harnessNetworkManager?.NetworkLoopManager?.UnregisterNetworkLoopStepCallbacks(harnessTicker);
+				NetworkLanes.Unregister(harnessNetworkManager?.NetworkLoopManager, harnessTicker);
 				harnessTicking = false;
 			}
 		}

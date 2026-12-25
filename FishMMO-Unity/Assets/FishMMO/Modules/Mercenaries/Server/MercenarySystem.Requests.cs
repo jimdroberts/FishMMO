@@ -148,7 +148,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				? attributes.GetHealthResourceAttributeCurrentPercentage()
 				: 1f;
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			controller.RequestInFlight = true;
 
 			bool queued = TryEnqueueAsyncWork(async () =>
@@ -158,7 +158,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				try
 				{
 					// No party is formed for another client; FinishSeat drops the rest.
-					if (seatParty <= 0 && conn.Id == connId)
+					if (seatParty <= 0 && conn.Key() == connId)
 					{
 						// Hiring forces a party: the player leads a new one, and the mercenary takes the second seat.
 						seatParty = await partySystem.TryCreatePartyForInstanceAsync(conn, characterID, worldServerID, healthPCT);
@@ -219,7 +219,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			// Decided here, on this frame, whatever the answer: nobody else can be waiting on the hold past it.
 			ReleaseRecruiter(terms);
-			if (!TryGetResidentCharacter(characterID, out IPlayerCharacter character) || character.Owner != conn || conn.Id != connId ||
+			if (!TryGetResidentCharacter(characterID, out IPlayerCharacter character) || character.Owner != conn || conn.Key() != connId ||
 				!TryGetController(character, out MercenaryController controller))
 			{
 				if (outcome == PartyJoinOutcome.Joined)

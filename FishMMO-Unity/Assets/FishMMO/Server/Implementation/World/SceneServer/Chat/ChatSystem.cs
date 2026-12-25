@@ -232,7 +232,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				// Connection may have disconnected between enqueue and dequeue — skip stale entries.
 				// Connections are pooled: a changed Id means this object now belongs to another client.
-				if (entry.Connection == null || !entry.Connection.IsUsable || entry.Connection.Id != entry.ConnectionId)
+				if (entry.Connection == null || !entry.Connection.IsUsable || entry.Connection.Key() != entry.ConnectionId)
 				{
 					continue;
 				}
@@ -271,7 +271,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					 * attribute it to — and kicking for it disconnected a player mid-transfer,
 					 * with no notice, for typing. Anything genuinely trying to talk without a
 					 * character is refused just as effectively by discarding what it sends. */
-					Log.Debug("ChatSystem", $"Dropping chat from connection {entry.Connection.Id}: no resident character.");
+					Log.Debug("ChatSystem", $"Dropping chat from connection {entry.Connection.Key()}: no resident character.");
 				}
 			}
 		}
@@ -337,7 +337,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			runtimeData.IncomingChatQueue.Enqueue((conn, conn.Id, msg));
+			runtimeData.IncomingChatQueue.Enqueue((conn, conn.Key(), msg));
 		}
 
 		/// <summary>

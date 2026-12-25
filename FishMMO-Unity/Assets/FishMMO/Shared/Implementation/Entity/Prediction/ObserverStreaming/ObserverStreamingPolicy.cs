@@ -393,12 +393,6 @@ namespace FishMMO.Shared
 		public static uint BlowMemoryTicks { get; set; } = 300;
 
 		/// <summary>
-		/// When true, a character's resource pushes go only to observers who would show or predict against them (see
-		/// <c>ObserverStreamingRegistry.WantsLiveResources</c>); the rest get one full update when they become interested.
-		/// </summary>
-		public static bool ResourceInterest { get; set; } = true;
-
-		/// <summary>
 		/// Metres from a caster within which observers are told of its casts and ability objects (CombatEffectAudience):
 		/// activations, cast starts, and the hits, redirects and ends of what they launched. 0 = every observer. Everything that
 		/// follows a start also reaches every player the start reached, so nothing launched on a screen is left without its end.
@@ -714,7 +708,6 @@ namespace FishMMO.Shared
 				case "ObserverParallelMinimumViewers": return TryInt(value, v => ParallelRankingMinimumViewers = System.Math.Max(1, v));
 				case "ObserverParallelBatchSize": return TryInt(value, v => ParallelRankingBatchSize = System.Math.Max(1, v));
 				case "ObserverBlowMemoryTicks": return TryInt(value, v => BlowMemoryTicks = (uint)Math.Max(0, v));
-				case "ObserverResourceInterest": return TryInt(value, v => ResourceInterest = v != 0);
 				case "ObserverCombatEffectRange": return TryFloat(value, v => CombatEffectRange = Mathf.Max(0f, v));
 				case "ObserverMinimumVisibleTicks": return TryInt(value, v => ObserverStreamingRegistry.MinimumVisibleTicks = (uint)Math.Max(0, v));
 				case "ObserverMinimumHiddenTicks": return TryInt(value, v => ObserverStreamingRegistry.MinimumHiddenTicks = (uint)Math.Max(0, v));

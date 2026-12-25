@@ -171,8 +171,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Opens the copy through <see cref="NetworkScenes"/> and starts the run in it once it is in.</summary>
 		private async Task OpenAnchorCopyAsync(CoreManager networkManager, string sceneName)
 		{
+			networkManager = NetworkLanes.ManagerForNewScene(networkManager);
 			uint handle = await NetworkScenes.OpenSceneAsync(networkManager, sceneName);
-			if (handle == NetworkSystem.UnsetSceneHandle || !NetworkScenes.TryGetScene(handle, out Scene copy))
+			if (handle == NetworkSystem.UnsetSceneHandle || !NetworkScenes.TryGetScene(networkManager, handle, out Scene copy))
 			{
 				Log.Warning("SceneServerSystem", $"Simulation request '{anchorArguments}' dropped: the copy of '{sceneName}' did not open.");
 				anchorArguments = null;
@@ -224,7 +225,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				if (networkManager != null && closingCopies[i].IsValid() && NetworkScenes.TryGetSceneHandle(closingCopies[i], out uint handle))
 				{
-					_ = NetworkScenes.CloseSceneAsync(networkManager, handle);
+					_ = NetworkScenes.CloseSceneAsync(NetworkLanes.ManagerOf(closingCopies[i], networkManager), handle);
 					++closing;
 				}
 			}

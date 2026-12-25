@@ -340,9 +340,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			}
 
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginIngressGuard(conn.Id, ArenaQueueOperation, ArenaQueueDebounceMilliseconds, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), ArenaQueueOperation, ArenaQueueDebounceMilliseconds, out long guardKey))
 			{
 				SendGroupFinderRefusal(conn, GroupFinderRefusalReason.OnCooldown, SceneType.PvP);
 				return;
@@ -464,7 +464,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			return new GroupFinderEntry
 			{
 				Connection = conn,
-				ConnectionId = conn.Id,
+				ConnectionId = conn.Key(),
 				Character = character,
 				CharacterID = character.ID,
 				WorldServerID = context.WorldServerID,
@@ -746,7 +746,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				{
 					foreach (GroupFinderEntry entry in members)
 					{
-						if (entry.Connection == null || !entry.Connection.IsUsable || entry.Connection.Id != entry.ConnectionId || entry.Connection.FirstObject() == null)
+						if (entry.Connection == null || !entry.Connection.IsUsable || entry.Connection.Key() != entry.ConnectionId || entry.Connection.FirstObject() == null)
 						{
 							// Gone between the insert and now; the disconnect hook or the sweep removes the row.
 							continue;
@@ -964,7 +964,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 						return;
 					}
 
-					if (entry.LastSentWaitingCount != reportedWaiting && entry.Connection.Id == entry.ConnectionId)
+					if (entry.LastSentWaitingCount != reportedWaiting && entry.Connection.Key() == entry.ConnectionId)
 					{
 						SendGroupFinderStatus(entry.Connection, entry, GroupFinderState.Waiting, GroupFinderRefusalReason.None, reportedWaiting);
 					}
@@ -1000,11 +1000,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>The player's season standing and queue lock, for the board.</summary>
 		public void OnServerArenaProfileRequestReceived(Connection conn, ArenaProfileRequestBroadcast msg, Nucleus.Transports.Channel channel)
 		{
-			if (!TryBeginIngressGuard(conn.Id, ArenaLookupOperation, ArenaLookupDebounceMilliseconds, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), ArenaLookupOperation, ArenaLookupDebounceMilliseconds, out long guardKey))
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			bool asyncOwns = false;
 			try
 			{
@@ -1089,7 +1089,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				int games = profile.Games;
 				TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsUsable || conn.Id != connId)
+					if (conn == null || !conn.IsUsable || conn.Key() != connId)
 					{
 						return;
 					}
@@ -1113,11 +1113,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <summary>The player's recent matches, for the board.</summary>
 		public void OnServerArenaHistoryRequestReceived(Connection conn, ArenaHistoryRequestBroadcast msg, Nucleus.Transports.Channel channel)
 		{
-			if (!TryBeginIngressGuard(conn.Id, ArenaLookupOperation, ArenaLookupDebounceMilliseconds, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), ArenaLookupOperation, ArenaLookupDebounceMilliseconds, out long guardKey))
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			bool asyncOwns = false;
 			try
 			{
@@ -1177,7 +1177,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 				TryEnqueueMainThread(() =>
 				{
-					if (conn != null && conn.IsUsable && conn.Id == connId)
+					if (conn != null && conn.IsUsable && conn.Key() == connId)
 					{
 						Server.NetworkWrapper.Broadcast(conn, new ArenaHistoryBroadcast { Entries = entries }, Nucleus.Transports.Channel.Reliable);
 					}

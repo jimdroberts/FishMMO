@@ -237,9 +237,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.AddFriend, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.AddFriend, out long guardKey))
 			{
 				return;
 			}
@@ -345,7 +345,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				bool queued = TryEnqueueMainThread(() =>
 				{
 					// Re-validate the connection is still valid
-					if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null)
+					if (conn == null || !conn.IsUsable || conn.Key() != connId || conn.FirstObject() == null)
 					{
 						return;
 					}
@@ -411,9 +411,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.RemoveFriend, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.RemoveFriend, out long guardKey))
 			{
 				return;
 			}
@@ -480,7 +480,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null)
+					if (conn == null || !conn.IsUsable || conn.Key() != connId || conn.FirstObject() == null)
 					{
 						return;
 					}
@@ -524,7 +524,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			// Captured on the main thread; the async read must not reach back into the character.
 			Connection owner = character.Owner;
-			uint ownerId = owner != null ? owner.Id : 0;
+			uint ownerId = owner != null ? owner.Key() : 0;
 			long characterID = character.ID;
 			List<long> friendIDs = new List<long>(friendController.Friends);
 			if (!TryEnqueueAsyncWork(() => SendFriendListAsync(owner, ownerId, characterID, friendIDs), characterID))
@@ -539,7 +539,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private async Task SendFriendListAsync(Connection owner, uint ownerId, long characterID, List<long> friendIDs)
 		{
-			if (owner == null || !owner.IsUsable || owner.Id != ownerId ||
+			if (owner == null || !owner.IsUsable || owner.Key() != ownerId ||
 				Server?.Database?.ServiceRegistry == null ||
 				!Server.Database.ServiceRegistry.TryGet<ICharacterService>(out var characterService))
 			{
@@ -567,7 +567,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					TryEnqueueMainThread(() =>
 					{
-						if (owner == null || !owner.IsUsable || owner.Id != ownerId || owner.FirstObject() == null)
+						if (owner == null || !owner.IsUsable || owner.Key() != ownerId || owner.FirstObject() == null)
 						{
 							return;
 						}

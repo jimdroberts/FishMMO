@@ -145,7 +145,7 @@ namespace FishMMO.Shared
 		{
 			PortalSceneComponent component = base.Component;
 			if (component == null || base.NetworkSystem == null || base.CoreManager == null ||
-				!NetworkScenes.TryGetScene(base.NetworkSystem.SceneHandle, out Scene scene))
+				!NetworkScenes.TryGetScene(base.CoreManager, base.NetworkSystem.SceneHandle, out Scene scene))
 			{
 				return;
 			}

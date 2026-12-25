@@ -26,8 +26,8 @@ namespace FishMMO.Server.Implementation
 	{
 		private readonly IServerConfiguration config;
 		private readonly MonoBehaviour coroutineHost;
-		private readonly UnityTransportManager unityTransportManager;
-		private readonly UnitySceneManager unitySceneManager;
+		/// <summary>The transport manager of each CoreManager the server runs: one, or one a lane (<see cref="NetworkLanes"/>).</summary>
+		private readonly List<UnityTransportManager> unityTransportManagers = new List<UnityTransportManager>();
 		private Coroutine awaitingConnectionCoroutine;
 
 		/* Transport settings, held until the server starts: the QUIC transport is built when the transport manager starts, so
@@ -43,7 +43,8 @@ namespace FishMMO.Server.Implementation
 		private readonly HashSet<Connection> sceneConnections = new HashSet<Connection>();
 
 		/// <summary>
-		/// Gets the Nucleus CoreManager.
+		/// Gets the Nucleus CoreManager. On a scene server split into lanes (<see cref="NetworkLanes"/>) this is the first
+		/// lane's, which carries the game's schedules; a character, a connection or a scene has its own lane's.
 		/// </summary>
 		public CoreManager NetworkManager { get; private set; }
 
@@ -63,9 +64,21 @@ namespace FishMMO.Server.Implementation
 				throw new ArgumentNullException(nameof(unityCoreManager));
 			}
 			NetworkManager = unityCoreManager.CoreManager ?? throw new ArgumentException("The UnityCoreManager has no CoreManager.", nameof(unityCoreManager));
-			unityTransportManager = unityCoreManager.GetComponent<UnityTransportManager>();
-			NetworkSendSchedule.EnableDefaultGrouping(NetworkManager, asServer: true);
-			unitySceneManager = unityCoreManager.GetComponent<UnitySceneManager>();
+			if (NetworkLanes.IsSplit)
+			{
+				foreach (NetworkLanes.Lane lane in NetworkLanes.All)
+				{
+					unityTransportManagers.Add(lane.UnityCoreManager.GetComponent<UnityTransportManager>());
+				}
+			}
+			else
+			{
+				unityTransportManagers.Add(unityCoreManager.GetComponent<UnityTransportManager>());
+			}
+			foreach (CoreManager coreManager in NetworkLanes.Managers(NetworkManager))
+			{
+				NetworkSendSchedule.EnableDefaultGrouping(coreManager, asServer: true);
+			}
 			this.config = config ?? throw new ArgumentNullException(nameof(config));
 			this.coroutineHost = coroutineHost;
 
@@ -76,7 +89,10 @@ namespace FishMMO.Server.Implementation
 			{
 				Authenticator = authenticator;
 				authenticator.InitializeOnce(NetworkManager);
-				NetworkManager.ServerManager.SetAuthenticator(authenticator);
+				foreach (CoreManager coreManager in NetworkLanes.Managers(NetworkManager))
+				{
+					coreManager.ServerManager.SetAuthenticator(authenticator);
+				}
 			}
 		}
 
@@ -105,10 +121,18 @@ namespace FishMMO.Server.Implementation
 					Log.Error("NucleusNetworkWrapper", "The server did not start: the network content could not be loaded.");
 					return;
 				}
-				await unityTransportManager.EnsureAddedAsync();
-				ConfigureTransport();
-				InstallPacketTransform();
-				await unityTransportManager.StartServerAsync();
+				IReadOnlyList<CoreManager> coreManagers = NetworkLanes.Managers(NetworkManager);
+				for (int i = 0; i < coreManagers.Count; i++)
+				{
+					await unityTransportManagers[i].EnsureAddedAsync();
+					ConfigureTransport(coreManagers[i], (ushort)(port + i));
+					InstallPacketTransform(coreManagers[i]);
+				}
+				// Last lane first: the first lane's start is what the rest of the server waits for.
+				for (int i = coreManagers.Count - 1; i >= 0; i--)
+				{
+					await unityTransportManagers[i].StartServerAsync();
+				}
 			}
 			catch (Exception exception)
 			{
@@ -127,9 +151,13 @@ namespace FishMMO.Server.Implementation
 				awaitingConnectionCoroutine = null;
 			}
 
-			if (unityTransportManager != null)
+			// Last lane first, so the first lane's stop, which the rest of the server follows, comes when all are down.
+			for (int i = unityTransportManagers.Count - 1; i >= 0; i--)
 			{
-				unityTransportManager.ShutdownAll();
+				if (unityTransportManagers[i] != null)
+				{
+					unityTransportManagers[i].ShutdownAll();
+				}
 			}
 		}
 
@@ -142,9 +170,25 @@ namespace FishMMO.Server.Implementation
 			}
 			if (broadcastBudgetHooked && NetworkManager != null)
 			{
-				NetworkManager.ServerManager.ClientDisconnecting -= BroadcastBudget_OnClientDisconnecting;
+				foreach (CoreManager coreManager in NetworkLanes.Managers(NetworkManager))
+				{
+					coreManager.ServerManager.ClientDisconnecting -= BroadcastBudget_OnClientDisconnecting;
+				}
 				broadcastBudgetHooked = false;
 			}
+		}
+
+		/// <summary>True once every CoreManager of this server takes connections.</summary>
+		private bool IsEveryLaneStarted()
+		{
+			foreach (CoreManager coreManager in NetworkLanes.Managers(NetworkManager))
+			{
+				if (!coreManager.TransportManager.IsServerStarted)
+				{
+					return false;
+				}
+			}
+			return true;
 		}
 
 		/// <summary>
@@ -155,9 +199,9 @@ namespace FishMMO.Server.Implementation
 		private System.Collections.IEnumerator OnAwaitingConnectionReady()
 		{
 			float deadline = Time.realtimeSinceStartup + 30f;
-			while (!NetworkManager.TransportManager.IsServerStarted && Time.realtimeSinceStartup < deadline)
+			while (!IsEveryLaneStarted() && Time.realtimeSinceStartup < deadline)
 				yield return null;
-			if (!NetworkManager.TransportManager.IsServerStarted)
+			if (!IsEveryLaneStarted())
 				Log.Warning("NucleusNetworkWrapper", "Server failed to start within 30 seconds.");
 			awaitingConnectionCoroutine = null;
 		}
@@ -238,10 +282,13 @@ namespace FishMMO.Server.Implementation
 			 * its older name (TransportMaxInboundMessagesPerSecond); the broadcast budget below it (BroadcastMaxMessagesPerSecond)
 			 * is the second, per-message line. */
 			int inboundPerSecond = config.GetInt("TransportMaxInboundMessagesPerSecond", 200);
-			ClientLimits clientLimits = NetworkManager.ServerManager.ClientLimits;
-			clientLimits.Enabled = inboundPerSecond > 0;
-			clientLimits.MaximumPacketsPerSecond = (uint)Math.Max(0, inboundPerSecond);
-			NetworkManager.ServerManager.ClientLimits = clientLimits;
+			foreach (CoreManager coreManager in NetworkLanes.Managers(NetworkManager))
+			{
+				ClientLimits clientLimits = coreManager.ServerManager.ClientLimits;
+				clientLimits.Enabled = inboundPerSecond > 0;
+				clientLimits.MaximumPacketsPerSecond = (uint)Math.Max(0, inboundPerSecond);
+				coreManager.ServerManager.ClientLimits = clientLimits;
+			}
 
 			// Configure allowed origins for browser WebTransport CORS.
 			// Empty = allow all (dev); production MUST set this via .cfg.
@@ -322,9 +369,9 @@ namespace FishMMO.Server.Implementation
 		/// Installs FishMMO's packet transform before the server listens: packet compression when this build has trained tables
 		/// (every peer of a build agrees), and the packet counts the traffic tools read. See <see cref="GamePacketTransform"/>.
 		/// </summary>
-		private void InstallPacketTransform()
+		private void InstallPacketTransform(CoreManager coreManager)
 		{
-			GamePacketTransform transform = GamePacketTransform.TryInstall(NetworkManager.TransportManager, true, out string reason);
+			GamePacketTransform transform = GamePacketTransform.TryInstall(coreManager.TransportManager, true, out string reason);
 			if (transform == null)
 			{
 				Log.Warning("NucleusNetworkWrapper", $"No packet transform: {reason}. Packets are neither compressed nor counted per connection.");
@@ -338,12 +385,12 @@ namespace FishMMO.Server.Implementation
 		/// <summary>
 		/// Applies the held settings to the transports the transport manager built.
 		/// </summary>
-		private void ConfigureTransport()
+		private void ConfigureTransport(CoreManager coreManager, ushort listenPort)
 		{
 			bool configured = false;
-			foreach (Transport transport in NetworkManager.TransportManager.Transports)
+			foreach (Transport transport in coreManager.TransportManager.Transports)
 			{
-				transport.SetPort(port);
+				transport.SetPort(listenPort);
 				if (!transport.TrySetBindAddress(bindAddress))
 				{
 					Log.Warning("NucleusNetworkWrapper", $"The transport refused bind address [{bindAddress}].");
@@ -400,7 +447,10 @@ namespace FishMMO.Server.Implementation
 
 			if (!broadcastBudgetHooked && NetworkManager != null)
 			{
-				NetworkManager.ServerManager.ClientDisconnecting += BroadcastBudget_OnClientDisconnecting;
+				foreach (CoreManager coreManager in NetworkLanes.Managers(NetworkManager))
+				{
+					coreManager.ServerManager.ClientDisconnecting += BroadcastBudget_OnClientDisconnecting;
+				}
 				broadcastBudgetHooked = true;
 			}
 		}
@@ -409,7 +459,7 @@ namespace FishMMO.Server.Implementation
 		{
 			if (conn != null)
 			{
-				broadcastBuckets.Remove(conn.Id);
+				broadcastBuckets.Remove(conn.Key());
 			}
 		}
 
@@ -422,10 +472,10 @@ namespace FishMMO.Server.Implementation
 			}
 
 			double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
-			if (!broadcastBuckets.TryGetValue(conn.Id, out BroadcastBucket bucket))
+			if (!broadcastBuckets.TryGetValue(conn.Key(), out BroadcastBucket bucket))
 			{
 				bucket = new BroadcastBucket() { Tokens = broadcastBurst, LastRefillSeconds = now };
-				broadcastBuckets[conn.Id] = bucket;
+				broadcastBuckets[conn.Key()] = bucket;
 			}
 
 			double elapsed = now - bucket.LastRefillSeconds;
@@ -445,7 +495,7 @@ namespace FishMMO.Server.Implementation
 			if (++bucket.Overflow >= BroadcastOverflowKickThreshold)
 			{
 				bucket.Overflow = 0;
-				Log.Warning("NucleusNetworkWrapper", $"Connection {conn.Id} exceeded the broadcast budget ({broadcastMaxPerSecond}/s, burst {broadcastBurst}); kicking.");
+				Log.Warning("NucleusNetworkWrapper", $"Connection {conn.Key()} exceeded the broadcast budget ({broadcastMaxPerSecond}/s, burst {broadcastBurst}); kicking.");
 				conn.Kick();
 			}
 			return false;
@@ -467,6 +517,12 @@ namespace FishMMO.Server.Implementation
 			MessageManager.MessageReceivedHandler<T> wrapped = (in MessageContext context, T message) =>
 			{
 				Connection conn = context.SenderConnection;
+				if (NetworkLanes.InParallelStep)
+				{
+					// Sent unreliably and read beside other lanes: handled by the main thread as the step ends.
+					HandleLater(conn, message, context.Channel, handler);
+					return;
+				}
 				if (!AdmitBroadcast(conn))
 				{
 					return;
@@ -474,7 +530,21 @@ namespace FishMMO.Server.Implementation
 				handler(conn, message, context.Channel);
 			};
 			broadcastWrappers[handler] = wrapped;
-			NetworkManager.MessageManager.RegisterMessageHandler(wrapped);
+			foreach (CoreManager coreManager in NetworkLanes.Managers(NetworkManager))
+			{
+				coreManager.MessageManager.RegisterMessageHandler(wrapped);
+			}
+		}
+
+		private void HandleLater<T>(Connection conn, T message, Channel channel, Action<Connection, T, Channel> handler) where T : struct, IMessage
+		{
+			NetworkLanes.Defer(() =>
+			{
+				if (AdmitBroadcast(conn))
+				{
+					handler(conn, message, channel);
+				}
+			});
 		}
 
 		/// <summary>
@@ -488,7 +558,10 @@ namespace FishMMO.Server.Implementation
 			if (broadcastWrappers.TryGetValue(handler, out Delegate wrapped))
 			{
 				broadcastWrappers.Remove(handler);
-				NetworkManager.MessageManager.UnregisterMessageHandler((MessageManager.MessageReceivedHandler<T>)wrapped);
+				foreach (CoreManager coreManager in NetworkLanes.Managers(NetworkManager))
+				{
+					coreManager.MessageManager.UnregisterMessageHandler((MessageManager.MessageReceivedHandler<T>)wrapped);
+				}
 			}
 		}
 
@@ -554,18 +627,22 @@ namespace FishMMO.Server.Implementation
 			{
 				return;
 			}
-			NetworkManager.ServerManager.SendMessage(channel, broadcast, connections);
+			if (!NetworkLanes.IsSplit)
+			{
+				NetworkManager.ServerManager.SendMessage(channel, broadcast, connections);
+				return;
+			}
+			NetworkLanes.SendMessage(channel, broadcast, connections);
 		}
 
 		/// <inheritdoc/>
 		public bool BroadcastToScene<T>(UnityEngine.SceneManagement.Scene scene, T broadcast, Channel channel = Channel.Reliable) where T : struct, IMessage
 		{
-			if (!scene.IsValid() || NetworkManager == null || unitySceneManager == null ||
-				!unitySceneManager.TryGetSceneHandle(scene, out uint sceneHandle))
+			if (NetworkManager == null || !NetworkScenes.TryGetSceneHandle(scene, out uint sceneHandle))
 			{
 				return false;
 			}
-			NetworkManager.ServerManager.SendMessageToScene(channel, broadcast, sceneHandle);
+			NetworkLanes.ManagerOf(scene, NetworkManager).ServerManager.SendMessageToScene(channel, broadcast, sceneHandle);
 			return true;
 		}
 
@@ -573,13 +650,12 @@ namespace FishMMO.Server.Implementation
 		public bool TryGetSceneConnections(UnityEngine.SceneManagement.Scene scene, out HashSet<Connection> connections)
 		{
 			connections = null;
-			if (!scene.IsValid() || NetworkManager == null || unitySceneManager == null ||
-				!unitySceneManager.TryGetSceneHandle(scene, out uint sceneHandle))
+			if (NetworkManager == null || !NetworkScenes.TryGetSceneHandle(scene, out uint sceneHandle))
 			{
 				return false;
 			}
 			sceneConnections.Clear();
-			foreach (Connection connection in NetworkManager.TransportManager.ActiveConnections)
+			foreach (Connection connection in NetworkLanes.ManagerOf(scene, NetworkManager).TransportManager.ActiveConnections)
 			{
 				if (connection.IsSceneLoaded(sceneHandle))
 				{

@@ -354,7 +354,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			{
 				return false;
 			}
-			return runtimeData.IngressGuard.TryBegin(conn.Id, CorpseLootOperation, CorpseLootDebounceMilliseconds, out guardKey);
+			return runtimeData.IngressGuard.TryBegin(conn.Key(), CorpseLootOperation, CorpseLootDebounceMilliseconds, out guardKey);
 		}
 
 		/// <summary>

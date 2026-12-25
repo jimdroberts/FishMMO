@@ -36,7 +36,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			bool deferGuardRelease = false;
 			try
@@ -171,7 +171,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			bool deferGuardRelease = false;
 			try
@@ -312,7 +312,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			bool deferGuardRelease = false;
 			try
@@ -428,7 +428,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			bool deferGuardRelease = false;
 			try
@@ -662,7 +662,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return false;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, operation, out guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), operation, out guardKey))
 			{
 				return false;
 			}

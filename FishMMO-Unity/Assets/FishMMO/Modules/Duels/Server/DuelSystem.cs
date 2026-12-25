@@ -360,7 +360,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			guardKey = 0;
 			return Server.DataContainerRegistry.TryGet<IDuelSystemRuntimeData>(out var runtimeData) &&
-				runtimeData.IngressGuard.TryBegin(conn.Id, (byte)operation, ingressDebounceMilliseconds, out guardKey);
+				runtimeData.IngressGuard.TryBegin(conn.Key(), (byte)operation, ingressDebounceMilliseconds, out guardKey);
 		}
 
 		private void EndIngressGuard(long guardKey)

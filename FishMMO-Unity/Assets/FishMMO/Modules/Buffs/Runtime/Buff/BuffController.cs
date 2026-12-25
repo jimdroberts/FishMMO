@@ -1862,7 +1862,7 @@ namespace FishMMO.Shared
 			if (wanted)
 			{
 				observerTickStep ??= new ObserverTickStep { Controller = this };
-				networkLoopManager.RegisterNetworkLoopStepCallbacks(observerTickStep);
+				NetworkLanes.Register(networkLoopManager, observerTickStep);
 				observerTickLoopManager = networkLoopManager;
 				observerTickSubscribed = true;
 			}
@@ -2209,7 +2209,7 @@ namespace FishMMO.Shared
 			}
 			if (observerTickLoopManager != null)
 			{
-				observerTickLoopManager.UnregisterNetworkLoopStepCallbacks(observerTickStep);
+				NetworkLanes.Unregister(observerTickLoopManager, observerTickStep);
 			}
 			observerTickLoopManager = null;
 			observerTickSubscribed = false;

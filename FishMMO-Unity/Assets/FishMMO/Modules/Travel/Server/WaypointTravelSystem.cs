@@ -147,7 +147,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * than an interaction, and it must not be locked out by the interaction the player just made with the
 			 * waypoint object itself. */
 			if (!Server.DataContainerRegistry.TryGet<IWaypointTravelSystemRuntimeData>(out var runtimeData) ||
-				!runtimeData.IngressGuard.TryBegin(conn.Id, WaypointTravelOperation, waypointTravelDebounceMilliseconds, out long guardKey))
+				!runtimeData.IngressGuard.TryBegin(conn.Key(), WaypointTravelOperation, waypointTravelDebounceMilliseconds, out long guardKey))
 			{
 				SendWaypointTravelRefused(character, msg.WaypointIndex, WaypointTravelRefusalReason.TooSoon);
 				return;

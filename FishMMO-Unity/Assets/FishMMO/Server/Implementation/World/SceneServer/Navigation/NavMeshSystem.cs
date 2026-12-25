@@ -23,8 +23,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 		/// <summary>The scenes' NavMeshes currently in the world.</summary>
 		public SceneNavMeshes NavMeshes { get; private set; }
 
-		/// <summary>The name of each scene this system began, by its network handle: a closed scene no longer tells its own.</summary>
-		private readonly Dictionary<uint, string> sceneNameByHandle = new Dictionary<uint, string>();
+		/// <summary>
+		/// The name of each scene this system began, by its Unity handle: a closed scene no longer tells its own. Not by its
+		/// network handle, which two network lanes both hand out.
+		/// </summary>
+		private readonly Dictionary<UnityEngine.SceneManagement.SceneHandle, string> sceneNameByHandle =
+			new Dictionary<UnityEngine.SceneManagement.SceneHandle, string>();
 
 		public override ServerComponentInitializationStatus InitializeOnce()
 		{
@@ -64,7 +68,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 			}
 			// The scene's climbables are registered by now (its objects enabled as it loaded): they become its NavMesh's links.
 			SceneClimbables.TryGetAll(scene, out IReadOnlyList<SceneClimbable> climbables);
-			sceneNameByHandle[sceneHandle] = scene.name;
+			sceneNameByHandle[scene.handle] = scene.name;
 			NavMeshes.Begin(scene.name, climbables);
 		}
 
@@ -72,11 +76,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 
 		private void OnUnloadEnd(UnityEngine.SceneManagement.Scene scene, uint sceneHandle)
 		{
-			if (NavMeshes == null || !sceneNameByHandle.TryGetValue(sceneHandle, out string sceneName))
+			if (NavMeshes == null || !sceneNameByHandle.TryGetValue(scene.handle, out string sceneName))
 			{
 				return;
 			}
-			sceneNameByHandle.Remove(sceneHandle);
+			sceneNameByHandle.Remove(scene.handle);
 			NavMeshes.Remove(sceneName);
 		}
 	}

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Data.Common;
 using System.Diagnostics;
 using System.Threading;
@@ -73,8 +74,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Clock
 		private float untilControlRetry;
 		private long adoptedRevision = long.MinValue;
 		private bool seedRequested;
-		/// <summary>The spawned clock object the clients read the anchor from; null until the server has started.</summary>
-		private WorldClockState clockState;
+		/// <summary>The spawned clock objects the clients read the anchor from, one a lane; none until the server has started.</summary>
+		private readonly List<WorldClockState> clockStates = new List<WorldClockState>();
 		/// <summary>Set when the clock object could not be rented or spawned: it is not tried again every tick.</summary>
 		private bool clockStateRefused;
 
@@ -140,8 +141,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Clock
 			cancellation.Cancel();
 			WorldClock.Shared.OnAnchorChanged -= Clock_OnAnchorChanged;
 			WorldTick.Source = null;
-			SceneStateObjects.Despawn(clockState);
-			clockState = null;
+			foreach (WorldClockState clockState in clockStates)
+			{
+				SceneStateObjects.Despawn(clockState);
+			}
+			clockStates.Clear();
 		}
 
 		public void Tick(float deltaTime)
@@ -207,38 +211,70 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Clock
 		/// </summary>
 		private void EnsureClockState()
 		{
-			if (clockState != null && clockState.NetworkSystem != null)
+			for (int i = clockStates.Count - 1; i >= 0; --i)
+			{
+				if (clockStates[i] == null || clockStates[i].NetworkSystem == null)
+				{
+					clockStates.RemoveAt(i);
+				}
+			}
+			IReadOnlyList<CoreManager> coreManagers = NetworkLanes.Managers(networkManager);
+			if (clockStates.Count >= coreManagers.Count)
 			{
 				return;
 			}
-			clockState = null;
 			if (clockStateRefused || networkManager == null || !networkManager.TransportManager.IsServerStarted || !WorldClock.Shared.HasAnchor)
 			{
 				return;
 			}
-			if (!SceneStateObjects.TryRent(out WorldClockState rented))
+			foreach (CoreManager coreManager in coreManagers)
 			{
-				// No prefab carries it (reported once): the clock runs here, and clients run on their own UTC.
-				clockStateRefused = true;
-				return;
+				if (HasClockState(coreManager))
+				{
+					continue;
+				}
+				using (NetworkLanes.Enter(coreManager))
+				{
+					if (!SceneStateObjects.TryRent(out WorldClockState rented))
+					{
+						// No prefab carries it (reported once): the clock runs here, and clients run on their own UTC.
+						clockStateRefused = true;
+						return;
+					}
+					rented.Write(WorldClock.Shared);
+					// Global: it belongs to no scene, so it is spawned where it stands.
+					if (!SceneStateObjects.Spawn(rented, default))
+					{
+						clockStateRefused = true;
+						return;
+					}
+					clockStates.Add(rented);
+				}
 			}
-			rented.Write(WorldClock.Shared);
-			// Global: it belongs to no scene, so it is spawned where it stands.
-			if (SceneStateObjects.Spawn(rented, default))
+		}
+
+		/// <summary>Whether the clients of <paramref name="coreManager"/> have their clock object.</summary>
+		private bool HasClockState(CoreManager coreManager)
+		{
+			foreach (WorldClockState clockState in clockStates)
 			{
-				clockState = rented;
+				if (ReferenceEquals(clockState.CoreManager, coreManager))
+				{
+					return true;
+				}
 			}
-			else
-			{
-				clockStateRefused = true;
-			}
+			return false;
 		}
 
 		/// <summary>The anchor changed (a correction or an admin's set): written to the clock object every client reads.</summary>
 		private void Clock_OnAnchorChanged(WorldClock clock)
 		{
-			if (clockState != null)
+			foreach (WorldClockState clockState in clockStates)
 			{
+				if (clockState == null)
+				{
+					continue;
+				}
 				clockState.Write(clock);
 			}
 		}
@@ -303,7 +339,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Clock
 				}
 			}
 			// With the control table, polled often enough that an admin's change is seen within seconds; slower while idle.
-			untilCheck = measurement.ControlTable ? ControlPollFor(networkManager?.TransportManager?.ActiveConnections.Count ?? 0) : VerifiedIntervalSeconds;
+			untilCheck = measurement.ControlTable ? ControlPollFor(NetworkLanes.ConnectionCount(networkManager)) : VerifiedIntervalSeconds;
 		}
 
 		private async Task SeedAsync()

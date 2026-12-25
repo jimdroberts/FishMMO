@@ -75,7 +75,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.SceneParking
 		public static bool TryGet(CoreManager networkManager, out SceneObjectParkingHost host)
 		{
 			host = null;
-			return networkManager != null && hosts.TryGetValue(networkManager, out host) && host.Enabled;
+			return networkManager != null && hosts.TryGetValue(NetworkLanes.Primary(networkManager), out host) && host.Enabled;
 		}
 
 		/// <summary>One scene instance whose objects were looked at.</summary>

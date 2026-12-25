@@ -61,8 +61,18 @@ namespace FishMMO.Shared
 		/// <summary>Copy blocks along each axis before the numbering wraps.</summary>
 		private const int BlocksPerAxis = 32;
 
-		/// <summary>The block each scene copy is measured in, by its network handle, numbered as they are first met.</summary>
-		private static readonly Dictionary<uint, int> blockByScene = new Dictionary<uint, int>(KeyComparers.UInt);
+		/// <summary>The blocks one CoreManager's scene copies are measured in.</summary>
+		private sealed class SceneBlocks
+		{
+			/// <summary>The block of each copy, by its network handle, numbered as they are first met.</summary>
+			public readonly Dictionary<uint, int> ByScene = new Dictionary<uint, int>(KeyComparers.UInt);
+			/// <summary>The copy last asked about, and its offset.</summary>
+			public uint LastScene = NetworkSystem.UnsetSceneHandle;
+			public Vector3 LastOffset;
+		}
+
+		/// <summary>The blocks of each lane (<see cref="NetworkLanes"/>), which numbers its scene copies by itself and is asked on its own thread.</summary>
+		private static readonly SceneBlocks[] blocksByLane = new SceneBlocks[NetworkLanes.MaximumLanes];
 
 		/// <summary>How often a pair is looked at again. A load test compares the paces within one run.</summary>
 		public enum LookPace
@@ -82,7 +92,7 @@ namespace FishMMO.Shared
 		/// <summary>Ticks between two looks at the same pair at <see cref="LookPace.Slow"/>.</summary>
 		public const uint SlowEvaluationIntervalTicks = 60;
 
-		private static InterestManager installedOn;
+		private static readonly List<InterestManager> installedOn = new List<InterestManager>();
 		private static LookPace pace = LookPace.WithRanking;
 
 		/// <summary>The pace the scene server looks at pairs at.</summary>
@@ -92,18 +102,15 @@ namespace FishMMO.Shared
 			set
 			{
 				pace = value;
-				if (installedOn != null)
+				foreach (InterestManager interestManager in installedOn)
 				{
-					installedOn.EvaluationIntervalTicks =
+					interestManager.EvaluationIntervalTicks =
 						value == LookPace.Slow ? SlowEvaluationIntervalTicks :
 						value == LookPace.WithRanking ? ObserverStreamingPolicy.RescheduleIntervalTicks :
 						EvaluationIntervalTicks;
 				}
 			}
 		}
-
-		private static uint lastScene;
-		private static Vector3 lastOffset;
 
 		/// <summary>Whether rules built now are wrapped: a scene server whose engine narrows by distance.</summary>
 		public static bool IsInstalled { get; private set; }
@@ -113,11 +120,40 @@ namespace FishMMO.Shared
 		private static void ResetState()
 		{
 			IsInstalled = false;
-			installedOn = null;
+			installedOn.Clear();
 			pace = LookPace.WithRanking;
-			blockByScene.Clear();
-			lastScene = NetworkSystem.UnsetSceneHandle;
-			lastOffset = Vector3.zero;
+			for (int i = 0; i < blocksByLane.Length; i++)
+			{
+				blocksByLane[i] = new SceneBlocks();
+			}
+			unfiled.Clear();
+			NetworkLanes.BeforeWriting -= PrepareLanes;
+		}
+
+		/// <summary>Rules the lanes met before the registry had their object, for the main thread to file.</summary>
+		private static readonly List<ClassifiedDistanceInterestCondition> unfiled = new List<ClassifiedDistanceInterestCondition>();
+
+		/// <summary>Leaves a rule's object to be filed before the next pass. From any lane.</summary>
+		internal static void FileLater(ClassifiedDistanceInterestCondition rule)
+		{
+			lock (unfiled)
+			{
+				unfiled.Add(rule);
+			}
+		}
+
+		/// <summary>
+		/// Reads what the lanes' interest rules need of Unity and of the whole server, before they are all asked at once: the
+		/// objects met for the first time in the last pass, then every connection.
+		/// </summary>
+		private static void PrepareLanes()
+		{
+			for (int i = 0; i < unfiled.Count; i++)
+			{
+				unfiled[i].FileNow();
+			}
+			unfiled.Clear();
+			InterestViewers.Prepare();
 		}
 
 		/// <summary>
@@ -128,18 +164,28 @@ namespace FishMMO.Shared
 		/// <returns>True when the engine narrows by distance and rules built from now on are wrapped.</returns>
 		public static bool Install(CoreManager networkManager)
 		{
-			InterestManager interestManager = networkManager?.InterestManager;
-			if (interestManager == null)
+			installedOn.Clear();
+			IsInstalled = false;
+			foreach (CoreManager coreManager in NetworkLanes.Managers(networkManager))
 			{
-				return false;
+				InterestManager interestManager = coreManager.InterestManager;
+				if (interestManager == null)
+				{
+					return false;
+				}
+				installedOn.Add(interestManager);
+				interestManager.SetInterestTechnique(InterestTechnique.SpatialBroadphase, InterestAxes.Xyz);
+				IsInstalled = interestManager.Technique == InterestTechnique.SpatialBroadphase;
+				if (IsInstalled)
+				{
+					interestManager.SetPositionReader(CopyPositionReader.Instance);
+				}
 			}
-			installedOn = interestManager;
 			Pace = pace;
-			interestManager.SetInterestTechnique(InterestTechnique.SpatialBroadphase, InterestAxes.Xyz);
-			IsInstalled = interestManager.Technique == InterestTechnique.SpatialBroadphase;
-			if (IsInstalled)
+			NetworkLanes.BeforeWriting -= PrepareLanes;
+			if (NetworkLanes.IsSplit)
 			{
-				interestManager.SetPositionReader(CopyPositionReader.Instance);
+				NetworkLanes.BeforeWriting += PrepareLanes;
 			}
 			return IsInstalled;
 		}
@@ -162,31 +208,32 @@ namespace FishMMO.Shared
 		/// Where a system's object is for the broadphase: its position, moved to its scene copy's block.
 		/// </summary>
 		/// <param name="networkSystem">The system.</param>
-		/// <param name="networkObject">The object the system belongs to.</param>
+		/// <param name="standsAt">Where its object stands.</param>
 		/// <param name="position">The position to measure, when there is one.</param>
 		/// <returns>
 		/// False for a system in no scene copy, which the engine then asks about for every connection rather than skip.
 		/// </returns>
-		public static bool TryReadPosition(NetworkSystem networkSystem, NetworkSystemObject networkObject, out System.Numerics.Vector3 position)
+		public static bool TryMeasure(NetworkSystem networkSystem, Vector3 standsAt, out System.Numerics.Vector3 position)
 		{
 			uint scene = networkSystem.SceneHandle;
-			if (scene == NetworkSystem.UnsetSceneHandle || networkObject == null)
+			if (scene == NetworkSystem.UnsetSceneHandle)
 			{
 				position = default;
 				return false;
 			}
-			if (scene != lastScene)
+			SceneBlocks blocks = blocksByLane[NetworkLanes.Current] ??= new SceneBlocks();
+			if (scene != blocks.LastScene)
 			{
-				lastOffset = CopyOffset(BlockOf(scene));
-				lastScene = scene;
+				blocks.LastOffset = CopyOffset(BlockOf(blocks.ByScene, scene));
+				blocks.LastScene = scene;
 			}
-			Vector3 world = networkObject.transform.position + lastOffset;
+			Vector3 world = standsAt + blocks.LastOffset;
 			position = new System.Numerics.Vector3(world.x, world.y, world.z);
 			return true;
 		}
 
 		/// <summary>The block a scene copy is measured in.</summary>
-		private static int BlockOf(uint scene)
+		private static int BlockOf(Dictionary<uint, int> blockByScene, uint scene)
 		{
 			if (!blockByScene.TryGetValue(scene, out int block))
 			{
@@ -215,13 +262,44 @@ namespace FishMMO.Shared
 			/// <inheritdoc/>
 			public bool TryReadPosition(NetworkSystem networkSystem, out System.Numerics.Vector3 position)
 			{
-				if (!NetworkSystemObject.TryGetLinkedObject(networkSystem, out NetworkSystemObject networkObject))
+				if (!TryStandsAt(networkSystem, out Vector3 standsAt))
 				{
 					position = default;
 					return false;
 				}
-				return InterestBroadphase.TryReadPosition(networkSystem, networkObject, out position);
+				return TryMeasure(networkSystem, standsAt, out position);
 			}
+		}
+
+		/// <summary>Where any system's object stands.</summary>
+		/// <remarks>
+		/// While the lanes are at it at once: a character by its connection's record, anything else by its place in the registry,
+		/// and nothing for an object in neither.
+		/// </remarks>
+		internal static bool TryStandsAt(NetworkSystem networkSystem, out Vector3 standsAt)
+		{
+			standsAt = default;
+			if (NetworkLanes.InParallelStep && networkSystem.ControllerConnection is Connection controller)
+			{
+				ref InterestViewers.Viewer viewer = ref InterestViewers.Prepared(controller);
+				standsAt = viewer.Position;
+				return viewer.Found;
+			}
+			if (!NetworkSystemObject.TryGetLinkedObject(networkSystem, out NetworkSystemObject networkObject))
+			{
+				return false;
+			}
+			if (!NetworkLanes.InParallelStep)
+			{
+				standsAt = networkObject.transform.position;
+				return true;
+			}
+			if (!(ObserverStreamingRegistry.Get(networkObject) is ObserverStreamingEntry entry))
+			{
+				return false;
+			}
+			standsAt = entry.PositionNow;
+			return true;
 		}
 	}
 
@@ -239,8 +317,9 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <param name="networkSystem">The system the rule belongs to.</param>
 		/// <param name="networkObject">Its object.</param>
+		/// <param name="standsAt">Where the object stands.</param>
 		/// <returns>False when some connection must be asked about at any distance, so none is skipped this pass.</returns>
-		bool PrepareBroadphase(NetworkSystem networkSystem, NetworkSystemObject networkObject);
+		bool PrepareBroadphase(NetworkSystem networkSystem, NetworkSystemObject networkObject, out Vector3 standsAt);
 	}
 
 	/// <summary>
@@ -276,30 +355,25 @@ namespace FishMMO.Shared
 		/// </remarks>
 		protected override bool TryReadPosition(NetworkSystem networkSystem, out System.Numerics.Vector3 position)
 		{
-			NetworkSystemObject networkObject;
-			if (networkSystem.ControllerConnection != null)
+			Vector3 standsAt;
+			if (networkSystem.ControllerConnection != null
+				? !InterestBroadphase.TryStandsAt(networkSystem, out standsAt)
+				: !TryPrepareOwn(networkSystem, out standsAt))
 			{
-				if (!NetworkSystemObject.TryGetLinkedObject(networkSystem, out networkObject))
-				{
-					position = default;
-					return false;
-				}
+				position = default;
+				return false;
 			}
-			else
+			return InterestBroadphase.TryMeasure(networkSystem, standsAt, out position);
+		}
+
+		private bool TryPrepareOwn(NetworkSystem networkSystem, out Vector3 standsAt)
+		{
+			if (ownObject == null && !NetworkSystemObject.TryGetLinkedObject(networkSystem, out ownObject))
 			{
-				if (ownObject == null && !NetworkSystemObject.TryGetLinkedObject(networkSystem, out ownObject))
-				{
-					position = default;
-					return false;
-				}
-				networkObject = ownObject;
-				if (!Rule.PrepareBroadphase(networkSystem, networkObject))
-				{
-					position = default;
-					return false;
-				}
+				standsAt = default;
+				return false;
 			}
-			return InterestBroadphase.TryReadPosition(networkSystem, networkObject, out position);
+			return Rule.PrepareBroadphase(networkSystem, ownObject, out standsAt);
 		}
 	}
 }

@@ -91,11 +91,34 @@ namespace FishMMO.Shared
 		public static bool TryGetSceneHandle(Scene scene, out uint sceneHandle)
 		{
 			sceneHandle = NetworkSystem.UnsetSceneHandle;
+			if (NetworkLanes.IsSplit)
+			{
+				return NetworkLanes.TryGetSceneHandle(scene, out sceneHandle);
+			}
 			return scene.IsValid() && TryGetUnitySceneManager(out UnitySceneManager manager) && manager.TryGetSceneHandle(scene, out sceneHandle);
 		}
 
 		/// <summary>
-		/// The Unity scene of a network handle.
+		/// The Unity scene of a network handle of <paramref name="coreManager"/>. Each CoreManager numbers its own scenes, so on
+		/// a server split over several (<see cref="NetworkLanes"/>) a handle means nothing without the one that issued it.
+		/// </summary>
+		/// <param name="coreManager">The CoreManager the handle came from.</param>
+		/// <param name="sceneHandle">The network handle.</param>
+		/// <param name="scene">The Unity scene, or default.</param>
+		/// <returns>True when the scene is loaded here.</returns>
+		public static bool TryGetScene(CoreManager coreManager, uint sceneHandle, out Scene scene)
+		{
+			if (NetworkLanes.IsSplit && NetworkLanes.IndexOf(coreManager) is int lane && lane >= 0)
+			{
+				scene = default;
+				return sceneHandle != NetworkSystem.UnsetSceneHandle && NetworkLanes.All[lane].SceneManager.TryGetScene(sceneHandle, out scene);
+			}
+			return TryGetScene(sceneHandle, out scene);
+		}
+
+		/// <summary>
+		/// The Unity scene of a network handle, in a process with one CoreManager. Server code that may be split over several
+		/// asks with the one the handle came from.
 		/// </summary>
 		/// <param name="sceneHandle">The network handle.</param>
 		/// <param name="scene">The Unity scene, or default.</param>
@@ -123,9 +146,40 @@ namespace FishMMO.Shared
 				return NetworkSystem.UnsetSceneHandle;
 			}
 
-			uint sceneHandle = await coreManager.SceneManager.OpenSceneAsync(sceneId, sceneScope);
-			if (sceneHandle != NetworkSystem.UnsetSceneHandle && TryGetScene(sceneHandle, out Scene scene))
+			NetworkLanes.CountScene(coreManager, 1);
+			uint sceneHandle = NetworkSystem.UnsetSceneHandle;
+			try
 			{
+				Task<uint> opening;
+				// Left again before the wait: other lanes' work runs on this thread meanwhile.
+				using (NetworkLanes.Enter(coreManager))
+				{
+					opening = coreManager.SceneManager.OpenSceneAsync(sceneId, sceneScope);
+				}
+				sceneHandle = await opening;
+			}
+			finally
+			{
+				if (sceneHandle == NetworkSystem.UnsetSceneHandle)
+				{
+					NetworkLanes.CountScene(coreManager, -1);
+				}
+			}
+			if (sceneHandle != NetworkSystem.UnsetSceneHandle && TryGetScene(coreManager, sceneHandle, out Scene scene))
+			{
+				if (NetworkLanes.IsSplit)
+				{
+					int openedIn = NetworkLanes.IndexOf(coreManager);
+					if (!NetworkLanes.TryGetLane(scene, out int lane) || lane != openedIn)
+					{
+						// Its players would be sent to another lane's scene that happens to have the same number.
+						Log.Error("NetworkScenes", $"{sceneName} was opened in lane {openedIn} as instance {sceneHandle}, but is taken for a scene of lane {lane}.");
+					}
+					else
+					{
+						Log.Info("NetworkScenes", $"{sceneName} is instance {sceneHandle} of lane {lane}.");
+					}
+				}
 				SceneOpened?.Invoke(scene, sceneHandle);
 			}
 			return sceneHandle;
@@ -145,10 +199,16 @@ namespace FishMMO.Shared
 				return false;
 			}
 
-			TryGetScene(sceneHandle, out Scene scene);
-			bool isClosed = await coreManager.SceneManager.CloseSceneAsync(sceneHandle);
+			TryGetScene(coreManager, sceneHandle, out Scene scene);
+			Task<bool> closing;
+			using (NetworkLanes.Enter(coreManager))
+			{
+				closing = coreManager.SceneManager.CloseSceneAsync(sceneHandle);
+			}
+			bool isClosed = await closing;
 			if (isClosed)
 			{
+				NetworkLanes.CountScene(coreManager, -1);
 				SceneClosed?.Invoke(scene, sceneHandle);
 			}
 			return isClosed;

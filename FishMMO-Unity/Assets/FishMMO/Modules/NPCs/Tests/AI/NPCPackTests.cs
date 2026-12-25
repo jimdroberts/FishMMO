@@ -557,7 +557,7 @@ namespace FishMMO.UnitTests.AI
 			Assert.IsFalse(boss.Contains("Object.Instantiate("), "an add is drawn from the pool, not instantiated");
 			SourceScanPins.HoldsAndFires("SpawnAdd", boss,
 				code => SourceScanPins.InOrder(SourceScanPins.Body(code, "private static AIController SpawnAdd("),
-					"PersistentPool.GetPooledInstantiated(prefab, position, rotation);",
+					"PersistentPool.GetPooledInstantiated(prefab, position, rotation, scene);",
 					"MoveGameObjectToScene(instance.gameObject, scene);",
 					"host.Prepare(npc, position);",
 					"PersistentPool.Spawn(instance, null, scene);"),

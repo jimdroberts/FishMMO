@@ -1,4 +1,5 @@
 using Nucleus.Connections;
+using Nucleus.Managers.Core;
 using Nucleus.Managers.Server;
 using Nucleus.Transports;
 using UnityEngine;
@@ -508,7 +509,10 @@ namespace FishMMO.Server.Implementation
 			else
 			{
 				subscribedToServerManager = true;
-				ServerManager.ClientDisconnecting += HandleRemoteConnectionState;
+				foreach (CoreManager coreManager in NetworkLanes.Managers(ServerManager.CoreManager))
+				{
+					coreManager.ServerManager.ClientDisconnecting += HandleRemoteConnectionState;
+				}
 			}
 		}
 
@@ -527,7 +531,10 @@ namespace FishMMO.Server.Implementation
 				subscribedToServerManager = false;
 				if (ServerManager != null)
 				{
-					ServerManager.ClientDisconnecting -= HandleRemoteConnectionState;
+					foreach (CoreManager coreManager in NetworkLanes.Managers(ServerManager.CoreManager))
+					{
+						coreManager.ServerManager.ClientDisconnecting -= HandleRemoteConnectionState;
+					}
 				}
 			}
 		}

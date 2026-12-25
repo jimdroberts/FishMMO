@@ -1362,7 +1362,7 @@ namespace FishMMO.Shared
 			/// <summary>Registers on the integration's network loop, or on a new one after the last stopped.</summary>
 			private static void Attach()
 			{
-				CoreManager coreManager = NucleusUnity.CoreManager;
+				CoreManager coreManager = NetworkLanes.Primary(NucleusUnity.CoreManager);
 				if (attached && ReferenceEquals(network, coreManager))
 				{
 					return;
@@ -1374,7 +1374,7 @@ namespace FishMMO.Shared
 				}
 				network = coreManager;
 				time = coreManager.NetworkLoopManager;
-				time.RegisterNetworkLoopStepCallbacks(tickStart);
+				NetworkLanes.Register(time, tickStart);
 				CharacterPredictionController.OnPreReplicate += OnPreReplicate;
 				attached = true;
 			}
@@ -1383,7 +1383,7 @@ namespace FishMMO.Shared
 			{
 				if (!ReferenceEquals(time, null))
 				{
-					time.UnregisterNetworkLoopStepCallbacks(tickStart);
+					NetworkLanes.Unregister(time, tickStart);
 				}
 				CharacterPredictionController.OnPreReplicate -= OnPreReplicate;
 				network = null;

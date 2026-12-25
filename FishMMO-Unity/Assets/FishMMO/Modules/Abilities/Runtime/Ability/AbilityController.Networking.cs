@@ -673,10 +673,19 @@ namespace FishMMO.Shared
 			CollectInFlightAbilityObjects(inFlightWriteBuffer);
 			for (int i = 0; i < inFlightWriteBuffer.Count; ++i)
 			{
-				InFlightAbilityObject entry = inFlightWriteBuffer[i];
-				CombatEffectAudience.Remember(Character, entry.AbilityID, entry.SpawnTick, connection);
+				RememberInFlight(inFlightWriteBuffer[i], connection);
 			}
 			inFlightWriteBuffer.Clear();
+		}
+
+		/// <summary>Adds a connection to an in-flight object's audience, after the step when interest is resolved for several lanes at once.</summary>
+		private void RememberInFlight(InFlightAbilityObject entry, Connection connection)
+		{
+			ICharacter caster = Character;
+			if (!NetworkLanes.InParallelStep || !NetworkLanes.Defer(() => CombatEffectAudience.Remember(caster, entry.AbilityID, entry.SpawnTick, connection)))
+			{
+				CombatEffectAudience.Remember(caster, entry.AbilityID, entry.SpawnTick, connection);
+			}
 		}
 
 		/// <summary>

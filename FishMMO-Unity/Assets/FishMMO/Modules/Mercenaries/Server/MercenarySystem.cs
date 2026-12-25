@@ -431,7 +431,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Quaternion rotation = at.HasValue ? facing : owner.Transform.rotation;
 			NetworkSystemObject prefab = kit.Prefab;
 			// Its start is held: the owner, kit, name, gear and saved state written below ride the spawn.
-			NetworkSystemObject nob = prefab != null ? PersistentPool.GetPooledInstantiated(prefab, position, rotation) : null;
+			NetworkSystemObject nob = prefab != null ? PersistentPool.GetPooledInstantiated(prefab, position, rotation, owner.GameObject.scene) : null;
 			Mercenary mercenary = nob != null ? nob.GetComponent<Mercenary>() : null;
 			if (mercenary == null)
 			{
@@ -732,7 +732,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			guardKey = 0;
 			return Server.DataContainerRegistry.TryGet<IMercenarySystemRuntimeData>(out var runtimeData) &&
-				runtimeData.IngressGuard.TryBegin(conn.Id, (byte)operation, ingressDebounceMilliseconds, out guardKey);
+				runtimeData.IngressGuard.TryBegin(conn.Key(), (byte)operation, ingressDebounceMilliseconds, out guardKey);
 		}
 
 		private void EndIngressGuard(long guardKey)

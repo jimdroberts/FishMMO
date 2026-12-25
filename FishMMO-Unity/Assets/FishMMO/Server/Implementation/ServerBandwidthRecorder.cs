@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using FishMMO.Database;
@@ -6,6 +7,7 @@ using FishMMO.Database.Data;
 using FishMMO.Database.Npgsql.Services.Interfaces;
 using FishMMO.Logging;
 using FishMMO.Server.Core;
+using FishMMO.Shared;
 using Nucleus.Connections;
 using Nucleus.Managers.Core;
 using Nucleus.Managers.Transports;
@@ -90,8 +92,8 @@ namespace FishMMO.Server.Implementation
 		private long droppedReported;
 		private bool stopped;
 
-		/// <summary>The transport manager whose arrivals <see cref="sessionsOpened"/> counts, or null.</summary>
-		private TransportManager arrivals;
+		/// <summary>The CoreManagers whose arrivals <see cref="sessionsOpened"/> counts, or null.</summary>
+		private IReadOnlyList<CoreManager> arrivals;
 
 		/// <summary>Client connections that arrived since recording started. Main thread, where the network loop raises them.</summary>
 		private long sessionsOpened;
@@ -112,8 +114,11 @@ namespace FishMMO.Server.Implementation
 			 * process's in the same minute. */
 			instanceId = Guid.NewGuid();
 
-			arrivals = server.NetworkWrapper.NetworkManager.TransportManager;
-			arrivals.ConnectionRemoteStateChanged += OnConnectionRemoteStateChanged;
+			arrivals = NetworkLanes.Managers(server.NetworkWrapper.NetworkManager);
+			foreach (CoreManager coreManager in arrivals)
+			{
+				coreManager.TransportManager.ConnectionRemoteStateChanged += OnConnectionRemoteStateChanged;
+			}
 
 			// TryStart has seen the network manager, so the capture succeeds.
 			TryCapture(out ServerBandwidthSnapshot start);
@@ -207,7 +212,10 @@ namespace FishMMO.Server.Implementation
 			periodic.UnregisterPeriodicCallback(OnPeriodicSample);
 			if (arrivals != null)
 			{
-				arrivals.ConnectionRemoteStateChanged -= OnConnectionRemoteStateChanged;
+				foreach (CoreManager coreManager in arrivals)
+				{
+					coreManager.TransportManager.ConnectionRemoteStateChanged -= OnConnectionRemoteStateChanged;
+				}
 				arrivals = null;
 			}
 
@@ -275,13 +283,12 @@ namespace FishMMO.Server.Implementation
 				snapshot = default;
 				return false;
 			}
-			TransportManager transportManager = networkManager.TransportManager;
 			snapshot = new ServerBandwidthSnapshot
 			{
 				TimestampSeconds = MonotonicClock.NowSeconds,
-				AppSentBytes = transportManager.TotalBytesSent,
-				AppRecvBytes = transportManager.TotalBytesReceived,
-				SessionsActive = transportManager.ActiveConnections.Count,
+				AppSentBytes = NetworkLanes.TotalBytesSent(networkManager),
+				AppRecvBytes = NetworkLanes.TotalBytesReceived(networkManager),
+				SessionsActive = NetworkLanes.ConnectionCount(networkManager),
 				SessionsOpened = sessionsOpened,
 			};
 			return true;

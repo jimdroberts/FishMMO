@@ -10,6 +10,7 @@ using Cysharp.Text;
 using System.Runtime.CompilerServices;
 using FishMMO.Server.Core;
 using FishMMO.Server.Core.World.WorldServer;
+using FishMMO.Shared;
 
 namespace FishMMO.Server.Implementation
 {
@@ -168,7 +169,7 @@ namespace FishMMO.Server.Implementation
 						windowTitle.Append(port);
 						windowTitle.Append(" Clients:");
 						// Use WorldSceneMappingData's ConnectionCount if available, otherwise fallback to the transport manager's active connections.
-						windowTitle.Append(Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var sceneData) ? sceneData.ConnectionCount : ServerManager.CoreManager.TransportManager.ActiveConnections.Count);
+						windowTitle.Append(Server.DataContainerRegistry.TryGet<IWorldSceneMappingData<Connection>>(out var sceneData) ? sceneData.ConnectionCount : NetworkLanes.ConnectionCount(ServerManager.CoreManager));
 						windowTitle.Append("]");
 					}
 				}

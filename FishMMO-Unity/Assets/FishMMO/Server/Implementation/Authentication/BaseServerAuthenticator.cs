@@ -286,7 +286,7 @@ namespace FishMMO.Server.Implementation
 				}
 				catch (Exception ex)
 				{
-					_ = Log.Error(LogPrefix, $"A disconnect handler ({handler.Method.DeclaringType?.Name}.{handler.Method.Name}) threw for connection {conn.Id}: {ex}");
+					_ = Log.Error(LogPrefix, $"A disconnect handler ({handler.Method.DeclaringType?.Name}.{handler.Method.Name}) threw for connection {conn.Key()}: {ex}");
 				}
 			}
 		}
@@ -308,10 +308,14 @@ namespace FishMMO.Server.Implementation
 			 * at most 600 each). The longest sign-in those allow at their largest settings is under two
 			 * hours, so this is only the backstop behind them; the engine's default of 30 seconds would drop
 			 * a player at the two-factor prompt or in the login queue. */
-			networkManager.ServerManager.AuthenticationTimeoutSeconds = 7200;
-			networkManager.ServerManager.ClientDisconnecting += ServerManager_OnRemoteConnectionState;
+			const int engineTimeoutSeconds = 7200;
 			this.clientHandshakeHandler = (in MessageContext context, ClientHandshake msg) =>
 			{
+				if (NetworkLanes.InParallelStep)
+				{
+					// Read beside other lanes, so sent unreliably: not by our client, which sends all of these reliably.
+					return;
+				}
 				/* Fire-and-forget the async handshake via an async void local function so the
 				 * continuation runs on Unity's main thread (SynchronizationContext).
 				 * ContinueWith would run on the ThreadPool, making conn.Kick()
@@ -327,7 +331,7 @@ namespace FishMMO.Server.Implementation
 				 * each await, re-resolve the connection from the transport manager's
 				 * active connections via TryResolveConnection.  Never carry
 				 * a Connection reference across an await boundary. */
-				uint clientId = context.SenderConnection.Id;
+				uint clientId = context.SenderConnection.Key();
 				Channel channel = context.Channel;
 				ReceiveHandshakeAsync();
 
@@ -351,6 +355,18 @@ namespace FishMMO.Server.Implementation
 					}
 				}
 			};
+			// One authenticator serves every lane of a split scene server: its records are keyed by NetworkLanes.Key.
+			foreach (CoreManager coreManager in NetworkLanes.Managers(networkManager))
+			{
+				coreManager.ServerManager.AuthenticationTimeoutSeconds = engineTimeoutSeconds;
+				coreManager.ServerManager.ClientDisconnecting += ServerManager_OnRemoteConnectionState;
+				RegisterHandlers(coreManager);
+			}
+		}
+
+		/// <summary>Registers this authenticator's message handlers with one CoreManager.</summary>
+		private void RegisterHandlers(CoreManager networkManager)
+		{
 			networkManager.MessageManager.RegisterMessageHandler<ClientHandshake>(this.clientHandshakeHandler);
 			// Hop-token requests: authenticated clients only (RequestConnectionTokenBroadcast requires
 			// authentication), so the real IP embedded in the token is one this server verified for a
@@ -373,7 +389,7 @@ namespace FishMMO.Server.Implementation
 
 		/// <summary>
 		/// Registers protocol-specific broadcast handlers (e.g., SRP or token auth).
-		/// Called once during <see cref="InitializeOnce"/>.
+		/// Called once for each CoreManager during <see cref="InitializeOnce"/>.
 		/// </summary>
 		protected abstract void RegisterProtocolHandlers(CoreManager networkManager);
 
@@ -524,13 +540,10 @@ namespace FishMMO.Server.Implementation
 			if (realIpTouchAccumulator < RealIpTouchIntervalSeconds) return;
 			realIpTouchAccumulator = 0f;
 
-			IReadOnlyCollection<Connection> clients = NetworkManager?.TransportManager?.ActiveConnections;
-			if (clients == null || clients.Count == 0) return;
-
 			double nowSeconds = MonotonicClock.NowSeconds;
-			foreach (Connection client in clients)
+			foreach (Connection client in NetworkLanes.Connections(NetworkManager))
 			{
-				connectionRealIps.TryGetAndTouch(client.Id, nowSeconds, out _);
+				connectionRealIps.TryGetAndTouch(client.Key(), nowSeconds, out _);
 			}
 		}
 
@@ -564,7 +577,6 @@ namespace FishMMO.Server.Implementation
 
 			double now = MonotonicClock.NowSeconds;
 			double timeout = authHandshakeTimeoutSeconds;
-			TransportManager transportManager = NetworkManager?.TransportManager;
 
 			for (int processed = 0; processed < MaxHandshakeDeadlinesPerFrame && handshakeDeadlines.Count > 0; processed++)
 			{
@@ -580,9 +592,7 @@ namespace FishMMO.Server.Implementation
 				if (!connectionStartTimes.TryGetValue(clientId, out double current) || current != started)
 					continue;
 
-				Connection conn = null;
-				if (transportManager != null)
-					transportManager.TryGetConnection(clientId, out conn);
+				NetworkLanes.TryGetConnection(NetworkManager, clientId, out Connection conn);
 
 				// Connection gone without a Stopped event, or authenticated without passing
 				// through OnAuthentication: nothing to time out.
@@ -641,6 +651,11 @@ namespace FishMMO.Server.Implementation
 		/// </summary>
 		internal void OnServerRevokeTokenBroadcastReceived(in MessageContext context, RevokeTokenBroadcast msg)
 		{
+			if (NetworkLanes.InParallelStep)
+			{
+				// Read beside other lanes, so sent unreliably: not by our client, which sends all of these reliably.
+				return;
+			}
 			Connection conn = context.SenderConnection;
 
 			// Validate payload bounds up front on the network thread; defer DB work to a Task.
@@ -661,7 +676,7 @@ namespace FishMMO.Server.Implementation
 			 * until it expired — the one case the broadcast exists for. It also loses the
 			 * connection when its handshake completes (EndHandshakeWindow), and from then the
 			 * core's pending tracking is what says the connection is still signing in. */
-			if (!conn.IsAuthenticated && !connectionStartTimes.ContainsKey(conn.Id) && !(Core?.IsAuthPending(conn) ?? false))
+			if (!conn.IsAuthenticated && !connectionStartTimes.ContainsKey(conn.Key()) && !(Core?.IsAuthPending(conn) ?? false))
 			{
 				return;
 			}
@@ -671,7 +686,7 @@ namespace FishMMO.Server.Implementation
 			// Fallback: when IP is unavailable (connection-IP cache missed), use the
 			// connection's ClientId as the rate-limit key to prevent bypass attacks.
 			string ip = ResolveRateLimitKey(conn);
-			string rateLimitKey = !string.IsNullOrEmpty(ip) ? ip : $"conn:{conn.Id}";
+			string rateLimitKey = !string.IsNullOrEmpty(ip) ? ip : $"conn:{conn.Key()}";
 			if (!revokeRateLimiter.TryBegin(rateLimitKey, MonotonicClock.NowSeconds, RevokeRateLimitDuration))
 			{
 				_ = Log.Warning(LogPrefix, $"Revoke token rate limited for key {rateLimitKey}.");
@@ -852,10 +867,13 @@ namespace FishMMO.Server.Implementation
 			if (NetworkManager == null)
 				return;
 
-			NetworkManager.ServerManager.ClientDisconnecting -= ServerManager_OnRemoteConnectionState;
-			NetworkManager.MessageManager.UnregisterMessageHandler<ClientHandshake>(this.clientHandshakeHandler);
-			NetworkManager.MessageManager.UnregisterMessageHandler<RevokeTokenBroadcast>(OnServerRevokeTokenBroadcastReceived);
-			UnregisterProtocolHandlers(NetworkManager);
+			foreach (CoreManager coreManager in NetworkLanes.Managers(NetworkManager))
+			{
+				coreManager.ServerManager.ClientDisconnecting -= ServerManager_OnRemoteConnectionState;
+				coreManager.MessageManager.UnregisterMessageHandler<ClientHandshake>(this.clientHandshakeHandler);
+				coreManager.MessageManager.UnregisterMessageHandler<RevokeTokenBroadcast>(OnServerRevokeTokenBroadcastReceived);
+				UnregisterProtocolHandlers(coreManager);
+			}
 		}
 
 		#endregion
@@ -908,14 +926,14 @@ namespace FishMMO.Server.Implementation
 		{
 			if (conn == null) return null;
 
-			if (connectionRealIps.TryGetAndTouch(conn.Id, MonotonicClock.NowSeconds, out string? ownIp))
+			if (connectionRealIps.TryGetAndTouch(conn.Key(), MonotonicClock.NowSeconds, out string? ownIp))
 			{
 				return HandshakeService.NormalizeIp(ownIp);
 			}
 			if (Server?.DataContainerRegistry != null &&
 				Server.DataContainerRegistry.TryGet<IAccountCreationSystemRuntimeData>(out var rt) &&
 				rt.ConnectionIpCache != null &&
-				rt.ConnectionIpCache.TryGetAndTouch(conn.Id, MonotonicClock.NowSeconds, out string? realIp))
+				rt.ConnectionIpCache.TryGetAndTouch(conn.Key(), MonotonicClock.NowSeconds, out string? realIp))
 			{
 				return HandshakeService.NormalizeIp(realIp);
 			}
@@ -962,7 +980,7 @@ namespace FishMMO.Server.Implementation
 			string? realIp = ResolveRateLimitKey(conn);
 			if (string.IsNullOrEmpty(realIp))
 			{
-				_ = Log.Warning(LogPrefix, $"Cannot mint connection token for {conn.Id}: real IP unknown.");
+				_ = Log.Warning(LogPrefix, $"Cannot mint connection token for {conn.Key()}: real IP unknown.");
 				return false;
 			}
 
@@ -992,7 +1010,7 @@ namespace FishMMO.Server.Implementation
 			}
 			if (key == null)
 			{
-				_ = Log.Warning(LogPrefix, $"Cannot mint connection token for {conn.Id}: no usable signing key loaded from the database.");
+				_ = Log.Warning(LogPrefix, $"Cannot mint connection token for {conn.Key()}: no usable signing key loaded from the database.");
 				return false;
 			}
 
@@ -1020,10 +1038,15 @@ namespace FishMMO.Server.Implementation
 		/// </remarks>
 		private void OnServerRequestConnectionTokenReceived(in MessageContext context, RequestConnectionTokenBroadcast msg)
 		{
+			if (NetworkLanes.InParallelStep)
+			{
+				// Read beside other lanes, so sent unreliably: not by our client, which sends all of these reliably.
+				return;
+			}
 			Connection conn = context.SenderConnection;
 			if (conn == null || !conn.IsUsable) return;
 
-			if (!tokenMintRateLimiter.TryBegin(conn.Id, MonotonicClock.NowSeconds, TokenMintRateLimitDuration))
+			if (!tokenMintRateLimiter.TryBegin(conn.Key(), MonotonicClock.NowSeconds, TokenMintRateLimitDuration))
 			{
 				// Dropped, not answered: an answer is the cost being limited.
 				return;
@@ -1036,7 +1059,7 @@ namespace FishMMO.Server.Implementation
 				// blocking until its own timeout.
 				token = string.Empty;
 				_ = Log.Warning(LogPrefix,
-					$"Hop token mint FAILED for conn={conn.Id} — sending empty token.");
+					$"Hop token mint FAILED for conn={conn.Key()} — sending empty token.");
 			}
 			else
 			{
@@ -1051,7 +1074,7 @@ namespace FishMMO.Server.Implementation
 				 * is not something an operator needs to correlate by address, and the failure
 				 * branch above still says which connection could not be served. */
 				_ = Log.Debug(LogPrefix,
-					$"Hop token minted for conn={conn.Id} len={token.Length} " +
+					$"Hop token minted for conn={conn.Key()} len={token.Length} " +
 					$"keys={s_dbConnectionTokenKeyMap?.Count ?? 0}.");
 			}
 
@@ -1106,7 +1129,7 @@ namespace FishMMO.Server.Implementation
 		/// </summary>
 		private string ResolveTransportRateLimitKey(Connection conn)
 		{
-			return TransportRateLimitKey(conn.RemoteAddress, conn.Id);
+			return TransportRateLimitKey(conn.RemoteAddress, conn.Key());
 		}
 
 		/// <summary>
@@ -1176,8 +1199,8 @@ namespace FishMMO.Server.Implementation
 			// on a proxied connection (conn.RemoteAddress == loopback) used the ClientId
 			// fallback. Remove that explicitly. This is the key that actually matters on
 			// a disconnect, because Nucleus recycles connection Ids.
-			handshakeRateLimiter.Remove($"conn:{conn.Id}");
-			tokenMintRateLimiter.Remove(conn.Id);
+			handshakeRateLimiter.Remove($"conn:{conn.Key()}");
+			tokenMintRateLimiter.Remove(conn.Key());
 		}
 
 		#endregion
@@ -1457,9 +1480,7 @@ namespace FishMMO.Server.Implementation
 		/// </summary>
 		private bool TryResolveConnection(uint clientId, out Connection conn)
 		{
-			conn = null;
-			TransportManager transportManager = NetworkManager?.TransportManager;
-			return transportManager != null && transportManager.TryGetConnection(clientId, out conn) && conn != null;
+			return NetworkLanes.TryGetConnection(NetworkManager, clientId, out conn) && conn != null;
 		}
 
 		/// <summary>
@@ -1833,16 +1854,16 @@ namespace FishMMO.Server.Implementation
 			// Record the connection start time for the authentication timeout sweep.
 			// TryAdd is a no-op if the key already exists (defense against duplicate Started events).
 			double startedSeconds = MonotonicClock.NowSeconds;
-			if (connectionStartTimes.TryAdd(conn.Id, startedSeconds) && authHandshakeTimeoutSeconds > 0f)
+			if (connectionStartTimes.TryAdd(conn.Key(), startedSeconds) && authHandshakeTimeoutSeconds > 0f)
 			{
-				handshakeDeadlines.Enqueue((conn.Id, startedSeconds));
+				handshakeDeadlines.Enqueue((conn.Key(), startedSeconds));
 			}
 			// Generate a random nonce to bind this handshake to this specific
 			// connection instance.  If the ClientId is recycled during an await
 			// in OnServerClientHandshakeReceivedAsync, the nonce check detects
 			// the mismatch and aborts safely.  TryAdd is a no-op on duplicate
 			// Started events (same defense as connectionStartTimes).
-			connectionNonces.TryAdd(conn.Id, Guid.NewGuid().ToString("N"));
+			connectionNonces.TryAdd(conn.Key(), Guid.NewGuid().ToString("N"));
 		}
 
 		/// <summary>Notifies the core when a remote connection stops so transient auth state can be purged.</summary>
@@ -1853,8 +1874,8 @@ namespace FishMMO.Server.Implementation
 
 			// Clean up the auth timeout tracker and nonce — the connection is
 			// gone regardless of whether it authenticated successfully.
-			connectionStartTimes.TryRemove(conn.Id, out _);
-			connectionNonces.TryRemove(conn.Id, out _);
+			connectionStartTimes.TryRemove(conn.Key(), out _);
+			connectionNonces.TryRemove(conn.Key(), out _);
 			// Clear the handshake rate-limit window so a recycled ClientId
 			// (Nucleus reuses Ids after disconnect) does not inherit a stale
 			// 100ms block on its first handshake.
@@ -1865,8 +1886,8 @@ namespace FishMMO.Server.Implementation
 			ClearHandshakeRateLimit(conn, connectionStopped: true);
 			// Drop the recovered IP so a recycled ClientId cannot inherit the previous
 			// occupant's identity (Nucleus reuses Ids after disconnect).
-			connectionRealIps.Remove(conn.Id);
-			connectionsPerRealIp.Release(conn.Id);
+			connectionRealIps.Remove(conn.Key());
+			connectionsPerRealIp.Release(conn.Key());
 
 			// Let subclasses drop their own per-connection state before the core
 			// tears down the account/encryption entries they may depend on.
@@ -1876,7 +1897,7 @@ namespace FishMMO.Server.Implementation
 			}
 			catch (Exception ex)
 			{
-				_ = Log.Error(LogPrefix, $"OnConnectionStopped threw for connection {conn.Id}: {ex.Message}");
+				_ = Log.Error(LogPrefix, $"OnConnectionStopped threw for connection {conn.Key()}: {ex.Message}");
 			}
 
 			Core?.HandleConnectionStopped(conn);
@@ -1915,17 +1936,17 @@ namespace FishMMO.Server.Implementation
 		{
 			if (authenticated && conn != null)
 			{
-				connectionStartTimes.TryRemove(conn.Id, out _);
+				connectionStartTimes.TryRemove(conn.Key(), out _);
 				Core?.EndAuthTracking(conn);
 			}
 			if (authenticated)
 			{
 				string identity = Server?.AccountManager != null && Server.AccountManager.GetAccountNameByConnection(conn, out string accountName) ? accountName : null;
-				NetworkManager.ServerManager.ApproveClient(conn, identity);
+				conn.CoreManager.ServerManager.ApproveClient(conn, identity);
 			}
 			else
 			{
-				NetworkManager.ServerManager.DenyClient(conn);
+				(conn?.CoreManager ?? NetworkManager).ServerManager.DenyClient(conn);
 			}
 		}
 

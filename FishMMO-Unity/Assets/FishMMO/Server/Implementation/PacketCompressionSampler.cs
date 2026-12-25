@@ -28,8 +28,10 @@ namespace FishMMO.Server.Implementation
 		private readonly long[] toServer = new long[256];
 		private long toClientsPackets, toServerPackets;
 		private long toClientsBytes, toServerBytes;
-		/// <summary>The transform this sampler watches while running, or null.</summary>
-		private GamePacketTransform transform;
+		/// <summary>The transforms this sampler watches while running: one a lane (<see cref="NetworkLanes"/>).</summary>
+		private readonly List<GamePacketTransform> transforms = new List<GamePacketTransform>();
+		/// <summary>The lanes of a split server send at once.</summary>
+		private readonly object packetGate = new object();
 
 		/// <summary>
 		/// Starts counting the packets of <paramref name="networkManager"/>. Several samplers may run at once; each counts
@@ -46,28 +48,37 @@ namespace FishMMO.Server.Implementation
 			{
 				return;
 			}
-			if (!GamePacketTransform.TryGet(networkManager.TransportManager, out GamePacketTransform installed))
+			foreach (CoreManager coreManager in NetworkLanes.Managers(networkManager))
 			{
-				_ = Log.Warning(LogCategory, "Packet compression is not sampled: the server runs no packet transform.");
-				return;
-			}
-			if (installed.AddObserver(this))
-			{
-				transform = installed;
+				if (!GamePacketTransform.TryGet(coreManager.TransportManager, out GamePacketTransform installed))
+				{
+					_ = Log.Warning(LogCategory, "Packet compression is not sampled: the server runs no packet transform.");
+					return;
+				}
+				if (installed.AddObserver(this))
+				{
+					transforms.Add(installed);
+				}
 			}
 		}
 
 		/// <summary>Stops counting.</summary>
 		public void Stop()
 		{
-			transform?.RemoveObserver(this);
-			transform = null;
+			foreach (GamePacketTransform transform in transforms)
+			{
+				transform.RemoveObserver(this);
+			}
+			transforms.Clear();
 		}
 
 		/// <summary>Counts one packet's bytes, as the engine built or reads it.</summary>
 		void IPacketObserver.OnPacket(Connection connection, Channel channel, bool outbound, ReadOnlySpan<byte> gameBytes, int transportByteCount)
 		{
-			Observe(gameBytes, outbound);
+			lock (packetGate)
+			{
+				Observe(gameBytes, outbound);
+			}
 		}
 
 		private void Observe(ReadOnlySpan<byte> packet, bool outbound)

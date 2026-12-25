@@ -87,7 +87,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			var radii = new List<float>();
 			var colors = new List<uint>();
 			var lines = new List<string> { "Observer spheres on (centred on you; the server's own distances):" };
-			CoreManager networkManager = NucleusUnity.CoreManager;
+			CoreManager networkManager = NetworkLanes.Primary(NucleusUnity.CoreManager);
 			AddObserverSpheres(networkManager, radii, colors, lines);
 			if (state == "all")
 			{

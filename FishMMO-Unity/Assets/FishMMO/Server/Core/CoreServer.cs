@@ -41,6 +41,21 @@ namespace FishMMO.Server.Core
 		}
 
 		/// <summary>
+		/// Loads the configuration of a server type, for what must be known before <see cref="Initialize"/>. Loading it again changes nothing.
+		/// </summary>
+		/// <param name="serverTypeName">The name of the server type.</param>
+		/// <returns>The type, or <see cref="ServerType.Invalid"/> when the name is not one, and nothing was loaded.</returns>
+		public ServerType LoadConfiguration(string serverTypeName)
+		{
+			ServerType type = GetServerType(serverTypeName);
+			if (type != ServerType.Invalid)
+			{
+				config.SaveDefaultsIfMissing(serverTypeName, type.ToString(), Constants.GetWorkingDirectory());
+			}
+			return type;
+		}
+
+		/// <summary>
 		/// Initializes the core server with the specified remote address and server type name.
 		/// </summary>
 		/// <param name="remoteAddress">The remote address to use for initialization.</param>

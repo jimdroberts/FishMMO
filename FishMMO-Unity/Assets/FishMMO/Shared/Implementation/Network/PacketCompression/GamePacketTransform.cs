@@ -1,5 +1,6 @@
 using System;
 using Nucleus.Connections;
+using Nucleus.Managers.Core;
 using Nucleus.Managers.Transports;
 using Nucleus.Packets;
 using Nucleus.Transports;
@@ -19,11 +20,21 @@ namespace FishMMO.Shared
 		public long GameBytes;
 		/// <summary>The packets' bytes as the transport carries them: after compression.</summary>
 		public long TransportBytes;
+
+		/// <summary>Adds another transform's totals to these.</summary>
+		public void Add(in PacketTrafficTotals other)
+		{
+			Packets += other.Packets;
+			ReliablePackets += other.ReliablePackets;
+			GameBytes += other.GameBytes;
+			TransportBytes += other.TransportBytes;
+		}
 	}
 
 	/// <summary>
-	/// Watches every packet a <see cref="GamePacketTransform"/> passes, on the network loop thread. Keep it cheap and
-	/// allocation-free: it runs once per packet.
+	/// Watches every packet a <see cref="GamePacketTransform"/> passes, on the thread that sends or reads it. Keep it cheap and
+	/// allocation-free: it runs once per packet. An observer of several lanes (<see cref="NetworkLanes"/>) is called by several
+	/// threads at once, and takes a lock of its own.
 	/// </summary>
 	public interface IPacketObserver
 	{
@@ -58,7 +69,8 @@ namespace FishMMO.Shared
 	/// <see cref="RejectedPackets"/>.
 	/// </para>
 	/// <para>
-	/// Not thread-safe: the network engine calls a transform only from its network loop, as it does the observers here.
+	/// Not thread-safe: the network engine calls a transform only from its network loop, as it does the observers here. Each
+	/// lane of a split server has a transform of its own.
 	/// </para>
 	/// </remarks>
 	public sealed class GamePacketTransform : IPacketTransform
@@ -141,6 +153,28 @@ namespace FishMMO.Shared
 		{
 			transform = transportManager?.PacketTransform as GamePacketTransform;
 			return transform != null;
+		}
+
+		/// <summary>
+		/// The totals over every CoreManager of this server (<see cref="NetworkLanes.Managers"/>). False when none runs a transform.
+		/// </summary>
+		public static bool TryGetTotals(CoreManager coreManager, out PacketTrafficTotals sent, out PacketTrafficTotals received, out bool compressing)
+		{
+			sent = default;
+			received = default;
+			compressing = false;
+			bool any = false;
+			foreach (CoreManager manager in NetworkLanes.Managers(coreManager))
+			{
+				if (TryGet(manager.TransportManager, out GamePacketTransform transform))
+				{
+					sent.Add(transform.Sent);
+					received.Add(transform.Received);
+					compressing |= transform.Compressing;
+					any = true;
+				}
+			}
+			return any;
 		}
 
 		/// <summary>Starts calling <paramref name="observer"/> for every packet. False when it is already watching or the slots are full.</summary>

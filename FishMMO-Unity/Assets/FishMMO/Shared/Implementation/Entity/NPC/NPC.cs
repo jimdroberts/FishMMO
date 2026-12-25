@@ -926,7 +926,7 @@ namespace FishMMO.Shared
 			if (base.NetworkLoopManager != null)
 			{
 				corpseDecayStep ??= new CorpseDecayStep { Npc = this };
-				base.NetworkLoopManager.RegisterNetworkLoopStepCallbacks(corpseDecayStep);
+				NetworkLanes.Register(base.NetworkLoopManager, corpseDecayStep);
 				corpseTickSubscribed = true;
 			}
 		}
@@ -960,7 +960,7 @@ namespace FishMMO.Shared
 				corpseTickSubscribed = false;
 				if (base.NetworkLoopManager != null)
 				{
-					base.NetworkLoopManager.UnregisterNetworkLoopStepCallbacks(corpseDecayStep);
+					NetworkLanes.Unregister(base.NetworkLoopManager, corpseDecayStep);
 				}
 			}
 		}

@@ -3774,7 +3774,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, ingress, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), ingress, out long guardKey))
 			{
 				// Refused by the ingress debounce, or an identical request is still in flight.
 				// The client is holding a pending lock on both slots; with no reply it holds them forever.
@@ -3891,7 +3891,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.InventoryRemove, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.InventoryRemove, out long guardKey))
 			{
 				// Refused by the ingress debounce, or an identical request is still in flight.
 				// The client is holding a pending lock on this slot; with no reply it holds it forever.
@@ -3971,7 +3971,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.InventorySwap, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.InventorySwap, out long guardKey))
 			{
 				// Refused by the ingress debounce, or an identical request is still in flight.
 				// The client is holding a pending lock on this slot; with no reply it holds it forever.
@@ -4315,7 +4315,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.BankRemove, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.BankRemove, out long guardKey))
 			{
 				// Refused by the ingress debounce, or an identical request is still in flight.
 				// The client is holding a pending lock on this slot; with no reply it holds it forever.
@@ -4401,7 +4401,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.BankSwap, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.BankSwap, out long guardKey))
 			{
 				// Refused by the ingress debounce, or an identical request is still in flight.
 				// The client is holding a pending lock on this slot; with no reply it holds it forever.

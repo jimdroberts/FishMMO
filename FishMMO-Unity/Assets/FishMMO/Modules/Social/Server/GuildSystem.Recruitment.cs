@@ -40,7 +40,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			bool deferGuardRelease = false;
 			try
@@ -174,7 +174,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			IPlayerCharacter player = request.Character;
 
 			if (Server?.Database?.ServiceRegistry == null)
@@ -182,7 +182,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Directory, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Directory, out long guardKey))
 			{
 				return;
 			}
@@ -256,7 +256,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				TryEnqueueMainThread(() =>
 				{
-					if (conn != null && conn.IsUsable && conn.Id == connId && Server != null)
+					if (conn != null && conn.IsUsable && conn.Key() == connId && Server != null)
 					{
 						Server.NetworkWrapper.Broadcast(conn, broadcast, Channel.Reliable);
 					}
@@ -285,7 +285,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			IPlayerCharacter player = request.Character;
 
 			if (Server?.Database?.ServiceRegistry == null || msg.GuildID < 1)
@@ -293,7 +293,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Apply, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Apply, out long guardKey))
 			{
 				return;
 			}
@@ -462,7 +462,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			bool deferGuardRelease = false;
 			try
@@ -551,7 +551,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsUsable || conn.Id != connId || Server == null || conn.FirstObject() == null)
+					if (conn == null || !conn.IsUsable || conn.Key() != connId || Server == null || conn.FirstObject() == null)
 					{
 						return;
 					}
@@ -584,7 +584,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			bool deferGuardRelease = false;
 			try
@@ -781,7 +781,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						applicant != null)
 					{
 						applicantConn = applicant.Owner;
-						applicantConnId = applicantConn != null ? applicantConn.Id : 0;
+						applicantConnId = applicantConn != null ? applicantConn.Key() : 0;
 						sceneName = applicant.SceneName ?? string.Empty;
 					}
 				}

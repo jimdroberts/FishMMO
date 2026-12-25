@@ -56,7 +56,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		public static bool TryGet(CoreManager networkManager, out SlotParkingHost host)
 		{
 			host = null;
-			return networkManager != null && hosts.TryGetValue(networkManager, out host) && host.Enabled;
+			return networkManager != null && hosts.TryGetValue(NetworkLanes.Primary(networkManager), out host) && host.Enabled;
 		}
 
 		private readonly CoreManager networkManager;

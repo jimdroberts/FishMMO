@@ -813,22 +813,28 @@ namespace FishMMO.Shared
 		/// <summary>The characters started on this server, whose observer sets drop a departing connection.</summary>
 		private static readonly HashSet<BaseCharacter> serverCharacters = new HashSet<BaseCharacter>();
 
-		/// <summary>The server manager <see cref="OnClientDisconnecting"/> is subscribed to, or null.</summary>
-		private static ServerManager disconnectingServerManager;
+		/// <summary>The server managers <see cref="OnClientDisconnecting"/> is subscribed to: one for each lane that has had a character.</summary>
+		private static readonly List<ServerManager> disconnectingServerManagers = new List<ServerManager>();
 
 		private static void AddServerCharacter(BaseCharacter character)
 		{
 			serverCharacters.Add(character);
 			ServerManager serverManager = character.ServerManager;
-			if (serverManager != null && !ReferenceEquals(serverManager, disconnectingServerManager))
+			if (serverManager == null || disconnectingServerManagers.Contains(serverManager))
 			{
-				if (disconnectingServerManager != null)
-				{
-					disconnectingServerManager.ClientDisconnecting -= OnClientDisconnecting;
-				}
-				disconnectingServerManager = serverManager;
-				serverManager.ClientDisconnecting += OnClientDisconnecting;
+				return;
 			}
+			// A new server: what the last one left is dropped. The lanes of one server are kept side by side.
+			for (int i = disconnectingServerManagers.Count - 1; i >= 0; --i)
+			{
+				if (!NetworkLanes.IsSplit || NetworkLanes.IndexOf(disconnectingServerManagers[i].CoreManager) < 0)
+				{
+					disconnectingServerManagers[i].ClientDisconnecting -= OnClientDisconnecting;
+					disconnectingServerManagers.RemoveAt(i);
+				}
+			}
+			disconnectingServerManagers.Add(serverManager);
+			serverManager.ClientDisconnecting += OnClientDisconnecting;
 		}
 
 		private static void OnClientDisconnecting(Connection connection)

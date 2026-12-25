@@ -187,11 +187,11 @@ namespace FishMMO.Shared
 		private void Awake()
 		{
 			// One CoreManager per process, kept in the bootstrap scene by scene servers and clients.
-			networkManager = NucleusUnity.CoreManager;
+			networkManager = NetworkLanes.Primary(NucleusUnity.CoreManager);
 			networkLoopManager = networkManager == null ? null : networkManager.NetworkLoopManager;
 			if (networkLoopManager != null)
 			{
-				networkLoopManager.RegisterNetworkLoopStepCallbacks(this);
+				NetworkLanes.Register(networkLoopManager, this);
 			}
 			CacheRotating();
 #if !UNITY_SERVER
@@ -218,7 +218,7 @@ namespace FishMMO.Shared
 		{
 			if (networkLoopManager != null)
 			{
-				networkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
+				NetworkLanes.Unregister(networkLoopManager, this);
 				networkLoopManager = null;
 			}
 			networkManager = null;

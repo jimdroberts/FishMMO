@@ -208,7 +208,7 @@ namespace FishMMO.Shared
 			private readonly List<SceneCopy> passCopies = new List<SceneCopy>();
 			private readonly Action<SceneCopy> runCopy;
 
-			private static readonly Action<CombatTickDriver> subscribe = driver => driver.networkLoopManager.RegisterNetworkLoopStepCallbacks(driver);
+			private static readonly Action<CombatTickDriver> subscribe = driver => NetworkLanes.Register(driver.networkLoopManager, driver);
 
 			private CombatTickDriver(NetworkLoopManager networkLoopManager)
 			{
@@ -228,6 +228,7 @@ namespace FishMMO.Shared
 			/// </summary>
 			public static CombatTickList ListFor(NetworkLoopManager networkLoopManager, CharacterDamageController controller)
 			{
+				networkLoopManager = NetworkLanes.Clock(networkLoopManager);
 				SceneCopy copy = SceneCopy.Current;
 				if (copy == null)
 				{

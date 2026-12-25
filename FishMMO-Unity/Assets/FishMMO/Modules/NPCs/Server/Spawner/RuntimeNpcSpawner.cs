@@ -59,7 +59,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			}
 
 			// Its start is held: what is written before the spawn rides it.
-			NetworkSystemObject nob = PersistentPool.GetPooledInstantiated(prefab, position, rotation);
+			NetworkSystemObject nob = PersistentPool.GetPooledInstantiated(prefab, position, rotation, scene);
 			if (nob == null)
 			{
 				Log.Warning("RuntimeNpcSpawner", $"The pool returned nothing for {entry.NetworkObject.name}.");

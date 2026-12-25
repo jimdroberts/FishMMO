@@ -225,7 +225,7 @@ namespace FishMMO.UnitTests
 
 				PredictedCombatEvents.Sweep(PredictedCombatEvents.ConfirmationWindowSeconds + 0.1f);
 				LogAssert.AreEqual(1, undone.Count, "The second hit was never confirmed: it is given up, once.");
-				LogAssert.AreEqual(21u, undone[0].target);
+				LogAssert.AreEqual(target.NetworkSystem.Id, undone[0].target);
 				LogAssert.AreEqual(9, undone[0].amount, "With the amount this client moved the bar by.");
 				LogAssert.AreEqual(5, undone[0].stamp,
 					"And the target's health-push count from when it was predicted: if the server has sent that health since, the bar is already right and is left alone.");

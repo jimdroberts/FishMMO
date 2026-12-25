@@ -56,6 +56,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <returns>The host.</returns>
 		public static ViewerFeedHost GetOrCreate(CoreManager networkManager, FishMMO.Core.World world)
 		{
+			networkManager = NetworkLanes.Primary(networkManager);
 			if (networkManager != null && hosts.TryGetValue(networkManager, out ViewerFeedHost host) && ReferenceEquals(host.World, world))
 			{
 				return host;

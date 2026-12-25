@@ -200,10 +200,10 @@ namespace FishMMO.Shared
 			boundsKept = 0;
 			/* Its own registration, in enable order like every other post-tick callback: a region's enters and exits feed
 			 * prediction, so it is not moved to a shared list. */
-			coreManager = NucleusUnity.CoreManager ?? CoreManager.Instance;
+			coreManager = NetworkLanes.Primary(NucleusUnity.CoreManager) ?? CoreManager.Instance;
 			if (coreManager != null && coreManager.NetworkLoopManager != null)
 			{
-				coreManager.NetworkLoopManager.RegisterNetworkLoopStepCallbacks(this);
+				NetworkLanes.Register(coreManager.NetworkLoopManager, this);
 			}
 			serverScene = gameObject.scene;
 			leftToSensor = false;
@@ -484,7 +484,7 @@ namespace FishMMO.Shared
 			insideNow.Clear();
 			if (coreManager != null && coreManager.NetworkLoopManager != null)
 			{
-				coreManager.NetworkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
+				NetworkLanes.Unregister(coreManager.NetworkLoopManager, this);
 			}
 			coreManager = null;
 			if (servedHere)

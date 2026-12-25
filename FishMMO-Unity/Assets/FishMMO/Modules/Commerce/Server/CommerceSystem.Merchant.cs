@@ -74,7 +74,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), out long guardKey))
 			{
 				SendPurchaseResult(conn, msg, MerchantPurchaseFailure.Unavailable);
 				return;
@@ -417,7 +417,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), out long guardKey))
 			{
 				SendSellResult(conn, msg.Slot, false, 0, 0);
 				return;

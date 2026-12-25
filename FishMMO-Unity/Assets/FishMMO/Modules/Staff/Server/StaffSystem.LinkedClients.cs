@@ -35,7 +35,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private int linkedClientsJoining;
 		private long linkedLateAtStart;
 		private long linkedFailuresAtStart;
-		private InterestManager linkedInterest;
+		private IReadOnlyList<CoreManager> linkedInterest;
 		private long linkedSpawnsAtStart;
 
 		/// <summary>Opens the clients' way in, once a process. Null when ready, else what is wrong.</summary>
@@ -51,7 +51,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			linkedLateAtStart = linkedClients.LateRounds;
 			linkedFailuresAtStart = linkedClients.Failures;
-			linkedInterest = networkManager.InterestManager;
+			linkedInterest = NetworkLanes.Managers(networkManager);
 			return null;
 		}
 
@@ -65,7 +65,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			HideSceneObjects(scene);
 			linkedClientsJoining++;
 			PendingSimulatedSpawns batch = pendingSpawns;
-			linkedClients.Join(number, sceneHandle, 1, 1, NetworkSendSchedule.DefaultClientRedundancy, client =>
+			linkedClients.Join(NetworkLanes.ManagerOf(scene, networkManager), number, sceneHandle, 1, 1, NetworkSendSchedule.DefaultClientRedundancy, client =>
 			{
 				linkedClientsJoining--;
 				// Its batch was stopped while it came in, or its character could not be made: the client leaves again.
@@ -117,7 +117,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>Objects sent to clients whole so far: with nobody joining, those that came into somebody's range.</summary>
-		private long LinkedSpawns() => linkedInterest == null ? 0 : System.Convert.ToInt64(linkedInterest.TotalSpawnsAdmitted);
+		private long LinkedSpawns()
+		{
+			long spawns = 0;
+			if (linkedInterest != null)
+			{
+				foreach (CoreManager coreManager in linkedInterest)
+				{
+					spawns += System.Convert.ToInt64(coreManager.InterestManager.TotalSpawnsAdmitted);
+				}
+			}
+			return spawns;
+		}
 
 		/// <summary>The report's words on the clients: whether they kept up, and what the numbers leave out.</summary>
 		private string DescribeLinkedClients(double seconds)

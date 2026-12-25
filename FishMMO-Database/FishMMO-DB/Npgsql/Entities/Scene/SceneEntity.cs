@@ -85,6 +85,17 @@ namespace FishMMO.Database.Npgsql.Entities
 		/// default, because a finder whose list is empty by default is not a finder.
 		/// </remarks>
 		public bool IsPrivate { get; set; }
+
+		/// <summary>
+		/// Which of the hosting scene server's ports serves this scene, counted from the port the server registered.
+		/// </summary>
+		/// <remarks>
+		/// A scene server may split its networking over several lanes, each with its own port and its own scenes. A player has
+		/// to connect to the port of the lane that holds the scene. Written when the scene becomes ready, because only the
+		/// server that loaded it knows where it went.
+		/// </remarks>
+		public int Lane { get; set; }
+
 		/// <summary>Row creation timestamp (UTC).</summary>
 		public DateTime TimeCreated { get; set; }
 

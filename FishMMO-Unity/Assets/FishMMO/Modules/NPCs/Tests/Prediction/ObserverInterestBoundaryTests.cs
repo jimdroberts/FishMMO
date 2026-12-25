@@ -318,7 +318,7 @@ namespace FishMMO.UnitTests
 			string boss = ReadSource("FishMMO/Modules/NPCs/Server/AI/Boss/BossScriptState.cs");
 			LogAssert.IsFalse(boss.Contains("foreach (Connection conn in controller.Character.Observers)", StringComparison.Ordinal),
 				"A boss phase announcement must not be re-serialised once per raid member.");
-			LogAssert.IsTrue(boss.Contains("ServerManager.SendMessage(", StringComparison.Ordinal) &&
+			LogAssert.IsTrue(boss.Contains("serverManager.SendMessage(", StringComparison.Ordinal) &&
 				boss.Contains("}, controller.Character.Observers);", StringComparison.Ordinal),
 				"The connection-set overload is exactly this call, written once.");
 

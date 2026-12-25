@@ -84,7 +84,7 @@ namespace FishMMO.Shared
 		/// <inheritdoc/>
 		protected override async Task<bool> TryUnloadSceneCoreAsync(uint sceneHandle)
 		{
-			List<UnityEngine.Object> ownTerrain = NetworkScenes.TryGetScene(sceneHandle, out Scene scene) ? SceneTerrainCopies.OwnedBy(scene) : null;
+			List<UnityEngine.Object> ownTerrain = NetworkScenes.TryGetScene(CoreManager, sceneHandle, out Scene scene) ? SceneTerrainCopies.OwnedBy(scene) : null;
 			bool isUnloaded = await base.TryUnloadSceneCoreAsync(sceneHandle);
 			if (isUnloaded && ownTerrain != null)
 			{

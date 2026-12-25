@@ -39,6 +39,11 @@ namespace FishMMO.Shared
 	/// <see cref="StorePooledInstantiated"/> from every path that gives back an instance it never spawned (a rolled-back spawn),
 	/// and <see cref="StorePrefabObjects"/> from the spawner's prewarm (<c>SpawnerPool.Reserve</c>).
 	/// </para>
+	/// <para>
+	/// <b>Lanes.</b> An instance belongs to the CoreManager it woke with for as long as it lives, so on a server split into
+	/// lanes (<see cref="NetworkLanes"/>) each lane parks and rents its own. An instance that never woke (a prewarmed one)
+	/// belongs to none yet and serves whichever lane asks first.
+	/// </para>
 	/// </remarks>
 	public sealed class PersistentPool : INetworkPrefabPool
 	{
@@ -52,8 +57,11 @@ namespace FishMMO.Shared
 		/// <summary>The one pool <see cref="Install"/> hands Nucleus, so parked instances outlive a restart of the network.</summary>
 		private static readonly PersistentPool pool = new PersistentPool();
 
-		/// <summary>Parked instances by prefab identity, oldest first.</summary>
-		private readonly Dictionary<(ushort PrefabBundleId, ushort PrefabLocalId), Queue<GameObject>> parkedInstances = new Dictionary<(ushort PrefabBundleId, ushort PrefabLocalId), Queue<GameObject>>();
+		/// <summary>The lane of instances that never woke.</summary>
+		private const int NoLane = -1;
+
+		/// <summary>Parked instances by lane and prefab identity, oldest first.</summary>
+		private readonly Dictionary<(int Lane, ushort PrefabBundleId, ushort PrefabLocalId), Queue<GameObject>> parkedInstances = new Dictionary<(int Lane, ushort PrefabBundleId, ushort PrefabLocalId), Queue<GameObject>>();
 
 		/// <summary>The inactive <c>DontDestroyOnLoad</c> root parked instances wait under.</summary>
 		private Transform poolRoot;
@@ -115,6 +123,40 @@ namespace FishMMO.Shared
 		/// <param name="prefab">The prefab's NetworkSystemObject.</param>
 		/// <param name="position">Where the instance is placed.</param>
 		/// <param name="rotation">How the instance is turned.</param>
+		/// <param name="scene">The scene it will be spawned in, which decides its lane.</param>
+		/// <returns>The instance, or null.</returns>
+		public static NetworkSystemObject GetPooledInstantiated(NetworkSystemObject prefab, Vector3 position, Quaternion rotation, Scene scene)
+		{
+			using (NetworkLanes.Enter(scene))
+			{
+				return GetPooledInstantiated(prefab, position, rotation);
+			}
+		}
+
+		/// <summary>
+		/// As <see cref="GetPooledInstantiated(NetworkSystemObject, Vector3, Quaternion, Scene)"/>, for an instance whose lane is
+		/// known by its CoreManager: a player's character, which lives where its connection does.
+		/// </summary>
+		/// <param name="prefab">The prefab's NetworkSystemObject.</param>
+		/// <param name="position">Where the instance is placed.</param>
+		/// <param name="rotation">How the instance is turned.</param>
+		/// <param name="coreManager">The CoreManager the instance will belong to.</param>
+		/// <returns>The instance, or null.</returns>
+		public static NetworkSystemObject GetPooledInstantiated(NetworkSystemObject prefab, Vector3 position, Quaternion rotation, CoreManager coreManager)
+		{
+			using (NetworkLanes.Enter(coreManager))
+			{
+				return GetPooledInstantiated(prefab, position, rotation);
+			}
+		}
+
+		/// <summary>
+		/// Takes an instance of a networked prefab from the pool for the lane at work, its systems held unstarted until
+		/// <see cref="Spawn"/>. Server only.
+		/// </summary>
+		/// <param name="prefab">The prefab's NetworkSystemObject.</param>
+		/// <param name="position">Where the instance is placed.</param>
+		/// <param name="rotation">How the instance is turned.</param>
 		/// <returns>The instance, or null.</returns>
 		public static NetworkSystemObject GetPooledInstantiated(NetworkSystemObject prefab, Vector3 position, Quaternion rotation)
 		{
@@ -162,6 +204,11 @@ namespace FishMMO.Shared
 				return false;
 			}
 
+			if (!IsInLaneOf(instance, scene.IsValid() ? scene : instance.gameObject.scene))
+			{
+				return false;
+			}
+
 			if (scene.IsValid() && instance.gameObject.scene != scene)
 			{
 				if (IsSpawned(instance))
@@ -185,7 +232,7 @@ namespace FishMMO.Shared
 		/// Despawns a spawned object (<see cref="NetworkSystemObject.Despawn"/>): its systems stop, and once the stop completes
 		/// Nucleus returns it to this pool. Server only.
 		/// </summary>
-		/// <param name="coreManager">The CoreManager the object's systems belong to.</param>
+		/// <param name="coreManager">The network's CoreManager; on a split server any lane's, the object being stopped through its own.</param>
 		/// <param name="instance">The spawned object.</param>
 		/// <returns>True when the object was spawned and is despawning.</returns>
 		public static bool Despawn(CoreManager coreManager, NetworkSystemObject instance)
@@ -241,7 +288,7 @@ namespace FishMMO.Shared
 			}
 
 			pool.EnsurePoolRoot();
-			Queue<GameObject> parked = pool.GetParked(prefab.PrefabBundleId, prefab.PrefabId);
+			Queue<GameObject> parked = pool.GetParked(NoLane, prefab.PrefabBundleId, prefab.PrefabId);
 			for (int i = 0; i < count; ++i)
 			{
 				parked.Enqueue(pool.InstantiateAssembled(prefab.gameObject));
@@ -256,21 +303,34 @@ namespace FishMMO.Shared
 		/// </remarks>
 		public GameObject Rent(GameObject prefabGameObject, ushort prefabBundleId, ushort prefabLocalId, Vector3 position, Quaternion rotation, Vector3 scale)
 		{
-			if (parkedInstances.TryGetValue((prefabBundleId, prefabLocalId), out Queue<GameObject> parked))
+			// The lane's own first; one that never woke becomes the lane's as it wakes here.
+			GameObject pooledGameObject = TakeParked(NetworkLanes.Current, prefabBundleId, prefabLocalId);
+			if (pooledGameObject == null)
+			{
+				pooledGameObject = TakeParked(NoLane, prefabBundleId, prefabLocalId);
+			}
+			if (pooledGameObject == null)
+			{
+				pooledGameObject = InstantiateAssembled(prefabGameObject);
+			}
+			return Wake(pooledGameObject, position, rotation, scale);
+		}
+
+		/// <summary>Takes the oldest instance a lane has parked for a prefab, skipping any that were destroyed meanwhile; null for none.</summary>
+		private GameObject TakeParked(int lane, ushort prefabBundleId, ushort prefabLocalId)
+		{
+			if (parkedInstances.TryGetValue((lane, prefabBundleId, prefabLocalId), out Queue<GameObject> parked))
 			{
 				while (parked.Count > 0)
 				{
 					GameObject pooledGameObject = parked.Dequeue();
-					if (pooledGameObject == null)
+					if (pooledGameObject != null)
 					{
-						continue;
+						return pooledGameObject;
 					}
-
-					return Wake(pooledGameObject, position, rotation, scale);
 				}
 			}
-
-			return Wake(InstantiateAssembled(prefabGameObject), position, rotation, scale);
+			return null;
 		}
 
 		/// <summary>
@@ -325,7 +385,37 @@ namespace FishMMO.Shared
 			EnsurePoolRoot();
 			pooledGameObject.SetActive(false);
 			pooledGameObject.transform.SetParent(poolRoot, false);
-			GetParked(prefabBundleId, prefabLocalId).Enqueue(pooledGameObject);
+			GetParked(LaneOf(pooledGameObject), prefabBundleId, prefabLocalId).Enqueue(pooledGameObject);
+		}
+
+		/// <summary>The lane an instance woke in, by the CoreManager its networked scripts took then.</summary>
+		private static int LaneOf(GameObject instance)
+		{
+			if (!NetworkLanes.IsSplit)
+			{
+				return 0;
+			}
+			NucleusBehaviourBase behaviour = instance.GetComponentInChildren<NucleusBehaviourBase>(true);
+			return behaviour != null && behaviour.CoreManager != null ? NetworkLanes.IndexOf(behaviour.CoreManager) : NetworkLanes.Current;
+		}
+
+		/// <summary>
+		/// Whether <paramref name="instance"/> belongs to the lane of <paramref name="scene"/>. One that does not would be sent
+		/// to nobody there, so its spawn is refused and reported.
+		/// </summary>
+		private static bool IsInLaneOf(NetworkSystemObject instance, Scene scene)
+		{
+			if (!NetworkLanes.IsSplit || !NetworkLanes.TryGetLane(scene, out int sceneLane))
+			{
+				return true;
+			}
+			int instanceLane = LaneOf(instance.gameObject);
+			if (instanceLane == sceneLane)
+			{
+				return true;
+			}
+			Log.Error("PersistentPool", $"{instance.name} was taken from the pool for lane {instanceLane} and cannot spawn in {scene.name}, which is in lane {sceneLane}: name the scene when renting it.");
+			return false;
 		}
 
 		/// <summary>Whether <paramref name="instance"/>'s first system is started.</summary>
@@ -347,13 +437,13 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>The parked queue of one prefab identity, made when first needed.</summary>
-		private Queue<GameObject> GetParked(ushort prefabBundleId, ushort prefabLocalId)
+		/// <summary>The parked queue of one lane's prefab identity, made when first needed.</summary>
+		private Queue<GameObject> GetParked(int lane, ushort prefabBundleId, ushort prefabLocalId)
 		{
-			if (!parkedInstances.TryGetValue((prefabBundleId, prefabLocalId), out Queue<GameObject> parked))
+			if (!parkedInstances.TryGetValue((lane, prefabBundleId, prefabLocalId), out Queue<GameObject> parked))
 			{
 				parked = new Queue<GameObject>();
-				parkedInstances[(prefabBundleId, prefabLocalId)] = parked;
+				parkedInstances[(lane, prefabBundleId, prefabLocalId)] = parked;
 			}
 			return parked;
 		}

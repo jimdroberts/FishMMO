@@ -254,9 +254,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			}
 
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginIngressGuard(conn.Id, DungeonListOperation, DungeonListDebounceMilliseconds, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), DungeonListOperation, DungeonListDebounceMilliseconds, out long guardKey))
 			{
 				/* Debounced. Answered rather than dropped, and answered with the difficulty the
 				 * client asked for, so the panel can re-enable its controls and say why the list
@@ -457,7 +457,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// </summary>
 		private void SendInstanceList(Connection conn, uint connId, long interactableID, int difficulty, List<DungeonInstanceEntry> entries, DungeonListFailureReason reason)
 		{
-			if (conn == null || !conn.IsUsable || conn.Id != connId)
+			if (conn == null || !conn.IsUsable || conn.Key() != connId)
 			{
 				return;
 			}
@@ -546,9 +546,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginIngressGuard(conn.Id, DungeonEnterOperation, interactionDebounceMilliseconds, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), DungeonEnterOperation, interactionDebounceMilliseconds, out long guardKey))
 			{
 				// Debounced or already in flight; say so rather than appearing to ignore the click.
 				SendTransferRefused(conn, SceneTransferRefusalReason.OnCooldown);
@@ -804,7 +804,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					if (!isPrivate && partyID <= 0 &&
 						Server.BehaviourRegistry.TryGet(out IPartySystem<Connection> partySystem))
 					{
-						if (conn.Id != connId)
+						if (conn.Key() != connId)
 						{
 							return;
 						}
@@ -1015,14 +1015,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return;
 			}
 
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			/* The same guard key as opening one, deliberately.
 			 *
 			 * Joining and creating are two ways to do the same thing, and both end in a
 			 * disconnect-and-reroute. Debouncing them independently would let a client submit one
 			 * of each and race two transfers of the same character against one another. */
-			if (!TryBeginIngressGuard(conn.Id, DungeonEnterOperation, interactionDebounceMilliseconds, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), DungeonEnterOperation, interactionDebounceMilliseconds, out long guardKey))
 			{
 				SendTransferRefused(conn, SceneTransferRefusalReason.OnCooldown);
 				return;
@@ -1211,7 +1211,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					 * no leader able to remove them and no way for the finder to resolve the
 					 * instance as theirs on a later visit. Joining first also means a refusal here
 					 * costs nothing: the character has not moved. */
-					if (conn.Id != connId)
+					if (conn.Key() != connId)
 					{
 						return;
 					}
@@ -1360,7 +1360,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 			TryEnqueueMainThread(() =>
 			{
-				if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null)
+				if (conn == null || !conn.IsUsable || conn.Key() != connId || conn.FirstObject() == null)
 				{
 					return;
 				}
@@ -1395,7 +1395,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			if (!TryEnqueueMainThread(() =>
 			{
 				// The object now belongs to another client: as for a connection that went away, the entry is not made.
-				if (conn != null && conn.Id != connId)
+				if (conn != null && conn.Key() != connId)
 				{
 					ReleaseCreatedInstance(createdForRelease, "the requesting connection went away before entry");
 					return;
@@ -1918,7 +1918,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 		/// <param name="reason">Why the request was refused.</param>
 		private void SendTransferRefused(Connection conn, uint connId, SceneTransferRefusalReason reason)
 		{
-			if (conn == null || !conn.IsUsable || conn.Id != connId)
+			if (conn == null || !conn.IsUsable || conn.Key() != connId)
 			{
 				return;
 			}

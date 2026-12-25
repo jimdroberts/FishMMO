@@ -231,7 +231,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void OnClientRespawnAtBindPointBroadcastReceived(Connection conn, RespawnAtBindPointBroadcast msg, Channel channel)
 		{
-			if (!TryBeginRespawnResurrectGuard(conn.Id, RespawnOperation, out long guardKey))
+			if (!TryBeginRespawnResurrectGuard(conn.Key(), RespawnOperation, out long guardKey))
 				return;
 
 			try
@@ -271,7 +271,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="channel">The channel on which the broadcast was received.</param>
 		private void OnClientResurrectAcceptBroadcastReceived(Connection conn, ResurrectAcceptBroadcast msg, Channel channel)
 		{
-			if (!TryBeginRespawnResurrectGuard(conn.Id, ResurrectOperation, out long guardKey))
+			if (!TryBeginRespawnResurrectGuard(conn.Key(), ResurrectOperation, out long guardKey))
 				return;
 
 			try

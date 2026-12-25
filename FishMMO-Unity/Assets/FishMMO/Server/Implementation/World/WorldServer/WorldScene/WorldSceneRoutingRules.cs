@@ -15,6 +15,15 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 	public static class WorldSceneRoutingRules
 	{
 		/// <summary>
+		/// The port a player connects to for a scene: its scene server's registered port plus the lane that holds the scene
+		/// (<c>SceneData.Lane</c>). A lane that cannot be a port is ignored.
+		/// </summary>
+		public static ushort PortOf(ushort serverPort, int lane)
+		{
+			return lane > 0 && serverPort + lane <= ushort.MaxValue ? (ushort)(serverPort + lane) : serverPort;
+		}
+
+		/// <summary>
 		/// One connection waiting on the open-world queue, as the selection sees it.
 		/// </summary>
 		public readonly struct QueueCandidate<T>

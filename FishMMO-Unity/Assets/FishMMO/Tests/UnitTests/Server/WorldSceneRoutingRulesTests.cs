@@ -251,6 +251,15 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void AScene_IsReachedOnItsLanesPort()
+		{
+			Assert.AreEqual(7790, WorldSceneRoutingRules.PortOf(7790, 0), "a server with one lane");
+			Assert.AreEqual(7793, WorldSceneRoutingRules.PortOf(7790, 3));
+			Assert.AreEqual(7790, WorldSceneRoutingRules.PortOf(7790, -1), "never a port of something else");
+			Assert.AreEqual(ushort.MaxValue, WorldSceneRoutingRules.PortOf(ushort.MaxValue, 1), "nor one that does not exist");
+		}
+
+		[Test]
 		public void ABodyLeftInCombat_IsWaitedForOnlyWhileAServerHoldsIt()
 		{
 			Assert.AreEqual(WorldSceneRoutingRules.BodyRoute.Reclaim, WorldSceneRoutingRules.DecideBodyRoute(true, 5, 5), "its scene is up, full or not: back to the body");

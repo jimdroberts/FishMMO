@@ -187,7 +187,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			int mask = (int)granted;
 
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			if (!TryEnqueueAsyncWork(async () =>
 			{
@@ -213,7 +213,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					ApplyGrantEverywhere(plotID, targetCharacterID, granted);
 					SendHousingResult(conn, connId, plotID, HousingResult.Success);
-					if (conn.Id == connId)
+					if (conn.Key() == connId)
 					{
 						SendAccessList(conn, plot);
 					}
@@ -265,7 +265,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			long plotID = plot.PlotID;
 			PlotPermission previous = plot.GrantFor(targetCharacterID);
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			/* Locally first, and before the write is confirmed. The player being revoked is standing
 			 * in the house now, and the round trip is the window in which they are inside a plot the
@@ -303,7 +303,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (!TryEnqueueHousingMainThread(() =>
 				{
 					SendHousingResult(conn, connId, plotID, HousingResult.Success);
-					if (conn.Id == connId)
+					if (conn.Key() == connId)
 					{
 						SendAccessList(conn, plot);
 					}
@@ -333,7 +333,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					ApplyGrantEverywhere(plotID, targetCharacterID, previous);
 				}
 				SendHousingResult(conn, connId, plotID, HousingResult.Failed);
-				if (conn.Id == connId)
+				if (conn.Key() == connId)
 				{
 					SendAccessList(conn, plot);
 				}

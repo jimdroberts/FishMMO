@@ -35,6 +35,7 @@ namespace FishMMO.Shared
 		/// <summary>The pass of <paramref name="networkLoopManager"/>, registered on its late fixed step on first use.</summary>
 		public static ServerPosePass For(NetworkLoopManager networkLoopManager)
 		{
+			networkLoopManager = NetworkLanes.Clock(networkLoopManager);
 			if (networkLoopManager == null)
 			{
 				return null;
@@ -43,7 +44,7 @@ namespace FishMMO.Shared
 			{
 				pass = new ServerPosePass();
 				passes[networkLoopManager] = pass;
-				networkLoopManager.RegisterNetworkLoopStepCallbacks(pass);
+				NetworkLanes.Register(networkLoopManager, pass);
 			}
 			return pass;
 		}

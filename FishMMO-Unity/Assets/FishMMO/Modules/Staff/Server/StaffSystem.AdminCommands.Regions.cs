@@ -533,7 +533,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			spawned = null;
 			/* From the pool, as every networked object: the region tears down the triggers it made when its system unlinks
 			 * (StaffTestRegion), so a pooled copy carries none into its next life. */
-			NetworkSystemObject instance = PersistentPool.GetPooledInstantiated(prefab, center, rotation);
+			NetworkSystemObject instance = PersistentPool.GetPooledInstantiated(prefab, center, rotation, scene);
 			if (instance == null)
 			{
 				return false;

@@ -485,7 +485,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			}
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), out long guardKey))
 			{
 				return;
 			}

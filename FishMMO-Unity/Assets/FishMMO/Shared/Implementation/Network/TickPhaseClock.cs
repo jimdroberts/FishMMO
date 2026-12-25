@@ -145,13 +145,13 @@ namespace FishMMO.Shared
 			}
 			if (_networkLoopManager != null)
 			{
-				_networkLoopManager.UnregisterNetworkLoopStepCallbacks(_phaseStamps);
+				NetworkLanes.Unregister(_networkLoopManager, _phaseStamps);
 			}
 			_networkLoopManager = networkLoopManager;
 			_openPhase = -1;
 			_tickStart = 0;
 			_tickEnding = false;
-			networkLoopManager.RegisterNetworkLoopStepCallbacks(_phaseStamps);
+			NetworkLanes.Register(networkLoopManager, _phaseStamps);
 		}
 
 		/// <summary>Stops stamping <paramref name="networkLoopManager"/>'s steps, when they are the ones stamped.</summary>
@@ -161,7 +161,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			networkLoopManager.UnregisterNetworkLoopStepCallbacks(_phaseStamps);
+			NetworkLanes.Unregister(networkLoopManager, _phaseStamps);
 			_networkLoopManager = null;
 			_openPhase = -1;
 			_tickStart = 0;

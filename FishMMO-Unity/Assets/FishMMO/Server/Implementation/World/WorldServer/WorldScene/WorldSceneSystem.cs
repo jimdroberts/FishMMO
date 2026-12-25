@@ -802,7 +802,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				{
 					long instanceID = sceneData.ID;
 					instanceIDs.Add(instanceID);
-					serverInfoByHandle[instanceID] = cachedAddr;
+					serverInfoByHandle[instanceID] = WorldSceneRoutingRules.PortOf(cachedAddr, sceneData.Lane);
 					serverIdByInstance[instanceID] = serverId;
 					capacityByHandle[instanceID] = AllotFor(serverId, maxClientsPerInstance - routedSeats.TakenInScene(instanceID, sceneData.CharacterCount));
 					continue;
@@ -855,7 +855,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 							{
 								long instanceID = sd.ID;
 								instanceIDs.Add(instanceID);
-								serverInfoByHandle[instanceID] = serverPort;
+								serverInfoByHandle[instanceID] = WorldSceneRoutingRules.PortOf(serverPort, sd.Lane);
 								serverIdByInstance[instanceID] = serverData.ID;
 								capacityByHandle[instanceID] = AllotFor(serverData.ID, maxClientsPerInstance - routedSeats.TakenInScene(instanceID, sd.CharacterCount));
 							}
@@ -1514,7 +1514,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 			bool read = claims.IsSuccess && scenes.IsSuccess;
 
 			var ownerByCharacter = new Dictionary<long, long>();
-			var serverByScene = new Dictionary<long, long>();
+			var serverByScene = new Dictionary<long, (long ServerID, int Lane)>();
 			var serverByID = new Dictionary<long, SceneServerData>();
 			if (read)
 			{
@@ -1532,7 +1532,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 					SceneData scene = scenes.Data[i].Scene;
 					if ((FishMMO.Shared.SceneStatus)scene.SceneStatus == FishMMO.Shared.SceneStatus.Ready)
 					{
-						serverByScene[scene.ID] = scene.SceneServerID;
+						serverByScene[scene.ID] = (scene.SceneServerID, scene.Lane);
 						if (!serverIDs.Contains(scene.SceneServerID))
 						{
 							serverIDs.Add(scene.SceneServerID);
@@ -1562,11 +1562,11 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 				ownerByCharacter.TryGetValue(marked[i].ID, out long owner);
 				long host = 0;
 				ushort port = 0;
-				if (serverByScene.TryGetValue(marked[i].SceneHandle, out long serverID) &&
-					serverByID.TryGetValue(serverID, out SceneServerData server))
+				if (serverByScene.TryGetValue(marked[i].SceneHandle, out (long ServerID, int Lane) at) &&
+					serverByID.TryGetValue(at.ServerID, out SceneServerData server))
 				{
-					host = serverID;
-					port = (ushort)server.Port;
+					host = at.ServerID;
+					port = WorldSceneRoutingRules.PortOf((ushort)server.Port, at.Lane);
 				}
 				bodies[marked[i].ID] = (WorldSceneRoutingRules.DecideBodyRoute(read, owner, host), host, port);
 			}
@@ -1932,7 +1932,7 @@ namespace FishMMO.Server.Implementation.World.WorldServer
 						// Live, not routable: a locked scene server still hands back the instances it
 						// is hosting. See IsSceneServerRoutable for why a lock must not evict from a dungeon.
 						serverLive = IsSceneServerLive(server);
-						port = (ushort)server.Port;
+						port = WorldSceneRoutingRules.PortOf((ushort)server.Port, sceneData.Lane);
 					}
 				}
 

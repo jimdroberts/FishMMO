@@ -51,7 +51,7 @@ namespace FishMMO.UnitTests
 
 			string start = MethodBody(source, "private void StartCorpseDecay()", "private void StopCorpseDecay()");
 			int core = start.IndexOf("CoreWorldHost.TryGetOrStart(", StringComparison.Ordinal);
-			int fallback = start.IndexOf("RegisterNetworkLoopStepCallbacks(corpseDecayStep);", StringComparison.Ordinal);
+			int fallback = start.IndexOf("NetworkLanes.Register(base.NetworkLoopManager, corpseDecayStep);", StringComparison.Ordinal);
 			LogAssert.IsTrue(core >= 0, "decay goes to the server's Core world when one can run");
 			LogAssert.IsTrue(fallback > core, "the per-NPC tick is only the fallback, after the Core world is tried");
 		}

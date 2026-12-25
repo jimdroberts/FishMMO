@@ -65,7 +65,7 @@ namespace FishMMO.Shared.Weather
 		public bool TryGetScene(out Scene scene)
 		{
 			scene = default;
-			return base.NetworkSystem != null && NetworkScenes.TryGetScene(base.NetworkSystem.SceneHandle, out scene);
+			return base.NetworkSystem != null && NetworkScenes.TryGetScene(base.CoreManager, base.NetworkSystem.SceneHandle, out scene);
 		}
 
 		#region Server

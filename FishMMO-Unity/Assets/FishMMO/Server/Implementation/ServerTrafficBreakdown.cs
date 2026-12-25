@@ -100,7 +100,10 @@ namespace FishMMO.Server.Implementation
 		}
 
 		private readonly CoreManager networkManager;
-		private readonly TrafficStatistics trafficStatistics;
+		/// <summary>The CoreManagers counted: one, or every lane of a split server (<see cref="NetworkLanes"/>).</summary>
+		private readonly IReadOnlyList<CoreManager> coreManagers;
+		/// <summary>Held while a packet is counted.</summary>
+		private readonly object packetGate = new object();
 		private readonly float intervalSeconds;
 		/// <summary>True when this breakdown started the recording, so it is the one to stop it.</summary>
 		private readonly bool startedRecording;
@@ -108,8 +111,8 @@ namespace FishMMO.Server.Implementation
 		private readonly List<TrafficTick> ticks = new List<TrafficTick>();
 		private readonly List<TrafficEntry> entries = new List<TrafficEntry>();
 		private readonly StringBuilder text = new StringBuilder(2048);
-		/// <summary>The packet transform whose packets are counted per connection, or null until there is one.</summary>
-		private GamePacketTransform packetTransform;
+		/// <summary>The packet transforms whose packets are counted per connection; empty until there is one.</summary>
+		private readonly List<(CoreManager CoreManager, GamePacketTransform Transform)> watched = new List<(CoreManager, GamePacketTransform)>();
 		/// <summary>Each connected client's packets over the window. A server's connections are its own, one object per client.</summary>
 		private readonly Dictionary<Connection, ConnectionTally> byConnection = new Dictionary<Connection, ConnectionTally>(FishMMO.Core.KeyComparers.For<Connection>());
 		/// <summary>The packets of the connections that left during the window, together.</summary>
@@ -134,7 +137,7 @@ namespace FishMMO.Server.Implementation
 		private ServerTrafficBreakdown(CoreManager networkManager, float intervalSeconds, bool startedRecording)
 		{
 			this.networkManager = networkManager;
-			trafficStatistics = networkManager.TransportManager.TrafficStatistics;
+			coreManagers = NetworkLanes.Managers(networkManager);
 			this.intervalSeconds = intervalSeconds;
 			this.startedRecording = startedRecording;
 			// The tick in progress began before the window: only the ticks after it are counted.
@@ -150,13 +153,18 @@ namespace FishMMO.Server.Implementation
 		/// </summary>
 		private void TryWatchPackets()
 		{
-			if (packetTransform != null || stopped ||
-				!GamePacketTransform.TryGet(networkManager.TransportManager, out GamePacketTransform transform) || !transform.AddObserver(this))
+			if (watched.Count > 0 || stopped)
 			{
 				return;
 			}
-			packetTransform = transform;
-			networkManager.ServerManager.ClientDisconnecting += OnClientDisconnecting;
+			foreach (CoreManager coreManager in coreManagers)
+			{
+				if (GamePacketTransform.TryGet(coreManager.TransportManager, out GamePacketTransform transform) && transform.AddObserver(this))
+				{
+					watched.Add((coreManager, transform));
+					coreManager.ServerManager.ClientDisconnecting += OnClientDisconnecting;
+				}
+			}
 		}
 
 		/// <summary>
@@ -199,19 +207,21 @@ namespace FishMMO.Server.Implementation
 		/// <param name="intervalSeconds">Seconds between logged reports, or 0 for none (a window).</param>
 		private static ServerTrafficBreakdown Begin(CoreManager networkManager, float intervalSeconds)
 		{
-			TrafficStatistics statistics = networkManager.TransportManager.TrafficStatistics;
-			bool startedRecording = !statistics.IsRecording;
+			bool startedRecording = !networkManager.TransportManager.TrafficStatistics.IsRecording;
 			if (startedRecording)
 			{
-				statistics.StartRecording();
-				if (!statistics.IsRecording)
+				foreach (CoreManager coreManager in NetworkLanes.Managers(networkManager))
+				{
+					coreManager.TransportManager.TrafficStatistics.StartRecording();
+				}
+				if (!networkManager.TransportManager.TrafficStatistics.IsRecording)
 				{
 					_ = Log.Warning(LogCategory, "Traffic breakdown asked for, but the traffic recording did not start; it is off.");
 					return null;
 				}
 			}
 			ServerTrafficBreakdown breakdown = new ServerTrafficBreakdown(networkManager, intervalSeconds, startedRecording);
-			networkManager.NetworkLoopManager.RegisterNetworkLoopStepCallbacks(breakdown);
+			NetworkLanes.Register(networkManager.NetworkLoopManager, breakdown);
 			return breakdown;
 		}
 
@@ -255,19 +265,23 @@ namespace FishMMO.Server.Implementation
 				return;
 			}
 			stopped = true;
-			networkManager.NetworkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
-			if (packetTransform != null)
+			NetworkLanes.Unregister(networkManager.NetworkLoopManager, this);
+			foreach ((CoreManager coreManager, GamePacketTransform transform) in watched)
 			{
-				packetTransform.RemoveObserver(this);
-				if (!networkManager.IsDeinitialized)
+				transform.RemoveObserver(this);
+				if (!coreManager.IsDeinitialized)
 				{
-					networkManager.ServerManager.ClientDisconnecting -= OnClientDisconnecting;
+					coreManager.ServerManager.ClientDisconnecting -= OnClientDisconnecting;
 				}
 			}
+			watched.Clear();
 			if (startedRecording)
 			{
-				trafficStatistics.StopRecording();
-				trafficStatistics.Clear();
+				foreach (CoreManager coreManager in coreManagers)
+				{
+					coreManager.TransportManager.TrafficStatistics.StopRecording();
+					coreManager.TransportManager.TrafficStatistics.Clear();
+				}
 			}
 			ClearCounts();
 		}
@@ -309,6 +323,20 @@ namespace FishMMO.Server.Implementation
 		/// <remarks>Only ended ticks are read, so a tick is never counted while traffic can still join it.</remarks>
 		private void Harvest()
 		{
+			// Every lane is on the same tick, so one mark serves them all.
+			uint newest = harvestedThroughTick;
+			foreach (CoreManager coreManager in coreManagers)
+			{
+				newest = Math.Max(newest, Harvest(coreManager.TransportManager.TrafficStatistics));
+			}
+			harvestedThroughTick = newest;
+			connectionSamples += NetworkLanes.ConnectionCount(networkManager);
+			harvests++;
+		}
+
+		/// <summary>Adds up one CoreManager's ticks after <see cref="harvestedThroughTick"/> and returns the newest of them.</summary>
+		private uint Harvest(TrafficStatistics trafficStatistics)
+		{
 			trafficStatistics.GetTicks(TrafficDirection.Sent, ticks);
 			uint newest = harvestedThroughTick;
 			for (int i = 0; i < ticks.Count; ++i)
@@ -342,9 +370,7 @@ namespace FishMMO.Server.Implementation
 					tally.Count += entry.Count;
 				}
 			}
-			harvestedThroughTick = newest;
-			connectionSamples += networkManager.TransportManager.ActiveConnections.Count;
-			harvests++;
+			return newest;
 		}
 
 		/// <summary>Counts one packet against its connection.</summary>
@@ -354,6 +380,15 @@ namespace FishMMO.Server.Implementation
 			{
 				return;
 			}
+			// The lanes of a split server send at once.
+			lock (packetGate)
+			{
+				Count(connection, channel, outbound, gameBytes.Length, transportByteCount);
+			}
+		}
+
+		private void Count(Connection connection, Channel channel, bool outbound, int gameByteCount, int transportByteCount)
+		{
 			ConnectionTally tally;
 			if (connection == lastConnection)
 			{
@@ -363,7 +398,7 @@ namespace FishMMO.Server.Implementation
 			{
 				if (!byConnection.TryGetValue(connection, out tally))
 				{
-					byConnection[connection] = tally = new ConnectionTally { Name = $"connection {connection.Id}" };
+					byConnection[connection] = tally = new ConnectionTally { Name = $"connection {connection.Key()}" };
 				}
 				lastConnection = connection;
 				lastTally = tally;
@@ -375,13 +410,13 @@ namespace FishMMO.Server.Implementation
 				{
 					tally.SentReliablePackets++;
 				}
-				tally.SentGameBytes += gameBytes.Length;
+				tally.SentGameBytes += gameByteCount;
 				tally.SentTransportBytes += transportByteCount;
 			}
 			else
 			{
 				tally.ReceivedPackets++;
-				tally.ReceivedGameBytes += gameBytes.Length;
+				tally.ReceivedGameBytes += gameByteCount;
 				tally.ReceivedTransportBytes += transportByteCount;
 			}
 		}
@@ -424,7 +459,7 @@ namespace FishMMO.Server.Implementation
 		/// <summary>Connected clients on average over the harvests, at least one.</summary>
 		private double AverageConnections()
 		{
-			return harvests > 0 ? Math.Max(1.0, (double)connectionSamples / harvests) : Math.Max(1, networkManager.TransportManager.ActiveConnections.Count);
+			return harvests > 0 ? Math.Max(1.0, (double)connectionSamples / harvests) : Math.Max(1, NetworkLanes.ConnectionCount(networkManager));
 		}
 
 		/// <summary>The share of the bytes sent that no type names: packet headers, acknowledgements and resends.</summary>
@@ -477,13 +512,13 @@ namespace FishMMO.Server.Implementation
 		/// </summary>
 		private void AppendConnections(double seconds)
 		{
-			if (packetTransform == null)
+			if (watched.Count == 0)
 			{
 				text.Append("\n  No per-connection rows: the server runs no packet transform.");
 				return;
 			}
 			List<KeyValuePair<Connection, ConnectionTally>> connections = SortedConnections();
-			text.Append($"\n  Per connection ({connections.Count} counted; packets as the engine built them, then as the transport carries them{(packetTransform.Compressing ? " after compression" : string.Empty)}):");
+			text.Append($"\n  Per connection ({connections.Count} counted; packets as the engine built them, then as the transport carries them{(watched[0].Transform.Compressing ? " after compression" : string.Empty)}):");
 			ConnectionTally rest = null;
 			for (int i = 0; i < connections.Count; ++i)
 			{
@@ -549,8 +584,8 @@ namespace FishMMO.Server.Implementation
 		{
 			IPlayerCharacter character = connection.FirstObject()?.GetComponent<IPlayerCharacter>();
 			return character != null && !string.IsNullOrEmpty(character.CharacterName)
-				? $"{character.CharacterName} (connection {connection.Id})"
-				: $"connection {connection.Id}";
+				? $"{character.CharacterName} (connection {connection.Key()})"
+				: $"connection {connection.Key()}";
 		}
 
 		/// <summary>A row's name: what was counted (component, client state, message or call) and the type.</summary>

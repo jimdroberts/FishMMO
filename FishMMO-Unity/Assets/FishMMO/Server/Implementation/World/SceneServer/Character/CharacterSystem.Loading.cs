@@ -153,16 +153,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private void OnClientSceneLoadProgressBroadcastReceived(Connection conn, ClientSceneLoadProgressBroadcast msg, Channel channel)
 		{
-			if (conn == null || !sceneLoadDeadlines.TryGetValue(conn.Id, out double deadline))
+			if (conn == null || !sceneLoadDeadlines.TryGetValue(conn.Key(), out double deadline))
 			{
 				return;
 			}
 			double now = MonotonicClock.NowSeconds;
-			double started = sceneLoadStarted.TryGetValue(conn.Id, out double s) ? s : now;
+			double started = sceneLoadStarted.TryGetValue(conn.Key(), out double s) ? s : now;
 			double extended = Math.Min(now + sceneLoadStallSeconds, started + sceneLoadMaxSeconds);
 			if (extended > deadline)
 			{
-				sceneLoadDeadlines.TryUpdate(conn.Id, extended, deadline);
+				sceneLoadDeadlines.TryUpdate(conn.Key(), extended, deadline);
 			}
 		}
 
@@ -201,7 +201,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Connection conn = null;
 				if (ServerManager != null)
 				{
-					ServerManager.CoreManager.TransportManager.TryGetConnection(kvp.Key, out conn);
+					NetworkLanes.TryGetConnection(ServerManager.CoreManager, kvp.Key, out conn);
 				}
 				if (conn == null || !conn.IsUsable)
 				{
@@ -287,7 +287,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Connection conn = null;
 				if (ServerManager != null)
 				{
-					ServerManager.CoreManager.TransportManager.TryGetConnection(kvp.Key, out conn);
+					NetworkLanes.TryGetConnection(ServerManager.CoreManager, kvp.Key, out conn);
 				}
 				if (conn == null || !conn.IsUsable)
 				{
@@ -336,7 +336,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// when this watchdog has to be the thing that ends the connection.
 			if (conn != null && conn.IsUsable)
 			{
-				characterResidencyDeadlines[conn.Id] = now + CharacterResidencyTimeout.TotalSeconds;
+				characterResidencyDeadlines[conn.Key()] = now + CharacterResidencyTimeout.TotalSeconds;
 			}
 
 			// Resolve account name first so the rate limit can be applied per-account.
@@ -422,7 +422,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			// If this account left a body behind mid-combat and it is still standing, hand that
 			// body's state and its existing claim to the load rather than starting a fresh one.
@@ -488,7 +488,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 
 				// The connection going away mid-retry makes the claim pointless.
-				if (conn == null || !conn.IsUsable || conn.Id != connId)
+				if (conn == null || !conn.IsUsable || conn.Key() != connId)
 				{
 					return Guid.Empty;
 				}
@@ -514,7 +514,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="terminal">True if the client should stop reconnecting.</param>
 		private void DisconnectWithNotice(Connection conn, uint connId, DisconnectNoticeReason reason, bool terminal = false)
 		{
-			if (conn == null || !conn.IsUsable || conn.Id != connId)
+			if (conn == null || !conn.IsUsable || conn.Key() != connId)
 			{
 				return;
 			}
@@ -595,7 +595,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					await ReleaseHeldSessionAsync();
 					TryEnqueueMainThread(() =>
 					{
-						if (conn != null && conn.IsUsable && conn.Id == connId)
+						if (conn != null && conn.IsUsable && conn.Key() == connId)
 						{
 							DisconnectWithNotice(conn, DisconnectNoticeReason.ServerError);
 						}
@@ -636,7 +636,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					await ReleaseHeldSessionAsync();
 					TryEnqueueMainThread(() =>
 					{
-						if (conn != null && conn.IsUsable && conn.Id == connId)
+						if (conn != null && conn.IsUsable && conn.Key() == connId)
 						{
 							DisconnectWithNotice(conn, DisconnectNoticeReason.ServerError);
 						}
@@ -648,7 +648,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					await ReleaseHeldSessionAsync();
 					TryEnqueueMainThread(() =>
 					{
-						if (conn != null && conn.IsUsable && conn.Id == connId)
+						if (conn != null && conn.IsUsable && conn.Key() == connId)
 						{
 							Log.Debug("CharacterSystem", "No selected character found for account.");
 							DisconnectWithNotice(conn, DisconnectNoticeReason.CharacterUnavailable, terminal: true);
@@ -673,7 +673,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					await ReleaseHeldSessionAsync();
 					TryEnqueueMainThread(() =>
 					{
-						if (conn != null && conn.IsUsable && conn.Id == connId)
+						if (conn != null && conn.IsUsable && conn.Key() == connId)
 						{
 							DisconnectWithNotice(conn, DisconnectNoticeReason.CharacterUnavailable, terminal: true);
 						}
@@ -849,7 +849,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					await ReleaseHeldSessionAsync();
 					TryEnqueueMainThread(() =>
 					{
-						if (conn != null && conn.IsUsable && conn.Id == connId)
+						if (conn != null && conn.IsUsable && conn.Key() == connId)
 						{
 							DisconnectWithNotice(conn, DisconnectNoticeReason.ServerError);
 						}
@@ -865,7 +865,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						$"LoadCharacterAsync: could not begin the unit of work for character {characterID}: [{uowResult.ErrorCode}] {uowResult.ErrorMessage}");
 					TryEnqueueMainThread(() =>
 					{
-						if (conn != null && conn.IsUsable && conn.Id == connId)
+						if (conn != null && conn.IsUsable && conn.Key() == connId)
 						{
 							DisconnectWithNotice(conn, DisconnectNoticeReason.ServerError);
 						}
@@ -1373,7 +1373,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			IReadOnlyList<CharacterKnownAbilityData> knownAbilityData = ctx.KnownAbilityData;
 			IReadOnlyList<CharacterBuffData> buffData = ctx.BuffData;
 
-			if (conn == null || !conn.IsUsable || conn.Id != ctx.ConnectionId)
+			if (conn == null || !conn.IsUsable || conn.Key() != ctx.ConnectionId)
 			{
 				// Connection died between async load and main-thread marshal — release the claimed session
 				ReleaseSessionSafely(charData.ID, serverID, sessionToken);
@@ -1440,7 +1440,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			/* Held unstarted until the spawn (PersistentPool.Spawn, once the client holds its scene): the load below writes
 			 * into the instance, and the spawn carries it to observers. */
 			NetworkSystemObject nob = PersistentPool.GetPooledInstantiated(
-				raceTemplate.Prefab.GetComponent<NetworkSystemObject>(), position, rotation);
+				raceTemplate.Prefab.GetComponent<NetworkSystemObject>(), position, rotation, conn.CoreManager);
 			if (nob == null)
 			{
 				Log.Debug("CharacterSystem", "Failed to instantiate character prefab.");
@@ -1737,12 +1737,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				// will handle cleanup via the SessionTokens dictionary.
 				mappingData.SessionTokens[charData.ID] = new CharacterSessionInfo(sessionToken, serverID);
 				mappingData.WaitingSceneLoadCharacters.Add(conn, character);
-				ArmSceneLoadDeadline(conn.Id);
+				ArmSceneLoadDeadline(conn.Key());
 
 				// The client has usually acknowledged its start scenes long before this load
 				// finished — that acknowledgement is never repeated, so this is the point at
 				// which the handshake has to proceed. See startScenesAckedClientIds.
-				if (startScenesAckedClientIds.ContainsKey(conn.Id))
+				if (startScenesAckedClientIds.ContainsKey(conn.Key()))
 				{
 					ValidateSceneAndAcknowledge(mappingData, conn, character);
 				}
@@ -1795,7 +1795,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			startScenesAckedClientIds[conn.Id] = 0;
+			startScenesAckedClientIds[conn.Key()] = 0;
 
 			/* No character yet is the ordinary case, not an error.
 			 *
@@ -1841,7 +1841,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				Log.Debug("CharacterSystem", "Scene is not valid.");
 
 				mappingData.WaitingSceneLoadCharacters.Remove(conn);
-				ClearSceneLoadDeadline(conn.Id);
+				ClearSceneLoadDeadline(conn.Key());
 
 				/* Announce the departure, exactly as the ordinary teardown does.
 				 *
@@ -1893,18 +1893,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (mappingData.WaitingSceneLoadCharacters.ContainsKey(conn))
 			{
 				double now2 = MonotonicClock.NowSeconds;
-				if (validatedSceneLastTimeByClientId.TryGetValue(conn.Id, out double lastValidated) &&
+				if (validatedSceneLastTimeByClientId.TryGetValue(conn.Key(), out double lastValidated) &&
 					now2 - lastValidated < ValidatedSceneBroadcastCooldownSeconds)
 				{
 					return;
 				}
-				validatedSceneLastTimeByClientId[conn.Id] = now2;
+				validatedSceneLastTimeByClientId[conn.Key()] = now2;
 
 				// Logged once per entry; the client leaves on its own when the schedule broadcast tells it the server's rate.
 				ushort serverTickRate = Server.NetworkWrapper.NetworkManager != null ? (ushort)Server.NetworkWrapper.NetworkManager.NetworkLoopManager.TickRate : (ushort)0;
 				if (NetworkSendSchedule.IsTickRateMismatch(serverTickRate, msg.ClientTickRate))
 				{
-					Log.Warning("CharacterSystem", $"Client {conn.Id}: {NetworkSendSchedule.DescribeTickRateMismatch(serverTickRate, msg.ClientTickRate)}");
+					Log.Warning("CharacterSystem", $"Client {conn.Key()}: {NetworkSendSchedule.DescribeTickRateMismatch(serverTickRate, msg.ClientTickRate)}");
 				}
 
 				SpawnWaitingCharacter(mappingData, conn);
@@ -1932,7 +1932,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="conn">Network connection of the client.</param>
 		private void SpawnWaitingCharacter(ICharacterMappingData<Connection> mappingData, Connection conn)
 		{
-			validatedSceneWaitingClientIds.TryRemove(conn.Id, out _);
+			validatedSceneWaitingClientIds.TryRemove(conn.Key(), out _);
 
 			if (mappingData.WaitingSceneLoadCharacters.TryGetValue(conn, out IPlayerCharacter character))
 			{
@@ -1943,7 +1943,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (IsGone(character))
 				{
 					mappingData.WaitingSceneLoadCharacters.Remove(conn);
-					ClearSceneLoadDeadline(conn.Id);
+					ClearSceneLoadDeadline(conn.Key());
 					LogGoneCharacter(conn, character, "waiting for its client to finish loading");
 					if (character != null)
 					{
@@ -1959,13 +1959,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					NetworkScenes.TryGetSceneHandle(waitingScene, out uint waitingSceneHandle) &&
 					!conn.IsSceneLoaded(waitingSceneHandle))
 				{
-					validatedSceneWaitingClientIds[conn.Id] = 0;
+					validatedSceneWaitingClientIds[conn.Key()] = 0;
 					return;
 				}
 
 				// Remove the waiting scene load character
 				mappingData.WaitingSceneLoadCharacters.Remove(conn);
-				ClearSceneLoadDeadline(conn.Id);
+				ClearSceneLoadDeadline(conn.Key());
 
 				// Add a connection->character map for ease of use
 				mappingData.ConnectionCharacters[conn] = character;
@@ -2061,7 +2061,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			if (isLoaded)
 			{
-				if (validatedSceneWaitingClientIds.ContainsKey(conn.Id) &&
+				if (validatedSceneWaitingClientIds.ContainsKey(conn.Key()) &&
 					Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> waitingData))
 				{
 					SpawnWaitingCharacter(waitingData, conn);
@@ -2094,12 +2094,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// the world server. Rate-limit only this branch, and only to avoid repeating the
 			// disconnect for a client that keeps talking while the disconnect settles.
 			double now = MonotonicClock.NowSeconds;
-			if (sceneUnloadLastTimeByClientId.TryGetValue(conn.Id, out double lastUnload) &&
+			if (sceneUnloadLastTimeByClientId.TryGetValue(conn.Key(), out double lastUnload) &&
 				now - lastUnload < 5.0)
 			{
 				return;
 			}
-			sceneUnloadLastTimeByClientId[conn.Id] = now;
+			sceneUnloadLastTimeByClientId[conn.Key()] = now;
 
 			//Log.Debug($"Connection unloaded scene: {sceneHandle}");
 

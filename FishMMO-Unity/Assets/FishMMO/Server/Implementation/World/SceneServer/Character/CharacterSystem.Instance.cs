@@ -163,7 +163,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginRespawnResurrectGuard(conn.Id, InstanceDetailsOperation, out long guardKey))
+			if (!TryBeginRespawnResurrectGuard(conn.Key(), InstanceDetailsOperation, out long guardKey))
 			{
 				return;
 			}
@@ -326,7 +326,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginRespawnResurrectGuard(conn.Id, InstanceKickOperation, out long guardKey))
+			if (!TryBeginRespawnResurrectGuard(conn.Key(), InstanceKickOperation, out long guardKey))
 			{
 				return;
 			}
@@ -434,9 +434,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginRespawnResurrectGuard(conn.Id, InstancePrivacyOperation, out long guardKey))
+			if (!TryBeginRespawnResurrectGuard(conn.Key(), InstancePrivacyOperation, out long guardKey))
 			{
 				return;
 			}
@@ -537,7 +537,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsUsable || conn.Id != connId)
+					if (conn == null || !conn.IsUsable || conn.Key() != connId)
 					{
 						return;
 					}
@@ -728,7 +728,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void SendSystemMessage(Connection conn, uint connId, string text)
 		{
-			if (conn == null || !conn.IsUsable || conn.Id != connId)
+			if (conn == null || !conn.IsUsable || conn.Key() != connId)
 			{
 				return;
 			}

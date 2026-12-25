@@ -287,7 +287,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			long characterID = player.ID;
 
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			if (!TryEnqueueAsyncWork(async () =>
 			{
 				if (!TryGetDbService(out IPlotVaultService vaultService))
@@ -452,7 +452,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				FetchVault(player, (entries, fees) =>
 				{
-					if (conn.IsUsable && conn.Id == connId)
+					if (conn.IsUsable && conn.Key() == connId)
 					{
 						SendVault(conn, entries, fees);
 					}
@@ -537,7 +537,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			long characterID = player.ID;
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			if (!TryEnqueueAsyncWork(async () =>
 			{

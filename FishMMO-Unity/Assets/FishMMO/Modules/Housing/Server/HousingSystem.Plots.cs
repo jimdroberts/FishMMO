@@ -706,7 +706,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			long characterID = player.ID;
 
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn != null ? conn.Id : 0;
+			uint connId = conn != null ? conn.Key() : 0;
 			if (!TryEnqueueAsyncWork(() => ClaimPlotAsync(conn, connId, player, foundation, plotID, characterID, price), characterID))
 			{
 				Log.Warning("HousingSystem", $"Could not enqueue plot claim for CharID={characterID}.");

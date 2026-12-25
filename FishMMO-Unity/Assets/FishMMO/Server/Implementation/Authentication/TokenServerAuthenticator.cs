@@ -464,7 +464,7 @@ namespace FishMMO.Server.Implementation
 			// Drop the renewal schedule immediately so a recycled ClientId cannot inherit the
 			// previous occupant's account context. Any renewal still in flight for this entry
 			// fails its identity check and skips the send.
-			renewalStates.TryRemove(conn.Id, out _);
+			renewalStates.TryRemove(conn.Key(), out _);
 		}
 
 		/// <summary>
@@ -484,7 +484,7 @@ namespace FishMMO.Server.Implementation
 			}
 
 			// Read once, so the schedule's key and the renewal's identity check are the same Id.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			var state = new TokenRenewalState
 			{
@@ -508,6 +508,11 @@ namespace FishMMO.Server.Implementation
 		/// <summary>Routes an incoming <see cref="TokenAuthBroadcast"/> to the core token authentication channel.</summary>
 		internal void OnServerTokenAuthBroadcastReceived(in MessageContext context, TokenAuthBroadcast msg)
 		{
+			if (NetworkLanes.InParallelStep)
+			{
+				// Read beside other lanes, so sent unreliably: not by our client, which sends all of these reliably.
+				return;
+			}
 			Connection conn = context.SenderConnection;
 			// Validate wire-format bounds before any allocation or crypto work.
 			// Reject oversized payloads on the network thread.
@@ -783,7 +788,7 @@ namespace FishMMO.Server.Implementation
 			/* Connections are pooled, and an object handed to a client who joined after this one left is usable again
 			 * under a new Id, so the Id the renewal was scheduled under tells this method and the send below whether the
 			 * object still means this client. It is passed in rather than read here, after a wait for a work slot. */
-			if (conn == null || !conn.IsUsable || conn.Id != connId)
+			if (conn == null || !conn.IsUsable || conn.Key() != connId)
 				return false;
 
 			if (Server.AccountManager is not IAccountManager<Connection> am)
@@ -800,7 +805,7 @@ namespace FishMMO.Server.Implementation
 			if (string.IsNullOrEmpty(realIp))
 			{
 				await Log.Error(LogPrefix,
-					$"Renewal token for '{accountName}' aborted: no verified real IP for connection {conn.Id}. " +
+					$"Renewal token for '{accountName}' aborted: no verified real IP for connection {conn.Key()}. " +
 					"The client keeps its existing token; the next sweep will retry.").ConfigureAwait(false);
 				return false;
 			}
@@ -815,7 +820,7 @@ namespace FishMMO.Server.Implementation
 			if (currentSigningKey.Key == null)
 			{
 				await Task.Delay(150, ct).ConfigureAwait(false);
-				if (!conn.IsUsable || conn.Id != connId) return false;
+				if (!conn.IsUsable || conn.Key() != connId) return false;
 				ct.ThrowIfCancellationRequested();
 				currentSigningKey = await GetCurrentSigningKeyAsync(loginServerId).ConfigureAwait(false);
 			}
@@ -880,7 +885,7 @@ namespace FishMMO.Server.Implementation
 				}
 
 				ct.ThrowIfCancellationRequested();
-				if (!conn.IsUsable || conn.Id != connId)
+				if (!conn.IsUsable || conn.Key() != connId)
 				{
 					// Connection died while the row was being written. Nothing was encrypted,
 					// so the nonce counter is untouched and the orphaned row simply expires.
@@ -915,7 +920,7 @@ namespace FishMMO.Server.Implementation
 
 				EnqueueMainThreadAction(() =>
 				{
-					if (!conn.IsUsable || conn.Id != connId)
+					if (!conn.IsUsable || conn.Key() != connId)
 					{
 						return;
 					}
@@ -1104,7 +1109,6 @@ namespace FishMMO.Server.Implementation
 			}
 
 			double nowSeconds = MonotonicClock.NowSeconds;
-			TransportManager transportManager = NetworkManager?.TransportManager;
 
 			/* Bounded twice. A group of connections that came due together — every player who
 			 * rejoined within a few seconds of a scene restart — used to start all at once, in one
@@ -1123,11 +1127,7 @@ namespace FishMMO.Server.Implementation
 				uint clientId = kvp.Key;
 				TokenRenewalState state = kvp.Value;
 
-				Connection conn = null;
-				if (transportManager != null)
-				{
-					transportManager.TryGetConnection(clientId, out conn);
-				}
+				NetworkLanes.TryGetConnection(NetworkManager, clientId, out Connection conn);
 
 				// Backstop for a Stopped event that never arrived; the normal removal path is
 				// OnConnectionStopped.
@@ -1192,7 +1192,7 @@ namespace FishMMO.Server.Implementation
 			/// <inheritdoc/>
 			protected override string GetConnectionAddress(Connection conn) => conn.RemoteAddress;
 			/// <inheritdoc/>
-			protected override int GetConnectionClientId(Connection conn) => (int)conn.Id;
+			protected override int GetConnectionClientId(Connection conn) => (int)conn.Key();
 			/// <inheritdoc/>
 			protected override string ResolveRateLimitKey(Connection conn) => outer.ResolveRateLimitKey(conn);
 
@@ -1263,7 +1263,7 @@ namespace FishMMO.Server.Implementation
 				// IAccountCreationSystemRuntimeData: that container is registered only by
 				// AccountCreationSystem (a Login Server system), so on World and Scene — the
 				// very servers this override exists for — the write silently went nowhere.
-				outer.StoreRealIpForConnection(conn.Id, realIp);
+				outer.StoreRealIpForConnection(conn.Key(), realIp);
 			}
 
 			/// <inheritdoc/>

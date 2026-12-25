@@ -531,7 +531,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.QuestAccepted, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.QuestAccepted, out long guardKey))
 			{
 				return;
 			}
@@ -622,7 +622,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.QuestTurnedIn, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.QuestTurnedIn, out long guardKey))
 			{
 				return;
 			}
@@ -708,7 +708,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.QuestAbandoned, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.QuestAbandoned, out long guardKey))
 			{
 				return;
 			}

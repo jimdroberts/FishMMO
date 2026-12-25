@@ -193,7 +193,8 @@ namespace FishMMO.Shared
 			uint tick = coreManager.NetworkLoopManager.Tick;
 			if ((!isObjectRead || objectTick != tick) && !ReadObject(networkSystem, tick))
 			{
-				return InterestResult.None;
+				// An object the lanes met before the registry did is shown to nobody until the main thread has filed it, a tick later.
+				return unfiledSystem != null ? InterestResult.Spawn(false) : InterestResult.None;
 			}
 
 			if (mayHaveOwner && companion.OwnerSees(networkObject, connection))
@@ -239,18 +240,79 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			ResolveEntry();
+			if (!TryResolveEntry(networkSystem))
+			{
+				return false;
+			}
 
 			float range = entry != null && entry.HasDistanceCondition ? entry.AppliedRange : settings.GetMaximumDistance();
 			float hideRange = range * (1f + settings.GetHideDistancePercent());
 			showSqr = range * range;
 			hideSqr = hideRange * hideRange;
-			position = networkObject.transform.position;
+			position = StandsAt();
 			budgetedId = entry != null && ReferenceEquals(networkObject.FirstSystem, networkSystem) ? entry.ObjectId : (int?)null;
 			mayHaveOwner = companion.MayHaveOwner(networkObject);
 			objectTick = tick;
 			isObjectRead = true;
 			return true;
+		}
+
+		/// <summary>The system whose object waits to be filed by the main thread, or null.</summary>
+		private NetworkSystem unfiledSystem;
+
+		/// <summary>Where the object stands. While the lanes are at it at once, as the registry has it (<see cref="ObserverStreamingEntry.PositionNow"/>).</summary>
+		private Vector3 StandsAt() => NetworkLanes.InParallelStep ? entry.PositionNow : networkObject.transform.position;
+
+		/// <summary>
+		/// Finds the object's entry. While the lanes are at it at once nothing may be filed: one without an entry is left to
+		/// the main thread (<see cref="FileNow"/>), and is not found.
+		/// </summary>
+		private bool TryResolveEntry(NetworkSystem networkSystem)
+		{
+			if (!NetworkLanes.InParallelStep)
+			{
+				ResolveEntry();
+				return true;
+			}
+			if (entryVersion != ObserverStreamingRegistry.EntriesVersion)
+			{
+				entry = ObserverStreamingRegistry.Get(networkObject);
+				entryVersion = ObserverStreamingRegistry.EntriesVersion;
+				if (entry != null)
+				{
+					companion = entry.Companion;
+				}
+			}
+			if (entry != null && entry.HasDistanceCondition)
+			{
+				return true;
+			}
+			if (unfiledSystem == null)
+			{
+				unfiledSystem = networkSystem;
+				InterestBroadphase.FileLater(this);
+			}
+			return false;
+		}
+
+		/// <summary>Files an object the lanes met first, and has everyone looked at again. On the main thread, before a pass.</summary>
+		internal void FileNow()
+		{
+			NetworkSystem networkSystem = unfiledSystem;
+			unfiledSystem = null;
+			if (networkSystem == null || !networkSystem.IsServerStarted ||
+				!NetworkSystemObject.TryGetLinkedObject(networkSystem, out NetworkSystemObject linked) || !ReferenceEquals(linked, networkObject))
+			{
+				return;
+			}
+			entryVersion = 0u;
+			ResolveEntry();
+			if (entry != null)
+			{
+				companion = entry.Companion;
+				entry.ReadPose();
+			}
+			networkSystem.CoreManager.InterestManager.RefreshInterest(networkSystem);
 		}
 
 		/// <summary>Files the object with the registry, or gives its entry the classification, when the entries changed since last asked.</summary>
@@ -273,11 +335,16 @@ namespace FishMMO.Shared
 		/// Files the object here as well as in <see cref="Evaluate"/>: with nobody near it the rule is never evaluated, and the
 		/// ranking would carry it unclassified. A companion's owner observes it at any distance, so nobody is skipped for one.
 		/// </remarks>
-		public bool PrepareBroadphase(NetworkSystem networkSystem, NetworkSystemObject networkSystemObject)
+		public bool PrepareBroadphase(NetworkSystem networkSystem, NetworkSystemObject networkSystemObject, out Vector3 standsAt)
 		{
 			networkObject = networkSystemObject;
-			ResolveEntry();
-			return !companion.HasOwner(networkSystemObject);
+			if (!TryResolveEntry(networkSystem) || companion.HasOwner(networkSystemObject))
+			{
+				standsAt = default;
+				return false;
+			}
+			standsAt = StandsAt();
+			return true;
 		}
 	}
 }

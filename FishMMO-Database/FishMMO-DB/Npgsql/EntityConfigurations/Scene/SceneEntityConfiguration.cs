@@ -58,6 +58,10 @@ namespace FishMMO.Database.Npgsql.Entities
 				.IsRequired()
 				.HasDefaultValue(false);
 
+			builder.Property(e => e.Lane)
+				.IsRequired()
+				.HasDefaultValue(0);
+
 			// Performance indexes for common queries
 			builder.HasIndex(e => e.SceneServerID);
 

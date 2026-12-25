@@ -1,4 +1,5 @@
 using CodeBoost.Performance;
+using FishMMO.Shared;
 using Nucleus.Connections;
 using Nucleus.Packets;
 using Nucleus.Transports;
@@ -47,6 +48,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 		/// <summary>The same connections in a list, so each pass walks them without a dictionary enumerator.</summary>
 		private readonly List<Connection> connections = new List<Connection>();
 		private readonly List<Connection> departed = new List<Connection>();
+		/// <summary>Packets read beside other lanes that the main thread must handle (<see cref="NetworkLanes.ReceivesStateOnly"/>).</summary>
+		private readonly List<IncomingPacket> kept = new List<IncomingPacket>();
 
 		public override bool IsServer { get; protected set; } = true;
 		public override bool IsEmulated { get; protected set; } = false;
@@ -103,13 +106,25 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 			{
 				return;
 			}
+			HarnessHub hub = ((HarnessTransport)Transport).Hub;
+			bool isStateOnly = NetworkLanes.ReceivesStateOnly;
+			if (isStateOnly)
+			{
+				ReceiveState(received);
+				if (departed.Count > 0 || kept.Count > 0 || (hub != null && !hub.Joining.IsEmpty))
+				{
+					NetworkLanes.NoteKept();
+				}
+				return;
+			}
+			received.AddRange(kept);
+			kept.Clear();
 			// Told a pass after they were read: what they sent before leaving is read by the engine after this returns.
 			for (int i = 0; i < departed.Count; ++i)
 			{
 				Forget(departed[i]);
 			}
 			departed.Clear();
-			HarnessHub hub = ((HarnessTransport)Transport).Hub;
 			while (hub != null && hub.Joining.TryDequeue(out HarnessLink joining))
 			{
 				Admit(joining);
@@ -125,6 +140,26 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 				if (link.Closed)
 				{
 					departed.Add(connection);
+				}
+			}
+		}
+
+		/// <summary>Reads what the clients sent beside the other lanes, and keeps what is not plain state.</summary>
+		private void ReceiveState(List<IncomingPacket> received)
+		{
+			for (int i = 0; i < connections.Count; ++i)
+			{
+				Connection connection = connections[i];
+				HarnessLink link = links[connection];
+				// Leaves on the main thread, with whatever is still in its queue.
+				if (link.Closed)
+				{
+					NetworkLanes.NoteKept();
+					continue;
+				}
+				while (link.ToServer.TryDequeue(out (ArraySegment<byte> Payload, Channel Channel) packet))
+				{
+					(NetworkLanes.IsPlainState(connection, packet.Channel) ? received : kept).Add(new IncomingPacket(packet.Payload, packet.Channel, connection));
 				}
 			}
 		}
@@ -183,6 +218,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 			links.Clear();
 			connections.Clear();
 			departed.Clear();
+			kept.Clear();
 			base.OnReturn();
 		}
 	}

@@ -208,7 +208,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			int debounce = operation == Operation.Search || operation == Operation.MyListings || operation == Operation.PriceHint
 				? searchDebounceMilliseconds
 				: tradeDebounceMilliseconds;
-			return runtimeData.IngressGuard.TryBegin(conn.Id, (byte)operation, debounce, out guardKey);
+			return runtimeData.IngressGuard.TryBegin(conn.Key(), (byte)operation, debounce, out guardKey);
 		}
 
 		/// <summary>Releases the request guard. Safe from a worker thread.</summary>
@@ -282,7 +282,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (!TryEnqueueMainThread(() =>
 			{
 				// Connections are pooled: a changed Id means this object now belongs to another client.
-				if (!conn.IsUsable || conn.Id != connId)
+				if (!conn.IsUsable || conn.Key() != connId)
 				{
 					return;
 				}

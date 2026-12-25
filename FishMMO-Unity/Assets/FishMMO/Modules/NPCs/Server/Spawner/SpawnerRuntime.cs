@@ -1387,7 +1387,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			}
 
 			// Instantiate the object using object pooling. Its start is held: what is written before the spawn rides it.
-			NetworkSystemObject nob = PersistentPool.GetPooledInstantiated(prefab, spawnPosition, Definition.Rotation);
+			NetworkSystemObject nob = PersistentPool.GetPooledInstantiated(prefab, spawnPosition, Definition.Rotation, Scene);
 			if (nob == null)
 			{
 				return ReportOnce(SpawnOutcome.Failed, spawnIndex, $"the pool returned nothing for spawnable {spawnIndex}.");

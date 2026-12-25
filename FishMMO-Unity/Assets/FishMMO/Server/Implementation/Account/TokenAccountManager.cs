@@ -1,5 +1,6 @@
 using Nucleus.Connections;
 using FishMMO.Auth.Implementation;
+using FishMMO.Shared;
 
 namespace FishMMO.Server.Implementation
 {
@@ -14,6 +15,6 @@ namespace FishMMO.Server.Implementation
 		/// as the connection identifier delegate.
 		/// </summary>
 		public TokenAccountManager()
-			: base(conn => conn?.Id.ToString() ?? "0") { }
+			: base(conn => conn?.Key().ToString() ?? "0") { }
 	}
 }

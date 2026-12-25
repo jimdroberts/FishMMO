@@ -266,13 +266,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * wall clock a host stepped forward refilled every connection's budget at once. */
 			double now = MonotonicClock.NowSeconds;
 			long nowTicks = (long)(now * TimeSpan.TicksPerSecond);
-			if (!runtimeData.ConnectionRequestBuckets.TryGetAndTouch(conn.Id, now, out NamingRequestBucket bucket))
+			if (!runtimeData.ConnectionRequestBuckets.TryGetAndTouch(conn.Key(), now, out NamingRequestBucket bucket))
 			{
 				bucket = NamingRequestBucket.Full(requestBurst, nowTicks);
 			}
 
 			int admitted = bucket.TryTakeUpTo(nowTicks, requestBurst, requestsPerSecond, requested);
-			runtimeData.ConnectionRequestBuckets.Upsert(conn.Id, bucket, now);
+			runtimeData.ConnectionRequestBuckets.Upsert(conn.Key(), bucket, now);
 			return admitted;
 		}
 
@@ -298,7 +298,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			NamingWaiter<Connection> waiter = new NamingWaiter<Connection>(conn, batched: false, connectionId: conn.Id);
+			NamingWaiter<Connection> waiter = new NamingWaiter<Connection>(conn, batched: false, connectionId: conn.Key());
 			if (table.Join(key, waiter, MonotonicClock.NowSeconds, InFlightStaleAfter) != InFlightLookupTable<TKey, NamingWaiter<Connection>>.JoinResult.Started)
 			{
 				// Joined: the lookup already out answers this connection too. Refused: the table is
@@ -343,7 +343,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				for (int i = 0; i < completedWaiters.Count; i++)
 				{
 					NamingWaiter<Connection> waiter = completedWaiters[i];
-					if (waiter.Connection != null && waiter.Connection.IsUsable && waiter.Connection.Id == waiter.ConnectionId)
+					if (waiter.Connection != null && waiter.Connection.IsUsable && waiter.Connection.Key() == waiter.ConnectionId)
 					{
 						answer(waiter.Connection);
 					}
@@ -515,7 +515,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			Server.DataContainerRegistry.TryGet<ICharacterMappingData<Connection>>(out var characterMapping);
 			bool canFetch = Server.Database?.ServiceRegistry != null;
-			NamingWaiter<Connection> waiter = new NamingWaiter<Connection>(conn, batched, connectionId: conn.Id);
+			NamingWaiter<Connection> waiter = new NamingWaiter<Connection>(conn, batched, connectionId: conn.Key());
 			double now = MonotonicClock.NowSeconds;
 
 			idsToFetch.Clear();
@@ -766,7 +766,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					for (int w = 0; w < completedNameWaiters.Count; w++)
 					{
 						NamingWaiter<Connection> waiter = completedNameWaiters[w];
-						if (waiter.Connection != null && waiter.Connection.IsUsable && waiter.Connection.Id == waiter.ConnectionId)
+						if (waiter.Connection != null && waiter.Connection.IsUsable && waiter.Connection.Key() == waiter.ConnectionId)
 						{
 							Answer(waiter, type, id, name);
 						}

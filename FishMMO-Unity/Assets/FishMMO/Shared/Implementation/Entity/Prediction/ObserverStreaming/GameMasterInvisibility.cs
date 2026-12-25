@@ -62,11 +62,11 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			return !IsStaff(viewer);
+			return !(NetworkLanes.InParallelStep ? InterestViewers.Prepared(viewer).IsStaff : IsStaff(viewer));
 		}
 
 		/// <summary>Whether the connection's character is a game master or above.</summary>
-		private static bool IsStaff(Connection viewer)
+		internal static bool IsStaff(Connection viewer)
 		{
 			NetworkSystemObject first = viewer.FirstObject();
 			return first != null &&

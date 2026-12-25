@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Nucleus.Connections;
+using Nucleus.Managers.Core;
 using Nucleus.Managers.NetworkLoop;
 using Nucleus.Transports;
 using UnityEngine.SceneManagement;
@@ -82,7 +83,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					clientRedundancy = NetworkSendSchedule.ClampRedundancy(redundancy);
 				}
 			}
-			NetworkSendSchedule.Apply(Server?.NetworkWrapper?.NetworkManager, networkSendInterval, clientNetworkSendInterval, asServer: true);
+			foreach (CoreManager coreManager in NetworkLanes.Managers(Server?.NetworkWrapper?.NetworkManager))
+			{
+				NetworkSendSchedule.Apply(coreManager, networkSendInterval, clientNetworkSendInterval, asServer: true);
+			}
 			_ = Log.Info("SceneServerSystem",
 				$"Network schedule: this server flushes every {networkSendInterval} tick(s), clients every {clientNetworkSendInterval}; " +
 				$"packet grouping {NetworkSendSchedule.CurrentGrouping(Server?.NetworkWrapper?.NetworkManager)}; " +
@@ -101,7 +105,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			scheduleNetworkLoopManager = Server?.NetworkWrapper?.NetworkManager != null ? Server.NetworkWrapper.NetworkManager.NetworkLoopManager : null;
 			if (scheduleNetworkLoopManager != null && idleNetworkSendInterval > 0)
 			{
-				scheduleNetworkLoopManager.RegisterNetworkLoopStepCallbacks(this);
+				NetworkLanes.Register(scheduleNetworkLoopManager, this);
 			}
 		}
 
@@ -115,7 +119,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			if (scheduleNetworkLoopManager != null)
 			{
-				scheduleNetworkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
+				NetworkLanes.Unregister(scheduleNetworkLoopManager, this);
 				scheduleNetworkLoopManager = null;
 			}
 			scheduledPlayers.Clear();
@@ -164,7 +168,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					continue;
 				}
 				if (NetworkSendSchedule.IsEngaged(character.IsFlagged(CharacterFlags.IsInCombat),
-						ObserverStreamingRegistry.IsViewerNearCombat(connection.Id)))
+						ObserverStreamingRegistry.IsViewerNearCombat(connection.Key())))
 				{
 					engagedTick = tick;
 					scheduledPlayers[connection] = (character, engagedTick);

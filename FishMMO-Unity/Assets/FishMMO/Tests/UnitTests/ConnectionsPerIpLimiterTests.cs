@@ -104,7 +104,7 @@ namespace FishMMO.UnitTests
 
 			LogAssert.IsTrue(source.Contains("connectionsPerRealIp.TryAcquire(clientId, HandshakeService.NormalizeIp(realIp)"),
 				"the slot must be taken against the address the connection token verified");
-			LogAssert.IsTrue(source.Contains("connectionsPerRealIp.Release(conn.Id);"),
+			LogAssert.IsTrue(source.Contains("connectionsPerRealIp.Release(conn.Key());"),
 				"a stopped connection must give its slot back, or an address runs out of them");
 		}
 	}

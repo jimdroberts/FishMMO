@@ -25,25 +25,25 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			// Consume any server-initiated-disconnect marker for this connection. Read here,
 			// before RemoveCharacterConnectionMapping decides whether the body may linger.
-			bool serverInitiated = suppressCombatLingerClientIds.TryRemove(conn.Id, out _);
+			bool serverInitiated = suppressCombatLingerClientIds.TryRemove(conn.Key(), out _);
 
 			// Clean up per-connection scene-unload rate-limit tracking.
-			sceneUnloadLastTimeByClientId.TryRemove(conn.Id, out _);
+			sceneUnloadLastTimeByClientId.TryRemove(conn.Key(), out _);
 
 			// Clean up per-connection validated-scene rate-limit tracking.
-			validatedSceneLastTimeByClientId.TryRemove(conn.Id, out _);
+			validatedSceneLastTimeByClientId.TryRemove(conn.Key(), out _);
 
 			// The scene handshake can no longer complete or time out for a dead connection.
-			ClearSceneLoadDeadline(conn.Id);
+			ClearSceneLoadDeadline(conn.Key());
 
 			// Connection ids are reused, and this marker says "this connection has already
 			// acknowledged its start scenes". Left behind, the next session on the same id would
 			// be treated as having completed a handshake it never performed.
-			startScenesAckedClientIds.TryRemove(conn.Id, out _);
-			validatedSceneWaitingClientIds.TryRemove(conn.Id, out _);
+			startScenesAckedClientIds.TryRemove(conn.Key(), out _);
+			validatedSceneWaitingClientIds.TryRemove(conn.Key(), out _);
 
 			// Same for the residency backstop that covers the window before the handshake.
-			characterResidencyDeadlines.TryRemove(conn.Id, out _);
+			characterResidencyDeadlines.TryRemove(conn.Key(), out _);
 
 			// Clean up per-account auth callback rate-limit tracking.
 			if (Server.AccountManager.GetAccountNameByConnection(conn, out string accountName))
@@ -341,7 +341,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			suppressCombatLingerClientIds[connection.Id] = 0;
+			suppressCombatLingerClientIds[connection.Key()] = 0;
 		}
 
 		/// <inheritdoc/>
@@ -397,8 +397,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private static void LogGoneCharacter(Connection conn, IPlayerCharacter character, string where)
 		{
 			Log.Error("CharacterSystem", character == null
-				? $"Connection {conn?.Id}: a null character was {where}."
-				: $"Connection {conn?.Id}: character {character.ID} '{character.CharacterNameLower}' was destroyed while {where}; " +
+				? $"Connection {conn?.Key()}: a null character was {where}."
+				: $"Connection {conn?.Key()}: character {character.ID} '{character.CharacterNameLower}' was destroyed while {where}; " +
 				  "releasing its claim without a save (its last periodic save stands). Something destroyed or reused its object while this server still tracked it.");
 		}
 
@@ -501,7 +501,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			/* Twenty selections a second is more than any input device produces. The handler is
 			 * synchronous, so the in-flight marker is released at once and only the debounce
 			 * stamp applies. */
-			if (!respawnResurrectGuard.TryBegin(conn.Id, TargetSelectionOperation, TargetSelectionDebounceMs, out long selectionGuardKey))
+			if (!respawnResurrectGuard.TryBegin(conn.Key(), TargetSelectionOperation, TargetSelectionDebounceMs, out long selectionGuardKey))
 				return;
 			respawnResurrectGuard.End(selectionGuardKey);
 
@@ -516,7 +516,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			// The message carries the target's NetworkSystem.Id as an int (its bits, unchanged).
 			if (msg.TargetObjectID != 0 &&
 				player.NetworkObject != null &&
-				NetworkObjects.TryGetSpawned(Server.NetworkWrapper.NetworkManager,
+				NetworkObjects.TryGetSpawned(conn.CoreManager,
 					unchecked((uint)msg.TargetObjectID), out NetworkSystemObject targetNob) &&
 				targetNob != null &&
 				targetNob.gameObject.scene == player.GameObject.scene &&
@@ -552,7 +552,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			/* Synchronous handler, so the in-flight marker is released at once and only the debounce
 			 * stamp applies — same shape as the target-selection handler above. */
-			if (!respawnResurrectGuard.TryBegin(conn.Id, BuffDismissOperation, BuffDismissDebounceMs, out long dismissGuardKey))
+			if (!respawnResurrectGuard.TryBegin(conn.Key(), BuffDismissOperation, BuffDismissDebounceMs, out long dismissGuardKey))
 				return;
 			respawnResurrectGuard.End(dismissGuardKey);
 
@@ -593,7 +593,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginRespawnResurrectGuard(conn.Id, LeaveInstanceOperation, out long guardKey))
+			if (!TryBeginRespawnResurrectGuard(conn.Key(), LeaveInstanceOperation, out long guardKey))
 			{
 				return;
 			}

@@ -633,7 +633,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Forget, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Forget, out long guardKey))
 			{
 				/* A refusal is still an answer. The panel clears its pending row on the result, and
 				 * silence would leave it waiting for its own watchdog to expire. */

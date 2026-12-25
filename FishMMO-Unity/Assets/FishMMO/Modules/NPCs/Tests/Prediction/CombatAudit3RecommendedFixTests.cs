@@ -358,7 +358,7 @@ namespace FishMMO.UnitTests
 			 * the refusal kinds (Evade, Immune) to the source owner alone. The pin anchors on the call
 			 * keying it on ownership, and checks the rule itself for every kind: the owner is always
 			 * reliable, and nobody else ever is. */
-			LogAssert.IsTrue(damage.Contains("CombatEventRules.ResolveDelivery(entry.Kind, sourceOwner != null && conn.Id == sourceOwner.Id)"),
+			LogAssert.IsTrue(damage.Contains("CombatEventRules.ResolveDelivery(entry.Kind, sourceOwner != null && conn.Key() == sourceOwner.Key())"),
 				"The channel partition must key on owning the entry's source.");
 			foreach (CombatEventKind kind in (CombatEventKind[])Enum.GetValues(typeof(CombatEventKind)))
 			{

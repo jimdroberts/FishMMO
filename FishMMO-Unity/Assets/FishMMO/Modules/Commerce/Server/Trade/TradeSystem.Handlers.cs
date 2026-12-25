@@ -35,7 +35,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Request, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Request, out long guardKey))
 			{
 				Send(conn, new TradeRequestResultBroadcast { TargetCharacterID = msg.TargetCharacterID, Failure = TradeRequestFailure.Throttled });
 				return;
@@ -136,7 +136,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Respond, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Respond, out long guardKey))
 			{
 				return;
 			}
@@ -298,7 +298,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Offer, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Offer, out long guardKey))
 			{
 				return;
 			}
@@ -374,7 +374,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Withdraw, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Withdraw, out long guardKey))
 			{
 				return;
 			}
@@ -409,7 +409,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Currency, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Currency, out long guardKey))
 			{
 				return;
 			}
@@ -463,7 +463,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Confirm, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Confirm, out long guardKey))
 			{
 				return;
 			}
@@ -508,7 +508,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Accept, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Accept, out long guardKey))
 			{
 				return;
 			}
@@ -598,7 +598,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Cancel, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Cancel, out long guardKey))
 			{
 				return;
 			}

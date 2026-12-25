@@ -187,7 +187,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				if (id != 0u &&
 					callerObject != null &&
 					caller.GameObject != null &&
-					NetworkObjects.TryGetSpawned(id, out NetworkSystemObject targetObject) &&
+					NetworkObjects.TryGetSpawned(callerObject.FirstSystem?.CoreManager, id, out NetworkSystemObject targetObject) &&
 					targetObject != null &&
 					targetObject.gameObject.scene == caller.GameObject.scene)
 				{

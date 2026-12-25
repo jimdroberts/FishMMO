@@ -376,7 +376,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.SetSingle, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.SetSingle, out long guardKey))
 			{
 				/* A refusal is still an answer. The client applies a binding locally the instant
 				 * the player drops an icon on a slot, so returning in silence leaves the two sides
@@ -441,7 +441,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.SetMultiple, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.SetMultiple, out long guardKey))
 			{
 				// Same reasoning as the single-slot handler: a refused request must still leave the
 				// client holding the server's version of the bar rather than its own optimistic one.

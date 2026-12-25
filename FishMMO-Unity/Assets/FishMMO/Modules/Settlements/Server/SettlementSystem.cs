@@ -313,7 +313,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private static void SpawnState(SettlementCopy copy)
 		{
-			if (!SceneStateObjects.TryRent(out SettlementSceneState state))
+			if (!SceneStateObjects.TryRent(out SettlementSceneState state, copy.Scene))
 			{
 				// No prefab carries it (reported once): the copy's clients see every town as cut.
 				return;

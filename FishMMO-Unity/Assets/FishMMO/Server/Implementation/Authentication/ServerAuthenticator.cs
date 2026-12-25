@@ -250,6 +250,11 @@ namespace FishMMO.Server.Implementation
 		/// <summary>Routes an incoming <see cref="SrpVerifyRequestBroadcast"/> to the core SRP verify channel.</summary>
 		internal void OnServerSrpVerifyBroadcastReceived(in MessageContext context, SrpVerifyRequestBroadcast msg)
 		{
+			if (NetworkLanes.InParallelStep)
+			{
+				// Read beside other lanes, so sent unreliably: not by our client, which sends all of these reliably.
+				return;
+			}
 			Connection conn = context.SenderConnection;
 			// Validate wire-format bounds before any allocation or crypto work.
 			// Reject oversized payloads on the network thread.
@@ -265,6 +270,11 @@ namespace FishMMO.Server.Implementation
 		/// <summary>Routes an incoming <see cref="SrpProofBroadcast"/> to the core SRP proof channel.</summary>
 		internal void OnServerSrpProofBroadcastReceived(in MessageContext context, SrpProofBroadcast msg)
 		{
+			if (NetworkLanes.InParallelStep)
+			{
+				// Read beside other lanes, so sent unreliably: not by our client, which sends all of these reliably.
+				return;
+			}
 			Connection conn = context.SenderConnection;
 			// Validate wire-format bounds before any allocation or crypto work.
 			if (msg.Proof == null || msg.Proof.Length > AuthSizeLimits.MaxSrpProofSize)
@@ -278,6 +288,11 @@ namespace FishMMO.Server.Implementation
 		/// <summary>Routes an incoming <see cref="TwoFactorVerifyBroadcast"/> to the core TOTP verification handler.</summary>
 		internal void OnServerTwoFactorVerifyBroadcastReceived(in MessageContext context, TwoFactorVerifyBroadcast msg)
 		{
+			if (NetworkLanes.InParallelStep)
+			{
+				// Read beside other lanes, so sent unreliably: not by our client, which sends all of these reliably.
+				return;
+			}
 			Connection conn = context.SenderConnection;
 			// Validate wire-format bounds before any allocation or crypto work.
 			if (msg.Code == null || msg.Code.Length > AuthSizeLimits.MaxTotpCodeSize)
@@ -792,7 +807,7 @@ namespace FishMMO.Server.Implementation
 			/// <inheritdoc/>
 			protected override string GetConnectionAddress(Connection conn) => conn.RemoteAddress;
 			/// <inheritdoc/>
-			protected override int GetConnectionClientId(Connection conn) => (int)conn.Id;
+			protected override int GetConnectionClientId(Connection conn) => (int)conn.Key();
 			/// <inheritdoc/>
 			protected override string ResolveRateLimitKey(Connection conn) => outer.ResolveRateLimitKey(conn);
 
@@ -810,7 +825,7 @@ namespace FishMMO.Server.Implementation
 					outer.Server.DataContainerRegistry.TryGet<IAccountCreationSystemRuntimeData>(out var rt) &&
 					rt.ConnectionIpCache != null)
 				{
-					if (rt.ConnectionIpCache.TryGetAndTouch(conn.Id, MonotonicClock.NowSeconds, out ip))
+					if (rt.ConnectionIpCache.TryGetAndTouch(conn.Key(), MonotonicClock.NowSeconds, out ip))
 						return ip;
 				}
 				return null;

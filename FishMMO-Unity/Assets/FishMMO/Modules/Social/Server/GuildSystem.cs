@@ -1339,7 +1339,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * order to apply the officer-note filter, and the async path must not reach back into the character to ask. */
 			Connection owner = character.Owner;
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint ownerId = owner != null ? owner.Id : 0;
+			uint ownerId = owner != null ? owner.Key() : 0;
 			long characterID = character.ID;
 			long guildID = membership.ID;
 			if (!TryEnqueueAsyncWork(() => SendGuildRosterAsync(owner, ownerId, characterID, guildID), characterID))
@@ -1359,7 +1359,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="guildID">Guild ID (captured on main thread).</param>
 		private async Task SendGuildRosterAsync(Connection owner, uint ownerId, long characterID, long guildID)
 		{
-			if (owner == null || !owner.IsUsable || owner.Id != ownerId)
+			if (owner == null || !owner.IsUsable || owner.Key() != ownerId)
 			{
 				return;
 			}
@@ -1461,7 +1461,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 						TryEnqueueMainThread(() =>
 						{
-							if (owner == null || !owner.IsUsable || owner.Id != ownerId || owner.FirstObject() == null)
+							if (owner == null || !owner.IsUsable || owner.Key() != ownerId || owner.FirstObject() == null)
 							{
 								return;
 							}
@@ -1683,10 +1683,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 			IPlayerCharacter player = request.Character;
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Create, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Create, out long guardKey))
 			{
 				return;
 			}
@@ -1941,7 +1941,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				RefundCreationFee(characterID, feeCharged);
 
-				if (conn == null || !conn.IsUsable || conn.Id != connId || Server == null)
+				if (conn == null || !conn.IsUsable || conn.Key() != connId || Server == null)
 				{
 					return;
 				}
@@ -2070,7 +2070,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				// Marshal in-memory state changes + writes back to main thread
 				TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null) return;
+					if (conn == null || !conn.IsUsable || conn.Key() != connId || conn.FirstObject() == null) return;
 
 					IGuildMembership gc = conn.FirstObject().GetComponent<IGuildMembership>();
 					if (gc == null || gc.ID > 0) return;
@@ -2143,9 +2143,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Invite, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Invite, out long guardKey))
 			{
 				return;
 			}
@@ -2340,7 +2340,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void SendInviteToast(Connection conn, uint connId, string text, ToastSeverity severity)
 		{
-			if (conn != null && conn.IsUsable && conn.Id == connId)
+			if (conn != null && conn.IsUsable && conn.Key() == connId)
 			{
 				Server.NetworkWrapper.Broadcast(conn, new ToastBroadcast() { Text = text, Severity = severity }, Channel.Reliable);
 			}
@@ -2379,7 +2379,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private void SendGuildChatCode(Connection conn, uint connId, long subjectCharacterID, string code)
 		{
-			if (Server == null || conn == null || !conn.IsUsable || conn.Id != connId)
+			if (Server == null || conn == null || !conn.IsUsable || conn.Key() != connId)
 			{
 				return;
 			}
@@ -2413,7 +2413,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			TryEnqueueMainThread(() =>
 			{
-				if (conn == null || !conn.IsUsable || conn.Id != connId || Server == null)
+				if (conn == null || !conn.IsUsable || conn.Key() != connId || Server == null)
 				{
 					return;
 				}
@@ -2438,9 +2438,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.AcceptInvite, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.AcceptInvite, out long guardKey))
 			{
 				return;
 			}
@@ -2680,7 +2680,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				// Marshal state changes + writes back to main thread
 				TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null) return;
+					if (conn == null || !conn.IsUsable || conn.Key() != connId || conn.FirstObject() == null) return;
 
 					IGuildMembership gc = conn.FirstObject().GetComponent<IGuildMembership>();
 					if (gc == null || gc.ID > 0) return;
@@ -2743,7 +2743,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			IPlayerCharacter character = request.Character;
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.DeclineInvite, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.DeclineInvite, out long guardKey))
 			{
 				return;
 			}
@@ -2781,9 +2781,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Leave, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Leave, out long guardKey))
 			{
 				return;
 			}
@@ -3079,7 +3079,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			TryEnqueueMainThread(() =>
 			{
-				if (conn == null || !conn.IsUsable || conn.Id != connId || conn.FirstObject() == null)
+				if (conn == null || !conn.IsUsable || conn.Key() != connId || conn.FirstObject() == null)
 				{
 					return;
 				}
@@ -3190,9 +3190,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Remove, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Remove, out long guardKey))
 			{
 				return;
 			}
@@ -3374,9 +3374,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.ChangeRank, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.ChangeRank, out long guardKey))
 			{
 				return;
 			}
@@ -3581,9 +3581,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.SetInfo, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.SetInfo, out long guardKey))
 			{
 				return;
 			}
@@ -3764,9 +3764,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.TransferLeadership, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.TransferLeadership, out long guardKey))
 			{
 				return;
 			}
@@ -3938,9 +3938,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Disband, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Disband, out long guardKey))
 			{
 				return;
 			}
@@ -4217,9 +4217,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.LogRequest, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.LogRequest, out long guardKey))
 			{
 				return;
 			}
@@ -4295,7 +4295,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				TryEnqueueMainThread(() =>
 				{
-					if (conn == null || !conn.IsUsable || conn.Id != connId || Server == null)
+					if (conn == null || !conn.IsUsable || conn.Key() != connId || Server == null)
 					{
 						return;
 					}

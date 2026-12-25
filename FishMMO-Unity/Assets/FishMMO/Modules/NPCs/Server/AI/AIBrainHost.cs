@@ -322,7 +322,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		public static bool TryGet(CoreManager networkManager, out AIBrainHost host)
 		{
 			host = null;
-			return networkManager != null && hosts.TryGetValue(networkManager, out host);
+			return networkManager != null && hosts.TryGetValue(NetworkLanes.Primary(networkManager), out host);
 		}
 
 		/// <summary>
@@ -346,7 +346,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			if (networkLoopManager != null)
 			{
 				tickDelta = (float)networkLoopManager.TickDelta();
-				networkLoopManager.RegisterNetworkLoopStepCallbacks(this);
+				NetworkLanes.Register(networkLoopManager, this);
 			}
 			groupTicksPerAiUpdate = AIController.ResolveTicksPerAiUpdate(AIController.DEFAULT_AI_TICK_RATE, tickDelta);
 
@@ -384,7 +384,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 			if (networkLoopManager != null)
 			{
-				networkLoopManager.UnregisterNetworkLoopStepCallbacks(this);
+				NetworkLanes.Unregister(networkLoopManager, this);
 				networkLoopManager = null;
 			}
 			Watch.Clear();

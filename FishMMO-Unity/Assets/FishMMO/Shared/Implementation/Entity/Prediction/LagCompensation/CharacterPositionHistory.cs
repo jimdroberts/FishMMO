@@ -38,7 +38,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// </remarks>
 	// Sealed: the registry stores it into arrays every tick, and a sealed element type spares each store the runtime type check.
-	public sealed class CharacterPositionHistory : CharacterBehaviour
+	public sealed class CharacterPositionHistory : CharacterBehaviour, IAfterParallelStep
 	{
 		/// <summary>One recorded tick.</summary>
 		public readonly struct Snapshot
@@ -353,6 +353,18 @@ namespace FishMMO.Shared
 
 		/// <summary>Joins the recorded list when the first observer arrives; leaves it (a player never does) when the last goes.</summary>
 		private void NetworkSystem_InterestChanged(Connection connection, InterestMembership previousInterestMembership, InterestMembership currentInterestMembership)
+		{
+			// Interest is resolved for every lane at once, and the recorder's lists are the whole server's.
+			if (recorder != null && !NetworkLanes.AfterParallel(this))
+			{
+				UpdateRecorded();
+			}
+		}
+
+		/// <inheritdoc/>
+		void IAfterParallelStep.AfterParallelStep() => UpdateRecorded();
+
+		private void UpdateRecorded()
 		{
 			if (recorder == null)
 			{

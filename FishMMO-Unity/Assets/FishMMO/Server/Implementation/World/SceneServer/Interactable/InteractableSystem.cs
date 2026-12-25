@@ -314,7 +314,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			if (!CharacterStateValidation.CanAct(character))
 				return;
 
-			if (!TryBeginIngressGuard(conn.Id, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), out long guardKey))
 			{
 				return;
 			}

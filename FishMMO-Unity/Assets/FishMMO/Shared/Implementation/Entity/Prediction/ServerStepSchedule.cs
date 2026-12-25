@@ -196,6 +196,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		public static ServerStepSchedule For(NetworkLoopManager networkLoopManager)
 		{
+			networkLoopManager = NetworkLanes.Clock(networkLoopManager);
 			if (networkLoopManager == null)
 			{
 				return null;
@@ -210,7 +211,7 @@ namespace FishMMO.Shared
 					}
 				});
 				schedules[networkLoopManager] = schedule;
-				networkLoopManager.RegisterNetworkLoopStepCallbacks(schedule);
+				NetworkLanes.Register(networkLoopManager, schedule);
 			}
 			return schedule;
 		}

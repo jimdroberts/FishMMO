@@ -28,13 +28,27 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 		private sealed class Joining
 		{
 			public HarnessLinkedClient Client;
+			public Way Way;
 			public uint SceneHandle;
 			public Action<HarnessLinkedClient> Ready;
 		}
 
+		/// <summary>The clients' way into one CoreManager: the server's, or one lane of it (<see cref="NetworkLanes"/>).</summary>
+		private sealed class Way
+		{
+			public CoreManager Server;
+			public readonly HarnessHub Hub = new HarnessHub();
+			public HarnessTransport Transport;
+
+			public bool TryGetNumber(Connection connection, out int number)
+			{
+				number = 0;
+				return Transport.ServerSocket != null && Transport.ServerSocket.TryGetNumber(connection, out number);
+			}
+		}
+
 		private readonly CoreManager server;
-		private readonly HarnessHub hub = new HarnessHub();
-		private readonly HarnessTransport transport;
+		private readonly List<Way> ways = new List<Way>();
 		private readonly Dictionary<int, Joining> joining = new Dictionary<int, Joining>();
 		private readonly List<Worker> workers = new List<Worker>();
 		private readonly SceneObjectsHidden sceneObjectsHidden;
@@ -52,13 +66,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 		public HarnessClients(CoreManager server, IClientAuthenticator authenticator, int threads)
 		{
 			this.server = server;
-			transport = (HarnessTransport)server.TransportManager.AddTransportAsync<HarnessTransport>().GetAwaiter().GetResult();
-			transport.Hub = hub;
 			sceneObjectsHidden = new SceneObjectsHidden(this);
-			server.ServerManager.SetAuthenticator(new HarnessAuthenticator(this, authenticator));
-			server.ServerManager.ClientAuthenticated += Server_OnClientAuthenticated;
-			server.SceneManager.ConnectionSceneLoadStateChanged += Server_OnSceneLoadStateChanged;
-			transport.ConnectAsync(NetworkRole.Server).GetAwaiter().GetResult();
+			HarnessAuthenticator harnessAuthenticator = new HarnessAuthenticator(this, authenticator);
+			foreach (CoreManager coreManager in NetworkLanes.Managers(server))
+			{
+				Way way = new Way { Server = coreManager };
+				way.Transport = (HarnessTransport)coreManager.TransportManager.AddTransportAsync<HarnessTransport>().GetAwaiter().GetResult();
+				way.Transport.Hub = way.Hub;
+				ways.Add(way);
+			}
+			foreach (Way way in ways)
+			{
+				way.Server.ServerManager.SetAuthenticator(harnessAuthenticator);
+				way.Server.ServerManager.ClientAuthenticated += Server_OnClientAuthenticated;
+				way.Server.SceneManager.ConnectionSceneLoadStateChanged += Server_OnSceneLoadStateChanged;
+				way.Transport.ConnectAsync(NetworkRole.Server).GetAwaiter().GetResult();
+			}
 			for (int i = 0; i < threads; ++i)
 			{
 				workers.Add(new Worker(i, 1000f / server.NetworkLoopManager.TickRate));
@@ -66,21 +89,34 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 		}
 
 		/// <summary>Whether <paramref name="connection"/> is one of these clients.</summary>
-		public bool Owns(Connection connection) => connection != null && transport.ServerSocket != null && transport.ServerSocket.TryGetNumber(connection, out _);
+		public bool Owns(Connection connection) => connection != null && WayOf(connection) is Way way && way.TryGetNumber(connection, out _);
+
+		private Way WayOf(Connection connection)
+		{
+			foreach (Way way in ways)
+			{
+				if (ReferenceEquals(way.Server, connection.CoreManager))
+				{
+					return way;
+				}
+			}
+			return null;
+		}
 
 		/// <summary>
-		/// Connects one client and takes it into <paramref name="sceneHandle"/>; <paramref name="ready"/> runs on the main thread
+		/// Connects one client to <paramref name="coreManager"/>, whose scene <paramref name="sceneHandle"/> is, and takes it in; <paramref name="ready"/> runs on the main thread
 		/// once it is in, for its character to be spawned under its control.
 		/// </summary>
-		public HarnessLinkedClient Join(int number, uint sceneHandle, byte serverSendInterval, byte clientSendInterval, byte redundancy, Action<HarnessLinkedClient> ready)
+		public HarnessLinkedClient Join(CoreManager coreManager, int number, uint sceneHandle, byte serverSendInterval, byte clientSendInterval, byte redundancy, Action<HarnessLinkedClient> ready)
 		{
 			var client = new HarnessLinkedClient(number);
-			joining[number] = new Joining { Client = client, SceneHandle = sceneHandle, Ready = ready };
+			Way way = ways.Find(candidate => ReferenceEquals(candidate.Server, coreManager)) ?? ways[0];
+			joining[number] = new Joining { Client = client, Way = way, SceneHandle = sceneHandle, Ready = ready };
 			uint tickRate = server.NetworkLoopManager.TickRate;
 			Worker worker = workers[nextWorker++ % workers.Count];
 			client.Leave = () => worker.Remove(number);
 			// Built on its worker, so no part of the client is ever made or run on the main thread.
-			worker.Add(number, () => client.Peer = new HarnessClient(hub, number, tickRate, serverSendInterval, clientSendInterval, redundancy));
+			worker.Add(number, () => client.Peer = new HarnessClient(way.Hub, number, tickRate, serverSendInterval, clientSendInterval, redundancy));
 			return client;
 		}
 
@@ -111,16 +147,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 
 		private void Server_OnClientAuthenticated(Connection connection)
 		{
-			if (transport.ServerSocket.TryGetNumber(connection, out int number) && joining.TryGetValue(number, out Joining join))
+			if (WayOf(connection) is Way way && way.TryGetNumber(connection, out int number) && joining.TryGetValue(number, out Joining join) && join.Way == way)
 			{
 				join.Client.Connection = connection;
-				server.SceneManager.TryRequestSceneLoad(connection, join.SceneHandle);
+				way.Server.SceneManager.TryRequestSceneLoad(connection, join.SceneHandle);
 			}
 		}
 
 		private void Server_OnSceneLoadStateChanged(Connection connection, uint sceneHandle, bool isLoaded)
 		{
-			if (isLoaded && connection != null && transport.ServerSocket.TryGetNumber(connection, out int number) && joining.TryGetValue(number, out Joining join) && join.SceneHandle == sceneHandle)
+			if (isLoaded && connection != null && WayOf(connection) is Way way && way.TryGetNumber(connection, out int number) && joining.TryGetValue(number, out Joining join) && join.Way == way && join.SceneHandle == sceneHandle)
 			{
 				joining.Remove(number);
 				join.Ready(join.Client);
@@ -143,7 +179,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.LoadHarness
 			{
 				if (clients.Owns(connection))
 				{
-					clients.server.ServerManager.ApproveClient(connection, null);
+					connection.CoreManager.ServerManager.ApproveClient(connection, null);
 					return;
 				}
 				others.OnClientConnecting(connection);

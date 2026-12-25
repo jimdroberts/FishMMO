@@ -209,6 +209,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public long HitClaimsGrantedAtStart, HitClaimsRefusedAtStart, HitClaimsAgreedAtStart, BlankCastTicksAtStart, BlankCastCancelsAtStart;
 			/// <summary>Main-thread time per tick phase when the window opened (TickPhaseClock running totals).</summary>
 			public TickPhaseClock.Snapshot TickPhasesAtStart;
+			public FishMMO.Server.Implementation.NetworkLaneLoop.Times LaneTimesAtStart;
 			/// <summary>Process CPU time at the window's start; null where it cannot be read.</summary>
 			public TimeSpan? CpuAtStart;
 			/// <summary>Cast and ability-object messages kept from observers out of range, at the start (<see cref="CombatEffectAudience.FilteredOut"/>).</summary>
@@ -737,14 +738,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				run.EndsAt = run.StartedAt + seconds;
 				run.SettleSeconds = SettleSecondsFor(seconds);
 				run.SettlesAt = run.StartedAt + run.SettleSeconds;
-				run.RealPlayersAtStart = networkManager.TransportManager.ActiveConnections.Count;
-				run.BytesSentAtStart = networkManager.TransportManager.TotalBytesSent;
-				run.BytesReceivedAtStart = networkManager.TransportManager.TotalBytesReceived;
-				if (GamePacketTransform.TryGet(networkManager.TransportManager, out GamePacketTransform packetTransform))
-				{
-					run.PacketsSentAtStart = packetTransform.Sent;
-					run.PacketsReceivedAtStart = packetTransform.Received;
-				}
+				run.RealPlayersAtStart = NetworkLanes.ConnectionCount(networkManager);
+				run.BytesSentAtStart = NetworkLanes.TotalBytesSent(networkManager);
+				run.BytesReceivedAtStart = NetworkLanes.TotalBytesReceived(networkManager);
+				GamePacketTransform.TryGetTotals(networkManager, out run.PacketsSentAtStart, out run.PacketsReceivedAtStart, out _);
 				run.WireAtStart = FishMMO.Server.Implementation.TransportWireTotals.TryRead(out var wireAtStart) ? wireAtStart : null;
 				run.MotorStatsAtStart = MotorStats();
 				run.ControllerStatsAtStart = ControllerStats();
@@ -755,6 +752,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				run.HitClaimsGrantedAtStart = AbilityController.HitClaimsGranted;
 				run.HitClaimsAgreedAtStart = AbilityController.HitClaimsAgreed;
 				run.TickPhasesAtStart = TickPhaseClock.Capture();
+				run.LaneTimesAtStart = FishMMO.Server.Implementation.NetworkLaneBuilder.Loop?.Capture() ?? default;
 				run.HitClaimsRefusedAtStart = AbilityController.HitClaimsRefused;
 				run.BlankCastTicksAtStart = AbilityController.BlankCastTicks;
 				run.BlankCastCancelsAtStart = AbilityController.BlankCastCancels;
@@ -786,7 +784,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>One simulated player, spawned as a boss spawns an add; rolled back into the pool if anything interrupts it.</summary>
 		private static bool TrySpawnSimulatedPlayer(CoreManager networkManager, AIBrainHost host, NetworkSystemObject prefab, Scene scene, Vector3 position, Quaternion rotation, SimulatedCombatKit kit, out NetworkSystemObject instance)
 		{
-			instance = PersistentPool.GetPooledInstantiated(prefab, position, rotation);
+			instance = PersistentPool.GetPooledInstantiated(prefab, position, rotation, scene);
 			if (instance == null)
 			{
 				return false;
@@ -954,12 +952,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private static string DescribePackets(SimulationRun run, CoreManager networkManager, double seconds, int players)
 		{
-			if (networkManager == null || !GamePacketTransform.TryGet(networkManager.TransportManager, out GamePacketTransform packetTransform))
+			if (networkManager == null || !GamePacketTransform.TryGetTotals(networkManager, out PacketTrafficTotals sent, out PacketTrafficTotals received, out bool compressing))
 			{
 				return "Packets: not counted (the server runs no packet transform).";
 			}
-			PacketTrafficTotals sent = packetTransform.Sent;
-			PacketTrafficTotals received = packetTransform.Received;
 			long sentPackets = sent.Packets - run.PacketsSentAtStart.Packets;
 			long sentReliable = sent.ReliablePackets - run.PacketsSentAtStart.ReliablePackets;
 			long sentGame = sent.GameBytes - run.PacketsSentAtStart.GameBytes;
@@ -970,7 +966,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			string text = $"Packets: {sentPackets / seconds:0} out/s ({sentPackets / seconds / players:0.0} per real player, " +
 				$"{(sentPackets > 0 ? 100.0 * sentReliable / sentPackets : 0.0):0}% reliable, avg {sentGame / (double)Math.Max(1, sentPackets):0} B), " +
 				$"{receivedPackets / seconds:0} in/s (avg {receivedGame / (double)Math.Max(1, receivedPackets):0} B)";
-			if (!packetTransform.Compressing)
+			if (!compressing)
 			{
 				return text + "; compression off (no trained tables in this build).";
 			}
@@ -1010,14 +1006,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				? $"{100.0 * (cpuEnd - run.CpuAtStart.Value).TotalSeconds / seconds:0}% of one core"
 				: "unavailable on this platform";
 			CoreManager networkManager = Server?.NetworkWrapper?.NetworkManager;
-			int players = Math.Max(1, networkManager != null ? networkManager.TransportManager.ActiveConnections.Count : run.RealPlayersAtStart);
+			int players = Math.Max(1, networkManager != null ? NetworkLanes.ConnectionCount(networkManager) : run.RealPlayersAtStart);
 
 			/* Packet payloads as the transport manager hands them to its transports and takes them back, resends and
 			 * arrivals included. Not the wire: the transport's own framing, encryption, QUIC, UDP and IP headers are on top.
 			 * Upload is what the players send (inputs, acks), which counts against the same monthly cap when the host bills
 			 * both directions. */
-			long sentBytes = networkManager != null ? networkManager.TransportManager.TotalBytesSent - run.BytesSentAtStart : 0;
-			long receivedBytes = networkManager != null ? networkManager.TransportManager.TotalBytesReceived - run.BytesReceivedAtStart : 0;
+			long sentBytes = networkManager != null ? NetworkLanes.TotalBytesSent(networkManager) - run.BytesSentAtStart : 0;
+			long receivedBytes = networkManager != null ? NetworkLanes.TotalBytesReceived(networkManager) - run.BytesReceivedAtStart : 0;
 			long claimsGranted = AbilityController.HitClaimsGranted - run.HitClaimsGrantedAtStart;
 			long claimsRefused = AbilityController.HitClaimsRefused - run.HitClaimsRefusedAtStart;
 			long claimsAgreed = AbilityController.HitClaimsAgreed - run.HitClaimsAgreedAtStart;
@@ -1047,10 +1043,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				$"Server CPU: {cpuText}; frames avg {1000.0 * run.FrameSeconds / Math.Max(1, run.Frames):0.0} ms, {DescribeWorstFrames(run)}; {DescribeCatchUp(run.Settled, run.CatchUpFrames, run.MostTicksInFrame)}.",
 				FishMMO.Server.Implementation.ServerTickPhaseMeter.Describe(
 					TickPhaseClock.Between(run.TickPhasesAtStart, TickPhaseClock.Capture()), seconds) + ".",
+				DescribeLanes(run),
 				$"Worst frame{(run.Settled ? " after load" : " (the load never settled)")}: {(run.WorstFrameGcGeneration >= 0 ? $"a gen-{run.WorstFrameGcGeneration} GC ran in it" : "no GC")}; " +
 					$"{(run.GcFrames > 0 ? $"{run.GcFrames} frames after load ran a collection, the longest {1000.0 * run.LongestGcFrame:0.0} ms" : "no collection after load")} ({(UnityEngine.Scripting.GarbageCollector.isIncremental ? "incremental" : "stop-the-world")} GC); longest visibility pass {ObserverStreamingRegistry.LongestPassMilliseconds:0.0} ms" +
 					$"{(run.Settled ? $" (load: {run.LoadLongestPass:0.0} ms{(run.LoadWorstFrameGcGeneration >= 0 ? $", a gen-{run.LoadWorstFrameGcGeneration} GC in its worst frame" : string.Empty)})" : string.Empty)}; " +
-					$"{(networkManager != null ? networkManager.SystemManager.StartedSystemCount : 0)} networked systems started in this process.",
+					$"{NetworkLanes.StartedSystemCount(networkManager)} networked systems started in this process.",
 				$"Players on the idle send interval {(playerTicks > 0 ? 100.0 * idleTicks / playerTicks : 0):0}% of the time.",
 				DescribeMotorQueries(run.MotorStatsAtStart),
 				DescribeControllerSleep(run.ControllerStatsAtStart),
@@ -1206,6 +1203,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			return poseBatches > 0
 				? $"{ranking} Hit poses: {poseSteps} stepped on the workers in {poseBatches} batches, {poseFaults} faults."
 				: ranking;
+		}
+
+		/// <summary>What the lanes' shared steps took in the run's window, the waiting for each other told apart.</summary>
+		private static string DescribeLanes(SimulationRun run)
+		{
+			FishMMO.Server.Implementation.NetworkLaneLoop lanes = FishMMO.Server.Implementation.NetworkLaneBuilder.Loop;
+			return lanes == null
+				? "Network lanes: one, on the main thread."
+				: lanes.Describe(run.LaneTimesAtStart, lanes.Capture(), TickPhaseClock.Between(run.TickPhasesAtStart, TickPhaseClock.Capture()).NetworkTicks) + ".";
 		}
 
 		/// <summary>The server's tick now; 0 without a network manager.</summary>

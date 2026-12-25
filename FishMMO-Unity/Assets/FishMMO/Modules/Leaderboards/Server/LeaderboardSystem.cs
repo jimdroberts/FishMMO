@@ -191,12 +191,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			/* A refusal here is silent, deliberately: it means this connection already has a request
 			 * in flight or sent one a moment ago, and the panel is built to wait for the reply it is
 			 * owed rather than to fire again. */
-			if (!runtimeData.IngressGuard.TryBegin(conn.Id, (byte)IngressOperation.PageRequest, ingressDebounceMilliseconds, out long guardKey))
+			if (!runtimeData.IngressGuard.TryBegin(conn.Key(), (byte)IngressOperation.PageRequest, ingressDebounceMilliseconds, out long guardKey))
 			{
 				return;
 			}
@@ -417,7 +417,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			TryEnqueueMainThread<ILeaderboardSystemMainThreadQueueData>(() =>
 			{
-				if (conn != null && conn.IsUsable && conn.Id == connId)
+				if (conn != null && conn.IsUsable && conn.Key() == connId)
 				{
 					Server.NetworkWrapper.Broadcast(conn, reply, Channel.Reliable);
 				}

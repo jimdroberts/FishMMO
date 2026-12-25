@@ -255,7 +255,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Follow, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Follow, out long guardKey))
 			{
 				return;
 			}
@@ -288,7 +288,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Stay, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Stay, out long guardKey))
 			{
 				return;
 			}
@@ -362,7 +362,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Summon, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Summon, out long guardKey))
 			{
 				return;
 			}
@@ -431,7 +431,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			IPlayerCharacter player = request.Character;
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Release, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Release, out long guardKey))
 			{
 				return;
 			}
@@ -609,7 +609,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 			IPlayerCharacter player = request.Character;
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Attack, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Attack, out long guardKey))
 			{
 				return;
 			}
@@ -739,7 +739,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.AttackPriority, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.AttackPriority, out long guardKey))
 			{
 				return;
 			}
@@ -789,7 +789,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			if (!TryBeginIngressGuard(conn.Id, IngressOperation.Stance, out long guardKey))
+			if (!TryBeginIngressGuard(conn.Key(), IngressOperation.Stance, out long guardKey))
 			{
 				return;
 			}
@@ -855,7 +855,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				owner == null ||
 				owner.NetworkObject == null ||
 				owner.GameObject == null ||
-				!NetworkObjects.TryGetSpawned(objectId, out NetworkSystemObject targetObject) ||
+				!NetworkObjects.TryGetSpawned(owner.NetworkObject.FirstSystem?.CoreManager, objectId, out NetworkSystemObject targetObject) ||
 				targetObject == null ||
 				targetObject.gameObject.scene != owner.GameObject.scene)
 			{
@@ -1135,7 +1135,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Connections are pooled: a changed Id means this object now belongs to another client.
-			uint connId = conn.Id;
+			uint connId = conn.Key();
 
 			/* IsValid, not a null test. Scene is a struct, so `scene == null` bound to the lifted
 			 * == the struct's own operator generates and answered false unconditionally — the
@@ -1165,7 +1165,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
-			if (!runtimeData.IngressGuard.TryBegin(conn.Id, (byte)IngressOperation.LoadPet, 0, out long guardKey))
+			if (!runtimeData.IngressGuard.TryBegin(conn.Key(), (byte)IngressOperation.LoadPet, 0, out long guardKey))
 			{
 				return;
 			}
@@ -1588,7 +1588,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					// Guard against character being destroyed/despawned before the DB returned
 					if (Server == null ||
-						conn == null || !conn.IsUsable || conn.Id != connId ||
+						conn == null || !conn.IsUsable || conn.Key() != connId ||
 						character == null || character.NetworkObject == null || !character.IsSpawned)
 					{
 						return;
@@ -1640,7 +1640,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						Vector3 spawnPosition = character.Transform.position;
 						NetworkSystemObject nob = PersistentPool.GetPooledInstantiated(
 							petAbilityTemplate.PetPrefab,
-							spawnPosition, character.Transform.rotation);
+							spawnPosition, character.Transform.rotation, character.GameObject.scene);
 						if (nob == null)
 						{
 							Log.Error("PetSystem", $"{petAbilityTemplate.name} has no pooled NetworkSystemObject prefab; CharID={characterID}'s pet is not restored.");
@@ -2025,7 +2025,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			// Its start is held until the spawn.
 			NetworkSystemObject nob = PersistentPool.GetPooledInstantiated(petAbilityTemplate.PetPrefab,
-				spawnPosition, caster.Transform.rotation);
+				spawnPosition, caster.Transform.rotation, caster.GameObject.scene);
 			if (nob == null)
 			{
 				Log.Error("PetSystem", $"{petAbilityTemplate.name} has no pooled NetworkSystemObject prefab; nothing was summoned.");
