@@ -32,9 +32,13 @@ namespace FishMMO.UnitTests
 		private CoreManager[] managers;
 		private NetworkLaneLoop loop;
 
+		private int sharedFrom;
+
 		[SetUp]
 		public void SetUp()
 		{
+			sharedFrom = NetworkLanes.SharedFrom;
+			NetworkLanes.SharedFrom = 0;
 			managers = new CoreManager[Lanes];
 			for (int i = 0; i < Lanes; i++)
 			{
@@ -53,6 +57,7 @@ namespace FishMMO.UnitTests
 		{
 			loop.Dispose();
 			NetworkLanes.Reset();
+			NetworkLanes.SharedFrom = sharedFrom;
 			foreach (CoreManager manager in managers)
 			{
 				manager.Deinitialize();
@@ -229,11 +234,109 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void TheSameWorkLeftTwice_IsDoneOnce_InOneStep()
+		{
+			int done = 0;
+			Action work = () => done++;
+			Recorder game = new Recorder(NetworkLoopSteps.LateSerialize)
+			{
+				Then = _ =>
+				{
+					Assert.IsTrue(NetworkLanes.Beside(work));
+					Assert.IsTrue(NetworkLanes.Beside(work));
+				},
+			};
+			NetworkLanes.Register(managers[0].NetworkLoopManager, game);
+			Frame(50f);
+			Assert.Greater(game.Steps.Count, 0);
+			Assert.AreEqual(game.Steps.Count, done);
+			NetworkLanes.Unregister(managers[0].NetworkLoopManager, game);
+		}
+
+		[Test]
+		public void NoLaneWaits_ForTheMainThreadsWorkBesideThem()
+		{
+			// As many threads as lanes, as a server with cores to spare has.
+			loop.Dispose();
+			loop = new NetworkLaneLoop(20u, Lanes);
+			foreach (CoreManager manager in managers)
+			{
+				loop.Add(manager);
+			}
+			using CountdownEvent written = new CountdownEvent(Lanes);
+			foreach (CoreManager manager in managers)
+			{
+				manager.NetworkLoopManager.RegisterNetworkLoopStepCallbacks(new Recorder(NetworkLoopSteps.LateSerialize) { Then = _ => written.Signal() });
+			}
+			bool everyLane = false;
+			NetworkLanes.Register(managers[0].NetworkLoopManager, new Recorder(NetworkLoopSteps.LateSerialize)
+			{
+				Then = _ => NetworkLanes.Beside(() => everyLane = written.Wait(5000)),
+			});
+			Frame(50f);
+			Assert.IsTrue(everyLane, "every lane wrote while the main thread was still at work");
+		}
+
+		[Test]
+		public void WithFewPlayers_TheMainThreadTakesEveryLane_AndWakesNoOther()
+		{
+			NetworkLanes.SharedFrom = 1;
+			int main = Thread.CurrentThread.ManagedThreadId;
+			Recorder[] recorders = new Recorder[Lanes];
+			for (int i = 0; i < Lanes; i++)
+			{
+				recorders[i] = new Recorder(EveryStep);
+				managers[i].NetworkLoopManager.RegisterNetworkLoopStepCallbacks(recorders[i]);
+			}
+			int beside = 0;
+			NetworkLanes.Register(managers[0].NetworkLoopManager, new Recorder(NetworkLoopSteps.LateSerialize)
+			{
+				Then = _ => NetworkLanes.Beside(() => beside++),
+			});
+			for (int i = 0; i < 20; i++)
+			{
+				Frame(50f);
+			}
+			Assert.AreEqual(20, beside, "work left beside the lanes is still done");
+			for (int i = 0; i < Lanes; i++)
+			{
+				CollectionAssert.AreEqual(recorders[0].Steps, recorders[i].Steps, $"lane {i}");
+				CollectionAssert.AreEquivalent(new[] { main }, recorders[i].Threads, $"lane {i}");
+			}
+		}
+
+		[Test]
+		public void EachLane_GetsReadyToWrite_OnItsOwnThread_BeforeItWrites()
+		{
+			int[] ready = new int[Lanes];
+			int[] wrote = new int[Lanes];
+			bool[] inOrder = new bool[Lanes];
+			for (int i = 0; i < Lanes; i++)
+			{
+				int lane = i;
+				managers[i].NetworkLoopManager.RegisterNetworkLoopStepCallbacks(new Recorder(NetworkLoopSteps.LateSerialize)
+				{
+					Then = _ =>
+					{
+						wrote[lane] = Thread.CurrentThread.ManagedThreadId;
+						inOrder[lane] = ready[lane] == wrote[lane];
+					},
+				});
+			}
+			NetworkLanes.LaneWriting = lane => ready[lane] = Thread.CurrentThread.ManagedThreadId;
+			Frame(50f);
+			NetworkLanes.LaneWriting = null;
+			for (int i = 0; i < Lanes; i++)
+			{
+				Assert.AreNotEqual(0, wrote[i], $"lane {i} wrote");
+				Assert.IsTrue(inOrder[i], $"lane {i} was ready first, on the thread that writes it");
+			}
+		}
+
+		[Test]
 		public void TheLanesReadTheirInputAtOnce_AfterTheFirst_AndGoOnWithItInTheirOrder()
 		{
 			int main = Thread.CurrentThread.ManagedThreadId;
-			int from = NetworkLanes.SharedFrom;
-			NetworkLanes.SharedFrom = 0;
 			List<int> steppedOn = new List<int>();
 			bool firstLaneDone = false;
 			for (int i = 0; i < Lanes; i++)
@@ -259,14 +362,7 @@ namespace FishMMO.UnitTests
 					},
 				});
 			}
-			try
-			{
-				Frame(50f);
-			}
-			finally
-			{
-				NetworkLanes.SharedFrom = from;
-			}
+			Frame(50f);
 			CollectionAssert.AreEqual(new[] { 0, 1, 1, 2, 2, 3, 3 }, steppedOn);
 		}
 
@@ -349,7 +445,10 @@ namespace FishMMO.UnitTests
 			Assert.GreaterOrEqual(after.Wall - before.Wall, after.Longest - before.Longest);
 			Assert.GreaterOrEqual(after.Wall - before.Wall, after.Waited - before.Waited);
 			Assert.GreaterOrEqual(after.Work - before.Work, after.Longest - before.Longest);
+			Assert.GreaterOrEqual(after.Waking, before.Waking);
+			Assert.GreaterOrEqual(after.Noticing, before.Noticing);
 			StringAssert.Contains("waiting for other lanes", loop.Describe(before, after, 4));
+			StringAssert.Contains("until the last thread woken had begun", loop.Describe(before, after, 4));
 		}
 
 		[Test]

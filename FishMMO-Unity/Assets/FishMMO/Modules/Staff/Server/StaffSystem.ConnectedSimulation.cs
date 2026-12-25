@@ -112,7 +112,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public NetworkLoopSteps GetNetworkLoopSteps() => NetworkLoopSteps.EarlyStateUpdate;
 
 			/// <inheritdoc/>
-			public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta) => staff.Harness_TimedPreTick();
+			/// <remarks>In a stepped run the inputs are made in the clients' turn (<see cref="TakeClientsTurn"/>).</remarks>
+			public void OnNetworkLoopStep(NetworkLoopSteps networkLoopStep, StepDelta stepDelta)
+			{
+				if (!SteppedFrames.IsOn)
+				{
+					staff.Harness_TimedPreTick();
+				}
+			}
 		}
 
 		/// <summary>What the test itself has cost the main thread, in <see cref="System.Diagnostics.Stopwatch"/> ticks: the inputs it makes up. Not a cost of the players.</summary>
@@ -586,7 +593,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			double ownMilliseconds = (harnessOwnTicks - harnessOwnAtStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1u, HarnessNewestTick() - harnessTickAtStart);
 			lines.Add($"Connected players: {harnessConnectedAtStart} player character(s) on the players' step, " +
 				(run.Settings != null && run.Settings.Linked ? "each controlled by a client of its own; " : "their input written by this server each tick; ") +
-				$"{casts} casts asked ({casts / seconds:0.0}/s). Making their inputs up took {ownMilliseconds:0.00} ms of each tick, the test's own cost. " +
+				$"{casts} casts asked ({casts / seconds:0.0}/s). Making their inputs up took {ownMilliseconds:0.00} ms of each {(run.Settings != null && run.Settings.Stepped ? "of the clients' turns" : "tick")}, the test's own cost. " +
 				(run.Settings != null && run.Settings.Linked ? DescribeLinkedClients(seconds) : "No connection each, so nothing was written for them: their traffic is the bot clients' to measure.") +
 				DescribeStoppedPlayers(run, harnessHeldAtStart));
 		}

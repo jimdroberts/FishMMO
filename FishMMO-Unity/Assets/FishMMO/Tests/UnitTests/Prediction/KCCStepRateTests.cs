@@ -55,6 +55,9 @@ namespace FishMMO.UnitTests
 		public void SetUp()
 		{
 			mount = new StubMount();
+			Physics.SyncTransforms();
+			string left = string.Join(", ", System.Linq.Enumerable.Select(Physics.OverlapBox(Vector3.zero, new Vector3(20f, 10f, 60f)), collider => $"{collider.name} at {collider.transform.position}"));
+			Assert.IsEmpty(left, "colliders another test left where these characters run");
 		}
 
 		[TearDown]

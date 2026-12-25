@@ -175,6 +175,8 @@ namespace FishMMO.Shared
 			beside.Clear();
 			AfterFixedSteps = null;
 			BeforeWriting = null;
+			LaneWriting = null;
+			isWritingTick = false;
 			foreach (List<IAfterParallelStep> left in afterParallel)
 			{
 				left.Clear();
@@ -622,6 +624,32 @@ namespace FishMMO.Shared
 		/// </summary>
 		public static event Action BeforeWriting;
 
+		/// <summary>
+		/// What each lane does first of all when it is about to write a tick, beside the others: it may read what is the lane's
+		/// own and nothing of Unity. Null for nothing.
+		/// </summary>
+		public static Action<int> LaneWriting { get; set; }
+
+		/// <summary>Whether the parallel step under way writes a tick.</summary>
+		private static bool isWritingTick;
+
+		/// <summary>Does what the lane has to do before it writes (<see cref="LaneWriting"/>). Called by the driver on the lane's thread.</summary>
+		public static void BeginLaneWriting(int lane)
+		{
+			if (!isWritingTick)
+			{
+				return;
+			}
+			try
+			{
+				LaneWriting?.Invoke(lane);
+			}
+			catch (Exception exception)
+			{
+				Log.Error("NetworkLanes", $"Lane {lane} failed to get ready to write: {exception}");
+			}
+		}
+
 		/// <summary>Runs the turns of a parallel step that belong on the main thread. Called by the driver before the step.</summary>
 		/// <param name="isTickFrame">False on a frame no tick is written on.</param>
 		public static void RunBeforeParallel(NetworkLoopSteps networkLoopStep, StepDelta stepDelta, bool isTickFrame)
@@ -654,7 +682,8 @@ namespace FishMMO.Shared
 			{
 				beforeParallel.RemoveAll(callback => callback == null);
 			}
-			if (isTickFrame && networkLoopStep == NetworkLoopSteps.LateSerialize)
+			isWritingTick = isTickFrame && networkLoopStep == NetworkLoopSteps.LateSerialize;
+			if (isWritingTick)
 			{
 				try
 				{
@@ -672,12 +701,12 @@ namespace FishMMO.Shared
 		#region Receiving at once
 
 		/// <summary>
-		/// Fewer clients than this are read lane after lane on the main thread: waking the other threads would cost more. Below it
-		/// their input is read there too.
+		/// With fewer clients than this the main thread takes every lane's turn itself, one after another, writing included:
+		/// waking the other threads would cost more than they take off it.
 		/// </summary>
 		public static int SharedFrom { get; set; } = 64;
 
-		/// <summary>True while enough clients are connected for the lanes to read what they sent at once.</summary>
+		/// <summary>True while enough clients are connected for the lanes to work at once.</summary>
 		public static bool IsReadingShared => IsSplit && ConnectionCount(null) >= SharedFrom;
 
 		private static Action startReceivingState;
@@ -764,6 +793,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Leaves <paramref name="work"/> for the main thread to do while the other threads write what the players are sent, in
 		/// the parallel step about to start, rather than wait for them. It may read anything, and must write nothing a lane reads.
+		/// The same work left twice before that step is done once.
 		/// </summary>
 		/// <returns>False with nothing kept while the process is not split: the caller does it at once.</returns>
 		public static bool Beside(Action work)
@@ -772,9 +802,15 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			beside.Add(work);
+			if (!beside.Contains(work))
+			{
+				beside.Add(work);
+			}
 			return true;
 		}
+
+		/// <summary>Whether the coming parallel step has work for the main thread (<see cref="Beside"/>).</summary>
+		public static bool HasWorkBeside => beside.Count > 0;
 
 		/// <summary>Does what was left by <see cref="Beside"/>. Called by the driver on the main thread, the other threads already at work.</summary>
 		public static void RunBeside()

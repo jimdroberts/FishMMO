@@ -18,8 +18,9 @@ namespace FishMMO.Shared
 	/// the connection in a dictionary was most of what an answer cost.
 	/// <para>
 	/// A server split into lanes resolves interest for all of them at once, where neither Unity nor the ranking's shared maps may
-	/// be asked. <see cref="Prepare"/> then reads every connection on the main thread first, and the pass only finds the records.
-	/// Each lane has its own, since each numbers its connections from 1.
+	/// be asked. Each lane then reads its own connections' records before it starts (<see cref="ReadLane"/>), which needs neither
+	/// for a connection whose character is known. The main thread has read the others just before (<see cref="Prepare"/>), and the
+	/// pass only finds the records. Each lane has its own, since each numbers its connections from 1.
 	/// </para>
 	/// </remarks>
 	internal static class InterestViewers
@@ -109,26 +110,118 @@ namespace FishMMO.Shared
 			return ref viewersByLane[lane][slot];
 		}
 
-		/// <summary>Reads every connection of every lane. On the main thread, before the lanes resolve interest at once.</summary>
+		/// <summary>The connections of each lane that <see cref="ReadLane"/> could not read by itself, for the next <see cref="Prepare"/>.</summary>
+		private static readonly List<Connection>[] unsettledByLane = MakeUnsettled();
+
+		private static List<Connection>[] MakeUnsettled()
+		{
+			List<Connection>[] made = new List<Connection>[NetworkLanes.MaximumLanes];
+			for (int i = 0; i < made.Length; i++)
+			{
+				made[i] = new List<Connection>();
+			}
+			return made;
+		}
+
+		/// <summary>
+		/// Reads the connections the lanes could not at the last tick, and every connection while somebody is hidden, since who
+		/// is staff is asked of Unity. On the main thread, before the lanes resolve interest at once.
+		/// </summary>
 		public static void Prepare()
 		{
-			bool isAnyoneHidden = !GameMasterInvisibility.IsEmpty;
+			if (!GameMasterInvisibility.IsEmpty)
+			{
+				PrepareEveryone();
+				return;
+			}
+			for (int lane = 0; lane < NetworkLanes.All.Count; lane++)
+			{
+				List<Connection> unsettled = unsettledByLane[lane];
+				if (unsettled.Count == 0)
+				{
+					continue;
+				}
+				CoreManager coreManager = NetworkLanes.All[lane].CoreManager;
+				foreach (Connection connection in unsettled)
+				{
+					if (!connection.IsIdUnset)
+					{
+						Read(coreManager, lane, connection, false);
+					}
+				}
+				unsettled.Clear();
+			}
+		}
+
+		/// <summary>
+		/// Reads every connection of a lane for the pass it is about to make, on its own thread. One whose character is not known,
+		/// or no longer, keeps what it had for this pass and is read by the main thread before the next.
+		/// </summary>
+		public static void ReadLane(int lane)
+		{
+			CoreManager coreManager = NetworkLanes.All[lane].CoreManager;
+			uint tick = coreManager.NetworkLoopManager.Tick;
+			List<Connection> unsettled = unsettledByLane[lane];
+			unsettled.Clear();
+			foreach (Connection connection in coreManager.TransportManager.ActiveConnections)
+			{
+				if (connection is null || connection.IsIdUnset)
+				{
+					continue;
+				}
+				ref Viewer viewer = ref Prepared(connection);
+				if (viewer.Tick == tick)
+				{
+					// The main thread has just read it.
+					if (viewer.Controlled is null)
+					{
+						unsettled.Add(connection);
+					}
+					continue;
+				}
+				if (viewer.Lookup is null || !IsSettled(in viewer))
+				{
+					unsettled.Add(connection);
+					continue;
+				}
+				viewer.Tick = tick;
+				viewer.Position = viewer.Motor.TransientPosition;
+				ObserverStreamingRegistry.Refresh(viewer.Lookup, connection);
+			}
+		}
+
+		/// <summary>Whether the connection still controls the character its record stands by.</summary>
+		private static bool IsSettled(in Viewer viewer)
+		{
+			NetworkSystem known = viewer.Controlled;
+			return known is not null && known.IsStarted && known.Id == viewer.ControlledId && ReferenceEquals(known.ControllerConnection, viewer.Connection);
+		}
+
+		private static void Read(CoreManager coreManager, int lane, Connection connection, bool isAnyoneHidden)
+		{
+			ref Viewer viewer = ref RecordOf(lane, connection);
+			if (!ReferenceEquals(viewer.Connection, connection))
+			{
+				viewer = new Viewer { Connection = connection };
+			}
+			viewer.Tick = coreManager.NetworkLoopManager.Tick;
+			viewer.Found = TryReadPosition(coreManager, connection, ref viewer);
+			viewer.Lookup = ObserverStreamingRegistry.LookupFor(connection);
+			viewer.IsStaff = isAnyoneHidden && GameMasterInvisibility.IsStaff(connection);
+		}
+
+		/// <summary>Reads every connection of every lane.</summary>
+		private static void PrepareEveryone()
+		{
 			for (int lane = 0; lane < NetworkLanes.All.Count; lane++)
 			{
 				CoreManager coreManager = NetworkLanes.All[lane].CoreManager;
-				uint tick = coreManager.NetworkLoopManager.Tick;
 				foreach (Connection connection in coreManager.TransportManager.ActiveConnections)
 				{
-					if (connection is null || connection.IsIdUnset)
+					if (connection is not null && !connection.IsIdUnset)
 					{
-						continue;
+						Read(coreManager, lane, connection, true);
 					}
-					ref Viewer viewer = ref RecordOf(lane, connection);
-					viewer.Connection = connection;
-					viewer.Tick = tick;
-					viewer.Found = TryReadPosition(coreManager, connection, ref viewer);
-					viewer.Lookup = ObserverStreamingRegistry.LookupFor(connection);
-					viewer.IsStaff = isAnyoneHidden && GameMasterInvisibility.IsStaff(connection);
 				}
 			}
 		}
@@ -139,8 +232,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		private static bool TryReadPosition(CoreManager coreManager, Connection connection, ref Viewer viewer)
 		{
-			NetworkSystem known = viewer.Controlled;
-			if (known is not null && known.IsStarted && known.Id == viewer.ControlledId && ReferenceEquals(known.ControllerConnection, connection))
+			if (IsSettled(in viewer))
 			{
 				viewer.Position = viewer.Motor.TransientPosition;
 				return true;
@@ -177,6 +269,7 @@ namespace FishMMO.Shared
 			for (int i = 0; i < viewersByLane.Length; i++)
 			{
 				viewersByLane[i] = new Viewer[256];
+				unsettledByLane[i].Clear();
 			}
 		}
 	}

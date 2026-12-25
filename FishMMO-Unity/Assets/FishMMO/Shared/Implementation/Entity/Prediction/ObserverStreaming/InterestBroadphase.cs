@@ -128,6 +128,7 @@ namespace FishMMO.Shared
 			}
 			unfiled.Clear();
 			NetworkLanes.BeforeWriting -= PrepareLanes;
+			NetworkLanes.LaneWriting = null;
 		}
 
 		/// <summary>Rules the lanes met before the registry had their object, for the main thread to file.</summary>
@@ -144,7 +145,7 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Reads what the lanes' interest rules need of Unity and of the whole server, before they are all asked at once: the
-		/// objects met for the first time in the last pass, then every connection.
+		/// objects met for the first time in the last pass, then the connections the lanes cannot read by themselves.
 		/// </summary>
 		private static void PrepareLanes()
 		{
@@ -186,6 +187,7 @@ namespace FishMMO.Shared
 			if (NetworkLanes.IsSplit)
 			{
 				NetworkLanes.BeforeWriting += PrepareLanes;
+				NetworkLanes.LaneWriting = InterestViewers.ReadLane;
 			}
 			return IsInstalled;
 		}

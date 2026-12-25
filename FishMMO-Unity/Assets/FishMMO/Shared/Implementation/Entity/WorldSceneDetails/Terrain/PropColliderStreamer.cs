@@ -739,7 +739,21 @@ namespace FishMMO.Shared
 
 		// ── Streaming ─────────────────────────────────────────────────
 
+		private static readonly System.Action updateNow = UpdateNow;
+
+		/// <summary>
+		/// The frame's turn. A server split into lanes takes it at the end of its next tick, while the lanes write what the
+		/// players are sent: only the main thread may touch a collider, and the lanes read none.
+		/// </summary>
 		private static void Update()
+		{
+			if (!NetworkLanes.Beside(updateNow))
+			{
+				UpdateNow();
+			}
+		}
+
+		private static void UpdateNow()
 		{
 			using (UpdateMarker.Auto())
 			{

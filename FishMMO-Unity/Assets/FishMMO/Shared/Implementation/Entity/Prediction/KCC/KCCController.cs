@@ -1153,6 +1153,10 @@ namespace FishMMO.Shared
 				return;
 			}
 			animationPending = false;
+#if UNITY_SERVER
+			// A server draws nobody: its animation controller's setters are empty (CharacterAnimationController).
+			pendingAnimation = default;
+#else
 			PendingAnimation pending = pendingAnimation;
 			pendingAnimation = default;
 			EnsureCached();
@@ -1165,6 +1169,7 @@ namespace FishMMO.Shared
 			if (pending.HasSpeed) cachedAnimationController.SetSpeed(pending.Speed);
 			if (pending.HasSwimming) cachedAnimationController.SetSwimming(pending.Swimming, pending.SwimPitch);
 			if (pending.HasClimbing) cachedAnimationController.SetClimbing(pending.Climbing, pending.ClimbRate);
+#endif
 		}
 
 		/// <summary>

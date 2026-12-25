@@ -60,16 +60,17 @@ namespace FishMMO.Server.Implementation
 			int workers = configuration.GetInt(WorkersSetting, 0);
 			if (workers <= 0)
 			{
-				// Half the hardware threads are the processor's real cores, and one of those is the main thread's.
-				workers = Mathf.Max(1, Environment.ProcessorCount / 2 - 1);
+				// Half the hardware threads are the processor's real cores, and a few more help as the main thread has work of its own
+				// while the lanes write. A third are left for the transport and the job workers.
+				workers = Mathf.Max(1, Environment.ProcessorCount * 2 / 3);
 			}
-			Loop = new NetworkLaneLoop(first.CoreManager.NetworkLoopManager.TickRate, Mathf.Min(workers, wanted - 1));
+			Loop = new NetworkLaneLoop(first.CoreManager.NetworkLoopManager.TickRate, Mathf.Min(workers, wanted));
 			foreach (UnityCoreManager manager in managers)
 			{
 				Loop.Add(manager.CoreManager);
 			}
 			first.gameObject.AddComponent<NetworkLaneDriver>().Loop = Loop;
-			Log.Info("NetworkLanes", $"Scene copies are split over {wanted} lanes, written by the main thread and {Loop.WorkerCount} more.");
+			Log.Info("NetworkLanes", $"Scene copies are split over {wanted} lanes, with {Loop.WorkerCount} threads to help the main one.");
 		}
 
 		/// <summary>A copy of the manager object with a CoreManager of its own.</summary>

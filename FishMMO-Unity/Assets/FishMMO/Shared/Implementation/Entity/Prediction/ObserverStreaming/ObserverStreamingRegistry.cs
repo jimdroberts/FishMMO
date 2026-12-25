@@ -651,6 +651,19 @@ namespace FishMMO.Shared
 			return lookup;
 		}
 
+		/// <summary>
+		/// Reads a connection's own lookup (<see cref="LookupFor(Connection)"/>) again when it is stale. On the lane the
+		/// connection is on, beside the others: nobody else touches the lookup, and nobody changes the viewers' map meanwhile.
+		/// </summary>
+		internal static void Refresh(ViewerLookup lookup, Connection viewer)
+		{
+			int clientId = ClientIdOf(viewer);
+			if (lookup.Version != viewerMapsVersion || lookup.ClientId != clientId)
+			{
+				Fill(lookup, clientId);
+			}
+		}
+
 		private static ViewerLookup Fill(ViewerLookup lookup, int clientId)
 		{
 			lookup.Version = viewerMapsVersion;

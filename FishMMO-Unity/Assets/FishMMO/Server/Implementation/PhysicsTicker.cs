@@ -105,6 +105,10 @@ namespace FishMMO.Server.Implementation
 				stepper = new Stepper();
 				NetworkLanes.Register(coreManager.NetworkLoopManager, stepper);
 			}
+			if (NetworkLanes.IsSplit)
+			{
+				NetworkLanes.BeforeWriting += LeaveSync;
+			}
 			SceneManager.sceneLoaded += OnSceneLoaded;
 			SceneManager.sceneUnloaded += OnSceneUnloaded;
 		}
@@ -114,6 +118,7 @@ namespace FishMMO.Server.Implementation
 		{
 			SceneManager.sceneLoaded -= OnSceneLoaded;
 			SceneManager.sceneUnloaded -= OnSceneUnloaded;
+			NetworkLanes.BeforeWriting -= LeaveSync;
 			if (stepper != null && coreManager != null && coreManager.NetworkLoopManager != null)
 			{
 				NetworkLanes.Unregister(coreManager.NetworkLoopManager, stepper);
@@ -122,6 +127,15 @@ namespace FishMMO.Server.Implementation
 			coreManager = null;
 			worlds.Clear();
 		}
+
+		private static readonly System.Action syncMoved = Physics.SyncTransforms;
+
+		/// <summary>
+		/// Split server: moves what this tick moved into the physics world while the lanes write, when the main thread has
+		/// nothing else to do. Nucleus syncs as the next tick starts, before anything moves, and then finds nothing left; until
+		/// then nothing moves a collider that a query should see at its old place. The lanes read no Unity object.
+		/// </summary>
+		private static void LeaveSync() => NetworkLanes.Beside(syncMoved);
 
 		private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
 		{

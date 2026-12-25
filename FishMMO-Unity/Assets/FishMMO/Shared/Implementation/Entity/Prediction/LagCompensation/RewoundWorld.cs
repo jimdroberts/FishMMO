@@ -118,6 +118,10 @@ namespace FishMMO.Shared
 			return room != null;
 		}
 
+		/// <summary>Candidates a query passed on their recorded capsule alone, without asking the engine about them.</summary>
+		public long PassedFar => passedFar;
+		private long passedFar;
+
 		/// <summary>
 		/// The stand-ins of a query round a centre, or (with <paramref name="rayLength"/> above zero) along a ray from it
 		/// (<see cref="RewoundBodies.TryPlace"/>).
@@ -161,6 +165,14 @@ namespace FishMMO.Shared
 			long searchStart = CombatPartClock.Start();
 			grid.EnsureReaches();
 			bool alongRay = rayLength > 0f;
+			/* Whoever the ray or the swept line passes by is told from the recording alone, before anything is asked of its
+			 * collider: most of a crowd's candidates, and five engine calls each. It is rewound away from the live scene all the
+			 * same, and one no stand-in can speak for (a trigger) declines nothing from out there: a line that cannot meet it
+			 * gets the same answer whichever way it is rewound. */
+			bool passesFar = alongRay || sweepMode == SweepStandInMode.MeetOnly;
+			Vector3 lineStart = alongRay ? center : sweepStart;
+			Vector3 lineEnd = alongRay ? center + rayDirection * rayLength : sweepEnd;
+			float lineReach = (alongRay ? 0f : Mathf.Abs(sweepReach)) + RaySlack;
 			for (int i = 0; i < grid.Count; i++)
 			{
 				if (alongRay)
@@ -181,6 +193,16 @@ namespace FishMMO.Shared
 				if (!rewinds)
 				{
 					continue;
+				}
+				if (passesFar && history.TryGetCapsuleAt(snapshot, out Vector3 end0, out Vector3 end1, out float bodyRadius))
+				{
+					float near = lineReach + Mathf.Abs(bodyRadius);
+					// This way round, so that a pose that is not a number counts as near.
+					if (SegmentDistanceSquared(lineStart, lineEnd, end0, end1) > near * near)
+					{
+						passedFar++;
+						continue;
+					}
 				}
 				CapsuleCollider capsule = history.SoleCapsule;
 				// A trigger is found by some queries and not by others: the rewind knows which.

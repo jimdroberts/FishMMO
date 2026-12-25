@@ -22,7 +22,8 @@ namespace FishMMO.Server.Implementation
 	/// <para>
 	/// A step of <see cref="NetworkLanes.ParallelSteps"/> is taken by every lane at once: the callbacks that change the game
 	/// run first, on the main thread, then each lane runs on whichever thread is free, the main one included. Any other step is
-	/// taken lane after lane on the main thread, the first lane (which carries the game's schedules) first.
+	/// taken lane after lane on the main thread, the first lane (which carries the game's schedules) first. While few players
+	/// are connected (<see cref="NetworkLanes.SharedFrom"/>) the main thread takes every lane itself and wakes no other.
 	/// </para>
 	/// </remarks>
 	public sealed class NetworkLaneLoop : IDisposable
@@ -79,20 +80,28 @@ namespace FishMMO.Server.Implementation
 			/// <summary>The lane that took longest in each step. A step cannot be shorter, however many threads there are.</summary>
 			public readonly long Longest;
 
+			/// <summary>From the start of each step until the last thread it woke took a lane.</summary>
+			public readonly long Waking;
+
+			/// <summary>From the end of each step's last lane until the main thread went on.</summary>
+			public readonly long Noticing;
+
 			/// <summary>Creates the record.</summary>
-			public Times(long wall, long waited, long work, long longest)
+			public Times(long wall, long waited, long work, long longest, long waking, long noticing)
 			{
 				Wall = wall;
 				Waited = waited;
 				Work = work;
 				Longest = longest;
+				Waking = waking;
+				Noticing = noticing;
 			}
 		}
 
 		private long wallTicks;
 
 		/// <summary>The times so far. Main thread, between steps.</summary>
-		public Times Capture() => new Times(wallTicks, workers.WaitedTicks, workers.WorkTicks, workers.LongestTicks);
+		public Times Capture() => new Times(wallTicks, workers.WaitedTicks, workers.WorkTicks, workers.LongestTicks, workers.WakingTicks, workers.NoticingTicks);
 
 		/// <summary>One line on what the lanes took over <paramref name="ticks"/> ticks, the waiting told apart from the work.</summary>
 		public string Describe(Times from, Times to, long ticks)
@@ -101,7 +110,8 @@ namespace FishMMO.Server.Implementation
 			double wall = per(from.Wall, to.Wall), work = per(from.Work, to.Work);
 			return $"Network lanes: {loops.Count} on the main thread and {WorkerCount} more, ms per tick: {wall:0.00} of the main thread's time, " +
 				$"{per(from.Waited, to.Waited):0.00} of it waiting for other lanes to finish; {work:0.00} of work done in it ({(wall > 0 ? work / wall : 0):0.0} times as much as one thread), " +
-				$"the slowest lane {per(from.Longest, to.Longest):0.00}";
+				$"the slowest lane {per(from.Longest, to.Longest):0.00}; {per(from.Waking, to.Waking):0.00} until the last thread woken had begun, " +
+				$"{per(from.Noticing, to.Noticing):0.00} from the last lane's end until the main thread went on";
 		}
 
 		/// <summary>How many threads besides the main one take lanes.</summary>
@@ -314,6 +324,10 @@ namespace FishMMO.Server.Implementation
 		private static void StepLane(NetworkLoopManager loop, int lane, NetworkLoopSteps step, StepDelta delta)
 		{
 			NetworkLanes.SetCurrentLane(lane);
+			if (step == NetworkLoopSteps.LateSerialize)
+			{
+				NetworkLanes.BeginLaneWriting(lane);
+			}
 			try
 			{
 				loop.InvokeNetworkLoopStep(step, delta);
@@ -338,12 +352,17 @@ namespace FishMMO.Server.Implementation
 		/// <summary>Threads that take one lane each until none is left; the caller takes lanes too.</summary>
 		private sealed class Workers
 		{
-			/// <summary>How many times the caller looks for the last lane to finish before it sleeps: a step ends within a fraction of a millisecond.</summary>
-			private const int SpinsBeforeSleep = 2000;
+			/// <summary>
+			/// How many times the caller looks for the last lane to finish before it waits to be woken: some microseconds. Looking
+			/// longer would slow the lane that shares its core.
+			/// </summary>
+			private const int LooksBeforeWait = 32;
 
 			private readonly Thread[] threads;
-			private readonly SemaphoreSlim go = new SemaphoreSlim(0);
-			private readonly ManualResetEventSlim done = new ManualResetEventSlim(false, SpinsBeforeSleep);
+			/* The system's own events, one for each thread. A SemaphoreSlim wakes all its waiters through one lock, one after
+			 * another, and a ManualResetEventSlim sleeps for whole milliseconds between its looks. */
+			private readonly AutoResetEvent[] go;
+			private readonly AutoResetEvent done = new AutoResetEvent(false);
 			private NetworkLaneLoop owner;
 			private List<NetworkLoopManager> loops;
 			private NetworkLoopSteps step;
@@ -353,6 +372,8 @@ namespace FishMMO.Server.Implementation
 			private int left;
 			private long workTicks;
 			private long longest;
+			private long lastBegun;
+			private long lastEnded;
 			private volatile bool stopping;
 
 			public int Count => threads.Length;
@@ -365,30 +386,54 @@ namespace FishMMO.Server.Implementation
 			/// <summary>See <see cref="Times.Longest"/>.</summary>
 			public long LongestTicks { get; private set; }
 
+			/// <summary>See <see cref="Times.Waking"/>.</summary>
+			public long WakingTicks { get; private set; }
+
+			/// <summary>See <see cref="Times.Noticing"/>.</summary>
+			public long NoticingTicks { get; private set; }
+
 			public Workers(int count)
 			{
 				threads = new Thread[Math.Max(0, count)];
+				go = new AutoResetEvent[threads.Length];
 				for (int i = 0; i < threads.Length; i++)
 				{
-					threads[i] = new Thread(Work) { IsBackground = true, Name = "Network lane " + (i + 1) };
+					AutoResetEvent mine = go[i] = new AutoResetEvent(false);
+					threads[i] = new Thread(() => Work(mine)) { IsBackground = true, Name = "Network lane " + (i + 1) };
 					threads[i].Start();
 				}
 			}
 
-			private void Work()
+			private void Work(AutoResetEvent mine)
 			{
 				while (true)
 				{
-					go.Wait();
+					mine.WaitOne();
 					if (stopping)
 					{
 						return;
 					}
-					Take();
+					Take(true);
 				}
 			}
 
-			private void Take()
+			/// <summary>Raises <paramref name="most"/> to <paramref name="value"/> unless it is there already.</summary>
+			private static void Raise(ref long most, long value)
+			{
+				long seen = Interlocked.Read(ref most);
+				while (value > seen)
+				{
+					long before = Interlocked.CompareExchange(ref most, value, seen);
+					if (before == seen)
+					{
+						return;
+					}
+					seen = before;
+				}
+			}
+
+			/// <param name="wasWoken">The thread was woken for the step; false for the caller.</param>
+			private void Take(bool wasWoken)
 			{
 				while (true)
 				{
@@ -398,6 +443,11 @@ namespace FishMMO.Server.Implementation
 						return;
 					}
 					long started = Stopwatch.GetTimestamp();
+					if (wasWoken)
+					{
+						wasWoken = false;
+						Raise(ref lastBegun, started);
+					}
 					if (pass == null && step == NetworkLoopSteps.EarlyVariableUpdate)
 					{
 						owner.ReceiveLane(lane, step, delta);
@@ -410,18 +460,10 @@ namespace FishMMO.Server.Implementation
 					{
 						PassLane(pass, lane);
 					}
-					long took = Stopwatch.GetTimestamp() - started;
-					Interlocked.Add(ref workTicks, took);
-					long seen = Interlocked.Read(ref longest);
-					while (took > seen)
-					{
-						long before = Interlocked.CompareExchange(ref longest, took, seen);
-						if (before == seen)
-						{
-							break;
-						}
-						seen = before;
-					}
+					long ended = Stopwatch.GetTimestamp();
+					Interlocked.Add(ref workTicks, ended - started);
+					Raise(ref longest, ended - started);
+					Raise(ref lastEnded, ended);
 					if (Interlocked.Decrement(ref left) == 0)
 					{
 						done.Set();
@@ -458,30 +500,59 @@ namespace FishMMO.Server.Implementation
 				this.pass = pass;
 				left = loops.Count - first;
 				longest = 0;
-				done.Reset();
+				long called = Stopwatch.GetTimestamp();
+				lastBegun = called;
+				lastEnded = called;
 				// Last: a thread still leaving the step before may take a lane of this one from here on.
 				Volatile.Write(ref next, first);
-				int wanted = Math.Min(threads.Length, loops.Count - first - 1);
-				if (wanted > 0)
+				// The caller takes a lane too, unless it has work of its own first: no lane waits for that.
+				bool isBusy = pass == null && step == NetworkLoopSteps.LateSerialize && NetworkLanes.HasWorkBeside;
+				// With few players a lane's part is shorter than waking a thread for it: the caller takes them all.
+				int wanted = NetworkLanes.IsReadingShared ? Math.Min(threads.Length, loops.Count - first - (isBusy ? 0 : 1)) : 0;
+				for (int i = 0; i < wanted; i++)
 				{
-					go.Release(wanted);
+					go[i].Set();
 				}
-				if (pass == null && step == NetworkLoopSteps.LateSerialize)
+				if (isBusy)
 				{
 					NetworkLanes.SetCurrentLane(0);
 					NetworkLanes.RunBeside();
 				}
-				Take();
+				Take(false);
 				long started = Stopwatch.GetTimestamp();
-				done.Wait();
-				WaitedTicks += Stopwatch.GetTimestamp() - started;
+				WaitForLanes();
+				long now = Stopwatch.GetTimestamp();
+				WaitedTicks += now - started;
 				LongestTicks += Interlocked.Read(ref longest);
+				WakingTicks += Interlocked.Read(ref lastBegun) - called;
+				NoticingTicks += now - Math.Max(started, Interlocked.Read(ref lastEnded));
+			}
+
+			/// <summary>Returns once no lane is left at work.</summary>
+			private void WaitForLanes()
+			{
+				for (int i = 0; i < LooksBeforeWait; i++)
+				{
+					if (Volatile.Read(ref left) <= 0)
+					{
+						return;
+					}
+					Thread.Yield();
+				}
+				while (Volatile.Read(ref left) > 0)
+				{
+					// Still set from a step whose end was seen without waiting: then this returns at once, and the next one waits.
+					done.WaitOne();
+				}
 			}
 
 			public void Stop()
 			{
 				stopping = true;
-				go.Release(Math.Max(1, threads.Length));
+				foreach (AutoResetEvent mine in go)
+				{
+					mine.Set();
+				}
 			}
 		}
 	}

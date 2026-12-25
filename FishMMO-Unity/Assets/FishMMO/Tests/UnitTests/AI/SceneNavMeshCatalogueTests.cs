@@ -108,6 +108,7 @@ namespace FishMMO.UnitTests.AI
 		{
 			Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 			var host = new GameObject("Terrain");
+			created.Add(host);
 			host.AddComponent<BoxCollider>();
 			host.AddComponent<NavMeshSurface>();
 			Assert.That(NavMeshSurfaceStripper.Strip(scene), Is.EqualTo(1));

@@ -44,8 +44,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (batch.Settings.Stepped && !SteppedFrames.IsOn)
 			{
 				linkedClients.TakesTurns = true;
-				SteppedFrames.Start(batch.NetworkManager.NetworkLoopManager.TickRate, linkedClients.TakeTurn);
+				SteppedFrames.Start(batch.NetworkManager.NetworkLoopManager.TickRate, TakeClientsTurn);
 			}
+		}
+
+		/// <summary>The clients' turn of a stepped run: what each player does next, which is theirs to decide and no work of a server's, then their tick.</summary>
+		private void TakeClientsTurn()
+		{
+			Harness_TimedPreTick();
+			linkedClients.TakeTurn();
 		}
 
 		/// <summary>Lets the server and the clients run side by side again.</summary>
