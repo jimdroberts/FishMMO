@@ -1,3 +1,8 @@
 The TestHuman character model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/TestHuman) were made by
-Ungh (Discord) with Tripo (https://www.tripo3d.ai). Ungh gave FishMMO permission to use, modify and distribute them
-without restriction.
+Ungh (Discord) on a paid plan of Tripo (https://www.tripo3d.ai), an AI 3D generator. Ungh gave FishMMO permission to
+use, modify and distribute them.
+
+Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
+
+1. Do not use them to develop, train or improve an AI model, product or service that competes with Tripo.
+2. Do not remove or hide any label, watermark or metadata that marks them as AI-generated.

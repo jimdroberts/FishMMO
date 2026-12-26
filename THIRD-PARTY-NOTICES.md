@@ -321,16 +321,16 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Upstream: <https://www.tripo3d.ai>
 - Licence: `LicenseRef-TestHuman-Permission`
 - Made by Ungh (Discord) with Tripo
-- Licence text: [TestHuman model: used with the creator's permission](#text-testhuman-permission)
-- Note: Generated with Tripo; used with the creator's permission.
+- Licence text: [TestHuman model: used with the creator's permission, under Tripo's two conditions](#text-testhuman-permission)
+- Note: Generated with Tripo on a paid plan; used with the creator's permission. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata.
 
 ### Dragon mount model n/a
 
 - Upstream: <https://www.tripo3d.ai>
 - Licence: `LicenseRef-Dragon-Permission`
 - Made by Ungh (Discord) with Tripo
-- Licence text: [Dragon model: used with the creator's permission](#text-dragon-permission)
-- Note: Generated with Tripo; used with the creator's permission. The skeleton, skinning and animations are FishMMO's own.
+- Licence text: [Dragon model: used with the creator's permission, under Tripo's two conditions](#text-dragon-permission)
+- Note: Generated with Tripo on a paid plan; used with the creator's permission. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning and animations are FishMMO's own.
 
 ### Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording) n/a
 
@@ -719,16 +719,16 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 - Upstream: <https://www.tripo3d.ai>
 - Licence: `LicenseRef-TestHuman-Permission`
 - Made by Ungh (Discord) with Tripo
-- Licence text: [TestHuman model: used with the creator's permission](#text-testhuman-permission)
-- Note: Generated with Tripo; used with the creator's permission.
+- Licence text: [TestHuman model: used with the creator's permission, under Tripo's two conditions](#text-testhuman-permission)
+- Note: Generated with Tripo on a paid plan; used with the creator's permission. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata.
 
 ### Dragon mount model n/a
 
 - Upstream: <https://www.tripo3d.ai>
 - Licence: `LicenseRef-Dragon-Permission`
 - Made by Ungh (Discord) with Tripo
-- Licence text: [Dragon model: used with the creator's permission](#text-dragon-permission)
-- Note: Generated with Tripo; used with the creator's permission. The skeleton, skinning and animations are FishMMO's own.
+- Licence text: [Dragon model: used with the creator's permission, under Tripo's two conditions](#text-dragon-permission)
+- Note: Generated with Tripo on a paid plan; used with the creator's permission. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning and animations are FishMMO's own.
 
 ### Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording) n/a
 
@@ -4437,21 +4437,32 @@ Unity Technologies SF (“Unity”) grants to you a worldwide, non-exclusive, no
 
 <a id="text-testhuman-permission"></a>
 
-### TestHuman model: used with the creator's permission
+### TestHuman model: used with the creator's permission, under Tripo's two conditions
 
 ````text
 The TestHuman character model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/TestHuman) were made by
-Ungh (Discord) with Tripo (https://www.tripo3d.ai). Ungh gave FishMMO permission to use, modify and distribute them
-without restriction.
+Ungh (Discord) on a paid plan of Tripo (https://www.tripo3d.ai), an AI 3D generator. Ungh gave FishMMO permission to
+use, modify and distribute them.
+
+Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
+
+1. Do not use them to develop, train or improve an AI model, product or service that competes with Tripo.
+2. Do not remove or hide any label, watermark or metadata that marks them as AI-generated.
 ````
 
 <a id="text-dragon-permission"></a>
 
-### Dragon model: used with the creator's permission
+### Dragon model: used with the creator's permission, under Tripo's two conditions
 
 ````text
 The Dragon mount model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/Dragon) were made by Ungh (Discord)
-with Tripo (https://www.tripo3d.ai). Ungh gave FishMMO permission to use, modify and distribute them.
+on a paid plan of Tripo (https://www.tripo3d.ai), an AI 3D generator. Ungh gave FishMMO permission to use, modify and
+distribute them.
+
+Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
+
+1. Do not use them to develop, train or improve an AI model, product or service that competes with Tripo.
+2. Do not remove or hide any label, watermark or metadata that marks them as AI-generated.
 
 FishMMO modified the model: its size, its wing membranes (given a second side), its levels of detail, and the skeleton,
 skinning and animations added to it (BuildTools/DragonRig), which are FishMMO's own work.

@@ -2766,10 +2766,14 @@ Framework Core and the other NuGet libraries) remain under their own licences. K
 Controller is an Asset Store asset that each user downloads from the Unity Asset Store; it is not
 distributed in this repository.
 
-One exception inside the repository: the shader files adapted from Unity's Universal Render
+Two exceptions inside the repository. The shader files adapted from Unity's Universal Render
 Pipeline (each starts with a "Portions Copyright (c) Unity Technologies ApS" header) stay under the
 [Unity Companion License](Licenses/texts/Unity-Companion-License.txt), not MIT, and may only be
-used with Unity. The third-party components
+used with Unity. The TestHuman and Dragon models (`FishMMO-Unity/Assets/Prefabs/Client/Models`) were
+made with Tripo and are shared under their own notices
+([TestHuman](Licenses/texts/TestHuman-Permission.txt), [Dragon](Licenses/texts/Dragon-Permission.txt)),
+not MIT: they may not be used to train or improve AI that competes with Tripo, and any AI label,
+watermark or metadata must stay. The third-party components
 are listed, with their licence texts, in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); the
 per-product files that ship with each build are generated into [Licenses/](Licenses/) by
 `python3 Licenses/generate_notices.py` from `Licenses/components.json`.

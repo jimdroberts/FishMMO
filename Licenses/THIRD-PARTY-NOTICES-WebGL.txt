@@ -261,15 +261,15 @@ COMPONENTS
    https://www.tripo3d.ai
    Licence: LicenseRef-TestHuman-Permission
    Made by Ungh (Discord) with Tripo
-   Licence text: [TestHuman-Permission] TestHuman model: used with the creator's permission
-   Note: Generated with Tripo; used with the creator's permission.
+   Licence text: [TestHuman-Permission] TestHuman model: used with the creator's permission, under Tripo's two conditions
+   Note: Generated with Tripo on a paid plan; used with the creator's permission. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata.
 
 34. Dragon mount model n/a
    https://www.tripo3d.ai
    Licence: LicenseRef-Dragon-Permission
    Made by Ungh (Discord) with Tripo
-   Licence text: [Dragon-Permission] Dragon model: used with the creator's permission
-   Note: Generated with Tripo; used with the creator's permission. The skeleton, skinning and animations are FishMMO's own.
+   Licence text: [Dragon-Permission] Dragon model: used with the creator's permission, under Tripo's two conditions
+   Note: Generated with Tripo on a paid plan; used with the creator's permission. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning and animations are FishMMO's own.
 
 35. Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording) n/a
    https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
@@ -3247,19 +3247,30 @@ Unity Technologies SF (“Unity”) grants to you a worldwide, non-exclusive, no
 10. Governing Law and Venue. This License is governed by and construed in accordance with the laws of the United States and the state of California, except for its conflict of laws rules; the United Nations Convention on Contracts for the International Sale of Goods will not apply. You and Unity agree to submit to the personal and exclusive jurisdiction of and venue in the state and federal courts located in San Francisco County, California concerning any dispute arising out of this License.
 
 -------------------------------------------------------------------------------
-[TestHuman-Permission] TestHuman model: used with the creator's permission
+[TestHuman-Permission] TestHuman model: used with the creator's permission, under Tripo's two conditions
 -------------------------------------------------------------------------------
 
 The TestHuman character model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/TestHuman) were made by
-Ungh (Discord) with Tripo (https://www.tripo3d.ai). Ungh gave FishMMO permission to use, modify and distribute them
-without restriction.
+Ungh (Discord) on a paid plan of Tripo (https://www.tripo3d.ai), an AI 3D generator. Ungh gave FishMMO permission to
+use, modify and distribute them.
+
+Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
+
+1. Do not use them to develop, train or improve an AI model, product or service that competes with Tripo.
+2. Do not remove or hide any label, watermark or metadata that marks them as AI-generated.
 
 -------------------------------------------------------------------------------
-[Dragon-Permission] Dragon model: used with the creator's permission
+[Dragon-Permission] Dragon model: used with the creator's permission, under Tripo's two conditions
 -------------------------------------------------------------------------------
 
 The Dragon mount model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/Dragon) were made by Ungh (Discord)
-with Tripo (https://www.tripo3d.ai). Ungh gave FishMMO permission to use, modify and distribute them.
+on a paid plan of Tripo (https://www.tripo3d.ai), an AI 3D generator. Ungh gave FishMMO permission to use, modify and
+distribute them.
+
+Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
+
+1. Do not use them to develop, train or improve an AI model, product or service that competes with Tripo.
+2. Do not remove or hide any label, watermark or metadata that marks them as AI-generated.
 
 FishMMO modified the model: its size, its wing membranes (given a second side), its levels of detail, and the skeleton,
 skinning and animations added to it (BuildTools/DragonRig), which are FishMMO's own work.
