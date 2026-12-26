@@ -367,6 +367,14 @@ void LitPassFragment(
 
     InputData inputData;
     InitializeInputData(input, surfaceData.normalTS, inputData);
+#if defined(MAIN_LIGHT_CALCULATE_SHADOWS) && !defined(FISH_INDIRECT_TERRAIN)
+    // ── FishMMO edit: a large creature's own shadow falls on it in the shadow map's coarse texels, which crawl over its skin
+    // as it moves. Its shadow is looked up nearer the sun than itself, past its own body: what stands over it still shades it. ──
+    if (_FishShadowLift > 0.0h)
+    {
+        inputData.shadowCoord = TransformWorldToShadowCoord(inputData.positionWS + _MainLightPosition.xyz * _FishShadowLift);
+    }
+#endif
     SETUP_DEBUG_TEXTURE_DATA(inputData, UNDO_TRANSFORM_TEX(input.uv, _BaseMap));
 
     // ── FishMMO edit: the weather on this surface, and the day/night dissolve. Here, because this

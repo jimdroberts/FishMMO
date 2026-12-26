@@ -130,6 +130,7 @@ namespace FishMMO.UnitTests
 			Assert.That(skins.Length, Is.EqualTo(3), "three levels of detail");
 			Assert.That(dragon.GetComponent<LODGroup>().lodCount, Is.EqualTo(3));
 			Assert.That(skins.All(s => s.sharedMaterial != null && s.sharedMaterial.GetTexture("_BaseMap") != null), Is.True);
+			Assert.That(skins.All(s => s.sharedMaterial.GetFloat("_FishShadowLift") >= 3f), Is.True, "its own shadow does not crawl over it");
 			foreach (string name in new[] { "Cow", "Llama", "Horse", "Giant Frog" })
 			{
 				Assert.That(AssetDatabase.LoadAssetAtPath<MountBuffTemplate>($"{MountContentBuilder.MountFolder}/{name}.asset").HasModel, Is.False, $"{name} is still its procedural body");

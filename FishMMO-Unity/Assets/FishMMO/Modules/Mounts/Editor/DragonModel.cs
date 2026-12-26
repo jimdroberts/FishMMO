@@ -35,6 +35,12 @@ namespace FishMMO.Shared
 		/// <summary>Where the saddle stands over the feet at rest, metres (the rig's Saddle bone).</summary>
 		public const float SaddleHeight = 1.71f;
 
+		/// <summary>
+		/// How far toward the sun its shadow is looked up from, metres: past its own body. Its own shadow, in the shadow map's
+		/// coarse texels, crawled over its back and wings as it moved.
+		/// </summary>
+		public const float ShadowLift = 4f;
+
 		/// <summary>How tall each level of detail is drawn on screen at least, as a share of its height.</summary>
 		private static readonly float[] LodHeights = { 0.3f, 0.1f, 0.008f };
 
@@ -116,6 +122,7 @@ namespace FishMMO.Shared
 			}
 			material.SetTexture("_BaseMap", texture);
 			material.SetTexture("_MainTex", texture);
+			material.SetFloat("_FishShadowLift", ShadowLift);
 			EditorUtility.SetDirty(material);
 
 			var clips = new Dictionary<string, AnimationClip>();

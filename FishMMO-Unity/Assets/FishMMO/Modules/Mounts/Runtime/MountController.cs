@@ -305,6 +305,7 @@ namespace FishMMO.Shared
 			serverCheckCountdown = 0;
 #if !UNITY_SERVER
 			HideMount();
+			fetched = null;
 #endif
 		}
 
@@ -408,6 +409,10 @@ namespace FishMMO.Shared
 		private MeshRenderer bodyRenderer;
 		/// <summary>The modelled mount drawn (<see cref="MountBuffTemplate.Model"/>); null while the procedural body is.</summary>
 		private MountFigure figure;
+		/// <summary>The model of <see cref="shown"/> is on its way: nothing is drawn and the rider stays on foot until it comes.</summary>
+		private bool awaitingModel;
+		/// <summary>The mount of the saddle this client's own player wears, its model asked for already (<see cref="FetchSaddledModel"/>).</summary>
+		private MountBuffTemplate fetched;
 		private MaterialPropertyBlock block;
 		private CharacterAnimationController riderAnimation;
 		private Transform labels;
@@ -432,6 +437,10 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			if (IsOwner)
+			{
+				FetchSaddledModel();
+			}
 			ShowMount(MountRules.ActiveMount(Character));
 			if (body != null)
 			{
@@ -439,11 +448,29 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>Draws <paramref name="mount"/> under the rider (or nothing), the rider astride it.</summary>
+		/// <summary>Loads the model of the mount the player's own saddle calls, so that it is there when the mount is.</summary>
+		private void FetchSaddledModel()
+		{
+			MountBuffTemplate saddled = MountRules.SaddleMount(equipment);
+			if (saddled == fetched)
+			{
+				return;
+			}
+			fetched = saddled;
+			if (saddled != null && saddled.HasModel)
+			{
+				AddressableLoadProcessor.LoadPrefabAsync(saddled.Model, null);
+			}
+		}
+
+		/// <summary>
+		/// Draws <paramref name="mount"/> under the rider (or nothing), the rider astride it. A modelled mount appears, and its
+		/// rider sits, once its model is loaded; its procedural body is drawn only when the model cannot be.
+		/// </summary>
 		internal void ShowMount(MountBuffTemplate mount)
 		{
 			// A body under a mesh root that a new race model cleared is gone: drawn again.
-			if (mount == shown && (mount == null || body != null))
+			if (mount == shown && (mount == null || body != null || awaitingModel))
 			{
 				return;
 			}
@@ -455,10 +482,43 @@ namespace FishMMO.Shared
 			shown = mount;
 			if (mount.HasModel)
 			{
-				// At once when it is loaded already; otherwise the procedural body stands in until it arrives.
+				awaitingModel = true;
+				// Answered at once when it is loaded already.
 				AddressableLoadProcessor.LoadPrefabAsync(mount.Model, prefab => ShowModel(mount, prefab));
+				return;
 			}
-			Mesh mesh = figure == null ? MeshFor(mount) : null;
+			ShowBody(mount);
+		}
+
+		/// <summary>The model of <paramref name="mount"/> has loaded, or failed to (null): drawn, if it is still ridden.</summary>
+		private void ShowModel(MountBuffTemplate mount, GameObject prefab)
+		{
+			if (this == null || !awaitingModel || shown != mount)
+			{
+				return;
+			}
+			awaitingModel = false;
+			if (Character == null || Character.MeshRoot == null)
+			{
+				// Nothing to draw it under yet: asked for again next frame.
+				shown = null;
+				return;
+			}
+			figure = prefab != null ? MountFigure.Create(prefab, Character.MeshRoot) : null;
+			if (figure == null)
+			{
+				ShowBody(mount);
+				return;
+			}
+			body = figure.GameObject;
+			BaseCharacter.ApplyVisualLayer(body);
+			SeatRider(mount);
+		}
+
+		/// <summary>Draws the procedural body of <paramref name="mount"/>.</summary>
+		private void ShowBody(MountBuffTemplate mount)
+		{
+			Mesh mesh = MeshFor(mount);
 			if (mesh != null && mount.Material != null)
 			{
 				body = new GameObject("MountBody");
@@ -471,6 +531,12 @@ namespace FishMMO.Shared
 				BaseCharacter.ApplyVisualLayer(body);
 				block ??= new MaterialPropertyBlock();
 			}
+			SeatRider(mount);
+		}
+
+		/// <summary>Puts the rider astride the mount just drawn, its name plate raised with it.</summary>
+		private void SeatRider(MountBuffTemplate mount)
+		{
 			if (Character.TryGet(out ICharacterAnimationController controller))
 			{
 				riderAnimation = controller as CharacterAnimationController;
@@ -483,28 +549,6 @@ namespace FishMMO.Shared
 			}
 			hasLastPosition = false;
 			seenVertical = 0f;
-		}
-
-		/// <summary>The model of <paramref name="mount"/> is loaded: drawn in place of the procedural body, if it is still ridden.</summary>
-		private void ShowModel(MountBuffTemplate mount, GameObject prefab)
-		{
-			if (this == null || prefab == null || shown != mount || figure != null || Character == null || Character.MeshRoot == null)
-			{
-				return;
-			}
-			MountFigure made = MountFigure.Create(prefab, Character.MeshRoot);
-			if (made == null)
-			{
-				return;
-			}
-			if (body != null)
-			{
-				Destroy(body);
-			}
-			bodyRenderer = null;
-			figure = made;
-			body = made.GameObject;
-			BaseCharacter.ApplyVisualLayer(body);
 		}
 
 		/// <summary>Takes the mount away and stands the rider back on its feet.</summary>
@@ -531,6 +575,7 @@ namespace FishMMO.Shared
 			}
 			labels = null;
 			shown = null;
+			awaitingModel = false;
 		}
 
 		/// <summary>The character's name plate anchor (raised with the rider so the plate stays over its head).</summary>

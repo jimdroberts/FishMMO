@@ -80,7 +80,7 @@ namespace FishMMO.Shared
 		public float GaitRunSpeed = 9f;
 
 		[Header("Model")]
-		[Tooltip("The modelled, animated mount (a prefab with a MountModel) drawn instead of the procedural body; empty for none. Fetched by a client the first time it sees one ridden; the body stands in until it arrives.")]
+		[Tooltip("The modelled, animated mount (a prefab with a MountModel) drawn instead of the procedural body; empty for none. Fetched by a client when its player wears the saddle, or the first time it sees one ridden; nothing is drawn until it arrives, and the body only if it cannot be loaded.")]
 		public AssetReferenceGameObject Model;
 
 		[Tooltip("Where the rider's hips sit over the ground on the model, metres.")]

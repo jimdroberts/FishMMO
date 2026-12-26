@@ -90,6 +90,10 @@ namespace FishMMO.UnitTests
 				Assert.Greater(end, start, $"{path} has no material constant buffer end");
 				string buffer = input.Substring(start, end - start);
 				StringAssert.Contains("_FishWeatherAmount", buffer, $"{path} must declare the weather amount inside UnityPerMaterial");
+				if (path.EndsWith("FishWeatherLitInput.hlsl"))
+				{
+					StringAssert.Contains("_FishShadowLift", buffer, $"{path} must declare the shadow lift inside UnityPerMaterial");
+				}
 			}
 		}
 

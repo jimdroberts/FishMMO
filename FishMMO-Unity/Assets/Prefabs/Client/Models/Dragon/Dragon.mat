@@ -140,6 +140,7 @@ Material:
     - _FishLook: -1
     - _FishLookEmissionSlice: -1
     - _FishMoss: 0
+    - _FishShadowLift: 4
     - _FishStructure: 0
     - _FishVisible: 1
     - _FishWeatherAmount: 1

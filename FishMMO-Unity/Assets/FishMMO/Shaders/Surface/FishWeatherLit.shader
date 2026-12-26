@@ -46,6 +46,9 @@ Shader "FishMMO/Weather Lit"
         [Toggle] _FishStructure("Structure (weathered, no ground unfold)", Float) = 0.0
         // FishMMO edit: moss on this surface (FishMoss.hlsl), times the scene's dampness; 0 none. Set by the art generator.
         _FishMoss("Moss on this surface", Range(0.0, 1.0)) = 0.0
+        // FishMMO edit: metres toward the sun its shadow is looked up from, so a large creature is not shaded by its own coarse,
+        // crawling shadow (FishWeatherLitForwardPass.hlsl; the plain shader only). 0 is the surface itself.
+        [HideInInspector] _FishShadowLift("Sun shadow looked up from (metres toward the sun)", Range(0.0, 8.0)) = 0.0
         // FishMMO edit: cave rock (keyword _FISH_CAVE_ROCK, FishCaveRock.hlsl): the habitat's floor grounds and wall looks.
         // Set by the cave shaper (CaveRockMaterials) on its clones of the shell rock's material; unused elsewhere.
         [HideInInspector] _FishCaveSiltMap("Cave silt", 2D) = "grey" {}
