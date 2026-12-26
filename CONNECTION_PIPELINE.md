@@ -2,8 +2,8 @@
 
 > **Complete end-to-end connection flow** — from client launch through authentication, world entry, and gameplay.
 > Built on QUIC/WebTransport (UDP) through the Nucleus QUIC add-on (MsQuic on desktop and servers, the browser's
-> WebTransport on WebGL), an NGINX L4 stream proxy, and Nucleus. The move from FishNet to Nucleus is in progress
-> ([NUCLEUS_PORT.md](NUCLEUS_PORT.md)): sections that still name FishNet describe the pipeline before the port.
+> WebTransport on WebGL), an NGINX L4 stream proxy, and Nucleus. Sections that still name FishNet
+> describe an older version of the pipeline.
 
 ---
 
@@ -1771,7 +1771,7 @@ Common operational procedures for FishMMO game servers. These procedures assume 
 ### Rotate Certificates
 
 - **Run certbot renewal** with `certbot renew` on the host that manages TLS certificates (the timer does this twice a day). The Installer-generated deploy hook, `/etc/letsencrypt/renewal-hooks/deploy/fishmmo-certificates`, copies renewed certs to `/etc/fishmmo/certs/` and reloads NGINX. The key is reused (`reuse_key = True`), so client pins stay valid.
-- **Restart game servers** (LoginServer, WorldServer, SceneServer) one at a time to minimize downtime. Each reads its PKCS #12 certificate at startup (`FISHMMO_CERT_PATH`, or the `.cfg` key `CertificatePath`), so rebuild the `.pfx` from the renewed PEM pair before restarting (see [Server certificates](NUCLEUS_PORT.md#server-certificates)).
+- **Restart game servers** (LoginServer, WorldServer, SceneServer) one at a time to minimize downtime. Each reads its PKCS #12 certificate at startup (`FISHMMO_CERT_PATH`, or the `.cfg` key `CertificatePath`), so rebuild the `.pfx` from the renewed PEM pair before restarting: `openssl pkcs12 -export -in fullchain.pem -inkey privkey.pem -out fishmmo.pfx`. Without a certificate file a server makes its own, valid for 13 days, and logs its hash; only a client that pins that hash accepts it.
 - **Verify** certs with `openssl x509 -in /etc/fishmmo/certs/fullchain.pem -noout -dates` and check the private key matches via modulus comparison.
 
 ### Handle a DDoS Attack

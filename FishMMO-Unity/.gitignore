@@ -145,7 +145,7 @@ crashlytics-build.properties
 /Assets/FishMMO/Shared/Collision/MotorKernel.cs.meta
 
 # Nucleus networking engine: not part of this repository. Each developer installs their own copy at Assets/Nucleus
-# (see NUCLEUS_PORT.md at the repository root).
+# (see step 4 of the setup in README.md).
 /Assets/Nucleus/
 /Assets/Nucleus.meta
 

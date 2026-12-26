@@ -469,8 +469,6 @@ Without them the project does not compile.
    packages.microsoft.com). Windows uses the `msquic.dll` inside the add-on, and the web client uses the browser's own
    WebTransport.
 
-[NUCLEUS_PORT.md](NUCLEUS_PORT.md) describes the move from FishNet to Nucleus and what is still open.
-
 ### 5. Set Up the Kinematic Character Controller
 
 FishMMO's character movement is built on the **Kinematic Character Controller** (KCC) by Philippe St-Amand, a free
