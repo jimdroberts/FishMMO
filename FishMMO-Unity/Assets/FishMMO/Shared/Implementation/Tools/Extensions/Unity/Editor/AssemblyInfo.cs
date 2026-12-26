@@ -5,4 +5,5 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("FishMMO.WorldDesign.Editor")]
 [assembly: InternalsVisibleTo("FishMMO.WorldDesign.Client.Editor")]
 [assembly: InternalsVisibleTo("FishMMO.WorldDesign.Tests")]
+[assembly: InternalsVisibleTo("FishMMO.UnitTests")]
 [assembly: InternalsVisibleTo("FishMMO.Shared.NameGenerator.Editor")]

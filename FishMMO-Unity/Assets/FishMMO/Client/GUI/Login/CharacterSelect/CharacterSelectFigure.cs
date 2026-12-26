@@ -45,6 +45,8 @@ namespace FishMMO.Client
 		private Transform skeletonRoot;
 		private readonly Transform ahead;
 		private CharacterBody body;
+		private CharacterGender gender;
+		private int hiddenRegions;
 		private bool disposed;
 		private bool failed;
 		private int equipmentLoading;
@@ -144,6 +146,7 @@ namespace FishMMO.Client
 			CharacterModel character = model.GetComponentInChildren<CharacterModel>();
 			Animator animator = character != null ? character.GetComponent<Animator>() : model.GetComponentInChildren<Animator>();
 			skeletonRoot = animator != null ? animator.transform : model.transform;
+			gender = character != null ? character.Gender : CharacterGender.Unspecified;
 			if (animator != null && character != null)
 			{
 				animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
@@ -184,9 +187,7 @@ namespace FishMMO.Client
 				{
 					continue;
 				}
-				AssetReference mesh = template.EquipmentMeshes != null && template.EquipmentMeshes.Count > 0
-					? template.EquipmentMeshes[0]
-					: template.MeshReference;
+				AssetReference mesh = template.GetEquipmentMesh(gender, 0) ?? template.MeshReference;
 				if (mesh == null || !mesh.RuntimeKeyIsValid())
 				{
 					continue;
@@ -227,12 +228,48 @@ namespace FishMMO.Client
 				var worn = new GameObject($"Equipment_{slot}");
 				worn.transform.SetParent(model.transform, false);
 				SkinnedMeshRenderer renderer = worn.AddComponent<SkinnedMeshRenderer>();
-				if (!EquipmentVisualAttach.AttachArmor(handle.Result, renderer, skeletonRoot))
+				BaseCharacter.ApplyVisualLayer(worn);
+				if (EquipmentVisualAttach.AttachArmor(handle.Result, renderer, skeletonRoot))
+				{
+					Cover(template);
+				}
+				else
 				{
 					Object.Destroy(worn);
 				}
 			}
 			Changed?.Invoke(this);
+		}
+
+		/// <summary>Leaves out the skin an item covers, and gives the body the shapes it asks for, as the live character's does.</summary>
+		private void Cover(EquippableItemTemplate template)
+		{
+			if (template.HiddenRegions != null)
+			{
+				foreach (BodyRegion region in template.HiddenRegions)
+				{
+					hiddenRegions |= BodyRegionMesh.Bit(region);
+				}
+				foreach (BodyRegionMesh mesh in model.GetComponentsInChildren<BodyRegionMesh>())
+				{
+					mesh.SetHidden(hiddenRegions);
+				}
+			}
+			if (template.WornShapes?.Entries == null)
+			{
+				return;
+			}
+			foreach (SkinnedMeshRenderer part in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+			{
+				foreach (BlendShapeEntry shape in template.WornShapes.Entries)
+				{
+					int at = part.sharedMesh != null ? part.sharedMesh.GetBlendShapeIndex(shape.Name) : -1;
+					if (at >= 0)
+					{
+						part.SetBlendShapeWeight(at, shape.Value);
+					}
+				}
+			}
 		}
 
 		/// <summary>Takes it out of the scene and lets go of what it loaded.</summary>

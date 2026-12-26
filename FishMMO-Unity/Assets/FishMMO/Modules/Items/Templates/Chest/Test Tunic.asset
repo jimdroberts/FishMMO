@@ -18,7 +18,13 @@ MonoBehaviour:
   Price: 0
   IconPools: 
   icon:
-    m_AssetGUID: fb39f83f063ab5c249fbc769828acbc9
+    m_AssetGUID: af7a85c6a7750c2bcbbb52286cb32856
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  MeshReference:
+    m_AssetGUID: 
     m_SubObjectName: 
     m_SubObjectType: 
     m_SubObjectGUID: 
@@ -29,4 +35,21 @@ MonoBehaviour:
   RandomAttributeDatabases: []
   ModelSeed: 0
   ModelPools: 
+  EquipmentMeshes:
+  - m_AssetGUID: fcad9f2e2ca24c76c969354b9b40d8c1
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  FemaleEquipmentMeshes:
+  - m_AssetGUID: 9d0bae7f390f696c7b508f9224987655
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  HiddenRegions: 01000000y
+  BlendShapes:
+    Entries: []
+  WornShapes:
+    Entries: []
   ArmorBonus: {fileID: 11400000, guid: cb16e96639b06ca4d9f2ed6c038bc1a9, type: 2}

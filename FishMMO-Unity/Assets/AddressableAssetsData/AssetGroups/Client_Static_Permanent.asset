@@ -356,6 +356,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 193ca265e7e2476c3afc1993a8c3c77e
+    m_Address: HumanoidFemale_Head
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 194f3d64ce2008ec8da3b9e06bdc14eb
     m_Address: ItemIcon_IcelandSpar
     m_ReadOnly: 0
@@ -572,6 +579,13 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 2b7295e138b8467cc933853ea6c68a8d
+    m_Address: HumanoidMale_Head
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 2b9242368826387f42e4e90e663e1aa4
     m_Address: ItemIcon_IronOre
     m_ReadOnly: 0
@@ -608,6 +622,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 2e1182e35568a9eb677a3770282abef6
     m_Address: ItemIcon_SeaWormwood
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 2e2e441603819d5b9bd6c58aa015be7d
+    m_Address: ItemIcon_Armor_Cloth_T1_Head
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -1047,6 +1068,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 43cdbd5a8563ca5d46a6a7e75299897c
     m_Address: AbilityIcon_Cuirass
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 43fb22a054793f84983b4083919208e7
+    m_Address: ItemIcon_Armor_Cloth_T1_Hands
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -1738,6 +1766,13 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6691f56259f9295e7aa9dbb383f7bda4
+    m_Address: HumanoidFemale_Head_BaseColor
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 66b1e9b4de7869ebb45108f29341cc5c
     m_Address: ItemIcon_KengerGum
     m_ReadOnly: 0
@@ -2213,6 +2248,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 7e90b05b760d069a2004485b7281eddf
     m_Address: ItemIcon_MannaLichen
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7eaeef190787b9cefb3f3e7a8458d0a2
+    m_Address: ItemIcon_Armor_Cloth_T1_Legs
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -2993,6 +3035,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: af7a85c6a7750c2bcbbb52286cb32856
+    m_Address: ItemIcon_Armor_Cloth_T1_Chest
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: af7adca708296aaa3ac83c9980feb991
     m_Address: FishBolt
     m_ReadOnly: 0
@@ -3267,6 +3316,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: bf72c4ccf82c78c78ba64d3dfc72cf7a
+    m_Address: ItemIcon_Armor_Cloth_T1_Feet
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: bf8e3f474507bab51e9daccb2b000003
     m_Address: ItemIcon_Natron
     m_ReadOnly: 0
@@ -3350,8 +3406,22 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: c2bc1949c108e85e8a2553239e9c683a
+    m_Address: HumanoidMale_Head_BaseColor
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: c2e9d98408311eff299344dda7e58db2
     m_Address: Copper Lode 0
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c3bf2cc4c225dab7da82b63cd02da058
+    m_Address: ItemIcon_Armor_Cloth_T1_Shoulders
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent

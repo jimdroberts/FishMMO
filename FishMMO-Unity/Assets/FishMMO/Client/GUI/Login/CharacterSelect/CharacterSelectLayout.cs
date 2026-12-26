@@ -24,6 +24,9 @@ namespace FishMMO.Client
 		/// <summary>The nearest the camera comes to the stand.</summary>
 		public const float ClosestDistance = 4.2f;
 
+		/// <summary>The nearest it comes to one shown alone, to be looked at while it is made.</summary>
+		public const float ClosestAlone = 2.7f;
+
 		/// <summary>The camera's height over the stand.</summary>
 		public const float EyeHeight = 1.65f;
 
@@ -46,16 +49,31 @@ namespace FishMMO.Client
 		/// <param name="count">Characters standing.</param>
 		/// <param name="verticalFieldOfView">The camera's vertical field of view, degrees.</param>
 		/// <param name="aspect">The picture's width over its height.</param>
-		public static float CameraDistance(int count, float verticalFieldOfView, float aspect)
+		/// <param name="closest">The nearest it comes, however few they are.</param>
+		public static float CameraDistance(int count, float verticalFieldOfView, float aspect, float closest = ClosestDistance)
 		{
 			float across = Mathf.Tan(Mathf.Clamp(verticalFieldOfView, 1f, 170f) * 0.5f * Mathf.Deg2Rad) * Mathf.Max(0.1f, aspect) * WidthShare;
-			float distance = ClosestDistance;
+			float distance = closest;
 			for (int i = 0; i < count; i++)
 			{
 				Vector2 slot = Slot(i, count);
 				distance = Mathf.Max(distance, slot.y + (Mathf.Abs(slot.x) + HalfWidth) / across);
 			}
 			return distance;
+		}
+
+		/// <summary>
+		/// How far to the viewer's right the camera steps so that what it would have had in the middle of the picture is in
+		/// the middle of the part a panel on the right leaves open.
+		/// </summary>
+		/// <param name="coveredRight">The share of the picture's width the panel covers.</param>
+		/// <param name="distance">From the camera to the stand.</param>
+		/// <param name="verticalFieldOfView">The camera's vertical field of view, degrees.</param>
+		/// <param name="aspect">The picture's width over its height.</param>
+		public static float SideStep(float coveredRight, float distance, float verticalFieldOfView, float aspect)
+		{
+			float halfWidth = distance * Mathf.Tan(Mathf.Clamp(verticalFieldOfView, 1f, 170f) * 0.5f * Mathf.Deg2Rad) * Mathf.Max(0.1f, aspect);
+			return Mathf.Clamp01(coveredRight) * halfWidth;
 		}
 
 		/// <summary>

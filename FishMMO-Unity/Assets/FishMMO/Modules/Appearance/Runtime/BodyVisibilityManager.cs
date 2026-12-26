@@ -6,7 +6,8 @@ using UnityEngine;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Manages visibility of pre-split body region SkinnedMeshRenderers.
+	/// Manages visibility of a body's regions: those drawn by a renderer of their own (the head), and those that are parts
+	/// of one body mesh (<see cref="BodyRegionMesh"/>).
 	/// Tracks per-slot hidden regions so unequipping one item doesn't reveal
 	/// a region still hidden by another equipped item.
 	/// </summary>
@@ -17,6 +18,9 @@ namespace FishMMO.Shared
 		/// </summary>
 		private readonly Dictionary<BodyRegion, SkinnedMeshRenderer> regionRenderers =
 			new Dictionary<BodyRegion, SkinnedMeshRenderer>();
+
+		/// <summary>The body mesh that holds the regions without a renderer of their own, or null.</summary>
+		private BodyRegionMesh regionMesh;
 
 		/// <summary>
 		/// Tracks which BodyRegions are hidden by which equipment slot.
@@ -100,6 +104,9 @@ namespace FishMMO.Shared
 		/// </summary>
 		private void ForgetDiscoveredModel()
 		{
+			// A pooled character keeps its model for the next one that looks the same: it goes back whole.
+			ShowAllRegions();
+			regionMesh = null;
 			regionRenderers.Clear();
 			regionHideCounts.Clear();
 			slotHiddenRegions.Clear();
@@ -142,17 +149,27 @@ namespace FishMMO.Shared
 			 * the entire point of separating the two cases below. */
 			List<string> missing = new List<string>();
 
+			/* The model on now, not the whole mesh root: a model being replaced is switched off at once but stays under the
+			 * mesh root until the end of the frame, and its parts have the same names. */
+			Transform model = skeletonRoot != null && skeletonRoot.GetComponent<Animator>() != null ? skeletonRoot : meshRoot;
+			regionMesh = model.GetComponentInChildren<BodyRegionMesh>(true);
+
 			BodyRegion[] allRegions = (BodyRegion[])System.Enum.GetValues(typeof(BodyRegion));
 			for (int i = 0; i < allRegions.Length; i++)
 			{
 				BodyRegion region = allRegions[i];
 				string rendererName = SkeletonBones.GetRegionRendererName(region);
 
-				Transform regionTransform = meshRoot.Find(rendererName);
+				if (regionMesh != null && regionMesh.Has(region))
+				{
+					continue;
+				}
+
+				Transform regionTransform = model.Find(rendererName);
 				if (regionTransform == null)
 				{
 					// Search recursively in case it's nested
-					regionTransform = FindChildRecursive(meshRoot, rendererName);
+					regionTransform = FindChildRecursive(model, rendererName);
 				}
 
 				if (regionTransform == null)
@@ -179,7 +196,7 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			if (regionRenderers.Count == 0)
+			if (regionRenderers.Count == 0 && regionMesh == null)
 			{
 				/* Not a fault. Equipment simply never hides body parts on this model, and
 				 * HideRegions already no-ops for regions it has no renderer for. */
@@ -261,10 +278,11 @@ namespace FishMMO.Shared
 				{
 					regionHideCounts[region] = 0;
 				}
-				regionHideCounts[region]++;
-
-				// Track which slot hides this
-				hiddenSet.Add(region);
+				// Once for each slot: what the slot gives back when it is emptied.
+				if (hiddenSet.Add(region))
+				{
+					regionHideCounts[region]++;
+				}
 
 				// Hide the renderer if it exists and was visible
 				if (regionRenderers.TryGetValue(region, out SkinnedMeshRenderer renderer) &&
@@ -273,6 +291,7 @@ namespace FishMMO.Shared
 					renderer.enabled = false;
 				}
 			}
+			DrawBody();
 #endif
 		}
 
@@ -304,6 +323,7 @@ namespace FishMMO.Shared
 			}
 
 			slotHiddenRegions.Remove(slot);
+			DrawBody();
 #endif
 		}
 
@@ -321,7 +341,28 @@ namespace FishMMO.Shared
 
 			regionHideCounts.Clear();
 			slotHiddenRegions.Clear();
+			DrawBody();
 #endif
 		}
+
+#if !UNITY_SERVER
+		/// <summary>Has the body mesh drawn without the regions hidden now.</summary>
+		private void DrawBody()
+		{
+			if (regionMesh == null)
+			{
+				return;
+			}
+			int hidden = 0;
+			foreach (KeyValuePair<BodyRegion, int> pair in regionHideCounts)
+			{
+				if (pair.Value > 0)
+				{
+					hidden |= BodyRegionMesh.Bit(pair.Key);
+				}
+			}
+			regionMesh.SetHidden(hidden);
+		}
+#endif
 	}
 }

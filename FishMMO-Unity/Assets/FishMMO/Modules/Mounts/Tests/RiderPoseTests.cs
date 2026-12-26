@@ -138,6 +138,44 @@ namespace FishMMO.UnitTests
 			Assert.That(Vector3.Distance(Bone(HumanBodyBones.Head).position, head), Is.LessThan(0.002f));
 		}
 
+		/// <summary>
+		/// Clips and the seat turn joints and carry the hips, and nothing else: a bone that also moved or grew, and passed that
+		/// on from one clip to the next, would draw the body and all it wears out into spikes.
+		/// </summary>
+		[TestCaseSource(nameof(Bodies))]
+		public void HoweverLongTheyRide_NoBoneStretches(string body)
+		{
+			Seat(body);
+			Transform hips = Bone(HumanBodyBones.Hips);
+			Transform[] bones = hips.GetComponentsInChildren<Transform>(true);
+			var lengths = new float[bones.Length];
+			var scales = new Vector3[bones.Length];
+			for (int i = 0; i < bones.Length; i++)
+			{
+				lengths[i] = bones[i].localPosition.magnitude;
+				scales[i] = bones[i].localScale;
+			}
+			for (int frame = 0; frame < 240; frame++)
+			{
+				if (frame % 3 != 0)
+				{
+					AnimationClip clip = frame % 2 == 0 ? set.Ride : set.Walk;
+					clip.SampleAnimation(animator.gameObject, frame / 30f % clip.length);
+				}
+				MountGaits.AskOfRider(Gaits[frame / 20 % Gaits.Length], frame / 24f % 1f, out seat.Lean, out seat.Rise, out seat.Ahead);
+				seat.BackPitch = Mathf.Sin(frame * 0.2f) * 15f;
+				pose.Apply(in seat, root, 1f);
+				for (int i = 0; i < bones.Length; i++)
+				{
+					Assert.That(Vector3.Distance(bones[i].localScale, scales[i]), Is.LessThan(0.001f), $"{bones[i].name} grew by frame {frame}");
+					if (bones[i] != hips)
+					{
+						Assert.That(bones[i].localPosition.magnitude, Is.EqualTo(lengths[i]).Within(0.002f), $"{bones[i].name} is drawn out by frame {frame}");
+					}
+				}
+			}
+		}
+
 		[TestCaseSource(nameof(Bodies))]
 		public void AMountWithOnlyASaddle_LeavesTheLegsHanging(string body)
 		{

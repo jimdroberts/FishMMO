@@ -2,6 +2,8 @@
     <Style src="../../FishMMO-Theme.uss" />
     <Style src="UICharacterCreate.uss" />
     <ui:VisualElement name="create-root" class="create-screen">
+        <!-- The open part of the screen: the character being made stands in the world behind it, and a drag turns it. -->
+        <ui:VisualElement name="create-stage" class="create-stage" />
         <ui:VisualElement name="create-panel" class="fish-panel create-panel">
             <ui:VisualElement name="create-header" class="fish-panel__header create-header">
                 <ui:Label text="CREATE A CHARACTER" class="fish-panel__title" />
@@ -13,7 +15,7 @@
                 <ui:DropdownField name="create-race" class="fish-dropdown create-dropdown" />
                 <ui:Label text="Gender" class="fish-label fish-label--caption create-field-label" />
                 <ui:DropdownField name="create-gender" class="fish-dropdown create-dropdown" />
-                <ui:Label text="Model" class="fish-label fish-label--caption create-field-label" />
+                <ui:Label name="create-model-label" text="Model" class="fish-label fish-label--caption create-field-label" />
                 <ui:DropdownField name="create-model" class="fish-dropdown create-dropdown" />
                 <ui:Label text="Starting Location" class="fish-label fish-label--caption create-field-label" />
                 <ui:DropdownField name="create-location" class="fish-dropdown create-dropdown" />

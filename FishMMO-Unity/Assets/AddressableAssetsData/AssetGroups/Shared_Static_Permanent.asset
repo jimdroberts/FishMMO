@@ -11592,6 +11592,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: a1dacb85622c31db0b2847b40cfc35f5
+    m_Address: Test Shoulders
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: a1f47f4144d2db786a921228ae8a2297
     m_Address: Open
     m_ReadOnly: 0

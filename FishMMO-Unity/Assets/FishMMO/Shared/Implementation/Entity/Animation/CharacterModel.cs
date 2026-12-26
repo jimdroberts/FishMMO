@@ -17,5 +17,11 @@ namespace FishMMO.Shared
 	{
 		[Tooltip("The clips this model is animated with.")]
 		public CharacterAnimationSet Animations;
+
+		[Tooltip("Which body this is: armour made for each is chosen by it.")]
+		public CharacterGender Gender;
+
+		[Tooltip("What tells this look from another on the same body (a race's own head and skin): the prefab's name.")]
+		public string Look;
 	}
 }

@@ -23,14 +23,14 @@ MonoBehaviour:
   GenderedModels:
   - Gender: 1
     ModelReferences:
-    - m_AssetGUID: 1d15572bf12df43ab8e7ed6bb68b8857
+    - m_AssetGUID: a4acefe1f31480900a5676b9b79bed45
       m_SubObjectName: 
       m_SubObjectType: 
       m_SubObjectGUID: 
       m_EditorAssetChanged: 0
   - Gender: 2
     ModelReferences:
-    - m_AssetGUID: 6dbd7063c7e74a887a3b5c98679711ab
+    - m_AssetGUID: d0597f9643c653065b4de5f8681551c9
       m_SubObjectName: 
       m_SubObjectType: 
       m_SubObjectGUID: 
@@ -46,7 +46,15 @@ MonoBehaviour:
   InitialAttributes: {fileID: 11400000, guid: 8fe93c66f5bc53c45a7b0f8334be9016, type: 2}
   StartingAbilities: []
   StartingInventoryItems: []
-  StartingEquipment: []
+  StartingEquipment:
+  - {fileID: 11400000, guid: 1bd40dadbe68381429a0ce918130a642, type: 2}
+  - {fileID: 11400000, guid: a1dacb85622c31db0b2847b40cfc35f5, type: 2}
+  - {fileID: 11400000, guid: 1cc999ebd456f0943bbcfc4c09497b1b, type: 2}
+  - {fileID: 11400000, guid: f069d2a30c555ce42bb8079226fc8f14, type: 2}
+  - {fileID: 11400000, guid: 4a7063529ee215d4a915672973d299db, type: 2}
+  - {fileID: 11400000, guid: d4194c9fc4a87c84cbdde10c40a67656, type: 2}
+  - {fileID: 11400000, guid: 2a666181fba14f54a8a1e2729e38e44e, type: 2}
+  - {fileID: 11400000, guid: c44327c9e1311ab4289d7debd893f0b6, type: 2}
   Category: Humanoid
   Naming:
     Phonology:

@@ -1,0 +1,53 @@
+# Character models
+
+Everything here is loaded by the client only. The buttons named below are in the FishMMO Dashboard under
+**Core > Maintenance > Characters**. All of them can be run again at any time: what exists is updated in place.
+
+| Folder | Holds |
+|---|---|
+| `HumanoidMale`, `HumanoidFemale` | The two bodies every playable race shares: skeleton, animations, body and human head. |
+| `Races/<Race>` | A race's own heads and skin on those bodies. |
+| `Armor/<Set>` | Armor sets, one model per slot and body. |
+| Others | Mounts and wildlife. |
+
+## Adding an armor set
+
+1. Fit each piece to both bodies in Blender: one mesh per piece, skinned to the bodies' own skeleton, exported as tall as the
+   body (1.8 m) with the same bone names.
+2. Make a folder `Armor/<Set>` and put the files in it, named like this:
+
+   ```
+   <Set>/<Set>_BaseColor.jpg              the picture every piece is drawn with
+   <Set>/<Set>_<Slot>.png                 each item's icon, 128 x 128 (optional)
+   <Set>/Male/<Set>_<Slot>_Male.fbx
+   <Set>/Female/<Set>_<Slot>_Female.fbx
+   ```
+
+   The slots are `Head`, `Chest`, `Shoulders`, `Hands`, `Legs` and `Feet`. A set may leave some out. With a model for only one
+   body, both wear that one.
+3. Press **Import Armor Sets**.
+
+The first run writes `<Set>/<Set>.asset`. It names the item each piece belongs to and says what the piece does to the body:
+
+- **Item Name**: the item that is drawn with this piece. An item that does not exist yet is made; one that does keeps its price
+  and attributes.
+- **Hidden Regions**: the parts of the body the piece covers completely. They are not drawn while it is worn, so skin cannot
+  show through.
+- **Worn Shapes**: shapes the wearer's head takes, such as `EarsTucked` under a hood.
+
+Change those and press the button again. A piece on the wrong skeleton or at the wrong size is refused, and the log says why.
+
+## Adding a race's head
+
+1. Fit the head to the body's neck in Blender: one mesh, skinned to the bodies' skeleton, at the bodies' size. Long ears need a
+   shape key named `EarsTucked`.
+2. Make a folder `Races/<Race>`, named exactly like the race's template, with `<Race>Male_Head.fbx` and
+   `<Race>Male_Head_BaseColor.jpg`, and the same for `Female`. A gender without files wears the human head.
+3. Press **Build Humanoid Models**. It makes the race's bodies and gives them to the race.
+4. Set **Base Color** on `<Race>Male_Body.mat` until the body matches the head's neck. It is not touched again.
+
+NPCs of a race use the same bodies, so they get the head too.
+
+## What a new character wears
+
+The **Starting Equipment** list on the race's template. Character creation and the character list show it.

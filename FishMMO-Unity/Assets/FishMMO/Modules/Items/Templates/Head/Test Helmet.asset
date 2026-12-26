@@ -18,7 +18,13 @@ MonoBehaviour:
   Price: 0
   IconPools: 
   icon:
-    m_AssetGUID: 5dabed644332df83f39f4f35f1726f92
+    m_AssetGUID: 2e2e441603819d5b9bd6c58aa015be7d
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  MeshReference:
+    m_AssetGUID: 
     m_SubObjectName: 
     m_SubObjectType: 
     m_SubObjectGUID: 
@@ -29,4 +35,23 @@ MonoBehaviour:
   RandomAttributeDatabases: []
   ModelSeed: 0
   ModelPools: 
+  EquipmentMeshes:
+  - m_AssetGUID: a3f42fae48970e91d888b7800c61bf2b
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  FemaleEquipmentMeshes:
+  - m_AssetGUID: 331ca182cabda4bbfb2729705d4792da
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  HiddenRegions: 
+  BlendShapes:
+    Entries: []
+  WornShapes:
+    Entries:
+    - Name: EarsTucked
+      Value: 100
   ArmorBonus: {fileID: 11400000, guid: cb16e96639b06ca4d9f2ed6c038bc1a9, type: 2}

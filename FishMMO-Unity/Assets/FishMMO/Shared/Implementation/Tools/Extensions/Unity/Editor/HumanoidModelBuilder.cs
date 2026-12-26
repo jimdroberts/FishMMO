@@ -9,12 +9,23 @@ using UnityEngine.AddressableAssets;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// Builds what goes with each humanoid body (<see cref="HumanoidModel"/>): its material, clip set
-	/// (<see cref="CharacterAnimationSet"/>), prefab (<see cref="CharacterModel"/>), Addressables entries and hitbox tracks,
-	/// and gives the playable races one for each gender. Run it after a model's file is replaced. Safe to run again: what
-	/// exists is updated in place, so nothing that refers to it breaks.
+	/// Builds what goes with each humanoid body (<see cref="HumanoidModel"/>): its materials, clip set
+	/// (<see cref="CharacterAnimationSet"/>), prefab (<see cref="CharacterModel"/>), Addressables entries and hitbox tracks;
+	/// then the bodies of the races with a head of their own (<see cref="RaceLook"/>), and gives the races one for each gender.
+	/// Run it after a model's file is replaced or a race's head is added. Safe to run again: what exists is updated in place,
+	/// so nothing that refers to it breaks.
 	/// </summary>
 	/// <remarks>
+	/// <para><b>A race's own head.</b> Make a folder under <see cref="RaceLook.RacesFolder"/> named after the race's template and
+	/// put in it, for each gender it has one for:</para>
+	/// <code>
+	/// &lt;Race&gt;/&lt;Race&gt;Male_Head.fbx              the head, skinned to the bodies' skeleton, as tall as they are
+	/// &lt;Race&gt;/&lt;Race&gt;Male_Head_BaseColor.jpg    its picture
+	/// </code>
+	/// <para>
+	/// A gender without one wears the human head. The race's skin is <c>&lt;Race&gt;Male_Body.mat</c>, made on the first run: set
+	/// its Base Color so the body matches the head's neck. It is not touched again.
+	/// </para>
 	/// From the dashboard, or headless: <c>-executeMethod FishMMO.Shared.HumanoidModelBuilder.RunBatch</c>. It writes what it did
 	/// to the log, line by line, prefixed "[Humanoid models]", and an error for anything it could not do.
 	/// </remarks>
@@ -40,13 +51,16 @@ namespace FishMMO.Shared
 			{
 				AssetDatabase.ImportAsset(model.ModelPath, ImportAssetOptions.ForceUpdate);
 				Material material = BuildMaterial(model);
+				Material head = BuildHeadMaterial(model);
 				CharacterAnimationSet set = BuildAnimationSet(model);
-				BuildPrefab(model, material, set);
+				BuildPrefab(model, material, head, set);
 			}
 			AssetDatabase.SaveAssets();
 			if (errors == 0)
 			{
-				PointRaces();
+				List<RaceLook> looks = RaceLook.Find();
+				looks.ForEach(BuildLook);
+				PointRaces(looks);
 				Addressables();
 				var problems = new List<string>();
 				Log($"{HitboxTrackBaker.BakeAll(problems)} hitbox set(s) baked.");
@@ -96,6 +110,17 @@ namespace FishMMO.Shared
 			material.SetTexture("_BaseMap", baseMap);
 			material.SetFloat("_Smoothness", 0.3f);
 			EditorUtility.SetDirty(material);
+			return material;
+		}
+
+		private static Material BuildHeadMaterial(HumanoidModel model)
+		{
+			var picture = AssetDatabase.LoadAssetAtPath<Texture2D>(model.HeadMapPath);
+			Material material = picture != null ? WornModelImport.Material(model.HeadMaterialPath, picture, 0.3f) : null;
+			if (material == null)
+			{
+				Error($"no head material for {model.Name}: is there a picture at {model.HeadMapPath}?");
+			}
 			return material;
 		}
 
@@ -156,7 +181,7 @@ namespace FishMMO.Shared
 			return set;
 		}
 
-		private static void BuildPrefab(HumanoidModel model, Material material, CharacterAnimationSet set)
+		private static void BuildPrefab(HumanoidModel model, Material material, Material head, CharacterAnimationSet set)
 		{
 			var source = AssetDatabase.LoadAssetAtPath<GameObject>(model.ModelPath);
 			if (source == null)
@@ -192,6 +217,13 @@ namespace FishMMO.Shared
 					marker = root.AddComponent<CharacterModel>();
 				}
 				marker.Animations = set;
+				marker.Gender = model.Gender;
+				marker.Look = model.Name;
+				if (root.transform.Find(model.BodyName) == null || root.transform.Find(SkeletonBones.BodyHead) == null)
+				{
+					Error($"{model.ModelPath} must hold a '{model.BodyName}' and a '{SkeletonBones.BodyHead}' mesh.");
+					return;
+				}
 				if (exists)
 				{
 					// What the replaced model's own parts were given (its mesh's material) names nothing any more.
@@ -200,7 +232,7 @@ namespace FishMMO.Shared
 				// After that: it reads the prefab anew, and takes a material not yet recorded as the prefab's own with it.
 				foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
 				{
-					renderer.sharedMaterial = material;
+					renderer.sharedMaterial = renderer.name == SkeletonBones.BodyHead ? head : material;
 					PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
 				}
 				PrefabUtility.SaveAsPrefabAsset(root, model.PrefabPath, out bool success);
@@ -225,10 +257,96 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>Gives each race a model set per gender, and the male body as the one shown until a character's own has loaded.</summary>
-		private static void PointRaces()
+		/// <summary>
+		/// Makes a race's body: the shared one with the race's head in place of its own, in the race's skin. A variant of the
+		/// shared body's prefab, so whatever changes there changes here.
+		/// </summary>
+		private static void BuildLook(RaceLook look)
 		{
-			foreach (string path in Races)
+			HumanoidModel body = look.Body;
+			var picture = AssetDatabase.LoadAssetAtPath<Texture2D>(look.HeadMapPath);
+			if (picture == null || !WornModelImport.Configure(look.HeadModelPath))
+			{
+				Error($"no picture at {look.HeadMapPath}, or no model at {look.HeadModelPath}.");
+				return;
+			}
+			SkinnedMeshRenderer[] heads = AssetDatabase.LoadAssetAtPath<GameObject>(look.HeadModelPath).GetComponentsInChildren<SkinnedMeshRenderer>(true);
+			if (heads.Length != 1)
+			{
+				Error($"{look.HeadModelPath} holds {heads.Length} skinned meshes; a head is one.");
+				return;
+			}
+			SkinnedMeshRenderer head = heads[0];
+			if (!WornModelImport.BindsLike(head, body.BodySkin(), out float off, out string problem))
+			{
+				Error($"{look.HeadModelPath}: {problem ?? $"stands {off * 100f:F1} cm off {body.Name}; export it on that skeleton, as tall as the body"}.");
+				return;
+			}
+			var bodyMaterial = AssetDatabase.LoadAssetAtPath<Material>(body.MaterialPath);
+			Material headMaterial = WornModelImport.Material(look.HeadMaterialPath, picture, 0.3f);
+			Material skin = WornModelImport.Material(look.SkinMaterialPath, (Texture2D)bodyMaterial.GetTexture("_BaseMap"), 0.3f);
+
+			bool exists = AssetDatabase.LoadAssetAtPath<GameObject>(look.PrefabPath) != null;
+			GameObject root = exists
+				? PrefabUtility.LoadPrefabContents(look.PrefabPath)
+				: (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(body.PrefabPath));
+			try
+			{
+				root.name = look.Name;
+				root.GetComponent<CharacterModel>().Look = look.Name;
+				root.transform.Find(body.BodyName).GetComponent<Renderer>().sharedMaterial = skin;
+				var worn = root.transform.Find(SkeletonBones.BodyHead).GetComponent<SkinnedMeshRenderer>();
+				var bones = new Transform[head.bones.Length];
+				for (int i = 0; i < bones.Length; i++)
+				{
+					bones[i] = SkeletonBinder.GetBoneTransform(root.transform, head.bones[i].name);
+					if (bones[i] == null)
+					{
+						Error($"{look.HeadModelPath}: '{head.bones[i].name}' is no bone of {body.Name}.");
+						return;
+					}
+				}
+				worn.sharedMesh = head.sharedMesh;
+				worn.bones = bones;
+				worn.rootBone = head.rootBone != null ? SkeletonBinder.GetBoneTransform(root.transform, head.rootBone.name) : null;
+				worn.localBounds = head.localBounds;
+				worn.sharedMaterial = headMaterial;
+				foreach (Component changed in root.GetComponentsInChildren<Component>(true))
+				{
+					PrefabUtility.RecordPrefabInstancePropertyModifications(changed);
+				}
+				PrefabUtility.SaveAsPrefabAsset(root, look.PrefabPath, out bool success);
+				if (!success)
+				{
+					Error($"could not save {look.PrefabPath}.");
+					return;
+				}
+				Log($"{(exists ? "updated" : "made")} {look.PrefabPath}, its head {off * 1000f:F1} mm off the body's binding.");
+			}
+			finally
+			{
+				if (exists)
+				{
+					PrefabUtility.UnloadPrefabContents(root);
+				}
+				else
+				{
+					Object.DestroyImmediate(root);
+				}
+			}
+			if (!WornModelImport.Register(look.PrefabPath, WornModelImport.ClientGroup, look.Name + ".prefab"))
+			{
+				Error($"{look.PrefabPath} could not be registered in {WornModelImport.ClientGroup}.");
+			}
+		}
+
+		/// <summary>
+		/// Gives each race a model set per gender, its own look where it has one, and the male body as the one shown until a
+		/// character's own has loaded.
+		/// </summary>
+		private static void PointRaces(List<RaceLook> looks)
+		{
+			foreach (string path in Races.Union(looks.Select(look => look.RacePath)))
 			{
 				var race = AssetDatabase.LoadAssetAtPath<RaceTemplate>(path);
 				if (race == null)
@@ -236,18 +354,18 @@ namespace FishMMO.Shared
 					Error($"no race at {path}.");
 					continue;
 				}
-				race.PlaceholderModel = Reference(HumanoidModel.Male);
+				race.PlaceholderModel = Reference(HumanoidModel.Male.PrefabPath);
 				race.GenderedModels = HumanoidModel.All.Select(model => new GenderedRaceModelSet
 				{
 					Gender = model.Gender,
-					ModelReferences = new List<AssetReference> { Reference(model) },
+					ModelReferences = new List<AssetReference> { Reference(looks.Find(look => look.RacePath == path && look.Body == model)?.PrefabPath ?? model.PrefabPath) },
 				}).ToList();
 				EditorUtility.SetDirty(race);
 				Log($"{race.name} has a male and a female body.");
 			}
 		}
 
-		private static AssetReference Reference(HumanoidModel model) => new AssetReference(AssetDatabase.AssetPathToGUID(model.PrefabPath));
+		private static AssetReference Reference(string path) => new AssetReference(AssetDatabase.AssetPathToGUID(path));
 
 		/// <summary>Every asset of the first body that is addressable, the other bodies' are too: same group, same labels.</summary>
 		private static void Addressables()
@@ -280,6 +398,15 @@ namespace FishMMO.Shared
 						entry.SetLabel(label, true, true, false);
 					}
 					Log($"{entry.address} is addressable in {like.parentGroup.Name}.");
+				}
+			}
+			// The heads', beside the bodies': the prefabs of characters all over the project draw them.
+			string group = settings.FindAssetEntry(AssetDatabase.AssetPathToGUID(HumanoidModel.Male.MaterialPath))?.parentGroup.Name ?? WornModelImport.ClientGroup;
+			foreach (HumanoidModel model in HumanoidModel.All)
+			{
+				if (!WornModelImport.Register(model.HeadMaterialPath, group, model.Name + "_Head") || !WornModelImport.Register(model.HeadMapPath, group, model.Name + "_Head_BaseColor"))
+				{
+					Error($"{model.Name}'s head could not be registered in {group}.");
 				}
 			}
 			settings.SetDirty(AddressableAssetSettings.ModificationEvent.EntryModified, null, true, true);

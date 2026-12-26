@@ -137,6 +137,25 @@ namespace FishMMO.Shared
 		public List<EquippableItemTemplate> StartingEquipment = new List<EquippableItemTemplate>();
 
 		/// <summary>
+		/// What a new character of this race wears, as the character screens are told of worn equipment.
+		/// </summary>
+		public List<EquippedItemEntry> StartingOutfit()
+		{
+			var worn = new List<EquippedItemEntry>();
+			if (StartingEquipment != null)
+			{
+				foreach (EquippableItemTemplate item in StartingEquipment)
+				{
+					if (item != null)
+					{
+						worn.Add(new EquippedItemEntry { Slot = item.Slot, TemplateID = item.ID });
+					}
+				}
+			}
+			return worn;
+		}
+
+		/// <summary>
 		/// Phonology, cultures, titles, places and city suffixes the name generator uses for this race.
 		/// </summary>
 		/// <summary>

@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d13cdd3498334729b5b59d91c7c2ae79, type: 3}
+  m_Name: Armor_Cloth_T1
+  m_EditorClassIdentifier: FishMMO.Shared.Tools.Editor::FishMMO.Shared.ArmorSet
+  Pieces:
+  - Slot: 0
+    ItemName: Test Helmet
+    HiddenRegions: 
+    WornShapes:
+      Entries:
+      - Name: EarsTucked
+        Value: 100
+  - Slot: 1
+    ItemName: Test Tunic
+    HiddenRegions: 01000000
+    WornShapes:
+      Entries: []
+  - Slot: 2
+    ItemName: Test Shoulders
+    HiddenRegions: 
+    WornShapes:
+      Entries: []
+  - Slot: 3
+    ItemName: Test Gloves
+    HiddenRegions: 03000000
+    WornShapes:
+      Entries: []
+  - Slot: 4
+    ItemName: Test Leggings
+    HiddenRegions: 04000000
+    WornShapes:
+      Entries: []
+  - Slot: 5
+    ItemName: Test Boots
+    HiddenRegions: 05000000
+    WornShapes:
+      Entries: []

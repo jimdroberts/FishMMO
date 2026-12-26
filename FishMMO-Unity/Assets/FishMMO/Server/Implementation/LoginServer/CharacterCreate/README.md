@@ -52,7 +52,7 @@ All Unity object access (templates, prefabs, `SpawnablePrefabs`) occurs on the m
   - **Factions:** nothing is written: a new character has earned no standing, and every standing derives from its race's faction (Factions module)
   - **Abilities:** global `StartingAbilities` + `raceTemplate.StartingAbilities`
   - **Inventory:** global `startingInventoryItemIDs` + `raceTemplate.StartingInventoryItems`
-  - **Equipment:** global `startingEquipmentIDs` + `raceTemplate.StartingEquipment` (with `ItemGenerator` seed generation)
+  - **Equipment:** `raceTemplate.StartingEquipment`, then global `startingEquipmentIDs` for the slots the race left empty (with `ItemGenerator` seed generation)
 - One item table for both containers — `BuildStartingItems` and `BuildStartingEquipment` both produce `CharacterItemData` rows, tagged `ItemContainerType.Inventory` or `ItemContainerType.Equipment`, and both go through the single `ICharacterItemService.PersistAsync`. There is no separate inventory or equipment service.
 - Starting rows are written with `id: 0` — the database issues the identity, because these are the character's first write — `version: 1`, and `amount: 1`. Equipment used to be written with `amount: 0`; `Item.Initialize` skips the stack component for amount 0, so a stackable starting item loaded unstacked.
 - Atomic transactional persistence via `IUnitOfWorkService` — character row created first to obtain ID, then all sub-entities persisted and committed together
@@ -127,7 +127,7 @@ This is an integrated module within the FishMMO server architecture. No separate
 | `worldSceneDetailsCache` | `WorldSceneDetailsCache` | — | Cached world scene details used for validating spawn positions and initial character creation. Must be assigned. |
 | `startingAbilityIDs` | `List<int>` (`[TemplateReference(typeof(AbilityTemplate))]`) | empty | Global ability template IDs granted to all new characters on creation. Resolved with `AbilityTemplate.Get<AbilityTemplate>`; unresolvable IDs are skipped. |
 | `startingInventoryItemIDs` | `List<int>` (`[TemplateReference(typeof(BaseItemTemplate))]`) | empty | Global item template IDs added to all new characters' inventory on creation. |
-| `startingEquipmentIDs` | `List<int>` (`[TemplateReference(typeof(EquippableItemTemplate))]`) | empty | Global equipment template IDs equipped on all new characters at creation. |
+| `startingEquipmentIDs` | `List<int>` (`[TemplateReference(typeof(EquippableItemTemplate))]`) | empty | Equipment template IDs for new characters, for each slot the race's own starting equipment leaves empty. |
 | `maxSceneFieldLength` | `int` | `256` | Maximum allowed length for `SceneName` and `SpawnerName` fields from client messages. Oversized fields result in a kick. |
 
 ## Usage Examples
@@ -169,7 +169,7 @@ Global starting templates from the system inspector are merged with race-specifi
 ```
 Final Abilities   = system.startingAbilityIDs       + raceTemplate.StartingAbilities
 Final Inventory   = system.startingInventoryItemIDs  + raceTemplate.StartingInventoryItems
-Final Equipment   = system.startingEquipmentIDs      + raceTemplate.StartingEquipment
+Final Equipment   = raceTemplate.StartingEquipment   + system.startingEquipmentIDs for empty slots
 Final Attributes  = raceTemplate.InitialAttributes.Attributes
 Final Factions    = none stored (derived from the race's faction)
 ```

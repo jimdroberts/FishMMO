@@ -61,6 +61,13 @@ namespace FishMMO.Shared
 		public List<AssetReference> EquipmentMeshes = new List<AssetReference>();
 
 		/// <summary>
+		/// The same variations made for the female body, in the same order. One missing here is worn in the shape of
+		/// <see cref="EquipmentMeshes"/>.
+		/// </summary>
+		[Tooltip("The same mesh variations fitted to the female body, in the same order. Empty: the meshes above are worn by both.")]
+		public List<AssetReference> FemaleEquipmentMeshes = new List<AssetReference>();
+
+		/// <summary>
 		/// Body regions hidden when this item is equipped.
 		/// For example, a chest plate hides the Torso and Arms regions.
 		/// </summary>
@@ -73,5 +80,30 @@ namespace FishMMO.Shared
 		/// </summary>
 		[Tooltip("Optional blend shape profile for this equipment mesh.")]
 		public BlendShapeProfile BlendShapes;
+
+		/// <summary>
+		/// Shapes the wearer's own body takes while this is worn, by blend shape name (0 to 100), and gives up when it comes
+		/// off: a hood lays long ears against the head.
+		/// </summary>
+		[Tooltip("Blend shapes set on the wearer's body while this is worn, such as EarsTucked for a hood.")]
+		public BlendShapeProfile WornShapes;
+
+		/// <summary>
+		/// The model of this item for a body of <paramref name="gender"/>: the <paramref name="variation"/>th of its meshes,
+		/// or null when it has none.
+		/// </summary>
+		public AssetReference GetEquipmentMesh(CharacterGender gender, int variation)
+		{
+			if (gender == CharacterGender.Female && IsSet(FemaleEquipmentMeshes, variation))
+			{
+				return FemaleEquipmentMeshes[variation];
+			}
+			return IsSet(EquipmentMeshes, variation) ? EquipmentMeshes[variation] : null;
+		}
+
+		private static bool IsSet(List<AssetReference> meshes, int index)
+		{
+			return meshes != null && index >= 0 && index < meshes.Count && meshes[index] != null && meshes[index].RuntimeKeyIsValid();
+		}
 	}
 }

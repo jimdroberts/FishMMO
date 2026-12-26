@@ -283,8 +283,9 @@ namespace FishMMO.Server.Implementation.LoginServer
 			BuildStartingInventoryEntries(startingInventoryItemIDs, preparedInventory);
 			BuildStartingInventoryEntries(raceTemplate.StartingInventoryItems, preparedInventory);
 			var preparedEquipment  = new List<PreparedEquipmentEntry>();
-			BuildStartingEquipmentEntries(startingEquipmentIDs, preparedEquipment);
+			// The race's own first: what every race starts with fills only the slots it leaves empty.
 			BuildStartingEquipmentEntries(raceTemplate.StartingEquipment, preparedEquipment);
+			BuildStartingEquipmentEntries(startingEquipmentIDs, preparedEquipment);
 
 			// Extract string data from Unity ScriptableObjects on the main thread
 			// so the async worker never touches Unity types.
@@ -909,12 +910,29 @@ namespace FishMMO.Server.Implementation.LoginServer
 			for (int i = 0; i < startingEquipment.Count; ++i)
 			{
 				EquippableItemTemplate itemTemplate = startingEquipment[i];
+				if (itemTemplate == null || IsSlotTaken(equipment, itemTemplate.Slot))
+				{
+					continue;
+				}
 
 				ItemGenerator itemGenerator = new ItemGenerator();
 				itemGenerator.Generate(1, itemTemplate);
 
 				equipment.Add(new PreparedEquipmentEntry(itemTemplate.ID, (int)itemTemplate.Slot, itemGenerator.Seed));
 			}
+		}
+
+		/// <summary>Whether one of the prepared items is already worn in <paramref name="slot"/>.</summary>
+		private static bool IsSlotTaken(List<PreparedEquipmentEntry> equipment, ItemSlot slot)
+		{
+			for (int i = 0; i < equipment.Count; ++i)
+			{
+				if (equipment[i].Slot == (int)slot)
+				{
+					return true;
+				}
+			}
+			return false;
 		}
 
 		/// <summary>
@@ -931,7 +949,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			for (int i = 0; i < templateIDs.Count; ++i)
 			{
 				EquippableItemTemplate itemTemplate = EquippableItemTemplate.Get<EquippableItemTemplate>(templateIDs[i]);
-				if (itemTemplate != null)
+				if (itemTemplate != null && !IsSlotTaken(equipment, itemTemplate.Slot))
 				{
 					ItemGenerator itemGenerator = new ItemGenerator();
 					itemGenerator.Generate(1, itemTemplate);

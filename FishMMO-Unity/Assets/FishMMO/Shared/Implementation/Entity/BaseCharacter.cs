@@ -368,12 +368,14 @@ namespace FishMMO.Shared
 
 #if !UNITY_SERVER
 		/// <summary>
-		/// Whether the body a character wears is already the one asked for, so it is kept: by its mesh's and its avatar's
-		/// names, because a body nested in an NPC's prefab comes from that prefab's bundle and is never the same object.
+		/// Whether the body a character wears is already the one asked for, so it is kept: by its look's, its mesh's and its
+		/// avatar's names, because a body nested in an NPC's prefab comes from that prefab's bundle and is never the same
+		/// object. Races share a body and differ in the head on it and its skin, which the look tells apart.
 		/// </summary>
 		private static bool IsSameModel(CharacterModel worn, CharacterModel wanted)
 		{
-			if (wanted == null || worn.Animations == null || wanted.Animations == null || worn.Animations.name != wanted.Animations.name)
+			if (wanted == null || worn.Animations == null || wanted.Animations == null || worn.Animations.name != wanted.Animations.name ||
+				(worn.Look ?? string.Empty) != (wanted.Look ?? string.Empty))
 			{
 				return false;
 			}

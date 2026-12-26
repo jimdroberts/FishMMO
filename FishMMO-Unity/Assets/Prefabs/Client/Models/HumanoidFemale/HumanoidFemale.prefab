@@ -48,6 +48,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 385337304322119010, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 193ca265e7e2476c3afc1993a8c3c77e, type: 2}
     - target: {fileID: 919132149155446097, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
       propertyPath: m_Name
       value: HumanoidFemale
@@ -86,3 +90,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FishMMO.Shared::FishMMO.Shared.CharacterModel
   Animations: {fileID: 11400000, guid: 54935291cdae146b0bc06145c017a480, type: 2}
+  Gender: 2
+  Look: HumanoidFemale

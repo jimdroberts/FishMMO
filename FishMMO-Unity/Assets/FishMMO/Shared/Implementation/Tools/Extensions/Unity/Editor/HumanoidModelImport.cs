@@ -34,6 +34,28 @@ namespace FishMMO.Shared
 		public string AnimationSetPath => $"{Folder}/{Name} Animations.asset";
 		public string PrefabPath => $"{Folder}/{Name}.prefab";
 
+		/// <summary>The body's own head: a mesh apart from the rest, so a race can wear its own in its place.</summary>
+		public string HeadMapPath => $"{Folder}/{Name}_Head_BaseColor.jpg";
+		public string HeadMaterialPath => $"{Folder}/{Name}_Head.mat";
+
+		/// <summary>The renderer of everything below the head, in the model and the prefab.</summary>
+		public string BodyName => Name + "_Body";
+
+		/// <summary>The imported model's body, or null.</summary>
+		public SkinnedMeshRenderer BodySkin()
+		{
+			var model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
+			Transform body = model != null ? model.transform.Find(BodyName) : null;
+			return body != null ? body.GetComponent<SkinnedMeshRenderer>() : null;
+		}
+
+		/// <summary>Whether the imported model's skeleton has a bone of that name.</summary>
+		public bool HasBone(string bone)
+		{
+			var model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
+			return model != null && SkeletonBinder.GetBoneTransform(model.transform, bone) != null;
+		}
+
 		/// <summary>The body whose model file is at <paramref name="path"/>, or null.</summary>
 		public static HumanoidModel AtPath(string path)
 		{
@@ -59,6 +81,8 @@ namespace FishMMO.Shared
 	/// Spine, Chest, UpperChest, Neck, Head, LeftUpperArm, LeftUpperLeg …, the names Unity's auto-mapping knows best) with a
 	/// joint for the four fingers together and one for the thumb, and their clips were keyframed on that skeleton, one script
 	/// for both bodies. They are exported 1.8 m tall and imported at <see cref="Height"/>, the playable capsule's height.
+	/// Everything below the neck is one mesh whose triangles are sorted here by the part of the body they are
+	/// (<see cref="BodyRegionMesh"/>), read from a vertex colour the rig tool paints; the head is a mesh of its own.
 	/// Their materials are the prefabs', so none is imported. Set here rather than in a hand-written .meta, which would have
 	/// to match the importer's serialisation exactly or be read back with defaults.
 	/// </remarks>
@@ -97,7 +121,71 @@ namespace FishMMO.Shared
 			importer.importCameras = false;
 			importer.importLights = false;
 			importer.importBlendShapes = false;
+			// What armour covers is left out of a copy of the mesh, made from its triangles while the game runs.
+			importer.isReadable = true;
 			importer.globalScale = Height / ExportedHeight;
+		}
+
+		private void OnPostprocessModel(GameObject root)
+		{
+			HumanoidModel model = HumanoidModel.AtPath(assetPath);
+			if (model == null)
+			{
+				return;
+			}
+			foreach (SkinnedMeshRenderer skin in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+			{
+				if (skin.name == model.BodyName)
+				{
+					SortRegions(skin);
+				}
+			}
+		}
+
+		/// <summary>
+		/// Puts the body's triangles in one run per region and marks the runs on it. The rig tool paints each vertex with its
+		/// region's number, a bit to a channel (red 1, green 2, blue 4), so no colour conversion on the way can blur it; the
+		/// numbers are <see cref="BodyRegion"/>'s, and 0, the neck, is always drawn. The colours are not kept.
+		/// </summary>
+		private void SortRegions(SkinnedMeshRenderer skin)
+		{
+			Mesh mesh = skin.sharedMesh;
+			Color32[] painted = mesh.colors32;
+			if (painted.Length != mesh.vertexCount || mesh.subMeshCount != 1)
+			{
+				context.LogImportError($"{assetPath}: '{skin.name}' must be one mesh of one material, painted with its regions; nothing on it can be hidden.");
+				return;
+			}
+			var runs = new List<int>[8];
+			int[] triangles = mesh.triangles;
+			for (int i = 0; i < triangles.Length; i += 3)
+			{
+				Color32 paint = painted[triangles[i]];
+				int region = (paint.r > 127 ? 1 : 0) | (paint.g > 127 ? 2 : 0) | (paint.b > 127 ? 4 : 0);
+				List<int> run = runs[region] ?? (runs[region] = new List<int>());
+				run.Add(triangles[i]);
+				run.Add(triangles[i + 1]);
+				run.Add(triangles[i + 2]);
+			}
+			var sorted = new List<int>(triangles.Length);
+			var spans = new List<BodyRegionMesh.Span>();
+			for (int region = 0; region < runs.Length; region++)
+			{
+				if (runs[region] == null)
+				{
+					continue;
+				}
+				if (region != 0)
+				{
+					spans.Add(new BodyRegionMesh.Span { Region = (BodyRegion)region, Start = sorted.Count, Count = runs[region].Count });
+				}
+				sorted.AddRange(runs[region]);
+			}
+			Bounds bounds = mesh.bounds;
+			mesh.SetTriangles(sorted, 0, false);
+			mesh.bounds = bounds;
+			mesh.colors32 = null;
+			skin.gameObject.AddComponent<BodyRegionMesh>().Spans = spans.ToArray();
 		}
 
 		private void OnPreprocessAnimation()

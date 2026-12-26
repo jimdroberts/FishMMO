@@ -1,16 +1,29 @@
 /*
     UICharacterCreate.uss
-    Layout for the character creation screen. Colours come from FishMMO-Theme.uss.
+    Layout for the character creation screen: the form stands at the right, and the character being made in the world
+    to its left. Colours come from FishMMO-Theme.uss.
 */
 
 .create-screen {
     flex-grow: 1;
+    flex-direction: row;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-end;
+}
+
+/* The whole screen, under the form. */
+.create-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
 }
 
 .create-panel {
     width: 380px;
+    max-width: 96%;
+    margin-right: 6%;
 }
 
 .create-header {

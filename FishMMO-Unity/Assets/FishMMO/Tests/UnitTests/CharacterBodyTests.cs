@@ -25,12 +25,16 @@ namespace FishMMO.UnitTests
 		{
 			string folder = $"Assets/Prefabs/Client/Models/{body}/";
 			var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"{folder}{body}.prefab");
-			var texture = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>($"{folder}{body}_BaseColor.jpg");
+			var skin = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>($"{folder}{body}_BaseColor.jpg");
+			var face = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>($"{folder}{body}_Head_BaseColor.jpg");
+			Assert.That(skin, Is.Not.Null);
+			Assert.That(face, Is.Not.Null);
 			Renderer[] renderers = prefab.GetComponentsInChildren<Renderer>(true);
 			Assert.That(renderers, Is.Not.Empty);
 			foreach (Renderer renderer in renderers)
 			{
-				Assert.That(renderer.sharedMaterials.All(m => m != null && m.GetTexture("_BaseMap") == texture), Is.True, $"{renderer.name} is drawn plain grey");
+				Texture2D texture = renderer.name == SkeletonBones.BodyHead ? face : skin;
+				Assert.That(renderer.sharedMaterials.All(m => m != null && m.GetTexture("_BaseMap") == texture), Is.True, $"{renderer.name} is drawn without its own picture");
 			}
 		}
 
@@ -165,8 +169,11 @@ namespace FishMMO.UnitTests
 				Assert.That(placeholder.Success, Is.True, race);
 				Assert.That(placeholder.Groups[1].Value, Is.EqualTo(Guid(Prefab("HumanoidMale"))), $"{race} stands in the male body until a character's own has loaded");
 				string sets = Regex.Match(text, @"GenderedModels:.*?\n  \w", RegexOptions.Singleline).Value;
-				Assert.That(sets, Does.Match(@"Gender: 1\s+ModelReferences:\s+- m_AssetGUID: " + Guid(Prefab("HumanoidMale"))), $"{race} has the male body");
-				Assert.That(sets, Does.Match(@"Gender: 2\s+ModelReferences:\s+- m_AssetGUID: " + Guid(Prefab("HumanoidFemale"))), $"{race} has the female body");
+				// A race with a head of its own wears it on a variant of the shared body.
+				string male = race == "Human" ? Prefab("HumanoidMale") : $"Assets/Prefabs/Client/Models/Races/{race}/{race}Male.prefab";
+				string female = race == "Human" ? Prefab("HumanoidFemale") : $"Assets/Prefabs/Client/Models/Races/{race}/{race}Female.prefab";
+				Assert.That(sets, Does.Match(@"Gender: 1\s+ModelReferences:\s+- m_AssetGUID: " + Guid(male)), $"{race} has the male body");
+				Assert.That(sets, Does.Match(@"Gender: 2\s+ModelReferences:\s+- m_AssetGUID: " + Guid(female)), $"{race} has the female body");
 			}
 		}
 

@@ -43,6 +43,14 @@ namespace FishMMO.Client
 		private readonly List<CharacterSelectFigure> kept = new List<CharacterSelectFigure>();
 		private CharacterDetails selected;
 		private CharacterDetails standIn;
+		/// <summary>How far everyone here has been turned by hand, degrees.</summary>
+		private float turned;
+
+		/// <summary>
+		/// The share of the picture's width, from its right edge, that a panel covers: whoever stands here is framed in the
+		/// middle of the rest. Zero for none.
+		/// </summary>
+		public float CoveredRight { get; set; }
 
 		private Transform Anchor => Spot != null ? Spot : transform;
 
@@ -112,6 +120,8 @@ namespace FishMMO.Client
 		public void Show(IReadOnlyList<CharacterDetails> characters)
 		{
 			standIn = null;
+			turned = 0f;
+			CoveredRight = 0f;
 			Stand(characters);
 		}
 
@@ -119,11 +129,23 @@ namespace FishMMO.Client
 		/// Stands <paramref name="details"/> here, outlined, until <see cref="ClearStandIn"/> or the account's own characters
 		/// arrive: what <see cref="LoginBackdrop"/> draws the screen with behind the loading screen.
 		/// </summary>
-		public void ShowStandIn(CharacterDetails details)
+		/// <param name="details">Who stands here.</param>
+		/// <param name="outlined">Whether they are outlined, as a selected character is.</param>
+		public void ShowStandIn(CharacterDetails details, bool outlined = true)
 		{
 			Stand(new[] { details });
 			standIn = details;
-			Select(details);
+			Select(outlined ? details : null);
+		}
+
+		/// <summary>Turns everyone who stands here by <paramref name="degrees"/>, until others stand here in their place.</summary>
+		public void Turn(float degrees)
+		{
+			turned = Mathf.Repeat(turned + degrees, 360f);
+			for (int i = 0; i < figures.Count; i++)
+			{
+				figures[i].Root.Rotate(0f, degrees, 0f, Space.World);
+			}
 		}
 
 		/// <summary>Whether the stand-in is who stands here.</summary>
@@ -194,7 +216,7 @@ namespace FishMMO.Client
 				toViewer.y = 0f;
 				Vector3 facing = toViewer.sqrMagnitude > 1e-4f ? (anchor.forward + toViewer.normalized) * 0.5f : anchor.forward;
 				facing.y = 0f;
-				figures[i].Root.SetPositionAndRotation(at, Quaternion.LookRotation(facing, Vector3.up));
+				figures[i].Root.SetPositionAndRotation(at, Quaternion.LookRotation(facing, Vector3.up) * Quaternion.Euler(0f, turned, 0f));
 			}
 		}
 
@@ -267,9 +289,13 @@ namespace FishMMO.Client
 		public void View(Camera camera, out Vector3 position, out Vector3 lookAt)
 		{
 			Transform anchor = Anchor;
-			float distance = CharacterSelectLayout.CameraDistance(figures.Count, camera.fieldOfView, camera.aspect);
-			position = anchor.position + anchor.forward * distance + Vector3.up * CharacterSelectLayout.EyeHeight;
-			lookAt = anchor.position + Vector3.up * CharacterSelectLayout.AimHeight;
+			float open = 1f - Mathf.Clamp01(CoveredRight);
+			float distance = CharacterSelectLayout.CameraDistance(figures.Count, camera.fieldOfView, camera.aspect * open,
+				HasStandIn ? CharacterSelectLayout.ClosestAlone : CharacterSelectLayout.ClosestDistance);
+			// The stand faces the viewer, so the viewer's right is its left: the camera steps aside and still looks straight on.
+			Vector3 aside = -anchor.right * CharacterSelectLayout.SideStep(CoveredRight, distance, camera.fieldOfView, camera.aspect);
+			position = anchor.position + anchor.forward * distance + Vector3.up * CharacterSelectLayout.EyeHeight + aside;
+			lookAt = anchor.position + Vector3.up * CharacterSelectLayout.AimHeight + aside;
 			Vector3 ground = Ground(position, anchor.position.y);
 			position.y = Mathf.Max(position.y, ground.y + CameraClearance);
 		}
@@ -305,6 +331,8 @@ namespace FishMMO.Client
 		{
 			standIn = null;
 			selected = null;
+			turned = 0f;
+			CoveredRight = 0f;
 			for (int i = 0; i < figures.Count; i++)
 			{
 				TargetOutline.Hide(figures[i].Root);

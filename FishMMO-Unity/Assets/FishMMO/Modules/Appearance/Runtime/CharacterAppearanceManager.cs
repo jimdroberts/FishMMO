@@ -88,6 +88,7 @@ namespace FishMMO.Shared
 		base.ResetState(asServer);
 
 #if !UNITY_SERVER
+		ClearBodyShapes();
 		bodyRenderers.Clear();
 		equipmentRenderers.Clear();
 		blendShapeValues.Clear();
@@ -101,10 +102,17 @@ namespace FishMMO.Shared
 	{
 #if !UNITY_SERVER
 		// Clear and re-discover from the now-loaded model
+		ClearBodyShapes();
 		bodyRenderers.Clear();
 		skeletonRoot = null;
 
 		TryRefreshState();
+
+		// What was asked of the body before it arrived.
+		foreach (KeyValuePair<string, float> shape in blendShapeValues)
+		{
+			ApplyBlendShapeToRenderers(bodyRenderers, shape.Key, shape.Value);
+		}
 
 		// Re-apply race proportions now that skeleton is available
 		RaceTemplate race = PlayerCharacter?.RaceTemplate;
@@ -124,12 +132,9 @@ namespace FishMMO.Shared
 	/// </summary>
 	private void TryRefreshState()
 	{
-		// Discover skeleton root — prefer BodyVisibilityManager cache, fall back to Animator search
-		if (Character.TryGet(out IBodyVisibilityManager bodyVis))
-		{
-			skeletonRoot = bodyVis.SkeletonRoot;
-		}
-		if (skeletonRoot == null && Character?.MeshRoot != null)
+		// The model on now (one being replaced is switched off, and not found); BodyVisibilityManager may not have looked yet.
+		skeletonRoot = null;
+		if (Character?.MeshRoot != null)
 		{
 			Animator animator = Character.MeshRoot.GetComponentInChildren<Animator>();
 			if (animator != null)
@@ -137,16 +142,25 @@ namespace FishMMO.Shared
 				skeletonRoot = animator.transform;
 			}
 		}
+		if (skeletonRoot == null && Character.TryGet(out IBodyVisibilityManager bodyVis))
+		{
+			skeletonRoot = bodyVis.SkeletonRoot;
+		}
 
 		// Discover body region renderers (only once)
-		Transform meshRoot = Character?.MeshRoot;
-		if (meshRoot != null && bodyRenderers.Count == 0)
+		Transform model = skeletonRoot != null ? skeletonRoot : Character?.MeshRoot;
+		if (model != null && bodyRenderers.Count == 0)
 		{
+			BodyRegionMesh body = model.GetComponentInChildren<BodyRegionMesh>(true);
+			if (body != null && body.Skin != null)
+			{
+				bodyRenderers.Add(body.Skin);
+			}
 			BodyRegion[] allRegions = (BodyRegion[])System.Enum.GetValues(typeof(BodyRegion));
 			for (int i = 0; i < allRegions.Length; i++)
 			{
 				string name = SkeletonBones.GetRegionRendererName(allRegions[i]);
-				Transform child = FindChildRecursive(meshRoot, name);
+				Transform child = FindChildRecursive(model, name);
 				if (child != null)
 				{
 					SkinnedMeshRenderer renderer = child.GetComponent<SkinnedMeshRenderer>();
@@ -156,6 +170,18 @@ namespace FishMMO.Shared
 					}
 				}
 			}
+		}
+	}
+
+	/// <summary>
+	/// Takes every shape off the body being let go. A pooled character keeps its model for the next one that looks the
+	/// same, which has shapes of its own.
+	/// </summary>
+	private void ClearBodyShapes()
+	{
+		foreach (string name in blendShapeValues.Keys)
+		{
+			ApplyBlendShapeToRenderers(bodyRenderers, name, 0f);
 		}
 	}
 

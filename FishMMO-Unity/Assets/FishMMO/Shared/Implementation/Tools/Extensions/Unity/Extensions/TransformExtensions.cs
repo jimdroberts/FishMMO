@@ -9,50 +9,23 @@ namespace FishMMO.Shared
 	public static class TransformExtensions
 	{
 		/// <summary>
-		/// Searches the GameObject's hierarchy and looks for a root bone.
-		/// Returns the first child Transform (typically the skeleton root).
-		/// Returns null if no children exist.
+		/// Every Transform under a figure, by name. The bones may stand anywhere in it: a model's meshes come before its
+		/// skeleton as often as after, and the skeleton may hang under an object of its own.
 		/// </summary>
-		/// <param name="gameObject">The transform to search for a root bone.</param>
-		/// <returns>The root bone Transform, or null if not found.</returns>
-		public static Transform GetRootBone(this Transform gameObject)
-		{
-			if (gameObject.childCount > 0)
-			{
-				return gameObject.GetChild(0);
-			}
-			return null;
-		}
-
-		/// <summary>
-		/// Recursively collects all bones in the hierarchy starting from the root bone.
-		/// All child Transforms are included regardless of additional components.
-		/// Previously restricted to Transforms with exactly one component — this caused
-		/// equipment binding failures when artists added scripts, colliders, or other
-		/// components to bone GameObjects.
-		/// </summary>
-		/// <param name="transform">The transform to search for bones.</param>
+		/// <param name="transform">The figure to search.</param>
 		/// <returns>Dictionary mapping bone names to their Transform objects.</returns>
 		public static Dictionary<string, Transform> GetBones(this Transform transform)
 		{
 			Stack<Transform> stack = new Stack<Transform>();
 			Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
-
-			Transform root = GetRootBone(transform);
-			if (root != null)
+			stack.Push(transform);
+			while (stack.Count > 0)
 			{
-				stack.Push(root);
-
-				// Iterate children using a stack for depth-first traversal.
-				// Include ALL child Transforms — artists may add components to bones.
-				while (stack.Count > 0)
+				foreach (Transform child in stack.Pop())
 				{
-					Transform current = stack.Pop();
-					bones.Add(current.name, current);
-					foreach (Transform child in current)
-					{
-						stack.Push(child);
-					}
+					// The first of a name is kept: what hangs on the bones may repeat one, as the same weapon in both hands does.
+					bones.TryAdd(child.name, child);
+					stack.Push(child);
 				}
 			}
 			return bones;

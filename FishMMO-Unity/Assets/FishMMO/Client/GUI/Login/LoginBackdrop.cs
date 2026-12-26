@@ -171,18 +171,7 @@ namespace FishMMO.Client
 				if (pair.Value != null && pair.Value.Playable && pair.Value.Prefab != null)
 				{
 					// Dressed as a new character is, so what equipment is drawn with is rehearsed too.
-					var worn = new List<EquippedItemEntry>();
-					if (pair.Value.StartingEquipment != null)
-					{
-						foreach (EquippableItemTemplate item in pair.Value.StartingEquipment)
-						{
-							if (item != null)
-							{
-								worn.Add(new EquippedItemEntry { Slot = item.Slot, TemplateID = item.ID });
-							}
-						}
-					}
-					return new CharacterDetails { CharacterName = "Stand-in", RaceTemplateID = pair.Key, EquippedItems = worn };
+					return new CharacterDetails { CharacterName = "Stand-in", RaceTemplateID = pair.Key, EquippedItems = pair.Value.StartingOutfit() };
 				}
 			}
 			return null;

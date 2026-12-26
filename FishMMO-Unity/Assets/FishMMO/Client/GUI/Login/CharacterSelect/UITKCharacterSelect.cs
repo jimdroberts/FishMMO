@@ -578,7 +578,7 @@ namespace FishMMO.Client
 		/// <param name="context">Where the message came from and which channel carried it.</param>
 		private void OnClientCharacterCreateBroadcastReceived(in MessageContext context, CharacterCreateBroadcast msg)
 		{
-			// New characters can be constructed with basic data; they have no equipped items.
+			// New characters can be constructed with basic data; they wear what their race starts in.
 			CharacterDetails details = new CharacterDetails()
 			{
 				CharacterName = msg.CharacterName,
@@ -586,6 +586,7 @@ namespace FishMMO.Client
 				RaceTemplateID = msg.RaceTemplateID,
 				Gender = msg.Gender,
 				ModelIndex = msg.ModelIndex,
+				EquippedItems = RaceTemplate.Get<RaceTemplate>(msg.RaceTemplateID)?.StartingOutfit(),
 			};
 
 			/* Into the model, not straight into the tree. This broadcast arrives while the
@@ -1214,6 +1215,12 @@ namespace FishMMO.Client
 		protected override void OnAfterShow()
 		{
 			base.OnAfterShow();
+
+			// Back from character creation, whose own figure stands where the account's characters do.
+			if (CharacterSelectPreview.Current != null && CharacterSelectPreview.Current.HasStandIn)
+			{
+				OnCharactersChanged?.Invoke(characters);
+			}
 
 			ReapplyPanelState();
 		}

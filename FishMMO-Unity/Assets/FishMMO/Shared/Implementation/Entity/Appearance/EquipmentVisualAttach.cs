@@ -36,7 +36,15 @@ namespace FishMMO.Shared
 				}
 			}
 			target.sharedMesh = m;
-			target.materials = mats;
+			target.sharedMaterials = mats;
+			/* Bounds are kept in the root bone's space, and a mesh put on a bare renderer brings its own, measured in the
+			 * model's: with those a piece was culled while still in the picture. The prefab's own root bone and bounds. */
+			Transform root = src.rootBone != null && skeletonRoot != null ? SkeletonBinder.GetBoneTransform(skeletonRoot, src.rootBone.name) : null;
+			if (root != null)
+			{
+				target.rootBone = root;
+				target.localBounds = src.localBounds;
+			}
 			target.enabled = true;
 			return true;
 		}

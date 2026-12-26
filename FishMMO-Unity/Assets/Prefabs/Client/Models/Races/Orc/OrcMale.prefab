@@ -1,0 +1,99 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &5363651055095311960
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 667333851722079508, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: Look
+      value: OrcMale
+      objectReference: {fileID: 0}
+    - target: {fileID: 4930624984645848156, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4930624984645848156, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4930624984645848156, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4930624984645848156, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4930624984645848156, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4930624984645848156, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4930624984645848156, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4930624984645848156, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4930624984645848156, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4930624984645848156, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5097896713706127061, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 3829444781781704153, guid: 82e66091d8ed8b904a288005bfe9a1da, type: 3}
+    - target: {fileID: 5097896713706127061, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_AABB.m_Center.x
+      value: 0.0060849413
+      objectReference: {fileID: 0}
+    - target: {fileID: 5097896713706127061, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_AABB.m_Center.y
+      value: 1.467123
+      objectReference: {fileID: 0}
+    - target: {fileID: 5097896713706127061, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_AABB.m_Center.z
+      value: 0.020351589
+      objectReference: {fileID: 0}
+    - target: {fileID: 5097896713706127061, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_AABB.m_Extent.x
+      value: 0.10647817
+      objectReference: {fileID: 0}
+    - target: {fileID: 5097896713706127061, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_AABB.m_Extent.y
+      value: 0.13287657
+      objectReference: {fileID: 0}
+    - target: {fileID: 5097896713706127061, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_AABB.m_Extent.z
+      value: 0.11016147
+      objectReference: {fileID: 0}
+    - target: {fileID: 5097896713706127061, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 9464953d3d92b0f06a6a0d7091515479, type: 2}
+    - target: {fileID: 5703467943376656102, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: m_Name
+      value: OrcMale
+      objectReference: {fileID: 0}
+    - target: {fileID: 6357488345711406827, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: e4f7e7fe95972f883ad7d7d9bb5e001a, type: 2}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}

@@ -282,6 +282,12 @@ namespace FishMMO.Shared
 				{
 					continue;
 				}
+				// A race's look on a body moves as that body does and is found by its avatar: the body's own set serves it.
+				GameObject body = PrefabUtility.GetCorrespondingObjectFromSource(prefab);
+				if (body != null && body.GetComponent<CharacterModel>() != null)
+				{
+					continue;
+				}
 				try
 				{
 					HitboxTrackSet baked = Bake(prefab, out string problem);

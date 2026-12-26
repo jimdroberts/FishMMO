@@ -16,6 +16,10 @@ namespace FishMMO.Client
 	/// UI Toolkit implementation of the character creation control. Provides race/gender/model/location
 	/// selection and a name field, then broadcasts the creation request to the server.
 	/// </summary>
+	/// <remarks>
+	/// The character being made stands in the login backdrop (<see cref="CharacterSelectPreview"/>) beside the panel, in
+	/// what it will start in, and changes with every choice. Dragging over it turns it round.
+	/// </remarks>
 	public class UITKCharacterCreate : UITKControl
 	{
 		/// <summary>
@@ -61,6 +65,24 @@ namespace FishMMO.Client
 		/// The name of the result Label in the UI.
 		/// </summary>
 		private const string RESULT_NAME = "create-result";
+		/// <summary>
+		/// The name of the open part of the screen, where the character stands.
+		/// </summary>
+		private const string STAGE_NAME = "create-stage";
+		/// <summary>
+		/// The name of the panel beside it.
+		/// </summary>
+		private const string PANEL_NAME = "create-panel";
+		/// <summary>
+		/// The name of the model dropdown's caption.
+		/// </summary>
+		private const string MODEL_LABEL_NAME = "create-model-label";
+
+		/// <summary>How far the character turns for each point the pointer is dragged across it, degrees.</summary>
+		private const float TurnPerPoint = 0.5f;
+
+		/// <summary>The most of the screen's width taken to be covered by the panel, so a narrow window still shows somebody.</summary>
+		private const float MostCovered = 0.6f;
 
 		/// <summary>
 		/// The name of the character being created.
@@ -129,6 +151,10 @@ namespace FishMMO.Client
 		private DropdownField locationDropdown;
 		private Button createButton;
 		private Label resultLabel;
+		private VisualElement stage;
+		private VisualElement formPanel;
+		private Label modelLabel;
+		private bool turning;
 
 		/// <summary>
 		/// Resolves and caches visual elements and wires up callbacks.
@@ -147,6 +173,17 @@ namespace FishMMO.Client
 			locationDropdown = Root.Q<DropdownField>(LOCATION_DROPDOWN_NAME);
 			createButton = Root.Q<Button>(CREATE_BUTTON_NAME);
 			resultLabel = Root.Q<Label>(RESULT_NAME);
+			stage = Root.Q<VisualElement>(STAGE_NAME);
+			formPanel = Root.Q<VisualElement>(PANEL_NAME);
+			modelLabel = Root.Q<Label>(MODEL_LABEL_NAME);
+
+			if (stage != null)
+			{
+				stage.RegisterCallback<PointerDownEvent>(OnStagePointerDown);
+				stage.RegisterCallback<PointerMoveEvent>(OnStagePointerMove);
+				stage.RegisterCallback<PointerUpEvent>(OnStagePointerUp);
+				stage.RegisterCallback<PointerCaptureOutEvent>(evt => turning = false);
+			}
 
 			if (nameField != null)
 			{
@@ -520,6 +557,16 @@ namespace FishMMO.Client
 			}
 			modelDropdown.index = modelIndex;
 			ModelIndex = modelIndex;
+
+			// Nothing to choose between: the row says nothing.
+			DisplayStyle display = models.Count > 1 ? DisplayStyle.Flex : DisplayStyle.None;
+			modelDropdown.style.display = display;
+			if (modelLabel != null)
+			{
+				modelLabel.style.display = display;
+			}
+
+			UpdateModel();
 		}
 
 		/// <summary>
@@ -629,10 +676,72 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Updates the character model preview. (Not implemented)
+		/// Stands the character as chosen so far beside the panel, dressed as it will start.
 		/// </summary>
 		private void UpdateModel()
 		{
+			CharacterSelectPreview preview = CharacterSelectPreview.Current;
+			string raceName = SelectedRaceName();
+			if (!Visible || preview == null || raceName == null || ModelIndex < 0 || !raceNameMap.TryGetValue(raceName, out int raceTemplateID))
+			{
+				return;
+			}
+			RaceTemplate race = RaceTemplate.Get<RaceTemplate>(raceTemplateID);
+			if (race == null)
+			{
+				return;
+			}
+			preview.ShowStandIn(new CharacterDetails
+			{
+				CharacterName = "New character",
+				RaceTemplateID = raceTemplateID,
+				Gender = Gender,
+				ModelIndex = ModelIndex,
+				EquippedItems = race.StartingOutfit(),
+			}, outlined: false);
+		}
+
+		/// <summary>Keeps the character beside the panel and the camera on it.</summary>
+		private void FrameModel()
+		{
+			CharacterSelectPreview preview = CharacterSelectPreview.Current;
+			Camera camera = Camera.main;
+			if (preview == null || camera == null)
+			{
+				return;
+			}
+			// The account's list can arrive while this screen is up, and stands its characters here.
+			if (!preview.HasStandIn)
+			{
+				UpdateModel();
+			}
+			if (formPanel != null && Root != null && Root.worldBound.width > 1f)
+			{
+				float covered = (Root.worldBound.xMax - formPanel.worldBound.xMin) / Root.worldBound.width;
+				preview.CoveredRight = float.IsNaN(covered) ? 0f : Mathf.Clamp(covered, 0f, MostCovered);
+			}
+			preview.Frame(camera, Time.deltaTime);
+		}
+
+		private void OnStagePointerDown(PointerDownEvent evt)
+		{
+			turning = true;
+			stage.CapturePointer(evt.pointerId);
+		}
+
+		private void OnStagePointerMove(PointerMoveEvent evt)
+		{
+			if (turning && CharacterSelectPreview.Current != null)
+			{
+				// It faces the viewer: its near side follows the pointer.
+				CharacterSelectPreview.Current.Turn(-evt.deltaPosition.x * TurnPerPoint);
+			}
+		}
+
+		private void OnStagePointerUp(PointerUpEvent evt)
+		{
+			turning = false;
+			stage.ReleasePointer(evt.pointerId);
 		}
 
 		/// <summary>
@@ -887,6 +996,11 @@ namespace FishMMO.Client
 
 			// Login-flow notices are refused while another dialog is up; see LoginNotice.
 			LoginNotice.Pump();
+
+			if (Visible)
+			{
+				FrameModel();
+			}
 
 			if (replyGuard.HasExpired())
 			{

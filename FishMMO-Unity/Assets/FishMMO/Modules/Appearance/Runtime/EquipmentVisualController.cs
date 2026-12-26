@@ -44,6 +44,8 @@ namespace FishMMO.Shared
 			public Mesh BakedMesh;
 			/// <summary>The instantiated weapon GameObject, if this slot holds a weapon.</summary>
 			public GameObject WeaponInstance;
+			/// <summary>The shapes the item worn here gives the body, taken off again with it.</summary>
+			public BlendShapeProfile WornShapes;
 			/// <summary>Incrementing generation counter to reject stale async load completions.</summary>
 			public int EquipGeneration;
 		}
@@ -54,6 +56,8 @@ namespace FishMMO.Shared
 		private IBodyVisibilityManager bodyVisibilityManager;
 		private ICharacterAppearanceManager appearanceManager;
 		private Transform skeletonRoot;
+		/// <summary>Which body the model on now is, for the armour made for it.</summary>
+		private CharacterGender bodyGender;
 		private int slotCount;
 		private bool modelReady;
 
@@ -194,12 +198,16 @@ namespace FishMMO.Shared
 			 * replaced this field without clearing the outgoing root, leaving one orphaned bone
 			 * map of destroyed Transforms in the static cache per reload, for the session. */
 			Transform previousRoot = skeletonRoot;
-			skeletonRoot = bodyVisibilityManager?.SkeletonRoot;
-			if (skeletonRoot == null && Character?.MeshRoot != null)
+			/* The model on now: one being replaced is switched off, and not found. BodyVisibilityManager's is the fallback
+			 * because it hears of a new model by the same call as this, before or after it. */
+			skeletonRoot = null;
+			if (Character?.MeshRoot != null)
 			{
 				Animator animator = Character.MeshRoot.GetComponentInChildren<Animator>();
 				if (animator != null) skeletonRoot = animator.transform;
 			}
+			if (skeletonRoot == null) skeletonRoot = bodyVisibilityManager?.SkeletonRoot;
+			bodyGender = skeletonRoot != null && skeletonRoot.TryGetComponent(out CharacterModel model) ? model.Gender : CharacterGender.Unspecified;
 			if (previousRoot != null && previousRoot != skeletonRoot)
 			{
 				SkeletonBinder.ClearBoneCache(previousRoot);
@@ -234,7 +242,7 @@ namespace FishMMO.Shared
 			int index = (int)slot;
 			if (index < 0 || index >= slotRenderers.Length) return;
 
-			AssetReference assetRef = SelectEquipmentMesh(template, item)
+			AssetReference assetRef = SelectEquipmentMesh(template, item, bodyGender)
 				?? template.MeshReference;
 
 			/* RuntimeKeyIsValid as well as null. A template that simply has no model assigned
@@ -309,23 +317,36 @@ namespace FishMMO.Shared
 					appearanceManager.SyncBlendShapesToEquipment(renderer.SkinnedRenderer);
 					appearanceManager.RegisterEquipmentRenderer(renderer.SkinnedRenderer);
 				}
+				renderer.WornShapes = template.WornShapes;
+				SetWornShapes(renderer.WornShapes, true);
 				renderer.IsActive = true;
 			};
 		}
 
-		private static AssetReference SelectEquipmentMesh(EquippableItemTemplate template, Item item)
+		/// <summary>Gives the body the shapes an item asks of it, or takes them off.</summary>
+		private void SetWornShapes(BlendShapeProfile shapes, bool worn)
+		{
+			if (shapes?.Entries == null || appearanceManager == null) return;
+			for (int i = 0; i < shapes.Entries.Length; i++)
+			{
+				if (!string.IsNullOrEmpty(shapes.Entries[i].Name))
+					appearanceManager.SetBlendShape(shapes.Entries[i].Name, worn ? shapes.Entries[i].Value : 0f);
+			}
+		}
+
+		private static AssetReference SelectEquipmentMesh(EquippableItemTemplate template, Item item, CharacterGender gender)
 		{
 			if (template.EquipmentMeshes == null || template.EquipmentMeshes.Count == 0) return null;
-			if (template.EquipmentMeshes.Count == 1) return template.EquipmentMeshes[0];
+			if (template.EquipmentMeshes.Count == 1) return template.GetEquipmentMesh(gender, 0);
 
 			if (template.ModelPools != null && template.ModelPools.Length > 0 && item.IsGenerated)
 			{
 				int pi = (int)(item.Generator.Seed % (uint)template.ModelPools.Length);
-				return template.EquipmentMeshes[template.ModelPools[pi] % template.EquipmentMeshes.Count];
+				return template.GetEquipmentMesh(gender, template.ModelPools[pi] % template.EquipmentMeshes.Count);
 			}
 
 			int idx = item.IsGenerated ? (int)(item.Generator.Seed % (uint)template.EquipmentMeshes.Count) : 0;
-			return template.EquipmentMeshes[idx];
+			return template.GetEquipmentMesh(gender, idx);
 		}
 
 		private void AttachArmorVisual(GameObject prefab, EquippableItemTemplate template, SlotRenderer renderer)
@@ -357,6 +378,8 @@ namespace FishMMO.Shared
 			// have caught it.
 			if (slotRenderers == null || i < 0 || i >= slotRenderers.Length || slotRenderers[i] == null) return;
 			SlotRenderer r = slotRenderers[i];
+			// A load still on its way for what was just taken off must not put it on again.
+			++r.EquipGeneration;
 			bodyVisibilityManager?.ShowRegionsForSlot(slot);
 			if (r.SkinnedRenderer != null && appearanceManager != null)
 				appearanceManager.UnregisterEquipmentRenderer(r.SkinnedRenderer);
@@ -414,6 +437,8 @@ namespace FishMMO.Shared
 		private void ReleaseSlotRenderer(SlotRenderer renderer)
 		{
 			if (renderer == null) return;
+			SetWornShapes(renderer.WornShapes, false);
+			renderer.WornShapes = null;
 			if (renderer.SkinnedRenderer != null)
 			{
 				renderer.SkinnedRenderer.sharedMesh = null;
