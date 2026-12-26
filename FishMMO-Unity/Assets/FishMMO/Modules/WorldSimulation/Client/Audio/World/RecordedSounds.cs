@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Unity.Collections;
 using UnityEngine;
 #if !UNITY_EDITOR
 using UnityEngine.AddressableAssets;
@@ -51,6 +52,9 @@ namespace FishMMO.Client
 
 		/// <summary>A take has started, or not yet ended, above this level.</summary>
 		private const float Heard = 0.02f, Silent = 0.0005f;
+
+		/// <summary>Far outside any sample: marks room nothing was read into.</summary>
+		internal const float Unwritten = 1e30f;
 
 		private sealed class Entry
 		{
@@ -210,13 +214,65 @@ namespace FishMMO.Client
 		private static bool Read(string name, Entry entry, out float[] data)
 		{
 			AudioClip source = entry.Source;
-			data = new float[source.samples];
-			if (source.channels == 1 && data.Length > 0 && source.GetData(data, 0))
+			if (source.channels == 1 && source.samples > 0 && Samples(source, out data))
 			{
 				return true;
 			}
+			data = null;
 			Fail(name, entry, "its samples could not be read");
 			return false;
+		}
+
+		/// <summary>
+		/// A mono clip's samples, read into memory with room for twice as many.
+		/// </summary>
+		/// <remarks>
+		/// Unity's web player sometimes takes a mono clip for a stereo one (seen when a recording is fetched a second time).
+		/// It then writes two values for every sample it was asked for: into a plain array, as many zeros again go over
+		/// whatever the array's end is next to, and the game fails somewhere else entirely. <see cref="AudioClip.channels"/>
+		/// still says one when it happens, so it can only be seen in what was written.
+		/// </remarks>
+		internal static bool Samples(AudioClip source, out float[] data)
+		{
+			int count = source.samples;
+			data = null;
+			var room = new NativeArray<float>(2 * count, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+			try
+			{
+				Span<float> all = room.AsSpan();
+				all.Slice(count).Fill(Unwritten);
+				if (!source.GetData(all.Slice(0, count), 0))
+				{
+					return false;
+				}
+				data = Unwoven(all, count);
+				return true;
+			}
+			finally
+			{
+				room.Dispose();
+			}
+		}
+
+		/// <summary>
+		/// The first <paramref name="count"/> samples of what was read. When the room after them was written to as well,
+		/// they were taken for two channels, the recording's first half for the left and its second for the right, and are
+		/// put back one after the other.
+		/// </summary>
+		internal static float[] Unwoven(ReadOnlySpan<float> read, int count)
+		{
+			if (read[count] == Unwritten)
+			{
+				return read.Slice(0, count).ToArray();
+			}
+			var data = new float[count];
+			int half = count / 2;
+			for (int i = 0; i < half; i++)
+			{
+				data[i] = read[2 * i];
+				data[half + i] = read[2 * i + 1];
+			}
+			return data;
 		}
 
 		private static bool Ready(string name, Entry entry)

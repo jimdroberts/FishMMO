@@ -46,7 +46,7 @@ namespace FishMMO.Client
 		public const string ShaderName = "FishMMO/Rock Fillet";
 
 		/// <summary>Looks drawn (FISH_FILLET_LOOKS): one indirect draw each. Rocks of a later look get no fillets (and a warning).</summary>
-		public const int MaxLooks = 64;
+		public const int MaxLooks = 128;
 
 		/// <summary>Seam cells one build lists; more are dropped (and warned about).</summary>
 		public const int CellCapacity = 8192;

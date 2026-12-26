@@ -130,6 +130,39 @@ namespace FishMMO.UnitTests.Audio
 		}
 
 		[Test]
+		public void SamplesTakenForTwoChannelsArePutBackInOrder()
+		{
+			const int count = 1000;
+			var told = new float[count];
+			for (int i = 0; i < count; i++)
+			{
+				told[i] = i / (float)count;
+			}
+			var read = new float[2 * count];
+			Array.Fill(read, RecordedSounds.Unwritten);
+			Array.Copy(told, read, count);
+			LogAssert.IsTrue(Same(told, RecordedSounds.Unwoven(read, count)), "read as it should be, it is left alone");
+
+			// As the web player leaves it: the first half in the even places, the second in the odd, then zeros.
+			Array.Clear(read, 0, read.Length);
+			for (int i = 0; i < count / 2; i++)
+			{
+				read[2 * i] = told[i];
+				read[2 * i + 1] = told[count / 2 + i];
+			}
+			LogAssert.IsTrue(Same(told, RecordedSounds.Unwoven(read, count)), "taken for two channels, it is put back");
+		}
+
+		[Test]
+		public void SamplesReadWithRoomToSpareAreTheClipsOwn()
+		{
+			var clip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(RecordedSounds.Folder + FootstepSounds.Rungs + ".ogg");
+			LogAssert.IsTrue(RecordedSounds.Samples(clip, out float[] data));
+			LogAssert.AreEqual(clip.samples, data.Length);
+			LogAssert.IsTrue(Same(Samples(clip), data));
+		}
+
+		[Test]
 		public void ALoopJoinsWhateverPaddingItsEncoderAdds()
 		{
 			const int rate = 48000, seconds = 3;

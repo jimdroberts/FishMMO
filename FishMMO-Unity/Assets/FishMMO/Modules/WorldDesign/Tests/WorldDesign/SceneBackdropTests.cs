@@ -50,6 +50,35 @@ namespace FishMMO.UnitTests.WorldDesign
 			}
 		}
 
+		[TestCase(false, 1)]
+		[TestCase(true, 0)]
+		public void ABuildSwitchesOffAWorldScenesOwnMainCamera(bool clientBackdrop, int expected)
+		{
+			// The game's camera is the player's; a client backdrop (the login world) is looked at through its own.
+			Scene scene = EditorSceneManager.NewPreviewScene();
+			try
+			{
+				var settings = new GameObject("Settings");
+				SceneManager.MoveGameObjectToScene(settings, scene);
+				settings.AddComponent<WorldSceneSettings>().ClientBackdrop = clientBackdrop;
+				var main = new GameObject("Main Camera") { tag = "MainCamera" };
+				SceneManager.MoveGameObjectToScene(main, scene);
+				main.AddComponent<Camera>();
+				var other = new GameObject("Map Camera");
+				SceneManager.MoveGameObjectToScene(other, scene);
+				other.AddComponent<Camera>();
+
+				Assert.That(StrayMainCameraSwitchOff.SwitchOff(scene), Is.EqualTo(expected));
+				Assert.That(main.activeSelf, Is.EqualTo(clientBackdrop));
+				Assert.That(other.activeSelf, Is.True, "only the main camera is a stray");
+				Assert.That(StrayMainCameraSwitchOff.SwitchOff(scene), Is.EqualTo(0), "nothing left to do the second time");
+			}
+			finally
+			{
+				EditorSceneManager.ClosePreviewScene(scene);
+			}
+		}
+
 		[Test]
 		public void TheEditorIsNotAServerBuildUnlessTheServerSubtargetIsActive()
 		{

@@ -21,6 +21,10 @@ mergeInto(LibraryManager.library, {
         again without it, and not asked for again; browsers that do not know the option (Firefox)
         ignore it and lock as before.
 
+        One request at a time: the browser refuses a second one made while the first is being
+        answered (InUseAttributeError, "Pointer lock pending"), and the first one's answer serves
+        both, so a request made meanwhile is handed that answer instead of being sent.
+
         Finally, it tells the game when the BROWSER takes the lock away. Escape always releases a
         pointer lock (and leaves fullscreen), and no page can cancel that: preventDefault on the
         keydown does nothing, and the browser often does not deliver the key at all. Switching
@@ -42,6 +46,8 @@ mergeInto(LibraryManager.library, {
         var rawMovement = true;
         // True from a lock request until the game frees the cursor (exitPointerLock).
         var wanted = false;
+        // The request the browser has not answered yet: its promise and the element it is for.
+        var asking = null;
 
         function cancel() {
             if (pending) {
@@ -65,6 +71,9 @@ mergeInto(LibraryManager.library, {
         function guarded(options) {
             wanted = true;
             var element = this;
+            if (asking && asking.element === element) {
+                return asking.promise;
+            }
             var raw = options === undefined && rawMovement;
             var asked = raw ? { unadjustedMovement: true } : options;
             var result;
@@ -75,7 +84,16 @@ mergeInto(LibraryManager.library, {
                 return undefined;
             }
             if (result && typeof result.then === 'function') {
-                return result.then(cancel, function (e) {
+                var answered = { element: element, promise: null };
+                answered.promise = result.then(function () {
+                    asking = null;
+                    cancel();
+                    // The game freed the cursor while the browser was still answering: the lock is not wanted any more.
+                    if (!wanted && document.pointerLockElement === element) {
+                        document.exitPointerLock();
+                    }
+                }, function (e) {
+                    asking = null;
                     if (raw && e && e.name === 'NotSupportedError') {
                         // No raw movement here: lock without it (the press that asked is still the gesture).
                         rawMovement = false;
@@ -87,6 +105,8 @@ mergeInto(LibraryManager.library, {
                         console.warn('FishMMO: pointer lock failed: ' + e);
                     }
                 });
+                asking = answered;
+                return answered.promise;
             }
             return result;
         }

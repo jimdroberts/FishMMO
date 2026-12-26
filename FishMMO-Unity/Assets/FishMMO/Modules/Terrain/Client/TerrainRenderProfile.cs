@@ -84,7 +84,7 @@ namespace FishMMO.Client
 		[Tooltip("Seam cells meshed per frame while a build runs (each 2 m cell is 1331 field samples): the build's cost per frame against how many frames it takes.")]
 		[Range(16, 1024)] public int RockFilletCellsPerFrame = 192;
 		[Tooltip("The most fillet triangles held (64 bytes each, twice: the build and the drawn set). A build with more keeps the first this many and warns.")]
-		[Range(8192, 262144)] public int RockFilletTriangles = 131072;
+		[Range(8192, 262144)] public int RockFilletTriangles = 196608;
 		[Tooltip("FishRockFillets.compute: finds the seam cells and meshes their fillets. Referenced here so it ships to clients only.")]
 		public ComputeShader RockFilletsCompute;
 		[Tooltip("FishMMO/Rock Fillet: draws them. Referenced here so it ships to clients only.")]

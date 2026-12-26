@@ -43,7 +43,7 @@ MonoBehaviour:
   RockFilletDistance: 20
   RockFilletMinQuality: 1
   RockFilletCellsPerFrame: 192
-  RockFilletTriangles: 131072
+  RockFilletTriangles: 196608
   RockFilletsCompute: {fileID: 7200000, guid: 876ad3646a162ea53bdd0bcfd4608ad7, type: 3}
   RockFilletShader: {fileID: 4800000, guid: 662214b2300ae9058bb17bf5496c8a68, type: 3}
   TerrainHeightmapCompute: {fileID: 7200000, guid: a3447a68192d273c5adad401d51b52c5, type: 3}

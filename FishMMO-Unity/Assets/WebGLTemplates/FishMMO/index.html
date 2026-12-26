@@ -116,14 +116,30 @@
         // handled (FrameLoop.jslib), so none is expected. Should another path turn up, only that one call is lost and the
         // next frame runs as usual, so it is logged rather than shown in the loader's blocking alert. Browsers word the
         // message differently (Chrome "trying to suspend without WebAssembly.promising", Firefox "No matching
-        // WebAssembly.promising for call to..."). Every other error keeps the default handling (returning false).
+        // WebAssembly.promising for call to...").
+        //
+        // Any other error is written to the console whole, call stack included, as one line of text: the loader's own
+        // report is an alert that cuts a long stack short and holds the page until it is closed, so a console saved
+        // meanwhile had none of it. An error that ends the game arrives twice: from the player as it stops, with the
+        // stack's function numbers, and again from the loader with their names. The player is told on the page, once; an
+        // error that did not end it (a RuntimeError or an abort does) only shows for a few seconds.
         errorHandler: function (err, url, line) {
           var text = String(err && err.message ? err.message : err);
           if (/SuspendError|(without|No matching) WebAssembly\.promising/.test(text)) {
             console.warn("[FishMMO] A call into the player from outside its main loop could not suspend and was dropped: " + text);
             return true;
           }
-          return false;
+          var stack = String(err && err.stack ? err.stack : "");
+          console.error("[FishMMO] Error: " + (stack.indexOf(text) >= 0 ? stack : text + (stack ? "\n" + stack : "")));
+          if (!window.fishMMOErrorShown) {
+            var ended = url === undefined || /RuntimeError|abort/i.test(text);
+            window.fishMMOErrorShown = ended;
+            var notice = document.createElement("div");
+            notice.textContent = (ended ? "The game has stopped on an error. Reload the page to play on. " : "The game ran into an error. ")
+              + "The browser's console has all of it: " + text.split("\n")[0];
+            unityShowBanner(notice.outerHTML, ended ? "error" : "warning");
+          }
+          return true;
         },
       };
 

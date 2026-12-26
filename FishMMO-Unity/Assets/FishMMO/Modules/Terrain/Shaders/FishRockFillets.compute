@@ -39,7 +39,7 @@
 #define FISH_FILLET_SAMPLE_COUNT 1331     // FISH_FILLET_SAMPLES³
 #define FISH_FILLET_ROCKS 8               // RockFilletMath.MaxCellRocks
 #define FISH_FILLET_CANDIDATES 16         // distinct rocks a cell's neighbourhood is read for
-#define FISH_FILLET_LOOKS 64              // RockFillets.MaxLooks: one draw each
+#define FISH_FILLET_LOOKS 128             // RockFillets.MaxLooks: one draw each; at most FISH_FILLET_GROUP
 #define FISH_FILLET_MAX_WIDTH 1.5         // RockFilletMath.MaxWidth
 #define FISH_FILLET_GROUP 128
 

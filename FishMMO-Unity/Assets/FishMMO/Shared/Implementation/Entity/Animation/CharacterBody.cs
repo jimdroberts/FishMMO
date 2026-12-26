@@ -107,6 +107,11 @@ namespace FishMMO.Shared
 		private readonly Transform head;
 		private readonly float restHeight;
 
+		/// <summary>The figure's bones and where they stood at rest, put back when the body goes (<see cref="Dispose"/>).</summary>
+		private readonly Transform[] bones = new Transform[(int)HumanBodyBones.LastBone];
+		private readonly Vector3[] boneRest = new Vector3[(int)HumanBodyBones.LastBone];
+		private readonly Quaternion[] boneRestRotation = new Quaternion[(int)HumanBodyBones.LastBone];
+
 		private readonly float walkSpeed, runSpeed, crouchWalkSpeed, walkLength, runLength;
 		private float speed;
 		private float phase;
@@ -240,6 +245,15 @@ namespace FishMMO.Shared
 			toes[0] = Bone(HumanBodyBones.LeftToes);
 			toes[1] = Bone(HumanBodyBones.RightToes);
 			head = Bone(HumanBodyBones.Head);
+			for (int i = 0; i < bones.Length; i++)
+			{
+				bones[i] = Bone((HumanBodyBones)i);
+				if (bones[i] != null)
+				{
+					boneRest[i] = bones[i].localPosition;
+					boneRestRotation[i] = bones[i].localRotation;
+				}
+			}
 			for (int i = 0; i < 2; i++)
 			{
 				ankleRest[i] = feet[i] != null ? feet[i].position.y - sole : 0f;
@@ -349,6 +363,17 @@ namespace FishMMO.Shared
 					UnityEngine.Object.DestroyImmediate(armsMask);
 				}
 				armsMask = null;
+			}
+			/* A pooled character keeps its model for the next one that looks the same, whose body measures it as it stands
+			 * (its height, its ankles over its soles): left in the last frame of a stride, it was measured with a foot in
+			 * the air and grounded that much too high for good. */
+			for (int i = 0; i < bones.Length; i++)
+			{
+				if (bones[i] != null)
+				{
+					bones[i].localPosition = boneRest[i];
+					bones[i].localRotation = boneRestRotation[i];
+				}
 			}
 			if (shown != null)
 			{

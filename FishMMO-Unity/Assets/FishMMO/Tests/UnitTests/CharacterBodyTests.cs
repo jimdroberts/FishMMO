@@ -38,6 +38,43 @@ namespace FishMMO.UnitTests
 			}
 		}
 
+		/// <summary>
+		/// A pooled character keeps its model, and the next body measures the figure as it stands: a body puts every bone back
+		/// where it found it when it goes.
+		/// </summary>
+		[TestCase("HumanoidMale")]
+		[TestCase("HumanoidFemale")]
+		public void ABodyLeavesTheFigureStandingAtRest(string body)
+		{
+			var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Client/Models/{body}/{body}.prefab");
+			GameObject figure = Object.Instantiate(prefab);
+			CharacterBody worn = null;
+			try
+			{
+				Animator animator = figure.GetComponentInChildren<Animator>();
+				CharacterAnimationSet animations = figure.GetComponentInChildren<CharacterModel>().Animations;
+				Transform knee = animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+				Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+				Quaternion kneeRest = knee.localRotation;
+				Vector3 hipsRest = hips.localPosition;
+
+				worn = CharacterBody.Create(animator, animations, "CharacterBodyTests");
+				Assert.That(worn, Is.Not.Null);
+				knee.localRotation = kneeRest * Quaternion.Euler(70f, 0f, 0f);
+				hips.localPosition = hipsRest + Vector3.up * 0.2f;
+				worn.Dispose();
+				worn = null;
+
+				Assert.That(Quaternion.Angle(knee.localRotation, kneeRest), Is.LessThan(0.01f), "the knee was left mid stride");
+				Assert.That(Vector3.Distance(hips.localPosition, hipsRest), Is.LessThan(1e-5f), "the hips were left mid stride");
+			}
+			finally
+			{
+				worn?.Dispose();
+				Object.DestroyImmediate(figure);
+			}
+		}
+
 		[Test]
 		public void StandingStillIsIdle()
 		{
