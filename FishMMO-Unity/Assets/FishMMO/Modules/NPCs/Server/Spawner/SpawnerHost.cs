@@ -144,6 +144,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// </summary>
 		public int StartingSceneCount => starting.Count;
 
+		/// <summary>True while a loaded scene waits for its spawners or has some still to start: a piece of that is done each frame.</summary>
+		public bool HasScenesToStart => pendingScenes.Count > 0 || starting.Count > 0;
+
 		/// <summary>
 		/// Creates a host. Nothing happens until <see cref="Start"/>.
 		/// </summary>
@@ -251,7 +254,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 
 		/// <summary>
 		/// Picks up newly loaded scenes, advances their starts within the budget, and runs the
-		/// respawn sweep. Call once per frame.
+		/// respawn sweep. Call once per update, and on the frames between while <see cref="HasScenesToStart"/>.
 		/// </summary>
 		/// <param name="now">The current time on <see cref="SpawnerScheduler.Now"/>'s clock.</param>
 		public void Tick(double now)

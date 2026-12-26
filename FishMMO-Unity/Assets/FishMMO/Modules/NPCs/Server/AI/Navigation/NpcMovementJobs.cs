@@ -79,6 +79,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 						// A long way's corridor was cut short: search on from here before the body runs out of it.
 						replan = 1;
 					}
+					if (s.Has(NpcAgentFlags.GoalMoved) && !pending &&
+						(Tick >= s.KeepRouteUntilTick || s.CorridorCount - s.CorridorHead <= ReplanAheadNodes))
+					{
+						// The goal moved while the long route to it was kept: now its new place is searched for.
+						replan = 1;
+					}
 				}
 				// The link's ends stay as they were while it is walked; otherwise the corners are pulled afresh.
 				NpcSteering.PullCorners(ref s, d, MaxCorridor, PortalLeft, PortalRight, NodeIsLink, Corners, out reachedEnd, out remaining);

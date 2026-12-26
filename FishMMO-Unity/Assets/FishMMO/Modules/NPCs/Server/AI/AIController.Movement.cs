@@ -197,6 +197,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			return false;
 		}
 
+		/// <summary>Whether a throttled <see cref="TryMoveTo"/> would be taken now: <see cref="RepathInterval"/> has passed since the last.</summary>
+		public bool MayRepath => Timers.RepathCooldown <= 0f;
+
 		/// <summary>
 		/// Asks the agent to move to a world position, reporting whether the path actually reaches it.
 		/// </summary>

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace FishMMO.Server.Implementation.World.SceneServer.AI
 {
@@ -135,6 +136,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 			Vector3 aim = slot + forward * (leaderMoving * PatrolFormationRules.LeadSeconds);
 			Vector3 behindLeader = leader.Character.Transform.position - forward * PatrolFormationRules.MountedDepthMetres;
+			if (controller.MayRepath && !Reaches(leader.Navigator.NextPosition, aim, controller.Navigator.AreaMask, out _))
+			{
+				// Not in the open beside the leader (a town wall, a bank): the way to it could be all round the town.
+				aim = Reaches(leader.Navigator.NextPosition, behindLeader, controller.Navigator.AreaMask, out Vector3 before) ? behindLeader : before;
+			}
 			if (controller.TryMoveTo(aim) == AIMovementResult.Failed)
 			{
 				// The slot is off the walkable ground (water, a wall): fall in behind the leader until it is back on it.
@@ -145,6 +151,21 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			{
 				controller.TryRecoverFromStuck(behindLeader);
 			}
+		}
+
+		/// <summary>
+		/// Whether the walkable ground runs straight from <paramref name="from"/> to <paramref name="point"/>.
+		/// <paramref name="before"/> is the last of it on that line: the point itself when it does.
+		/// </summary>
+		internal static bool Reaches(Vector3 from, Vector3 point, int areaMask, out Vector3 before)
+		{
+			before = point;
+			if (!NavMesh.Raycast(from, point, out NavMeshHit hit, areaMask))
+			{
+				return true;
+			}
+			before = hit.hit ? hit.position : from;
+			return false;
 		}
 
 		/// <summary>

@@ -503,23 +503,47 @@ namespace FishMMO.Server.Implementation
 			OnUpdate();
 			OnAuthSweep();
 			SweepAuthTimeouts();
+			SweepExpiredEntries();
+			TouchActiveConnectionRealIps();
+		}
+
+		/// <summary>Seconds between sweeps for expired entries.</summary>
+		private const double ExpirySweepSeconds = 0.25;
+
+		/// <summary>Entries one sweep looks at and removes at most: what a 60 fps server's frames came to over the same time.</summary>
+		private const int SweepScan = 1024;
+		private const int SweepRemove = 256;
+
+		/// <summary>When the next expiry sweep is due, on <see cref="MonotonicClock"/>.</summary>
+		private double nextExpirySweepAt;
+
+		/// <summary>
+		/// Takes expired entries out of the rate limiters and address caches, a few times a second. Only memory hangs on it: a
+		/// limiter judges an entry by its own time, swept or not.
+		/// </summary>
+		private void SweepExpiredEntries()
+		{
+			double nowSeconds = MonotonicClock.NowSeconds;
+			if (nowSeconds < nextExpirySweepAt)
+			{
+				return;
+			}
+			nextExpirySweepAt = nowSeconds + ExpirySweepSeconds;
 			// Sweep expired entries from the handshake rate limiter to prevent
 			// unbounded memory growth under sustained handshake traffic. The limiters and the
 			// real-IP cache are timed on the monotonic clock; see handshakeRateLimiter.
-			double nowSeconds = MonotonicClock.NowSeconds;
-			handshakeRateLimiter.SweepExpired(nowSeconds, maxScan: 64, maxRemove: 16);
-			tokenMintRateLimiter.SweepExpired(nowSeconds, maxScan: 64, maxRemove: 16);
+			handshakeRateLimiter.SweepExpired(nowSeconds, maxScan: SweepScan, maxRemove: SweepRemove);
+			tokenMintRateLimiter.SweepExpired(nowSeconds, maxScan: SweepScan, maxRemove: SweepRemove);
 			// Same for the revocation limiters. The global one holds a single key, so its
 			// sweep is sized accordingly.
-			revokeRateLimiter.SweepExpired(nowSeconds, maxScan: 64, maxRemove: 16);
+			revokeRateLimiter.SweepExpired(nowSeconds, maxScan: SweepScan, maxRemove: SweepRemove);
 			revokeGlobalRateLimiter.SweepExpired(nowSeconds, maxScan: 1, maxRemove: 1);
 			// Backstop for real-IP entries whose disconnect event never arrived. Entries are
 			// touched on every read, so this only reaches genuinely abandoned ones — an
 			// active connection, including one sitting in the login queue, is never evicted.
-			connectionRealIps.SweepExpired(nowSeconds, ConnectionRealIpTtl, maxScan: 64, maxRemove: 16);
+			connectionRealIps.SweepExpired(nowSeconds, ConnectionRealIpTtl, maxScan: SweepScan, maxRemove: SweepRemove);
 			// Wall clock on purpose: see redeemedConnectionTokens.
-			redeemedConnectionTokens.SweepExpired(DateTime.UtcNow, RedeemedTokenTtl, maxScan: 64, maxRemove: 16);
-			TouchActiveConnectionRealIps();
+			redeemedConnectionTokens.SweepExpired(DateTime.UtcNow, RedeemedTokenTtl, maxScan: SweepScan, maxRemove: SweepRemove);
 		}
 
 		/// <summary>

@@ -22,7 +22,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	[CreateAssetMenu(fileName = "StaffSystem", menuName = "FishMMO/Server/SceneServer/Staff System", order = 1)]
 	[RequiresDataContainer(typeof(StaffSystemMainThreadQueueData))]
 	[RequiresDataContainer(typeof(AsyncWorkerData))]
-	public partial class StaffSystem : ServerBehaviour
+	public partial class StaffSystem : ServerBehaviour, IFrameWork
 	{
 		/// <summary>The scene server whose world, clock and server control the tools report and change.</summary>
 		private SceneServerSystem sceneServer;
@@ -86,6 +86,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			UpdateSimulationRun();
 			PollSimulationRequest(deltaTime);
 		}
+
+		/// <inheritdoc/>
+		/// <remarks>A timed run times every frame, not every update.</remarks>
+		public void OnFrameBetweenUpdates() => UpdateSimulationRun();
 
 		/// <summary>Sends one system-channel line (the chat system's, when it runs).</summary>
 		private void OnSendSystemMessage(Connection conn, string message)

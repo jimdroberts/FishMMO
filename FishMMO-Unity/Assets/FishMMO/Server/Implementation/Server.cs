@@ -670,9 +670,77 @@ namespace FishMMO.Server.Implementation
 		/// </summary>
 		private void LateUpdate()
 		{
-			float deltaTime = Time.deltaTime;
+			sinceUpdate += Time.deltaTime;
+			framesPassedOver++;
+			if (!IsUpdateDue())
+			{
+				RunFrameWork();
+				return;
+			}
+			float deltaTime = sinceUpdate;
+			sinceUpdate = 0f;
+			framesPassedOver = 0;
 			UpdateServerBehaviours(deltaTime);
 			UpdatePeriodicCallbacks(deltaTime);
+		}
+
+		/// <summary>Seconds since the behaviours were last updated: the frames passed over and this one.</summary>
+		private float sinceUpdate;
+
+		/// <summary>Frames since the behaviours were last updated.</summary>
+		private int framesPassedOver;
+
+		/// <summary>The tick the behaviours were last updated on.</summary>
+		private uint updatedTick;
+
+		/// <summary>Frames passed over at most: the update never waits on a clock that has stopped.</summary>
+		private const int MostFramesPassedOver = 4;
+
+		/// <summary>Behaviours with work spread over frames (<see cref="IFrameWork"/>), as of the last update.</summary>
+		private readonly List<ServerBehaviour> frameWork = new List<ServerBehaviour>();
+
+		/// <summary>
+		/// Whether this frame updates the behaviours. About forty systems are asked in turn, nearly all to find an empty queue
+		/// or a sweep that is not due, and the server runs several frames a tick: on a quiet server that walk was a sixteenth
+		/// of the main thread. So it is made once a tick, and at once when an action waits in a main-thread queue: an answer
+		/// from the database goes out no later for it.
+		/// </summary>
+		private bool IsUpdateDue()
+		{
+			uint tick = NetworkWrapper?.NetworkManager?.NetworkLoopManager?.Tick ?? 0u;
+			if (!IsUpdateDue(tick != updatedTick, framesPassedOver, MainThreadQueueData.AnyPending))
+			{
+				return false;
+			}
+			updatedTick = tick;
+			return true;
+		}
+
+		/// <summary>The rule of <see cref="IsUpdateDue()"/>.</summary>
+		/// <param name="ticked">A network tick ran since the last update.</param>
+		/// <param name="frames">Frames since the last update, this one included.</param>
+		/// <param name="queued">An action waits in a main-thread queue.</param>
+		internal static bool IsUpdateDue(bool ticked, int frames, bool queued) => ticked || queued || frames >= MostFramesPassedOver;
+
+		/// <summary>A frame between updates: only the behaviours with work spread over frames, each isolated as in an update.</summary>
+		private void RunFrameWork()
+		{
+			for (int i = 0; i < frameWork.Count; i++)
+			{
+				ServerBehaviour behaviour = frameWork[i];
+				if (behaviour == null || !behaviour.Initialized)
+				{
+					continue;
+				}
+				try
+				{
+					((IFrameWork)behaviour).OnFrameBetweenUpdates();
+				}
+				catch (Exception ex)
+				{
+					ReportFault(behaviour, ex);
+				}
+			}
 		}
 
 		/// <summary>
@@ -690,9 +758,14 @@ namespace FishMMO.Server.Implementation
 			// behaviours should not register/unregister during OnLateUpdate, but
 			// the defensive copy prevents a hard-to-debug collection-mutation crash.
 			this.behaviourSnapshot.Clear();
+			this.frameWork.Clear();
 			for (int i = 0; i < this.serverBehaviors.Count; i++)
 			{
 				this.behaviourSnapshot.Add(this.serverBehaviors[i]);
+				if (this.serverBehaviors[i] is IFrameWork)
+				{
+					this.frameWork.Add(this.serverBehaviors[i]);
+				}
 			}
 
 			/* Each behaviour is isolated. Without this, one OnLateUpdate that throws skips every
@@ -716,14 +789,20 @@ namespace FishMMO.Server.Implementation
 				}
 				catch (Exception ex)
 				{
-					if (!behaviourFaults.TryGetValue(behaviour, out RepeatingFaultLog faults))
-					{
-						faults = new RepeatingFaultLog("Server", $"{behaviour.GetType().Name}.OnLateUpdate");
-						behaviourFaults[behaviour] = faults;
-					}
-					faults.Report(ex, Time.realtimeSinceStartupAsDouble);
+					ReportFault(behaviour, ex);
 				}
 			}
+		}
+
+		/// <summary>One full trace for a behaviour's throw, then a periodic count while it repeats.</summary>
+		private void ReportFault(ServerBehaviour behaviour, Exception ex)
+		{
+			if (!behaviourFaults.TryGetValue(behaviour, out RepeatingFaultLog faults))
+			{
+				faults = new RepeatingFaultLog("Server", $"{behaviour.GetType().Name}.OnLateUpdate");
+				behaviourFaults[behaviour] = faults;
+			}
+			faults.Report(ex, Time.realtimeSinceStartupAsDouble);
 		}
 
 		/// <summary>

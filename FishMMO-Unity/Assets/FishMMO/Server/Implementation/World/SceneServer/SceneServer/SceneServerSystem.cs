@@ -32,7 +32,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	[RequiresDataContainer(typeof(SceneServerRuntimeData))]
 	[RequiresDataContainer(typeof(SceneServerSystemMainThreadQueueData))]
 	[RequiresDataContainer(typeof(AsyncWorkerData))]
-	public partial class SceneServerSystem : ServerBehaviour, ISceneServerSystem<Connection>
+	public partial class SceneServerSystem : ServerBehaviour, IFrameWork, ISceneServerSystem<Connection>
 	{
 		/// <summary>
 		/// Maximum number of queued main-thread actions processed per frame.
@@ -729,6 +729,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			UpdateWorldClock(deltaTime);
 			UpdateModuleServices(deltaTime);
 		}
+
+		/// <inheritdoc/>
+		public void OnFrameBetweenUpdates() => OpenLoadedScenes();
 
 		/// <summary>
 		/// Handles character disconnect events, adjusting scene character counts.

@@ -598,6 +598,24 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 			}
 		}
 
+		/// <summary>On a frame between updates: more of the last pass's wakes and parks, within the frame's budgets.</summary>
+		public void DrainBetweenPasses()
+		{
+			if (!Enabled || (State.Passes == drainedPass && wakeCursor >= State.WakeQueue.Count && parkCursor >= State.ParkQueue.Count))
+			{
+				return;
+			}
+			long started = Stopwatch.GetTimestamp();
+			Drain();
+			long spent = Stopwatch.GetTimestamp() - started;
+			hostTicks += spent;
+			hostFrames++;
+			if (spent > hostWorstTicks)
+			{
+				hostWorstTicks = spent;
+			}
+		}
+
 		private void Drain()
 		{
 			if (State.Passes != drainedPass)

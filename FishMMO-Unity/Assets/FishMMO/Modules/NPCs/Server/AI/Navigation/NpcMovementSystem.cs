@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.AI.Navigation.LowLevel;
 using Unity.Collections;
 using Unity.Jobs;
@@ -136,16 +137,73 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			public long NodesInTick, NodesBetweenTicks;
 			/// <summary>Of all nodes, those of searches that found no whole way: they look everywhere before they settle.</summary>
 			public long NodesUnreached;
+			/// <summary>Who asked for most of the long ones, in words; null when nothing was noted.</summary>
+			public string Longest;
 		}
 
 		private PathCounts pathCounts;
+
+		/// <summary>A search past this many nodes is noted by name for the server's minute line (<see cref="PathCounts.Longest"/>).</summary>
+		private const int NotedSearchNodes = 1024;
+
+		/// <summary>Who asked for the dearest searches since the counts were last taken.</summary>
+		private readonly Dictionary<string, (int Count, long Nodes, float Metres)> notedSearches = new Dictionary<string, (int, long, float)>();
+
+		/// <summary>Nodes a finished search must have visited for its path to be kept through small moves of its goal.</summary>
+		public int LongRouteNodes { get; set; } = InlineSearchNodes;
+
+		/// <summary>A long route is kept a second for every this many nodes its search visited.</summary>
+		public int NodesPerKeptSecond { get; set; } = 1024;
+
+		/// <summary>The longest a long route is kept while its goal moves, in seconds.</summary>
+		public const float LongestKeptSeconds = 3f;
+
+		/// <summary>How far a goal may move from where it was searched for before a long route is given up at once, in metres.</summary>
+		public const float KeptGoalMetres = 6f;
+
+		/// <summary>Long routes kept while their goal moved a little, instead of being searched again. Diagnostics.</summary>
+		public long KeptRoutes { get; private set; }
 
 		/// <summary>The counts so far, begun again from nothing.</summary>
 		internal PathCounts TakePathCounts()
 		{
 			PathCounts taken = pathCounts;
 			pathCounts = default;
+			taken.Longest = TakeNotedSearches();
 			return taken;
+		}
+
+		/// <summary>Counts a dear search against the NPC that asked and what it was doing.</summary>
+		private void NoteSearch(in PathFlight flight, int d)
+		{
+			Transform body = bodies[d];
+			AIController brain = body != null ? body.GetComponentInParent<AIController>() : null;
+			string who = brain != null && brain.CurrentState != null ? brain.name + ", " + brain.CurrentState.name
+				: body != null ? body.name : "a body gone";
+			notedSearches.TryGetValue(who, out (int Count, long Nodes, float Metres) noted);
+			noted.Count++;
+			noted.Nodes += flight.Visited;
+			noted.Metres += NpcSteering.GroundDistance(states[d].Location.position, flight.End.position);
+			notedSearches[who] = noted;
+		}
+
+		private string TakeNotedSearches()
+		{
+			if (notedSearches.Count == 0)
+			{
+				return null;
+			}
+			var all = new List<KeyValuePair<string, (int Count, long Nodes, float Metres)>>(notedSearches);
+			notedSearches.Clear();
+			all.Sort((a, b) => b.Value.Nodes.CompareTo(a.Value.Nodes));
+			var line = new System.Text.StringBuilder();
+			for (int i = 0; i < all.Count && i < 3; i++)
+			{
+				(int count, long nodes, float metres) = all[i].Value;
+				line.Append(i > 0 ? "; " : string.Empty).Append(all[i].Key).Append(": ").Append(count).Append(" of ").Append(nodes / count)
+					.Append(" nodes for a goal ").Append((metres / count).ToString("F0")).Append(" m off");
+			}
+			return line.ToString();
 		}
 
 		private struct PathFlight
@@ -549,11 +607,44 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 		// --- Paths ---------------------------------------------------------------------------------
 
-		/// <summary>Asks for a path to a point. The search runs on the coming ticks; until it ends the old path is followed.</summary>
+		/// <summary>
+		/// Asks for a path to a point. The search runs on the coming ticks; until it ends the old path is followed. On a long
+		/// route a goal that moved only a little is noted and searched for later (<see cref="KeepsLongRoute"/>).
+		/// </summary>
 		internal void RequestPath(NpcAgentHandle handle, int d, Vector3 destination)
 		{
 			NpcAgentState s = states[d];
+			if (KeepsLongRoute(s, destination))
+			{
+				s.Destination = destination;
+				s.Set(NpcAgentFlags.GoalMoved, true);
+				states[d] = s;
+				KeptRoutes++;
+				return;
+			}
+			SearchPath(handle, d, destination);
+		}
+
+		/// <summary>
+		/// Whether an agent asked to go to <paramref name="destination"/> keeps the path it follows for now. Its search visited
+		/// many nodes, so the goal is far along the ground, and the first part of the way is the same whichever side of the old
+		/// goal the new one lies: a chaser asks twice a second, and each answer would cost as much as the first. The new goal is
+		/// searched for once the route has been kept its time, the goal has moved <see cref="KeptGoalMetres"/>, or the body
+		/// nears the end of its corridor, whichever comes first.
+		/// </summary>
+		private bool KeepsLongRoute(in NpcAgentState s, Vector3 destination) =>
+			stepTick < s.KeepRouteUntilTick &&
+			s.Has(NpcAgentFlags.HasPath) && !s.Has(NpcAgentFlags.PathPending) &&
+			s.PathStatus == (byte)NavMeshPathStatus.PathComplete &&
+			s.CorridorCount - s.CorridorHead > ReplanAheadNodes &&
+			math.distancesq(s.SearchedGoal, destination) <= KeptGoalMetres * KeptGoalMetres;
+
+		/// <summary>Queues a search for the way to a point.</summary>
+		private void SearchPath(NpcAgentHandle handle, int d, Vector3 destination)
+		{
+			NpcAgentState s = states[d];
 			s.Destination = destination;
+			s.Set(NpcAgentFlags.GoalMoved, false);
 			s.RequestSeq++;
 			s.Set(NpcAgentFlags.PathPending, true);
 			if (!s.Has(NpcAgentFlags.Queued))
@@ -578,7 +669,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			// A search still in flight finishes against an older sequence number and is dropped.
 			s.RequestSeq++;
 			s.Flags &= ~(NpcAgentFlags.HasPath | NpcAgentFlags.PathPending | NpcAgentFlags.Truncated |
-				NpcAgentFlags.CornersReachEnd | NpcAgentFlags.CornersEndAtLink);
+				NpcAgentFlags.CornersReachEnd | NpcAgentFlags.CornersEndAtLink | NpcAgentFlags.GoalMoved);
 			s.CorridorHead = 0;
 			s.CorridorCount = 0;
 			s.CornerCount = 0;
@@ -588,7 +679,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		private static void FailPath(ref NpcAgentState s)
 		{
 			s.Flags &= ~(NpcAgentFlags.HasPath | NpcAgentFlags.PathPending | NpcAgentFlags.Truncated |
-				NpcAgentFlags.CornersReachEnd | NpcAgentFlags.CornersEndAtLink);
+				NpcAgentFlags.CornersReachEnd | NpcAgentFlags.CornersEndAtLink | NpcAgentFlags.GoalMoved);
 			s.PathStatus = (byte)NavMeshPathStatus.PathInvalid;
 			s.CorridorHead = 0;
 			s.CorridorCount = 0;
@@ -864,6 +955,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			{
 				return;
 			}
+			if (flight.Visited > NotedSearchNodes)
+			{
+				NoteSearch(flight, d);
+			}
 			NpcAgentState s = states[d];
 			if (s.RequestSeq != flight.Seq)
 			{
@@ -920,6 +1015,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			s.CorridorHead = 0;
 			s.CorridorCount = n;
 			s.PathEnd = pathEnd;
+			s.SearchedGoal = s.Destination;
+			s.KeepRouteUntilTick = flight.Visited > LongRouteNodes
+				? stepTick + FishMMO.Shared.TickTime.SecondsToTicks(math.min(LongestKeptSeconds, (float)flight.Visited / NodesPerKeptSecond), TickDelta)
+				: 0;
 			s.LinkIndex = -1;
 			s.PathStatus = (byte)(partial ? NavMeshPathStatus.PathPartial : NavMeshPathStatus.PathComplete);
 			s.Set(NpcAgentFlags.HasPath, true);
@@ -1039,7 +1138,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			}
 			s.NextReplanTick = tick + ReplanIntervalTicks;
 			states[d] = s;
-			RequestPath(slots.HandleAt(d), d, s.Destination);
+			SearchPath(slots.HandleAt(d), d, s.Destination);
 		}
 
 		/// <summary>Distance left along the corners; infinity while the corners stop short of the goal or end at a link.</summary>

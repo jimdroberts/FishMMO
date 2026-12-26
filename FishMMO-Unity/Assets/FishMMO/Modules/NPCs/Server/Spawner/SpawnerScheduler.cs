@@ -100,14 +100,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		}
 
 		/// <summary>
-		/// How many frames one full pass over the active list is spread across.
+		/// How many updates (one a network tick) one full pass over the active list is spread across.
 		/// </summary>
 		/// <remarks>
 		/// A spawner's own check interval is seconds long, so being visited within about a second
-		/// costs nothing anybody can observe and keeps the per-frame walk proportional to a slice of
+		/// costs nothing anybody can observe and keeps the walk each time proportional to a slice of
 		/// the active list rather than all of it.
 		/// </remarks>
-		public const int FramesPerSweep = 60;
+		public const int FramesPerSweep = 20;
 
 		/// <summary>Spawners with respawn work outstanding.</summary>
 		private readonly List<SpawnerRuntime> active = new List<SpawnerRuntime>();

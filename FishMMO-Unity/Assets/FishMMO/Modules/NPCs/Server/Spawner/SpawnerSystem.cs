@@ -26,7 +26,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 	/// </para>
 	/// </remarks>
 	[CreateAssetMenu(fileName = "SpawnerSystem", menuName = "FishMMO/Server/Scene Server/Spawner System", order = 1)]
-	public class SpawnerSystem : ServerBehaviour
+	public class SpawnerSystem : ServerBehaviour, IFrameWork
 	{
 		/// <summary>
 		/// Every world scene's baked spawn table.
@@ -167,6 +167,24 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				host.Tick(host.Scheduler.Now);
 			}
 			SceneObjectParking?.Tick(deltaTime);
+		}
+
+		/// <inheritdoc/>
+		public void OnFrameBetweenUpdates()
+		{
+			SpawnerHost host = Host;
+			if (host != null)
+			{
+				if (host.HasScenesToStart)
+				{
+					host.Tick(host.Scheduler.Now);
+				}
+				else
+				{
+					host.Parking?.DrainBetweenPasses();
+				}
+			}
+			SceneObjectParking?.DrainBetweenPasses();
 		}
 	}
 }

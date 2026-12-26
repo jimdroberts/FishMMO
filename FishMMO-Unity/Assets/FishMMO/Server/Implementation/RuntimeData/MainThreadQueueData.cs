@@ -20,8 +20,24 @@ namespace FishMMO.Server.Implementation
 		/// <summary>The queue's count, written under the lock and read without it.</summary>
 		private volatile int pending;
 
+		/// <summary>Actions queued in all queues of the process together.</summary>
+		private static int pendingInAll;
+
 		/// <inheritdoc/>
 		public bool HasPending => pending != 0;
+
+		/// <summary>True while any queue of the process holds an action: the next frame has something to do.</summary>
+		public static bool AnyPending => PendingInAll != 0;
+
+		/// <summary>Actions waiting in all queues of the process together.</summary>
+		internal static int PendingInAll => System.Threading.Volatile.Read(ref pendingInAll);
+
+		/// <summary>Sets this queue's count, and with it the sum over all queues. Called under the lock.</summary>
+		private void SetPending(int count)
+		{
+			System.Threading.Interlocked.Add(ref pendingInAll, count - pending);
+			pending = count;
+		}
 
 		/// <summary>
 		/// Reusable scratch list for draining actions, avoiding per-call allocation.
@@ -46,7 +62,7 @@ namespace FishMMO.Server.Implementation
 			lock (lockObj)
 			{
 				queue.Clear();
-				pending = 0;
+				SetPending(0);
 			}
 		}
 
@@ -73,7 +89,7 @@ namespace FishMMO.Server.Implementation
 					return false;
 				}
 				queue.Enqueue(action);
-				pending = queue.Count;
+				SetPending(queue.Count);
 				return true;
 			}
 		}
@@ -105,7 +121,7 @@ namespace FishMMO.Server.Implementation
 				{
 					drainBuffer.Add(queue.Dequeue());
 				}
-				pending = queue.Count;
+				SetPending(queue.Count);
 			}
 
 			int drained = drainBuffer.Count;

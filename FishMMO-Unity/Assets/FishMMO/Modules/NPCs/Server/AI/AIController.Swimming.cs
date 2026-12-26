@@ -40,6 +40,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		private float swimDecisionTimer;
 		private float deepWaterProbeTimer;
 		private bool inDeepWater;
+
+		/// <summary>Where the NavMesh was last asked for deep water, and what it said: an NPC that has not moved is not asked about again.</summary>
+		private Vector3 deepWaterProbedAt = new Vector3(float.NaN, 0f, 0f);
+		private bool deepWaterThere;
 		private bool agentSwimming;
 		private float npcBreath = -1f;
 
@@ -63,6 +67,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			swimDecisionTimer = 0f;
 			deepWaterProbeTimer = 0f;
 			inDeepWater = false;
+			deepWaterProbedAt = new Vector3(float.NaN, 0f, 0f);
 			agentSwimming = false;
 			npcBreath = -1f;
 			ShoreWaitTimer = 0f;
@@ -231,6 +236,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			return water.Surface - Constants.Character.SwimFloatSubmersion * Mathf.Max(0.5f, Navigator.Height);
 		}
 
+		private bool IsDeepWaterAt(Vector3 at)
+		{
+			// NaN (never asked) is equal to nothing.
+			if (at.x != deepWaterProbedAt.x || at.y != deepWaterProbedAt.y || at.z != deepWaterProbedAt.z)
+			{
+				deepWaterProbedAt = at;
+				deepWaterThere = NavMesh.SamplePosition(at, out NavMeshHit hit, 0.5f, NavMesh.AllAreas)
+					&& (hit.mask & (1 << DeepWaterArea)) != 0;
+			}
+			return deepWaterThere;
+		}
+
 		/// <summary>
 		/// One network tick of the water: whether the NPC stands in deep water, its areas back to land once it is out,
 		/// and a diver's breath, with drowning on the server's once-a-second pulse when it runs out.
@@ -247,9 +264,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				deepWaterProbeTimer = DeepWaterProbeInterval;
 				/* Deep water is baked only where the scene's water stands (the sea's, its lakes' and rivers'), so a scene with
 				 * none registered has no deep area to find: the NavMesh query is skipped there, for every NPC every probe. */
-				inDeepWater = WaterQuery.HasWater(Character.GameObject.scene)
-					&& NavMesh.SamplePosition(Navigator.NextPosition, out NavMeshHit hit, 0.5f, NavMesh.AllAreas)
-					&& (hit.mask & (1 << DeepWaterArea)) != 0;
+				inDeepWater = WaterQuery.HasWater(Character.GameObject.scene) && IsDeepWaterAt(Navigator.NextPosition);
 				// Out of the water and not chasing back into it: land only again, so it goes round lakes when it wanders.
 				if (!inDeepWater && agentSwimming && WaterVerdict != WaterVerdict.Swim)
 				{

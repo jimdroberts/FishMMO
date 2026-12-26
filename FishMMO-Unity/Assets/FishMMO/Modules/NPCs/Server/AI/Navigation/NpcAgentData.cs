@@ -32,6 +32,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		Queued = 1 << 9,
 		/// <summary>Its physics scene is valid, so the body is put on the ground under it.</summary>
 		GroundProbe = 1 << 10,
+		/// <summary>Its goal moved a little while it follows a long route: the way to the new goal is searched later.</summary>
+		GoalMoved = 1 << 11,
 	}
 
 	/// <summary>
@@ -74,6 +76,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		public int RequestSeq;
 		/// <summary>The first tick an automatic re-search of this agent may start on.</summary>
 		public int NextReplanTick;
+		/// <summary>The goal its path was searched for; <see cref="Destination"/> may have moved on since.</summary>
+		public float3 SearchedGoal;
+		/// <summary>Until this tick a goal that moved only a little keeps the path (a long route: its search was dear).</summary>
+		public int KeepRouteUntilTick;
 		/// <summary>The scene whose ground the body stands on.</summary>
 		public PhysicsScene Physics;
 		public NpcAgentFlags Flags;

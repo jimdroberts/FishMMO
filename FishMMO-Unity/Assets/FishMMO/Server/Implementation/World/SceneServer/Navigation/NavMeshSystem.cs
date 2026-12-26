@@ -15,7 +15,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 	/// NavMesh is in place (<see cref="SceneNavMeshes.IsPending"/>), so it is there before the first NPC is warped onto it.
 	/// </remarks>
 	[CreateAssetMenu(fileName = "NavMeshSystem", menuName = "FishMMO/Server/Scene Server/NavMesh System", order = 1)]
-	public class NavMeshSystem : ServerBehaviour
+	public class NavMeshSystem : ServerBehaviour, IFrameWork
 	{
 		[Tooltip("Every world scene's NavMesh. Kept in step by the editor when a scene with a baked NavMesh surface is saved, and by the scene generator's bake.")]
 		public SceneNavMeshCatalogue Catalogue;
@@ -73,6 +73,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Navigation
 		}
 
 		protected override void OnUpdate(float deltaTime) => NavMeshes?.Advance();
+
+		/// <inheritdoc/>
+		public void OnFrameBetweenUpdates() => NavMeshes?.Advance();
 
 		private void OnUnloadEnd(UnityEngine.SceneManagement.Scene scene, uint sceneHandle)
 		{

@@ -194,6 +194,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 					.Append(" long), nodes per tick ").Append(PerTick(Paths.NodesInTick)).Append(" in the tick, ")
 					.Append(PerTick(Paths.NodesBetweenTicks)).Append(" between ticks, ").Append(PerTick(Paths.NodesUnreached))
 					.Append(" for goals not reached");
+				if (Paths.Longest != null)
+				{
+					line.Append(" | dearest paths: ").Append(Paths.Longest);
+				}
 				result = line.ToString();
 			}
 

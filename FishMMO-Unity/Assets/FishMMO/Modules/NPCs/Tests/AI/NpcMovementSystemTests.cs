@@ -96,6 +96,118 @@ namespace FishMMO.UnitTests.AI
 
 		private static Vector3 At(float x, float z) => Origin + new Vector3(x, Top, z);
 
+		/// <summary>Lanes of the winding floor, and how far apart they lie.</summary>
+		private const int Lanes = 10;
+		private const float LaneGap = 5f;
+
+		/// <summary>Where on the winding floor: <paramref name="lane"/> 0 is where the way begins.</summary>
+		private static Vector3 OnLane(int lane, float x) => At(x, 60f + lane * LaneGap);
+
+		/// <summary>One floor of ten 20 m lanes joined at alternate ends, so the way from the first to the last is long and winds.</summary>
+		private void AddWindingFloor()
+		{
+			var sources = new List<NavMeshBuildSource>();
+			void Add(Vector3 centre, Vector3 size)
+			{
+				sources.Add(new NavMeshBuildSource { shape = NavMeshBuildSourceShape.Box, size = size, transform = Matrix4x4.Translate(centre), area = 0 });
+				GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+				floor.layer = 0;
+				floor.transform.position = Origin + new Vector3(0f, 0f, 60f) + centre;
+				floor.transform.localScale = size;
+				created.Add(floor);
+			}
+			for (int lane = 0; lane < Lanes; lane++)
+			{
+				Add(new Vector3(0f, 0f, lane * LaneGap), new Vector3(20f, 1f, 3f));
+				if (lane + 1 < Lanes)
+				{
+					Add(new Vector3(lane % 2 == 0 ? 8.5f : -8.5f, 0f, (lane + 0.5f) * LaneGap), new Vector3(3f, 1f, LaneGap));
+				}
+			}
+			NavMeshData data = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByID(0), sources,
+				new Bounds(new Vector3(0f, 0f, Lanes * LaneGap * 0.5f), new Vector3(40f, 10f, Lanes * LaneGap + 20f)), Vector3.zero, Quaternion.identity);
+			created.Add(data);
+			navMeshes.Add(NavMesh.AddNavMeshData(data, Origin + new Vector3(0f, 0f, 60f), Quaternion.identity));
+			Physics.SyncTransforms();
+		}
+
+		/// <summary>Seats the body at the start of the winding floor with a found way to <paramref name="goal"/>, every search counting as a long one.</summary>
+		private void FollowALongRouteTo(Vector3 goal)
+		{
+			AddWindingFloor();
+			system.LongRouteNodes = 0;
+			system.NodesPerKeptSecond = 1;
+			Assert.That(navigator.Warp(OnLane(0, -8f)), Is.True);
+			body.transform.position = navigator.NextPosition;
+			navigator.Speed = 12f;
+			Assert.That(navigator.SetDestination(goal), Is.True);
+			for (int i = 0; i < 10 && navigator.PathPending; i++)
+			{
+				Step();
+			}
+			Assert.That(navigator.HasPath, Is.True);
+			Assert.That(navigator.PathStatus, Is.EqualTo(NavMeshPathStatus.PathComplete));
+		}
+
+		/// <summary>
+		/// A goal that moves a little at the far end of a long route does not have the route searched again at once: the body
+		/// walks on, and still ends up where the goal went.
+		/// </summary>
+		[Test]
+		public void ALongRoute_IsKeptWhileItsGoalMovesALittle_AndTheBodyArrivesAtTheNewGoal()
+		{
+			FollowALongRouteTo(OnLane(Lanes - 1, 0f));
+			Vector3 moved = OnLane(Lanes - 1, 2f);
+
+			Assert.That(navigator.SetDestination(moved), Is.True);
+			Assert.That(navigator.PathPending, Is.False, "the route is kept, not searched again");
+			Assert.That(navigator.HasPath, Is.True);
+			Assert.That(system.KeptRoutes, Is.EqualTo(1));
+
+			int ticks = 0;
+			while (ticks < 3000 && (Across(body.transform.position, moved) > 0.1f || navigator.Velocity.sqrMagnitude > 0f))
+			{
+				Step();
+				ticks++;
+			}
+			Assert.That(Across(body.transform.position, moved), Is.LessThan(0.1f), $"where the goal went, after {ticks} ticks");
+		}
+
+		[Test]
+		public void ALongRoute_IsSearchedAgainAtOnce_WhenItsGoalGoesFar()
+		{
+			FollowALongRouteTo(OnLane(Lanes - 1, 0f));
+
+			Assert.That(navigator.SetDestination(OnLane(Lanes - 1, 8f)), Is.True);
+			Assert.That(navigator.PathPending, Is.True);
+			Assert.That(system.KeptRoutes, Is.EqualTo(0));
+		}
+
+		[Test]
+		public void AShortRoute_IsAlwaysSearchedAgain()
+		{
+			Assert.That(navigator.Warp(At(-22f, 0f)), Is.True);
+			body.transform.position = navigator.NextPosition;
+			Assert.That(navigator.SetDestination(At(-10f, 0f)), Is.True);
+			Step();
+			Assert.That(navigator.HasPath, Is.True);
+
+			Assert.That(navigator.SetDestination(At(-10f, 1f)), Is.True);
+			Assert.That(navigator.PathPending, Is.True, "its search costs next to nothing, so the way is always the newest");
+			Assert.That(system.KeptRoutes, Is.EqualTo(0));
+		}
+
+		/// <summary>A rider's place beside its leader counts only where the ground runs straight to it from the leader.</summary>
+		[Test]
+		public void APatrolSlot_IsReachedOnlyOverOpenGround()
+		{
+			Assert.That(PatrolStateLogic.Reaches(At(-20f, 0f), At(-10f, 3f), NavMesh.AllAreas, out Vector3 before), Is.True);
+			Assert.That(before, Is.EqualTo(At(-10f, 3f)));
+
+			Assert.That(PatrolStateLogic.Reaches(At(-10f, 0f), At(10f, 0f), NavMesh.AllAreas, out before), Is.False, "the gap lies between");
+			Assert.That(before.x - Origin.x, Is.InRange(-10f, -4.9f), "the last of the ground on the leader's side");
+		}
+
 		/// <summary>
 		/// The default path budget is per second, spread over the ticks of a second: 4096 nodes a tick at 30 ticks a second
 		/// (the budget it always was) and 6144 at 20, the same 122,880 a second.
