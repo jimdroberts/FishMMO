@@ -332,6 +332,14 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Licence text: [Dragon model: used with the creator's permission, under Tripo's two conditions](#text-dragon-permission)
 - Note: Generated with Tripo on a paid plan; used with the creator's permission. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning and animations are FishMMO's own.
 
+### Boar model n/a
+
+- Upstream: <https://www.tripo3d.ai>
+- Licence: `LicenseRef-Boar-Permission`
+- Made for FishMMO with Tripo
+- Licence text: [Boar model: FishMMO's own, under Tripo's two conditions](#text-boar-permission)
+- Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning and animations are FishMMO's own.
+
 ### Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording) n/a
 
 - Upstream: <https://opengameart.org/content/fantozzis-footsteps-grasssand-stone>
@@ -729,6 +737,14 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 - Made by Ungh (Discord) with Tripo
 - Licence text: [Dragon model: used with the creator's permission, under Tripo's two conditions](#text-dragon-permission)
 - Note: Generated with Tripo on a paid plan; used with the creator's permission. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning and animations are FishMMO's own.
+
+### Boar model n/a
+
+- Upstream: <https://www.tripo3d.ai>
+- Licence: `LicenseRef-Boar-Permission`
+- Made for FishMMO with Tripo
+- Licence text: [Boar model: FishMMO's own, under Tripo's two conditions](#text-boar-permission)
+- Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning and animations are FishMMO's own.
 
 ### Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording) n/a
 
@@ -4466,6 +4482,23 @@ Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone
 
 FishMMO modified the model: its size, its wing membranes (given a second side), its levels of detail, and the skeleton,
 skinning and animations added to it (BuildTools/DragonRig), which are FishMMO's own work.
+````
+
+<a id="text-boar-permission"></a>
+
+### Boar model: FishMMO's own, under Tripo's two conditions
+
+````text
+The Boar model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/Boar) were made for FishMMO on a paid plan of
+Tripo (https://www.tripo3d.ai), an AI 3D generator. FishMMO gives permission to use, modify and distribute them.
+
+Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
+
+1. Do not use them to develop, train or improve an AI model, product or service that competes with Tripo.
+2. Do not remove or hide any label, watermark or metadata that marks them as AI-generated.
+
+The model's size and stance, its levels of detail, and the skeleton, skinning and animations added to it
+(BuildTools/BoarRig) are FishMMO's own work.
 ````
 
 <a id="text-bsl-1.0"></a>

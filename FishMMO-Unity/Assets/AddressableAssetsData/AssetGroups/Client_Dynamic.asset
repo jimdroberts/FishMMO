@@ -1016,6 +1016,13 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 73928dc89dec7a18ca7c083475234f20
+    m_Address: Boar.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 759a61213ce017a719c59ff55685e065
     m_Address: UIAchievements
     m_ReadOnly: 0

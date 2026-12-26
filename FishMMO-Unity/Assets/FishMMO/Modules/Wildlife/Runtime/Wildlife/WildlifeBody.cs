@@ -3,10 +3,11 @@ using UnityEngine;
 namespace FishMMO.Shared
 {
 	/// <summary>
-	/// A wild animal's body and its animation: the species' procedural mesh (<see cref="WildlifeBodyMesh"/>) under the
-	/// character's mesh root, posed each frame by four shader parameters (FishMMO/Wildlife). Stands in for the humanoid
-	/// CharacterAnimationController on wildlife prefabs, so the ability and damage code that triggers attacks, casts and
-	/// deaths reaches it unchanged. Client only; on the server it does nothing.
+	/// A wild animal's body and its animation, under the character's mesh root: the species' rigged model
+	/// (<see cref="WildlifeTemplate.Model"/>, played by a <see cref="WildlifeFigure"/>), or for a species without one its
+	/// procedural mesh (<see cref="WildlifeBodyMesh"/>), posed each frame by four shader parameters (FishMMO/Wildlife). Stands
+	/// in for the humanoid CharacterAnimationController on wildlife prefabs, so the ability and damage code that triggers
+	/// attacks, casts and deaths reaches it unchanged. Client only; on the server it does nothing.
 	/// </summary>
 	public class WildlifeBody : CharacterBehaviour, ICharacterAnimationController
 	{
@@ -21,6 +22,21 @@ namespace FishMMO.Shared
 		public const float DeathSeconds = 0.7f;
 
 #if !UNITY_SERVER
+		/// <summary>Seconds before a model that could not be fetched is asked for again.</summary>
+		private const float ModelRetrySeconds = 5f;
+
+		private static int groundMask;
+
+		/// <summary>The drawn model of a species that has one; null while it is on its way, and for a procedural body.</summary>
+		private WildlifeFigure figure;
+		/// <summary>The model has been asked for and has not come.</summary>
+		private bool awaitingModel;
+		/// <summary>Unscaled time to ask for the model again after a failure; negative for no such wait.</summary>
+		private float modelRetryAt = -1f;
+		private float lastYaw;
+		private float turning;
+		/// <summary>Seconds since it fell; negative while it lives.</summary>
+		private float deadFor = -1f;
 		private MeshRenderer bodyRenderer;
 		private MaterialPropertyBlock block;
 		private WildlifeTemplate species;
@@ -64,6 +80,15 @@ namespace FishMMO.Shared
 #endif
 		}
 
+		public override void OnDestroying()
+		{
+			base.OnDestroying();
+#if !UNITY_SERVER
+			figure?.Dispose();
+			figure = null;
+#endif
+		}
+
 		public override void ResetState(bool asServer)
 		{
 			base.ResetState(asServer);
@@ -74,6 +99,13 @@ namespace FishMMO.Shared
 			death = deathTarget = 0f;
 			appearStarted = -1f;
 			flight = Vector4.zero;
+			turning = 0f;
+			deadFor = -1f;
+			if (figure != null)
+			{
+				figure.Settle();
+				figure.Appear(1f);
+			}
 #endif
 		}
 
@@ -81,11 +113,16 @@ namespace FishMMO.Shared
 		private void BuildBody()
 		{
 			species = Character is NPC npc ? npc.Wildlife as WildlifeTemplate : null;
+			if (species != null && species.HasModel)
+			{
+				FetchModel();
+				return;
+			}
 			if (species == null || species.Material == null || bodyRenderer != null)
 			{
 				return;
 			}
-			Transform root = Character is BaseCharacter character && character.MeshRoot != null ? character.MeshRoot : transform;
+			Transform root = Root;
 			var body = new GameObject("WildlifeBody");
 			body.transform.SetParent(root, false);
 			body.AddComponent<MeshFilter>().sharedMesh = WildlifeBodyMesh.For(species);
@@ -96,8 +133,81 @@ namespace FishMMO.Shared
 			block = new MaterialPropertyBlock();
 		}
 
+		/// <summary>What the body stands under.</summary>
+		private Transform Root => Character is BaseCharacter character && character.MeshRoot != null ? character.MeshRoot : transform;
+
+		/// <summary>Asks for the species' model, unless it is drawn or on its way.</summary>
+		private void FetchModel()
+		{
+			if (figure != null || awaitingModel)
+			{
+				return;
+			}
+			awaitingModel = true;
+			modelRetryAt = -1f;
+			WildlifeTemplate wanted = species;
+			// Answered at once when it is loaded already.
+			AddressableLoadProcessor.LoadPrefabAsync(wanted.Model, prefab => ShowModel(wanted, prefab));
+		}
+
+		/// <summary>The model has loaded, or failed to (null): drawn, or asked for again in a while.</summary>
+		private void ShowModel(WildlifeTemplate wanted, GameObject prefab)
+		{
+			if (this == null || !awaitingModel)
+			{
+				return;
+			}
+			awaitingModel = false;
+			if (figure != null || species != wanted)
+			{
+				return;
+			}
+			figure = prefab != null ? WildlifeFigure.Create(prefab, Root, HerdOffset, wanted.ModelScale, wanted.ModelTint) : null;
+			if (figure == null)
+			{
+				Debug.LogWarning($"[WildlifeBody] The model of '{wanted.name}' could not be shown; trying again in {ModelRetrySeconds:0} s.");
+				modelRetryAt = Time.unscaledTime + ModelRetrySeconds;
+				return;
+			}
+			BaseCharacter.ApplyVisualLayer(figure.GameObject);
+			// It comes into view now, however long ago it was met.
+			appearStarted = Time.unscaledTime;
+			figure.Appear(0f);
+		}
+
+		/// <summary>This animal's own place in its species' round of feeding and looking about, seconds.</summary>
+		private float HerdOffset => Mathf.Repeat((Character != null ? Character.ID : 0L) % 1000L * 7.3f, WildlifePoses.ForageSeconds + WildlifePoses.LookSeconds);
+
+		/// <summary>The layers an animal stands on.</summary>
+		private static int GroundMask
+		{
+			get
+			{
+				if (groundMask == 0)
+				{
+					int solid = LayerMask.GetMask("Default", "Ground");
+					groundMask = solid != 0 ? solid : Physics.DefaultRaycastLayers;
+				}
+				return groundMask;
+			}
+		}
+
 		private void LateUpdate()
 		{
+			if (modelRetryAt >= 0f && Time.unscaledTime >= modelRetryAt)
+			{
+				FetchModel();
+			}
+			if (deadFor >= 0f)
+			{
+				// Counted without a model too: one that comes late to a carcass finds it lying.
+				deadFor += Time.deltaTime;
+			}
+			if (figure != null)
+			{
+				AnimateFigure(Time.deltaTime);
+				return;
+			}
 			if (bodyRenderer == null)
 			{
 				return;
@@ -107,17 +217,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			Vector3 position = transform.position;
-			if (hasLastPosition)
-			{
-				Vector3 moved = position - lastPosition;
-				moved.y = 0f;
-				float measured = moved.magnitude / dt;
-				// A teleport or respawn is not a sprint.
-				speed = measured > 30f ? 0f : Mathf.Lerp(speed, measured, 1f - Mathf.Exp(-12f * dt));
-			}
-			lastPosition = position;
-			hasLastPosition = true;
+			MeasureSpeed(dt);
 
 			if (attackTimer > 0f)
 			{
@@ -150,6 +250,46 @@ namespace FishMMO.Shared
 			flight = new Vector4(wings.WingAngle, wings.Height, AppearHidden(), 0f);
 			block.SetVector(FlightId, flight);
 			bodyRenderer.SetPropertyBlock(block);
+		}
+
+		/// <summary>Its speed over the ground and how fast it turns, from how it is seen to move.</summary>
+		private void MeasureSpeed(float dt)
+		{
+			Vector3 position = transform.position;
+			float yaw = transform.eulerAngles.y;
+			if (hasLastPosition)
+			{
+				Vector3 moved = position - lastPosition;
+				moved.y = 0f;
+				float measured = moved.magnitude / dt;
+				float ease = 1f - Mathf.Exp(-12f * dt);
+				// A teleport or respawn is not a sprint.
+				bool jumped = measured > 30f;
+				speed = jumped ? 0f : Mathf.Lerp(speed, measured, ease);
+				turning = jumped ? 0f : Mathf.Lerp(turning, Mathf.Abs(Mathf.DeltaAngle(lastYaw, yaw)) * Mathf.Deg2Rad / dt, ease);
+			}
+			lastPosition = position;
+			lastYaw = yaw;
+			hasLastPosition = true;
+		}
+
+		/// <summary>One frame of the model.</summary>
+		private void AnimateFigure(float dt)
+		{
+			if (dt <= 0f)
+			{
+				return;
+			}
+			MeasureSpeed(dt);
+			if (appearStarted >= 0f)
+			{
+				figure.Appear(1f - AppearHidden());
+			}
+			figure.Animate(speed, turning, deadFor, dt);
+			if (figure.Visible)
+			{
+				figure.Stand(gameObject.scene.GetPhysicsScene(), GroundMask, dt);
+			}
 		}
 
 		/// <summary>
@@ -191,6 +331,7 @@ namespace FishMMO.Shared
 		{
 #if !UNITY_SERVER
 			attackTimer = AttackSeconds;
+			figure?.Strike();
 #endif
 		}
 
@@ -200,6 +341,7 @@ namespace FishMMO.Shared
 		{
 #if !UNITY_SERVER
 			deathTarget = 1f;
+			deadFor = Mathf.Max(deadFor, 0f);
 #endif
 		}
 
@@ -208,6 +350,11 @@ namespace FishMMO.Shared
 #if !UNITY_SERVER
 			deathTarget = 0f;
 			death = 0f;
+			if (deadFor >= 0f)
+			{
+				deadFor = -1f;
+				figure?.Settle();
+			}
 #endif
 		}
 

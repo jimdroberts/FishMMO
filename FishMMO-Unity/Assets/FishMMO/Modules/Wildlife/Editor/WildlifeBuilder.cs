@@ -53,12 +53,21 @@ namespace FishMMO.Shared
 			public WildlifeShelter Shelter = WildlifeShelter.Open;
 			public SurfaceMask Surfaces = SurfaceMask.Any;
 			public float RespawnMin = 180f, RespawnMax = 420f;
+			public WildlifeModelSpec Model;  // the rigged model it is drawn as; null for the procedural body
+			public float ModelScale = 1f;
+			public Color ModelTint = Color.white;
 		}
 
 		private static readonly BiomeHabitat Woods = BiomeHabitat.Forest | BiomeHabitat.Woodland;
 
 		/// <summary>Grazers' ground: grass, forest floor, earth, mud and snow over them; never bare rock, scree, sand or ice.</summary>
 		private const SurfaceMask Grazing = SurfaceMask.Grass | SurfaceMask.Leaves | SurfaceMask.Dirt | SurfaceMask.Mud | SurfaceMask.Snow;
+
+		/// <summary>The boar's model, with its rig's own numbers (BuildTools/BoarRig/spec.py). The dire boar is drawn as it too, larger.</summary>
+		private static readonly WildlifeModelSpec BoarModel = new WildlifeModelSpec
+		{
+			Name = "Boar", WalkSpeed = 1.2f, TrotSpeed = 3.2f, GallopSpeed = 7f, ForeFeet = 0.4f, HindFeet = -0.27f, ShadowLift = 1.8f,
+		};
 
 		private static readonly Species[] Roster =
 		{
@@ -136,6 +145,7 @@ namespace FishMMO.Shared
 				Habitats = Woods | BiomeHabitat.Scrub | BiomeHabitat.Wetland | BiomeHabitat.Farmland,
 				Density = 0.45f, GroupMin = 2, GroupMax = 4,
 				Surfaces = SurfaceMask.Grass | SurfaceMask.Leaves | SurfaceMask.Dirt | SurfaceMask.Mud,
+				Model = BoarModel,
 			},
 			// Giant bats for cave wildlife: a predator colony deep in the caves, drawn flying over the floor.
 			new Species
@@ -190,7 +200,7 @@ namespace FishMMO.Shared
 				HeadLength = 0.55f, HeadSize = 0.36f, EarSize = 0.13f, Horns = WildlifeHorns.Tusks, HornSize = 0.3f,
 				TailLength = 0.2f, TailRaise = 15f,
 				Back = new Color(0.2f, 0.15f, 0.12f), Belly = new Color(0.28f, 0.22f, 0.18f), Accent = new Color(0.85f, 0.8f, 0.7f),
-			}),
+			}, BoarModel, 1.46f, new Color(0.68f, 0.62f, 0.6f)),
 			// Elites: one stronger beast leading a pack (bigger, so a longer reach and more to hit).
 			Monster("Sabre Cat", "a sabre cat", "Sabre Cat", 1.4f, 10.5f, new WildlifeBodySpec
 			{
@@ -219,12 +229,13 @@ namespace FishMMO.Shared
 		/// A monster for the sites' packs: a predator with no habitat and no density, so the wild never places it, that may stand
 		/// on any ground in or out of a cave (a lair is often a cave).
 		/// </summary>
-		private static Species Monster(string name, string prefabName, string race, float walk, float run, WildlifeBodySpec body)
+		private static Species Monster(string name, string prefabName, string race, float walk, float run, WildlifeBodySpec body,
+			WildlifeModelSpec model = null, float modelScale = 1f, Color? modelTint = null)
 		{
 			return new Species
 			{
 				Name = name, PrefabName = prefabName, Race = race, Role = WildlifeRole.Predator, Walk = walk, Run = run, Corpse = 360f,
-				Body = body, Habitats = BiomeHabitat.None, Density = 0f, GroupMin = 1, GroupMax = 1,
+				Body = body, Model = model, ModelScale = modelScale, ModelTint = modelTint ?? Color.white, Habitats = BiomeHabitat.None, Density = 0f, GroupMin = 1, GroupMax = 1,
 				Shelter = WildlifeShelter.Anywhere, Surfaces = SurfaceMask.Any, RespawnMin = 300f, RespawnMax = 600f,
 			};
 		}
@@ -248,6 +259,64 @@ namespace FishMMO.Shared
 				Debug.LogError($"[Wildlife] {ex}");
 			}
 			EditorApplication.Exit(ok ? 0 : 1);
+		}
+
+		/// <summary>Batch entry point for the models alone: -executeMethod FishMMO.Shared.WildlifeBuilder.BuildModelsBatch.</summary>
+		public static void BuildModelsBatch()
+		{
+			bool ok = false;
+			try
+			{
+				List<string> notes = BuildModels();
+				Debug.Log("[Wildlife]\n  " + string.Join("\n  ", notes));
+				ok = !notes.Exists(n => n.StartsWith("FAILED", StringComparison.Ordinal));
+			}
+			catch (Exception ex)
+			{
+				Debug.LogError($"[Wildlife] {ex}");
+			}
+			EditorApplication.Exit(ok ? 0 : 1);
+		}
+
+		[DashboardTool(DashboardToolAttribute.Maintenance, "Build wildlife models", Section = "World", Order = 21,
+			Tooltip = "Imports the rigged animals' models, makes their prefabs and points their species at them. Touches nothing else.")]
+		public static void BuildModelsFromDashboard() => Debug.Log("[Wildlife]\n  " + string.Join("\n  ", BuildModels()));
+
+		/// <summary>Makes the rigged animals' prefabs and points their species' templates at them.</summary>
+		public static List<string> BuildModels()
+		{
+			var notes = new List<string>();
+			foreach (Species species in Roster)
+			{
+				var template = AssetDatabase.LoadAssetAtPath<WildlifeTemplate>($"{TemplateFolder}/{species.Name}.asset");
+				if (template != null)
+				{
+					SetModel(species, template, notes);
+				}
+			}
+			AssetDatabase.SaveAssets();
+			return notes;
+		}
+
+		private static void SetModel(Species species, WildlifeTemplate template, List<string> notes)
+		{
+			string guid = species.Model != null ? WildlifeModelBuilder.Build(species.Model, notes) : string.Empty;
+			if (guid == null)
+			{
+				return;
+			}
+			string had = template.Model?.AssetGUID ?? string.Empty;
+			if (guid == had && template.ModelScale == species.ModelScale && template.ModelTint == species.ModelTint)
+			{
+				return;
+			}
+			if (guid != had)
+			{
+				template.Model = new UnityEngine.AddressableAssets.AssetReferenceGameObject(guid);
+			}
+			template.ModelScale = species.ModelScale;
+			template.ModelTint = species.ModelTint;
+			EditorUtility.SetDirty(template);
 		}
 
 		public static List<string> Build()
@@ -452,6 +521,7 @@ namespace FishMMO.Shared
 			template.FleeLegMetres = species.Leg;
 			template.CorpseSeconds = species.Corpse;
 			template.Body = species.Body;
+			SetModel(species, template, notes);
 			template.Material = material;
 			template.Habitats = species.Habitats;
 			template.GroupsPerKm2 = species.Density;

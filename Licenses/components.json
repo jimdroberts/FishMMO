@@ -91,6 +91,10 @@
    "title": "Dragon model: used with the creator's permission, under Tripo's two conditions",
    "file": "texts/Dragon-Permission.txt"
   },
+  "Boar-Permission": {
+   "title": "Boar model: FishMMO's own, under Tripo's two conditions",
+   "file": "texts/Boar-Permission.txt"
+  },
   "BSL-1.0": {
    "title": "Boost Software License 1.0",
    "file": "texts/BSL-1.0.txt"
@@ -1222,6 +1226,23 @@
     "webgl"
    ],
    "notes": "Generated with Tripo on a paid plan; used with the creator's permission. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning and animations are FishMMO's own."
+  },
+  {
+   "name": "Boar model",
+   "version": "n/a",
+   "url": "https://www.tripo3d.ai",
+   "license": "LicenseRef-Boar-Permission",
+   "copyright": [
+    "Made for FishMMO with Tripo"
+   ],
+   "texts": [
+    "Boar-Permission"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning and animations are FishMMO's own."
   },
   {
    "name": "Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording)",

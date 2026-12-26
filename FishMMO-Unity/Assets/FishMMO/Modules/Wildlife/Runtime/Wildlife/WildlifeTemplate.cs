@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using FishMMO.Shared.Biomes;
 using FishMMO.Shared.NameGeneration;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 
 namespace FishMMO.Shared
 {
@@ -57,7 +58,20 @@ namespace FishMMO.Shared
 		public float CorpseSeconds = 300f;
 
 		[Header("Body")]
-		[Tooltip("The procedural body every client builds for this species (WildlifeBodyMesh).")]
+		[Tooltip("The modelled, animated animal (a prefab with a WildlifeModel) drawn for this species; empty to draw the procedural body. Fetched by a client the first time it sees one.")]
+		public AssetReferenceGameObject Model;
+
+		[Tooltip("How large the model is drawn: 1 as it was made. A larger animal steps longer and slower.")]
+		[Min(0.1f)]
+		public float ModelScale = 1f;
+
+		[Tooltip("Multiplies the model's colours: white as it was made. Tells species drawn as one model apart.")]
+		public Color ModelTint = Color.white;
+
+		/// <summary>Whether it is drawn as a model rather than its procedural body.</summary>
+		public bool HasModel => Model != null && Model.RuntimeKeyIsValid();
+
+		[Tooltip("The body's measures: the collider the builder sizes, and the procedural body drawn for a species without a model (WildlifeBodyMesh).")]
 		public WildlifeBodySpec Body = WildlifeBodySpec.Deer;
 
 		[Tooltip("The wildlife material (FishMMO/Wildlife shader). Shared by every species: colours ride the mesh.")]

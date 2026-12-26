@@ -18,6 +18,14 @@ MonoBehaviour:
   FleeLegMetres: 14
   SafeMetres: 40
   CorpseSeconds: 360
+  Model:
+    m_AssetGUID: 73928dc89dec7a18ca7c083475234f20
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  ModelScale: 1.46
+  ModelTint: {r: 0.68, g: 0.62, b: 0.6, a: 1}
   Body:
     Length: 1.5
     Depth: 0.75
