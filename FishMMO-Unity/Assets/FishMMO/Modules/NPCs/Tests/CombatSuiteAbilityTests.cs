@@ -23,7 +23,7 @@ namespace FishMMO.UnitTests
 		private const string Merchant = "Assets/FishMMO/Modules/Commerce/Templates/NPCs/Human/Merchants/GeneralGoods/GeneralGoods.asset";
 		private const string Premades = "Assets/FishMMO/Modules/Commerce/Templates/Premade/";
 		private const string Stamina = "Assets/FishMMO/Templates/Entity/CharacterAttributes/Resource/Stamina.asset";
-		private const string AnimationSet = "Assets/Prefabs/Client/Models/TestHuman/TestHuman Animations.asset";
+		private const string AnimationSet = "Assets/Prefabs/Client/Models/HumanoidMale/HumanoidMale Animations.asset";
 
 		private static readonly string[] AbilityPaths =
 		{
@@ -279,7 +279,7 @@ namespace FishMMO.UnitTests
 		public void TheParryClip_IsInTheAnimationSet()
 		{
 			CharacterAnimationSet set = LoadAsset<CharacterAnimationSet>(AnimationSet);
-			Assert.That(set.Deflect, Is.Not.Null, "TestHuman.fbx's Deflect take (memory tools autorig/anim.py)");
+			Assert.That(set.Deflect, Is.Not.Null, "the model's Deflect take");
 			Assert.That(set.Block, Is.Not.Null);
 		}
 

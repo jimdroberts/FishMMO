@@ -80,6 +80,13 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 06d382504a278ebe1ae37ed159494d56
+    m_Address: Cow.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 07204019ed4e5c70bdb01636781c931e
     m_Address: World Sound/Rain On Grass Light
     m_ReadOnly: 0
@@ -289,7 +296,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 1d15572bf12df43ab8e7ed6bb68b8857
-    m_Address: TestHuman.prefab
+    m_Address: HumanoidMale.prefab
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Dynamic
@@ -751,6 +758,13 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 54935291cdae146b0bc06145c017a480
+    m_Address: HumanoidFemale Animations
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 568934a7530dbbca6b6c65e77d4dfad8
     m_Address: Gate Call Flash
     m_ReadOnly: 0
@@ -943,6 +957,13 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6dbd7063c7e74a887a3b5c98679711ab
+    m_Address: HumanoidFemale.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 6e2b3a63bbde435996b3ac74eab39434
     m_Address: UIGathering
     m_ReadOnly: 0
@@ -1118,6 +1139,13 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - ClientWorldGUI_Panels
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 80a013ddab006497a92ac6ff2d80f6b4
+    m_Address: Llama.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 812c5019d0b5936448907684d6f595b6
@@ -1673,7 +1701,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: d03b972f9b81e9599a6c47156f04c27a
-    m_Address: TestHuman Animations
+    m_Address: HumanoidMale Animations
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Dynamic
@@ -1839,6 +1867,13 @@ MonoBehaviour:
     - Client_Dynamic
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: e33689119c14afb7abd82ccc2222c4ad
+    m_Address: Horse.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: e426d8bfdef94e19992b815eeb1ea325
     m_Address: UIArenaHud
     m_ReadOnly: 0
@@ -1968,6 +2003,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: f2bed5dc5afacff44a00de8daae9703b
     m_Address: HumanoidRunTurnSharp
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f2ebd8de943ce7383bf144747027cd1b
+    m_Address: Giant Frog.prefab
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Dynamic

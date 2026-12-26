@@ -1,0 +1,9 @@
+The HumanoidMale and HumanoidFemale character models and their textures
+(FishMMO-Unity/Assets/Prefabs/Client/Models/HumanoidMale and HumanoidFemale) are FishMMO's own, made on a paid plan of
+Tripo (https://www.tripo3d.ai), an AI 3D generator. Their skeletons, skinning and animations are FishMMO's own work.
+Anyone may use, modify and distribute them.
+
+Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
+
+1. Do not use them to develop, train or improve an AI model, product or service that competes with Tripo.
+2. Do not remove or hide any label, watermark or metadata that marks them as AI-generated.

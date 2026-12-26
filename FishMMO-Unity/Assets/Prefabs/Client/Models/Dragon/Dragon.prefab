@@ -107,6 +107,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FishMMO.Mounts::FishMMO.Shared.MountModel
   Saddle: {fileID: 1654279157458909386}
+  LeftStirrup: {fileID: 0}
+  RightStirrup: {fileID: 0}
+  LeftRein: {fileID: 0}
+  RightRein: {fileID: 0}
   Idle: {fileID: -1790325974959203699, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
   Walk: {fileID: -6409571254628954879, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
   Trot: {fileID: 3504915101496907523, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
@@ -119,3 +123,6 @@ MonoBehaviour:
   Fly: {fileID: 1948893798722897455, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
   Hover: {fileID: 3882022943663350801, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
   Glide: {fileID: 9126380060412177231, guid: 4004d34b9880c3e99a00c379bfaebc63, type: 3}
+  Leap: {fileID: 0}
+  Land: {fileID: 0}
+  TakeOffSpeed: 6.5

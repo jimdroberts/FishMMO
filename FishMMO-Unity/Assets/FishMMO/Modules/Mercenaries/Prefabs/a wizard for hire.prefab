@@ -609,7 +609,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5703467943376656102, guid: 1d15572bf12df43ab8e7ed6bb68b8857, type: 3}
       propertyPath: m_Name
-      value: TestHuman
+      value: HumanoidMale
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

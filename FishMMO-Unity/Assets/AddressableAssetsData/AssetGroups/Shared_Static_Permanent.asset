@@ -6792,7 +6792,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 5da189f26e0b625a4917d7232625c04a
-    m_Address: TestHuman Hitboxes
+    m_Address: HumanoidMale Hitboxes
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -13883,6 +13883,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: c2f6fc6631d326970871548a975633f3
     m_Address: DragonInTheIce - Sleeper (Medium-Large)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c30d53934a3fc7daaa086f65e760f803
+    m_Address: HumanoidFemale Hitboxes
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent

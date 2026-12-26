@@ -1499,6 +1499,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			character.TimeCreated = charData.TimeCreated;
 			character.RaceID = charData.RaceID;
 			character.ModelIndex = charData.ModelIndex;
+			character.Gender = (CharacterGender)charData.Gender;
 			character.SceneName = charData.SceneName;
 			character.SceneHandle = charData.SceneHandle;
 			character.BindScene = charData.BindScene;

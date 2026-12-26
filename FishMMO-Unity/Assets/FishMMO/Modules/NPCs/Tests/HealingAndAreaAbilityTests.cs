@@ -26,7 +26,7 @@ namespace FishMMO.UnitTests
 		private const string FX = "Assets/Prefabs/Client/FX/Abilities";
 		private const string Merchant = "Assets/FishMMO/Modules/Commerce/Templates/NPCs/Human/Merchants/GeneralGoods/GeneralGoods.asset";
 		private const string SpeedBuff = "Assets/FishMMO/Modules/Buffs/Templates/Minor Increase Move Speed.asset";
-		private const string TestHuman = "Assets/Prefabs/Client/Models/TestHuman/TestHuman.prefab";
+		private const string HumanoidMale = "Assets/Prefabs/Client/Models/HumanoidMale/HumanoidMale.prefab";
 
 		private static readonly string[] AbilityPaths =
 		{
@@ -362,11 +362,11 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void TheHasteEffect_SitsOnTheTestHumansAnkleBones()
+		public void TheHasteEffect_SitsOnTheHumanoidsAnkleBones()
 		{
-			GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectFiles.Path(TestHuman));
+			GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectFiles.Path(HumanoidMale));
 			GameObject fx = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectFiles.Path(FX + "/Haste Ankles.prefab"));
-			if (model == null || fx == null) Assert.Inconclusive("TestHuman or Haste Ankles is missing.");
+			if (model == null || fx == null) Assert.Inconclusive("HumanoidMale or Haste Ankles is missing.");
 
 			GameObject meshRoot = new GameObject("MeshRoot");
 			try
@@ -377,7 +377,7 @@ namespace FishMMO.UnitTests
 				typeof(FXBoneAttachment).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(attachment, null);
 
 				Animator animator = body.GetComponentInChildren<Animator>();
-				Assert.That(animator != null && animator.avatar != null && animator.avatar.isHuman, Is.True, "the TestHuman is a humanoid");
+				Assert.That(animator != null && animator.avatar != null && animator.avatar.isHuman, Is.True, "the model is a humanoid");
 				Transform left = HumanoidBones.Find(animator, animator.transform, HumanBodyBones.LeftFoot);
 				Transform right = HumanoidBones.Find(animator, animator.transform, HumanBodyBones.RightFoot);
 				Assert.That(left, Is.Not.Null);

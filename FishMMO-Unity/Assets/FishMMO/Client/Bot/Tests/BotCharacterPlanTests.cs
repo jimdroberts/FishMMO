@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using FishMMO.Bot;
+using FishMMO.Shared;
 using NUnit.Framework;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 
@@ -36,6 +37,7 @@ namespace FishMMO.UnitTests
 			List<BotRaceOption> backward = Races();
 			backward.Reverse();
 			backward[0].Spawns.Reverse();
+			var genders = new HashSet<CharacterGender>();
 			for (int seed = 0; seed < 50; ++seed)
 			{
 				LogAssert.IsTrue(BotCharacterPlan.TryChoose(forward, null, null, seed, out BotCharacterChoice a, out string error), error);
@@ -44,7 +46,11 @@ namespace FishMMO.UnitTests
 				LogAssert.AreEqual(a.Spawn.SpawnerName, b.Spawn.SpawnerName, $"seed {seed}: start");
 				LogAssert.AreNotEqual(20, a.RaceTemplateID, "a race with nowhere to start is never chosen");
 				LogAssert.AreEqual(0, a.ModelIndex);
+				LogAssert.AreEqual(a.Gender, b.Gender, $"seed {seed}: gender");
+				LogAssert.IsTrue(a.Gender == CharacterGender.Male || a.Gender == CharacterGender.Female, "the server refuses any other");
+				genders.Add(a.Gender);
 			}
+			LogAssert.AreEqual(2, genders.Count, "both are drawn");
 		}
 
 		[Test]

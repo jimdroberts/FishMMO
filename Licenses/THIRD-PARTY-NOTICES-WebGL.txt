@@ -257,12 +257,12 @@ COMPONENTS
    Licence text: [MIT] MIT License
    Note: Used in FishMMO's lava, water, heat shimmer, weathering and ground path shaders.
 
-33. TestHuman character model n/a
+33. HumanoidMale and HumanoidFemale character models n/a
    https://www.tripo3d.ai
-   Licence: LicenseRef-TestHuman-Permission
-   Made by Ungh (Discord) with Tripo
-   Licence text: [TestHuman-Permission] TestHuman model: used with the creator's permission, under Tripo's two conditions
-   Note: Generated with Tripo on a paid plan; used with the creator's permission. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata.
+   Licence: LicenseRef-Humanoid-Models-Notice
+   Made by FishMMO with Tripo
+   Licence text: [Humanoid-Models-Notice] HumanoidMale and HumanoidFemale models: FishMMO's own, under Tripo's two conditions
+   Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeletons, skinning and animations are FishMMO's own.
 
 34. Dragon mount model n/a
    https://www.tripo3d.ai
@@ -278,91 +278,119 @@ COMPONENTS
    Licence text: [Boar-Permission] Boar model: FishMMO's own, under Tripo's two conditions
    Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning and animations are FishMMO's own.
 
-36. Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording) n/a
+36. Horse mount model n/a
+   https://www.tripo3d.ai
+   Licence: LicenseRef-Horse-Permission
+   Made for FishMMO with Tripo
+   Licence text: [Horse-Permission] Horse model: FishMMO's own, under Tripo's two conditions
+   Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning, tack and animations are FishMMO's own.
+
+37. Cow mount model n/a
+   https://www.tripo3d.ai
+   Licence: LicenseRef-Cow-Permission
+   Made for FishMMO with Tripo
+   Licence text: [Cow-Permission] Cow model: FishMMO's own, under Tripo's two conditions
+   Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning, tack and animations are FishMMO's own.
+
+38. Llama mount model n/a
+   https://www.tripo3d.ai
+   Licence: LicenseRef-Llama-Permission
+   Made for FishMMO with Tripo
+   Licence text: [Llama-Permission] Llama model: FishMMO's own, under Tripo's two conditions
+   Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning, tack and animations are FishMMO's own.
+
+39. Giant Frog mount model n/a
+   https://www.tripo3d.ai
+   Licence: LicenseRef-GiantFrog-Permission
+   Made for FishMMO with Tripo
+   Licence text: [GiantFrog-Permission] Giant Frog model: FishMMO's own, under Tripo's two conditions
+   Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning, tack and animations are FishMMO's own.
+
+40. Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording) n/a
    https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
    Licence: CC0-1.0
    Recorded by Fantozzi, cut by qubodup; dedicated to the public domain under CC0 1.0
    Licence text: [CC0-1.0] Creative Commons Zero v1.0 Universal
    Note: Not shipped as found: re-cut, processed and mixed with other recordings into grass, sand, gravel, dirt and stone steps; rustles.
 
-37. Different steps on wood, stone, leaves, gravel and mud (sound recording) n/a
+41. Different steps on wood, stone, leaves, gravel and mud (sound recording) n/a
    https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
    Licence: CC0-1.0
    Recorded by TinyWorlds; dedicated to the public domain under CC0 1.0
    Licence text: [CC0-1.0] Creative Commons Zero v1.0 Universal
    Note: Not shipped as found: re-cut, processed and mixed with other recordings into leaf, gravel, stone, wood and mud steps; rungs.
 
-38. 20 Rustles of dry leaves (sound recording) n/a
+42. 20 Rustles of dry leaves (sound recording) n/a
    https://opengameart.org/content/20-rustles-dry-leaves
    Licence: CC0-1.0
    Recorded by qubodup; dedicated to the public domain under CC0 1.0
    Licence text: [CC0-1.0] Creative Commons Zero v1.0 Universal
    Note: Not shipped as found: re-cut, processed and mixed with other recordings into leaf and grass steps; rustles.
 
-39. 25 CC0 mud sfx (sound recording) n/a
+43. 25 CC0 mud sfx (sound recording) n/a
    https://opengameart.org/content/25-cc0-mud-sfx
    Licence: CC0-1.0
    Recorded by rubberduck; dedicated to the public domain under CC0 1.0
    Licence text: [CC0-1.0] Creative Commons Zero v1.0 Universal
    Note: Not shipped as found: re-cut, processed and mixed with other recordings into mud steps.
 
-40. 40 CC0 water / splash / slime SFX (sound recording) n/a
+44. 40 CC0 water / splash / slime SFX (sound recording) n/a
    https://opengameart.org/content/40-cc0-water-splash-slime-sfx
    Licence: CC0-1.0
    Recorded by rubberduck; dedicated to the public domain under CC0 1.0
    Licence text: [CC0-1.0] Creative Commons Zero v1.0 Universal
    Note: Not shipped as found: re-cut, processed and mixed with other recordings into steps in water; swimming.
 
-41. 100 CC0 SFX #2 (sound recording) n/a
+45. 100 CC0 SFX #2 (sound recording) n/a
    https://opengameart.org/content/100-cc0-sfx-2
    Licence: CC0-1.0
    Recorded by rubberduck; dedicated to the public domain under CC0 1.0
    Licence text: [CC0-1.0] Creative Commons Zero v1.0 Universal
    Note: Not shipped as found: re-cut, processed and mixed with other recordings into stone, wood, gravel, mud, dirt, water and metal steps; rungs.
 
-42. 42 Snow and Gravel Footsteps (sound recording) n/a
+46. 42 Snow and Gravel Footsteps (sound recording) n/a
    https://opengameart.org/content/42-snow-and-gravel-footsteps
    Licence: CC0-1.0
    Recorded by Corsica_S, cut by Iwan Gabovitch (qubodup); dedicated to the public domain under CC0 1.0
    Licence text: [CC0-1.0] Creative Commons Zero v1.0 Universal
    Note: Not shipped as found: re-cut, processed and mixed with other recordings into snow and ice steps.
 
-43. 50 RPG sound effects (sound recording) n/a
+47. 50 RPG sound effects (sound recording) n/a
    https://opengameart.org/content/50-rpg-sound-effects
    Licence: CC0-1.0
    Recorded by Kenney (www.kenney.nl); dedicated to the public domain under CC0 1.0
    Licence text: [CC0-1.0] Creative Commons Zero v1.0 Universal
    Note: Not shipped as found: re-cut, processed and mixed with other recordings into the weight under every step; rungs; rustles.
 
-44. Metal footsteps on concrete (sound recording) n/a
+48. Metal footsteps on concrete (sound recording) n/a
    https://opengameart.org/content/metal-footsteps-on-concrete
    Licence: CC0-1.0
    Recorded by Thimras; dedicated to the public domain under CC0 1.0
    Licence text: [CC0-1.0] Creative Commons Zero v1.0 Universal
    Note: Not shipped as found: re-cut, processed and mixed with other recordings into metal, stone and ice steps.
 
-45. Park ambiences (sound recording) n/a
+49. Park ambiences (sound recording) n/a
    https://opengameart.org/content/park-ambiences
    Licence: CC0-1.0
    Recorded by Thimras; dedicated to the public domain under CC0 1.0
    Licence text: [CC0-1.0] Creative Commons Zero v1.0 Universal
    Note: Not shipped as found: re-cut, processed and mixed with other recordings into the waterfalls; swimming.
 
-46. Shallow small river with stony riverbed (sound recording) n/a
+50. Shallow small river with stony riverbed (sound recording) n/a
    https://commons.wikimedia.org/wiki/File:Shallow_small_river_with_stony_riverbed.ogg
    Licence: LicenseRef-Public-Domain
    Recorded by stephan (PDSounds 99); in the public domain
    Licence text: [Public-Domain-Recordings] Recordings in the public domain (PDSounds; National Park Service)
    Note: Not shipped as found: re-cut, processed and mixed with other recordings into the waterfalls.
 
-47. Lower Falls (sound recording) n/a
+51. Lower Falls (sound recording) n/a
    https://commons.wikimedia.org/wiki/File:Lower_Falls_(33859964445).webm
    Licence: LicenseRef-Public-Domain
    Recorded by National Park Service, Yellowstone; in the public domain
    Licence text: [Public-Domain-Recordings] Recordings in the public domain (PDSounds; National Park Service)
    Note: Not shipped as found: re-cut, processed and mixed with other recordings into the waterfalls.
 
-48. Minute Out In It: Deer Creek Falls (sound recording) n/a
+52. Minute Out In It: Deer Creek Falls (sound recording) n/a
    https://commons.wikimedia.org/wiki/File:Grand_Canyon_National_Park-_Minute_Out_In_It_-_Deer_Creek_Falls_(8639043264).webm
    Licence: LicenseRef-Public-Domain
    Recorded by National Park Service, Grand Canyon; in the public domain
@@ -3254,12 +3282,13 @@ Unity Technologies SF (“Unity”) grants to you a worldwide, non-exclusive, no
 10. Governing Law and Venue. This License is governed by and construed in accordance with the laws of the United States and the state of California, except for its conflict of laws rules; the United Nations Convention on Contracts for the International Sale of Goods will not apply. You and Unity agree to submit to the personal and exclusive jurisdiction of and venue in the state and federal courts located in San Francisco County, California concerning any dispute arising out of this License.
 
 -------------------------------------------------------------------------------
-[TestHuman-Permission] TestHuman model: used with the creator's permission, under Tripo's two conditions
+[Humanoid-Models-Notice] HumanoidMale and HumanoidFemale models: FishMMO's own, under Tripo's two conditions
 -------------------------------------------------------------------------------
 
-The TestHuman character model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/TestHuman) were made by
-Ungh (Discord) on a paid plan of Tripo (https://www.tripo3d.ai), an AI 3D generator. Ungh gave FishMMO permission to
-use, modify and distribute them.
+The HumanoidMale and HumanoidFemale character models and their textures
+(FishMMO-Unity/Assets/Prefabs/Client/Models/HumanoidMale and HumanoidFemale) are FishMMO's own, made on a paid plan of
+Tripo (https://www.tripo3d.ai), an AI 3D generator. Their skeletons, skinning and animations are FishMMO's own work.
+Anyone may use, modify and distribute them.
 
 Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
 
@@ -3296,6 +3325,66 @@ Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone
 
 The model's size and stance, its levels of detail, and the skeleton, skinning and animations added to it
 (BuildTools/BoarRig) are FishMMO's own work.
+
+-------------------------------------------------------------------------------
+[Horse-Permission] Horse model: FishMMO's own, under Tripo's two conditions
+-------------------------------------------------------------------------------
+
+The Horse mount model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/Horse) were made for FishMMO on a paid plan of
+Tripo (https://www.tripo3d.ai), an AI 3D generator. FishMMO gives permission to use, modify and distribute them.
+
+Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
+
+1. Do not use them to develop, train or improve an AI model, product or service that competes with Tripo.
+2. Do not remove or hide any label, watermark or metadata that marks them as AI-generated.
+
+The model's size and stance, its saddle and reins, its levels of detail, and the skeleton, skinning and animations added to
+it (BuildTools/HorseRig) are FishMMO's own work.
+
+-------------------------------------------------------------------------------
+[Cow-Permission] Cow model: FishMMO's own, under Tripo's two conditions
+-------------------------------------------------------------------------------
+
+The Cow mount model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/Cow) were made for FishMMO on a paid plan of
+Tripo (https://www.tripo3d.ai), an AI 3D generator. FishMMO gives permission to use, modify and distribute them.
+
+Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
+
+1. Do not use them to develop, train or improve an AI model, product or service that competes with Tripo.
+2. Do not remove or hide any label, watermark or metadata that marks them as AI-generated.
+
+The model's size and stance, its saddle and reins, its levels of detail, and the skeleton, skinning and animations added to
+it (BuildTools/MountRig) are FishMMO's own work.
+
+-------------------------------------------------------------------------------
+[Llama-Permission] Llama model: FishMMO's own, under Tripo's two conditions
+-------------------------------------------------------------------------------
+
+The Llama mount model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/Llama) were made for FishMMO on a paid plan of
+Tripo (https://www.tripo3d.ai), an AI 3D generator. FishMMO gives permission to use, modify and distribute them.
+
+Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
+
+1. Do not use them to develop, train or improve an AI model, product or service that competes with Tripo.
+2. Do not remove or hide any label, watermark or metadata that marks them as AI-generated.
+
+The model's size and stance, its saddle and reins, its levels of detail, and the skeleton, skinning and animations added to
+it (BuildTools/MountRig) are FishMMO's own work.
+
+-------------------------------------------------------------------------------
+[GiantFrog-Permission] Giant Frog model: FishMMO's own, under Tripo's two conditions
+-------------------------------------------------------------------------------
+
+The Giant Frog mount model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/Giant Frog) were made for FishMMO on a paid plan of
+Tripo (https://www.tripo3d.ai), an AI 3D generator. FishMMO gives permission to use, modify and distribute them.
+
+Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
+
+1. Do not use them to develop, train or improve an AI model, product or service that competes with Tripo.
+2. Do not remove or hide any label, watermark or metadata that marks them as AI-generated.
+
+The model's size and stance, its saddle and reins, its levels of detail, and the skeleton, skinning and animations added to
+it (BuildTools/MountRig) are FishMMO's own work.
 
 -------------------------------------------------------------------------------
 [Public-Domain-Recordings] Recordings in the public domain (PDSounds; National Park Service)

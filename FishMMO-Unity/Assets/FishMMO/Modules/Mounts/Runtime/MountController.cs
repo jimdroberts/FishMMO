@@ -661,6 +661,7 @@ namespace FishMMO.Shared
 		private void AnimateFigure(float vertical, bool flying, float deltaTime)
 		{
 			seenVertical = Mathf.Lerp(seenVertical, vertical, 1f - Mathf.Exp(-MountRules.GaitEaseRate * deltaTime));
+			figure.Watch(gameObject.scene.GetPhysicsScene(), GroundMask, vertical, deltaTime);
 			figure.Animate(speed, seenVertical, flying, deltaTime);
 			if (!figure.Visible)
 			{
@@ -668,6 +669,7 @@ namespace FishMMO.Shared
 			}
 			figure.Stand(gameObject.scene.GetPhysicsScene(), GroundMask, flying, deltaTime);
 			riderAnimation?.SetRiding(true, shown.SaddleHeight, Mathf.Clamp(figure.SaddleHeight - shown.SaddleHeight, -1f, 1f));
+			riderAnimation?.SetSeat(figure.Seat());
 		}
 
 		/// <summary>How fast the figure is seen to rise, eased as its ground speed is, metres per second.</summary>

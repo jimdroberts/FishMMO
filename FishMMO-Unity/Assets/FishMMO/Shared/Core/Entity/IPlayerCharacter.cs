@@ -127,6 +127,10 @@ namespace FishMMO.Shared.Core
 		/// </summary>
 		int ModelIndex { get; set; }
 		/// <summary>
+		/// The character's gender, chosen at creation, which picks the race's set of models.
+		/// </summary>
+		CharacterGender Gender { get; set; }
+		/// <summary>
 		/// The name of the scene where the character is bound (e.g., respawn location).
 		/// </summary>
 		string BindScene { get; set; }

@@ -63,6 +63,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 058f468a788366ccda07451bb03ee83f
+    m_Address: HumanoidFemale
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 05e3f25f21ba55765ff0f67d912bcbe6
     m_Address: AbilityIcon_FrozenDrop
     m_ReadOnly: 0
@@ -262,7 +269,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 1415d177248ae8f059f8ca1795391d82
-    m_Address: TestHuman
+    m_Address: HumanoidMale
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -591,6 +598,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 2dc1e84bc537dd3b4a245649bd173bce
+    m_Address: HumanoidFemale
+    m_ReadOnly: 0
+    m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 2e1182e35568a9eb677a3770282abef6
@@ -2871,7 +2884,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: a8d7da6787103aa60b6eb76c8394cfbe
-    m_Address: TestHuman
+    m_Address: HumanoidMale
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -3110,7 +3123,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: b585bd5ba1a3d6fc582deaad2d9d14e7
-    m_Address: TestHuman_BaseColor
+    m_Address: HumanoidMale_BaseColor
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -3322,6 +3335,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c21aabe5e7014979925bc4e4690a28f0
+    m_Address: HumanoidFemale_BaseColor
+    m_ReadOnly: 0
+    m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: c2a18660baa357b1380bb81d29dfe252

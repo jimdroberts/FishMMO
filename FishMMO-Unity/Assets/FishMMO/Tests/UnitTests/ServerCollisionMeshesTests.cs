@@ -36,7 +36,7 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void OnlyGeneratedBiomeMeshesAreEverStripped()
 		{
-			Assert.That(ServerCollisionMeshes.IsStripped("Assets/Prefabs/Client/Models/TestHuman/TestHuman.fbx", new HashSet<string>()), Is.False,
+			Assert.That(ServerCollisionMeshes.IsStripped("Assets/Prefabs/Client/Models/HumanoidMale/HumanoidMale.fbx", new HashSet<string>()), Is.False,
 				"a mesh outside the generated biome folder is never stripped by this rule");
 
 			string folder = ServerCollisionMeshes.PayloadMeshFolder.TrimEnd('/');

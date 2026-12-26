@@ -473,7 +473,7 @@ namespace FishMMO.Shared
 		{
 			if (body != null && Character != null && Character.IsFlagged(CharacterFlags.IsDead))
 			{
-				body.Die(already: true);
+				body.Die(Character.ID, already: true);
 			}
 		}
 
@@ -558,6 +558,14 @@ namespace FishMMO.Shared
 			ridingWanted = riding;
 			rideHipHeight = hipHeight;
 			body?.SetRiding(riding, hipHeight, sway);
+#endif
+		}
+
+		/// <summary>Where the mount it rides holds it this frame (<see cref="CharacterBody.SetSeat"/>): told every frame, by a mount with a model.</summary>
+		public void SetSeat(in RiderSeat seat)
+		{
+#if !UNITY_SERVER
+			body?.SetSeat(in seat);
 #endif
 		}
 
@@ -654,7 +662,7 @@ namespace FishMMO.Shared
 		public void TriggerDeath()
 		{
 #if !UNITY_SERVER
-			body?.Die();
+			body?.Die(Character != null ? Character.ID : 0L);
 #endif
 		}
 

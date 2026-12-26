@@ -83,9 +83,9 @@
    "title": "Unity Companion License v1.4",
    "file": "texts/Unity-Companion-License.txt"
   },
-  "TestHuman-Permission": {
-   "title": "TestHuman model: used with the creator's permission, under Tripo's two conditions",
-   "file": "texts/TestHuman-Permission.txt"
+  "Humanoid-Models-Notice": {
+   "title": "HumanoidMale and HumanoidFemale models: FishMMO's own, under Tripo's two conditions",
+   "file": "texts/Humanoid-Models-Notice.txt"
   },
   "Dragon-Permission": {
    "title": "Dragon model: used with the creator's permission, under Tripo's two conditions",
@@ -94,6 +94,22 @@
   "Boar-Permission": {
    "title": "Boar model: FishMMO's own, under Tripo's two conditions",
    "file": "texts/Boar-Permission.txt"
+  },
+  "Horse-Permission": {
+   "title": "Horse model: FishMMO's own, under Tripo's two conditions",
+   "file": "texts/Horse-Permission.txt"
+  },
+  "Cow-Permission": {
+   "title": "Cow model: FishMMO's own, under Tripo's two conditions",
+   "file": "texts/Cow-Permission.txt"
+  },
+  "Llama-Permission": {
+   "title": "Llama model: FishMMO's own, under Tripo's two conditions",
+   "file": "texts/Llama-Permission.txt"
+  },
+  "GiantFrog-Permission": {
+   "title": "Giant Frog model: FishMMO's own, under Tripo's two conditions",
+   "file": "texts/GiantFrog-Permission.txt"
   },
   "BSL-1.0": {
    "title": "Boost Software License 1.0",
@@ -1194,21 +1210,21 @@
    "notes": "Used in FishMMO's lava, water, heat shimmer, weathering and ground path shaders."
   },
   {
-   "name": "TestHuman character model",
+   "name": "HumanoidMale and HumanoidFemale character models",
    "version": "n/a",
    "url": "https://www.tripo3d.ai",
-   "license": "LicenseRef-TestHuman-Permission",
+   "license": "LicenseRef-Humanoid-Models-Notice",
    "copyright": [
-    "Made by Ungh (Discord) with Tripo"
+    "Made by FishMMO with Tripo"
    ],
    "texts": [
-    "TestHuman-Permission"
+    "Humanoid-Models-Notice"
    ],
    "products": [
     "client",
     "webgl"
    ],
-   "notes": "Generated with Tripo on a paid plan; used with the creator's permission. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata."
+   "notes": "Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeletons, skinning and animations are FishMMO's own."
   },
   {
    "name": "Dragon mount model",
@@ -1243,6 +1259,74 @@
     "webgl"
    ],
    "notes": "Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning and animations are FishMMO's own."
+  },
+  {
+   "name": "Horse mount model",
+   "version": "n/a",
+   "url": "https://www.tripo3d.ai",
+   "license": "LicenseRef-Horse-Permission",
+   "copyright": [
+    "Made for FishMMO with Tripo"
+   ],
+   "texts": [
+    "Horse-Permission"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning, tack and animations are FishMMO's own."
+  },
+  {
+   "name": "Cow mount model",
+   "version": "n/a",
+   "url": "https://www.tripo3d.ai",
+   "license": "LicenseRef-Cow-Permission",
+   "copyright": [
+    "Made for FishMMO with Tripo"
+   ],
+   "texts": [
+    "Cow-Permission"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning, tack and animations are FishMMO's own."
+  },
+  {
+   "name": "Llama mount model",
+   "version": "n/a",
+   "url": "https://www.tripo3d.ai",
+   "license": "LicenseRef-Llama-Permission",
+   "copyright": [
+    "Made for FishMMO with Tripo"
+   ],
+   "texts": [
+    "Llama-Permission"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning, tack and animations are FishMMO's own."
+  },
+  {
+   "name": "Giant Frog mount model",
+   "version": "n/a",
+   "url": "https://www.tripo3d.ai",
+   "license": "LicenseRef-GiantFrog-Permission",
+   "copyright": [
+    "Made for FishMMO with Tripo"
+   ],
+   "texts": [
+    "GiantFrog-Permission"
+   ],
+   "products": [
+    "client",
+    "webgl"
+   ],
+   "notes": "Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning, tack and animations are FishMMO's own."
   },
   {
    "name": "Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording)",

@@ -13,7 +13,7 @@ using FishMMO.Logging;
 namespace FishMMO.Client
 {
 	/// <summary>
-	/// UI Toolkit implementation of the character creation control. Provides race/model/location
+	/// UI Toolkit implementation of the character creation control. Provides race/gender/model/location
 	/// selection and a name field, then broadcasts the creation request to the server.
 	/// </summary>
 	public class UITKCharacterCreate : UITKControl
@@ -46,6 +46,10 @@ namespace FishMMO.Client
 		/// </summary>
 		private const string RACE_DROPDOWN_NAME = "create-race";
 		/// <summary>
+		/// The name of the gender DropdownField in the UI.
+		/// </summary>
+		private const string GENDER_DROPDOWN_NAME = "create-gender";
+		/// <summary>
 		/// The name of the model DropdownField in the UI.
 		/// </summary>
 		private const string MODEL_DROPDOWN_NAME = "create-model";
@@ -69,7 +73,17 @@ namespace FishMMO.Client
 		public int RaceIndex = -1;
 
 		/// <summary>
-		/// The selected model index.
+		/// The genders offered, in the dropdown's order.
+		/// </summary>
+		private static readonly CharacterGender[] Genders = { CharacterGender.Male, CharacterGender.Female };
+
+		/// <summary>
+		/// The selected gender.
+		/// </summary>
+		public CharacterGender Gender = CharacterGender.Male;
+
+		/// <summary>
+		/// The selected model index, within the selected race's models for the selected gender.
 		/// </summary>
 		public int ModelIndex = -1;
 
@@ -110,6 +124,7 @@ namespace FishMMO.Client
 
 		private TextField nameField;
 		private DropdownField raceDropdown;
+		private DropdownField genderDropdown;
 		private DropdownField modelDropdown;
 		private DropdownField locationDropdown;
 		private Button createButton;
@@ -127,6 +142,7 @@ namespace FishMMO.Client
 
 			nameField = Root.Q<TextField>(NAME_FIELD_NAME);
 			raceDropdown = Root.Q<DropdownField>(RACE_DROPDOWN_NAME);
+			genderDropdown = Root.Q<DropdownField>(GENDER_DROPDOWN_NAME);
 			modelDropdown = Root.Q<DropdownField>(MODEL_DROPDOWN_NAME);
 			locationDropdown = Root.Q<DropdownField>(LOCATION_DROPDOWN_NAME);
 			createButton = Root.Q<Button>(CREATE_BUTTON_NAME);
@@ -139,6 +155,10 @@ namespace FishMMO.Client
 			if (raceDropdown != null)
 			{
 				raceDropdown.RegisterValueChangedCallback((evt) => OnRaceDropdownValueChanged());
+			}
+			if (genderDropdown != null)
+			{
+				genderDropdown.RegisterValueChangedCallback((evt) => OnGenderDropdownValueChanged());
 			}
 			if (modelDropdown != null)
 			{
@@ -180,7 +200,7 @@ namespace FishMMO.Client
 			// and the Back button share OnClick_Back for exactly that reason.
 			// Enter observes the same lock as the Create button it mirrors; see LoginKeys.Attach.
 			LoginKeys.Attach(this, Root, OnClick_CreateCharacter, OnClick_Back, () => !replyGuard.IsPending);
-			LoginKeys.SetTabOrder(Root, nameField, raceDropdown, modelDropdown, locationDropdown, createButton, quitToLoginButton, quitButton);
+			LoginKeys.SetTabOrder(Root, nameField, raceDropdown, genderDropdown, modelDropdown, locationDropdown, createButton, quitToLoginButton, quitButton);
 		}
 
 		/// <summary>
@@ -308,17 +328,6 @@ namespace FishMMO.Client
 		private bool templateCachesBuilt;
 
 		/// <summary>
-		/// Model names per race, in template order.
-		/// </summary>
-		/// <remarks>
-		/// Per race, not one flat list. The models of every race used to be appended to a single
-		/// <c>InitialModelNames</c> and handed to the model dropdown whole, so selecting the second
-		/// race offered the first race's models and the index sent to the server addressed a model
-		/// that race does not have.
-		/// </remarks>
-		private readonly Dictionary<string, List<string>> raceModelNames = new Dictionary<string, List<string>>();
-
-		/// <summary>
 		/// Reads the race templates into the name/model/spawn caches.
 		/// </summary>
 		/// <remarks>
@@ -338,7 +347,6 @@ namespace FishMMO.Client
 			}
 
 			raceNameMap.Clear();
-			raceModelNames.Clear();
 			raceSpawnPositionMap.Clear();
 			InitialRaceNames?.Clear();
 			InitialModelNames?.Clear();
@@ -374,33 +382,13 @@ namespace FishMMO.Client
 				raceNameMap.Add(raceName, pair.Key);
 				InitialRaceNames?.Add(raceName);
 
-				List<string> models = new List<string>();
-				int modelCount = pair.Value.GetModelCount(CharacterGender.Unspecified);
-				for (int modelIndex = 0; modelIndex < modelCount; modelIndex++)
+				foreach (CharacterGender gender in Genders)
 				{
-					string modelName = pair.Value.GetModelName(modelIndex);
-					if (!string.IsNullOrWhiteSpace(modelName))
+					if (pair.Value.GetSelectableModelCount(gender) < 1)
 					{
-						models.Add(modelName);
+						Log.Warning("UITKCharacterCreate", $"No {gender} model or placeholder exists for {pair.Value.name}");
 					}
 				}
-
-				if (models.Count < 1)
-				{
-					if (pair.Value.PlaceholderModel != null)
-					{
-						/* A race with only a placeholder still has exactly one model — index 0 —
-						 * and the dropdown needs a row for it, or the create button's
-						 * ModelIndex > -1 precondition can never be met for that race. */
-						models.Add("Default");
-					}
-					else
-					{
-						Log.Warning("UITKCharacterCreate", $"No standard model or placeholder exists for {pair.Value.name}");
-					}
-				}
-
-				raceModelNames[raceName] = models;
 
 				// Spawn positions this race is allowed to start at.
 				if (!raceSpawnPositionMap.TryGetValue(raceName, out HashSet<string> spawners))
@@ -455,11 +443,55 @@ namespace FishMMO.Client
 			raceDropdown.index = raceIndex;
 			RaceIndex = raceIndex;
 
+			ApplyGenderChoices();
 			ApplyModelChoices();
 		}
 
 		/// <summary>
-		/// Writes the currently selected race's models into the model dropdown.
+		/// Writes the genders into their dropdown, keeping the one selected.
+		/// </summary>
+		private void ApplyGenderChoices()
+		{
+			if (genderDropdown == null)
+			{
+				return;
+			}
+			var names = new List<string>(Genders.Length);
+			foreach (CharacterGender gender in Genders)
+			{
+				names.Add(gender.ToString());
+			}
+			genderDropdown.choices = names;
+			// Without notifying: the caller applies the model choices itself.
+			genderDropdown.SetValueWithoutNotify(Gender.ToString());
+		}
+
+		/// <summary>
+		/// The models the selected race offers the selected gender, one row each, so a row's position is the index the server is sent.
+		/// </summary>
+		/// <remarks>
+		/// Numbered rather than named after the assets: an asset's name is not written for players, and is only known once
+		/// the model has been loaded.
+		/// </remarks>
+		private List<string> SelectableModelNames()
+		{
+			var names = new List<string>();
+			string raceName = SelectedRaceName();
+			if (raceName == null || !raceNameMap.TryGetValue(raceName, out int raceTemplateID))
+			{
+				return names;
+			}
+			RaceTemplate raceTemplate = RaceTemplate.Get<RaceTemplate>(raceTemplateID);
+			int count = raceTemplate == null ? 0 : raceTemplate.GetSelectableModelCount(Gender);
+			for (int i = 0; i < count; ++i)
+			{
+				names.Add(count == 1 ? "Default" : $"Model {i + 1}");
+			}
+			return names;
+		}
+
+		/// <summary>
+		/// Writes the models of the currently selected race and gender into the model dropdown.
 		/// </summary>
 		private void ApplyModelChoices()
 		{
@@ -468,10 +500,7 @@ namespace FishMMO.Client
 				return;
 			}
 
-			string raceName = SelectedRaceName();
-			List<string> models = raceName != null && raceModelNames.TryGetValue(raceName, out List<string> found)
-				? found
-				: new List<string>();
+			List<string> models = SelectableModelNames();
 
 			string selectedModel = modelDropdown.index >= 0 && modelDropdown.index < modelDropdown.choices.Count
 				? modelDropdown.choices[modelDropdown.index]
@@ -573,6 +602,20 @@ namespace FishMMO.Client
 			ApplyModelChoices();
 
 			UpdateStartLocationDropdown();
+		}
+
+		/// <summary>
+		/// Updates the gender, and offers that gender's models, when the gender selection changes.
+		/// </summary>
+		public void OnGenderDropdownValueChanged()
+		{
+			int index = genderDropdown != null ? genderDropdown.index : -1;
+			if (index < 0 || index >= Genders.Length)
+			{
+				return;
+			}
+			Gender = Genders[index];
+			ApplyModelChoices();
 		}
 
 		/// <summary>
@@ -722,6 +765,7 @@ namespace FishMMO.Client
 				{
 					CharacterName = CharacterName,
 					RaceTemplateID = raceTemplateID,
+					Gender = Gender,
 					ModelIndex = ModelIndex,
 					SceneName = spawnPosition.SceneName,
 					SpawnerName = spawnPosition.SpawnerName,

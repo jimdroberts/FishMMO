@@ -12,7 +12,7 @@ using UnityEngine.Playables;
 namespace FishMMO.RenderScratch
 {
 	/// <summary>
-	/// Throwaway harness (issue #109): seats the TestHuman on every mount and photographs it, so the saddle heights and the
+	/// Throwaway harness (issue #109): seats the humanoids on every mount and photographs it, so the saddle heights and the
 	/// ride pose can be looked at rather than reasoned about.
 	/// </summary>
 	/// <remarks>
@@ -25,7 +25,8 @@ namespace FishMMO.RenderScratch
 	{
 		private static readonly string OutputDirectory = ProbeOutput.Path("WorldRenders", "Mounts");
 		private const string MountFolder = "Assets/FishMMO/Modules/Mounts/Templates/Mounts";
-		private const string RiderPrefab = "Assets/Prefabs/Client/Models/TestHuman/TestHuman.prefab";
+		private const string RiderPrefab = "Assets/Prefabs/Client/Models/HumanoidMale/HumanoidMale.prefab";
+		private const string SecondRiderPrefab = "Assets/Prefabs/Client/Models/HumanoidFemale/HumanoidFemale.prefab";
 		private const int Width = 1200;
 		private const int Height = 900;
 		private const float Dt = 1f / 30f;
@@ -51,6 +52,7 @@ namespace FishMMO.RenderScratch
 					Finish(2);
 					return;
 				}
+				GameObject second = AssetDatabase.LoadAssetAtPath<GameObject>(SecondRiderPrefab);
 				string[] guids = AssetDatabase.FindAssets("t:MountBuffTemplate", new[] { MountFolder });
 				Array.Sort(guids, (a, b) => Price(a).CompareTo(Price(b)));
 				foreach (string guid in guids)
@@ -63,6 +65,11 @@ namespace FishMMO.RenderScratch
 						foreach (Action action in new[] { Action.Walking, Action.Trotting, Action.Running, Action.Hovering, Action.Gliding })
 						{
 							Shoot(camera, rider, mount, action);
+						}
+						if (second != null)
+						{
+							Shoot(camera, second, mount, Action.Standing);
+							Shoot(camera, second, mount, Action.Running);
 						}
 					}
 				}
@@ -199,6 +206,7 @@ namespace FishMMO.RenderScratch
 			PlayableGraph graph = (PlayableGraph)typeof(CharacterBody).GetField("graph", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(body);
 			Vector3 velocity = Vector3.forward * speed;
 			var motion = new CharacterMotion { Velocity = velocity, Grounded = !aloft, StillWater = float.NaN };
+			var pose = new RiderPose(animator, animator.transform, body.RestHeight);
 			for (int i = 0; i < 120; i++)
 			{
 				if (figure != null)
@@ -207,10 +215,16 @@ namespace FishMMO.RenderScratch
 					figureGraph.Evaluate(Dt);
 					figure.Stand(root.scene.GetPhysicsScene(), ~0, aloft, Dt);
 					body.SetRiding(true, mount.SaddleHeight, figure.SaddleHeight - mount.SaddleHeight);
+					body.SetSeat(figure.Seat());
 				}
 				body.Pose(in motion, Dt);
 				graph.Evaluate(Dt);
 				body.Place(Dt);
+				if (figure != null)
+				{
+					// Nothing has been drawn yet, so the body holds itself unseen and leaves its rider's pose out.
+					pose.Apply(figure.Seat(), meshRoot, 1f);
+				}
 			}
 
 			// Framed from the near side and a little ahead, the whole of both in shot.
@@ -245,7 +259,24 @@ namespace FishMMO.RenderScratch
 			camera.transform.LookAt(bounds.center);
 
 			string name = $"{mount.name.Replace(' ', '_')}_{action.ToString().ToLowerInvariant()}";
+			if (riderPrefab.name != "HumanoidMale")
+			{
+				name += "_" + riderPrefab.name;
+			}
 			Save(camera, name);
+			Transform hand = animator.GetBoneTransform(HumanBodyBones.LeftHand), other = animator.GetBoneTransform(HumanBodyBones.RightHand);
+			if (figure != null && hand != null && other != null)
+			{
+				// The hands on the reins, from ahead and to the side.
+				Vector3 hands = (hand.position + other.position) * 0.5f;
+				camera.transform.position = hands + new Vector3(-0.75f, 0.35f, 0.75f) * 1.5f;
+				camera.transform.LookAt(hands);
+				Save(camera, name + "_hands");
+				// And both from behind the other side: the leg, the stirrup and the back.
+				camera.transform.position = bounds.center + new Vector3(0.75f, 0.2f, -0.65f).normalized * distance;
+				camera.transform.LookAt(bounds.center);
+				Save(camera, name + "_far");
+			}
 			Report.AppendLine($"{name,-24} saddle {mount.SaddleHeight:0.00} m  lift {body.Lift:0.00} m  hips-saddle {hipOverSaddle:+0.00;-0.00} m  " +
 				$"size {bounds.size.x:0.0}x{bounds.size.y:0.0}x{bounds.size.z:0.0}");
 
@@ -257,7 +288,7 @@ namespace FishMMO.RenderScratch
 
 		private static void Save(Camera camera, string name)
 		{
-			var texture = new RenderTexture(Width, Height, 24, RenderTextureFormat.DefaultHDR) { antiAliasing = 8 };
+			var texture = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 8 };
 			camera.targetTexture = texture;
 			camera.Render();
 			camera.Render();

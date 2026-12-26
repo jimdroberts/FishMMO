@@ -1,0 +1,10 @@
+The Horse mount model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/Horse) were made for FishMMO on a paid plan of
+Tripo (https://www.tripo3d.ai), an AI 3D generator. FishMMO gives permission to use, modify and distribute them.
+
+Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
+
+1. Do not use them to develop, train or improve an AI model, product or service that competes with Tripo.
+2. Do not remove or hide any label, watermark or metadata that marks them as AI-generated.
+
+The model's size and stance, its saddle and reins, its levels of detail, and the skeleton, skinning and animations added to
+it (BuildTools/HorseRig) are FishMMO's own work.

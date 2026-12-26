@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -11,12 +12,27 @@ namespace FishMMO.UnitTests
 	/// <summary>
 	/// The character body every character wears (<see cref="CharacterBody"/>): how it splits a speed into gaits and the air
 	/// into rising, top and fall; how a client reads a character it only watches (<see cref="ObservedMotion"/>); and that
-	/// the TestHuman has replaced Ethan everywhere (source scans: run from the project root).
+	/// the humanoid bodies have replaced Ethan everywhere (source scans: run from the project root).
 	/// </summary>
 	[TestFixture]
 	public class CharacterBodyTests
 	{
 		private const float WalkSpeed = 1.5f, RunSpeed = 4f;
+
+		[TestCase("HumanoidMale")]
+		[TestCase("HumanoidFemale")]
+		public void ABodyWearsItsOwnTexture(string body)
+		{
+			string folder = $"Assets/Prefabs/Client/Models/{body}/";
+			var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"{folder}{body}.prefab");
+			var texture = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>($"{folder}{body}_BaseColor.jpg");
+			Renderer[] renderers = prefab.GetComponentsInChildren<Renderer>(true);
+			Assert.That(renderers, Is.Not.Empty);
+			foreach (Renderer renderer in renderers)
+			{
+				Assert.That(renderer.sharedMaterials.All(m => m != null && m.GetTexture("_BaseMap") == texture), Is.True, $"{renderer.name} is drawn plain grey");
+			}
+		}
 
 		[Test]
 		public void StandingStillIsIdle()
@@ -109,8 +125,9 @@ namespace FishMMO.UnitTests
 
 		// ── Ethan is gone (source scans) ──
 
-		private const string ModelPath = "Assets/Prefabs/Client/Models/TestHuman/TestHuman.fbx";
-		private const string PrefabPath = "Assets/Prefabs/Client/Models/TestHuman/TestHuman.prefab";
+		private static readonly string[] Bodies = { "HumanoidMale", "HumanoidFemale" };
+		private static string Model(string body) => $"Assets/Prefabs/Client/Models/{body}/{body}.fbx";
+		private static string Prefab(string body) => $"Assets/Prefabs/Client/Models/{body}/{body}.prefab";
 		private const string EthanFolder = "Assets/Prefabs/Client/Models/EthanCharacter";
 		private const string EthanPrefabGuid = "7737647c22c1fc64a88d5cd030c352ce";
 		private const string EthanControllerGuid = "e2cf68ff4b1ffda45a77f7307dd789b9";
@@ -118,10 +135,10 @@ namespace FishMMO.UnitTests
 
 		private static string Guid(string path) => Regex.Match(ProjectFiles.ReadAllText(path + ".meta"), @"guid: (\w+)").Groups[1].Value;
 
-		[Test]
-		public void TheModelIsRiggedOnTheMasterSkeleton()
+		[TestCaseSource(nameof(Bodies))]
+		public void TheModelIsRiggedOnTheMasterSkeleton(string body)
 		{
-			string text = Encoding.ASCII.GetString(File.ReadAllBytes(ModelPath));
+			string text = Encoding.ASCII.GetString(File.ReadAllBytes(ProjectFiles.Path(Model(body))));
 			string[] required =
 			{
 				SkeletonBones.Root, SkeletonBones.Hips, SkeletonBones.Spine, SkeletonBones.Chest, SkeletonBones.Neck, SkeletonBones.Head,
@@ -139,29 +156,81 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void EveryRaceThatWoreEthanWearsTheTestHuman()
+		public void EveryPlayableRaceHasABodyForEachGender()
 		{
-			if (!ProjectFiles.Exists(PrefabPath + ".meta"))
-			{
-				Assert.Inconclusive("the TestHuman prefab has not been built yet (CharacterModelMigration.Run)");
-			}
-			string testHuman = Guid(PrefabPath);
 			foreach (string race in new[] { "Human", "Elf", "Orc" })
 			{
 				string text = ProjectFiles.ReadAllText($"Assets/FishMMO/Templates/Entity/Races/Humanoid/{race}.asset");
 				Match placeholder = Regex.Match(text, @"PlaceholderModel:\s*\n\s*m_AssetGUID: (\w+)");
 				Assert.That(placeholder.Success, Is.True, race);
-				Assert.That(placeholder.Groups[1].Value, Is.EqualTo(testHuman), $"{race} wears the TestHuman");
+				Assert.That(placeholder.Groups[1].Value, Is.EqualTo(Guid(Prefab("HumanoidMale"))), $"{race} stands in the male body until a character's own has loaded");
+				string sets = Regex.Match(text, @"GenderedModels:.*?\n  \w", RegexOptions.Singleline).Value;
+				Assert.That(sets, Does.Match(@"Gender: 1\s+ModelReferences:\s+- m_AssetGUID: " + Guid(Prefab("HumanoidMale"))), $"{race} has the male body");
+				Assert.That(sets, Does.Match(@"Gender: 2\s+ModelReferences:\s+- m_AssetGUID: " + Guid(Prefab("HumanoidFemale"))), $"{race} has the female body");
+			}
+		}
+
+		[Test]
+		public void AModelForEachGenderIsSelectable_AndNothingElse()
+		{
+			var race = ScriptableObject.CreateInstance<RaceTemplate>();
+			try
+			{
+				var model = new UnityEngine.AddressableAssets.AssetReference("1d15572bf12df43ab8e7ed6bb68b8857");
+				race.PlaceholderModel = model;
+				Assert.That(race.IsSelectableModel(CharacterGender.Male, 0), Is.True, "a race with only a placeholder still has a body");
+				Assert.That(race.IsSelectableModel(CharacterGender.Male, 1), Is.False);
+				race.GenderedModels.Add(new GenderedRaceModelSet { Gender = CharacterGender.Female, ModelReferences = { model, model } });
+				Assert.That(race.GetSelectableModelCount(CharacterGender.Female), Is.EqualTo(2));
+				Assert.That(race.IsSelectableModel(CharacterGender.Female, 1), Is.True);
+				Assert.That(race.IsSelectableModel(CharacterGender.Female, 2), Is.False, "past the gender's own models");
+				Assert.That(race.IsSelectableModel(CharacterGender.Female, -1), Is.False);
+				Assert.That(race.IsSelectableModel(CharacterGender.Unspecified, 0), Is.False, "a character has a gender");
+				Assert.That(race.IsSelectableModel((CharacterGender)7, 0), Is.False, "a client may send any byte");
+			}
+			finally
+			{
+				Object.DestroyImmediate(race);
+			}
+		}
+
+		[Test]
+		public void ADeathIsTheSameOnEveryClient_AndNotAlwaysTheSameDeath()
+		{
+			var set = ScriptableObject.CreateInstance<CharacterAnimationSet>();
+			AnimationClip back = new AnimationClip(), face = new AnimationClip(), side = new AnimationClip(), water = new AnimationClip();
+			try
+			{
+				Assert.That(CharacterBody.DeathClip(set, 1, false), Is.Null, "a set without a death keeps standing in for it");
+				set.Death = back;
+				Assert.That(CharacterBody.DeathClip(set, 5, true), Is.SameAs(back), "no death in water: it falls as on land");
+				set.DeathForward = face;
+				set.DeathSide = side;
+				set.DeathWater = water;
+				var seen = new Dictionary<AnimationClip, int>();
+				for (long id = 1; id <= 300; ++id)
+				{
+					AnimationClip clip = CharacterBody.DeathClip(set, id, false);
+					Assert.That(CharacterBody.DeathClip(set, id, false), Is.SameAs(clip));
+					Assert.That(CharacterBody.DeathClip(set, id, true), Is.SameAs(water));
+					seen.TryGetValue(clip, out int count);
+					seen[clip] = count + 1;
+				}
+				Assert.That(seen.Keys, Is.EquivalentTo(new[] { back, face, side }));
+				Assert.That(seen.Values.Min(), Is.GreaterThan(60), "each about as often as the others");
+			}
+			finally
+			{
+				foreach (Object made in new Object[] { set, back, face, side, water })
+				{
+					Object.DestroyImmediate(made);
+				}
 			}
 		}
 
 		[Test]
 		public void NothingRefersToEthanAnyMore()
 		{
-			if (!ProjectFiles.Exists(PrefabPath + ".meta"))
-			{
-				Assert.Inconclusive("the TestHuman prefab has not been built yet (CharacterModelMigration.Run)");
-			}
 			Assert.That(Directory.Exists(EthanFolder), Is.False, "Ethan's folder is gone");
 			string[] kinds = { ".prefab", ".unity", ".asset", ".mat", ".controller" };
 			var users = Directory.EnumerateFiles(ProjectFiles.Folder("Assets"), "*.*", SearchOption.AllDirectories)
@@ -178,12 +247,8 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void EveryNpcThatHadEthanIsAnimated()
 		{
-			if (!ProjectFiles.Exists(PrefabPath + ".meta"))
-			{
-				Assert.Inconclusive("the TestHuman prefab has not been built yet (CharacterModelMigration.Run)");
-			}
 			string controller = Guid("Assets/FishMMO/Shared/Implementation/Entity/Animation/CharacterAnimationController.cs");
-			string testHuman = Guid(PrefabPath);
+			string male = Guid(Prefab("HumanoidMale"));
 			string[] npcs =
 			{
 				"Assets/Prefabs/Shared/Entity/NPCs/Monsters/Orcs/an orc.prefab",
@@ -198,23 +263,18 @@ namespace FishMMO.UnitTests
 			{
 				string text = ProjectFiles.ReadAllText(npc);
 				Assert.That(text.Contains(controller), Is.True, $"{Path.GetFileNameWithoutExtension(npc)} has an animation controller");
-				Assert.That(text.Contains(testHuman), Is.True, $"{Path.GetFileNameWithoutExtension(npc)} wears the TestHuman");
+				Assert.That(text.Contains(male), Is.True, $"{Path.GetFileNameWithoutExtension(npc)} wears the male humanoid");
 			}
 		}
 
-		[Test]
-		public void TheCharacterPrefabCarriesItsClips()
+		[TestCaseSource(nameof(Bodies))]
+		public void TheCharacterPrefabCarriesItsClips(string body)
 		{
-			if (!ProjectFiles.Exists(PrefabPath + ".meta"))
-			{
-				Assert.Inconclusive("the TestHuman prefab has not been built yet (CharacterModelMigration.Run)");
-			}
-			string prefab = ProjectFiles.ReadAllText(PrefabPath);
+			string prefab = ProjectFiles.ReadAllText(Prefab(body));
 			Assert.That(prefab.Contains(Guid("Assets/FishMMO/Shared/Implementation/Entity/Animation/CharacterModel.cs")), Is.True, "it is marked as a character model");
-			string set = ProjectFiles.ReadAllText("Assets/Prefabs/Client/Models/TestHuman/TestHuman Animations.asset");
-			string fbx = Guid(ModelPath);
-			int fromModel = Regex.Matches(set, fbx).Count;
-			Assert.That(fromModel, Is.GreaterThanOrEqualTo(12), "the strokes, tread, climb, punches, cast, guard, roll, death and sits come from the model");
+			string set = ProjectFiles.ReadAllText($"Assets/Prefabs/Client/Models/{body}/{body} Animations.asset");
+			int fromModel = Regex.Matches(set, Guid(Model(body))).Count;
+			Assert.That(fromModel, Is.GreaterThanOrEqualTo(17), "the strokes, tread, climb, punches, cast, guard, parry, roll, deaths, sits and ride come from the model");
 			// The clip slots, not the m_ header every asset carries (its prefab links are {fileID: 0} by nature).
 			string[] empty = Regex.Matches(set, @"^  ([A-Z]\w*): \{fileID: 0\}", RegexOptions.Multiline).Cast<Match>().Select(m => m.Groups[1].Value).ToArray();
 			Assert.That(empty, Is.Empty, "no clip slot is empty");

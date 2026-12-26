@@ -155,12 +155,11 @@ namespace FishMMO.UnitTests
 		{
 			SwimPose.WaveTilt(0.5f, -0.5f, 1.2f, 0f, 0f, 0.7f, 1f, out float pitch, out float roll);
 			Assert.That(pitch, Is.LessThan(0f), "water rising ahead lifts its head");
-			// Unity turns +X pitch nose down: forward (0, 0, 1) goes to (0, -sin p, cos p). A negative pitch points it up.
-			Assert.That(-Mathf.Sin(pitch * Mathf.Deg2Rad), Is.GreaterThan(0f));
+			Assert.That((Quaternion.Euler(pitch, 0f, 0f) * Vector3.forward).y, Is.GreaterThan(0f));
 			Assert.That(roll, Is.EqualTo(0f).Within(1e-5f));
 
 			SwimPose.WaveTilt(0f, 0f, 1.2f, 0.3f, -0.3f, 0.7f, 1f, out pitch, out roll);
-			Assert.That(roll, Is.LessThan(0f), "water higher on its right rolls its right side up (Unity's +Z roll puts it down)");
+			Assert.That((Quaternion.Euler(0f, 0f, roll) * Vector3.right).y, Is.GreaterThan(0f), "water higher on its right rolls its right side up");
 			Assert.That(pitch, Is.EqualTo(0f).Within(1e-5f));
 		}
 
@@ -172,7 +171,7 @@ namespace FishMMO.UnitTests
 			Assert.That(-pitch, Is.EqualTo(slope * SwimPose.WaveTiltShare).Within(1e-3f), "it follows a share of the slope");
 			SwimPose.WaveTilt(5f, -5f, 1.2f, 5f, -5f, 0.7f, 1f, out pitch, out float roll);
 			Assert.That(pitch, Is.EqualTo(-SwimPose.MaxWaveTilt));
-			Assert.That(roll, Is.EqualTo(-SwimPose.MaxWaveTilt));
+			Assert.That(roll, Is.EqualTo(SwimPose.MaxWaveTilt));
 			SwimPose.WaveTilt(5f, -5f, 1.2f, 5f, -5f, 0.7f, 0f, out pitch, out roll);
 			Assert.That(pitch, Is.EqualTo(0f).Within(1e-6f), "under the surface the waves do not tip it");
 			Assert.That(roll, Is.EqualTo(0f).Within(1e-6f));
@@ -281,37 +280,37 @@ namespace FishMMO.UnitTests
 			public Vector2 CurrentAt(float x, float z) => Vector2.zero;
 		}
 
-		// ── The test human's clips (source scan: run from the project root) ──
+		// ── The humanoid bodies' clips (source scan: run from the project root) ──
 
-		private const string ModelPath = "Assets/Prefabs/Client/Models/TestHuman/TestHuman.fbx";
-		private const string MigrationPath = "Assets/FishMMO/Shared/Implementation/Tools/Extensions/Unity/Editor/CharacterModelMigration.cs";
-		private const string ImportPath = "Assets/FishMMO/Shared/Implementation/Tools/Extensions/Unity/Editor/TestHumanImport.cs";
+		private static readonly string[] Bodies = { "HumanoidMale", "HumanoidFemale" };
+		private const string BuilderPath = "Assets/FishMMO/Shared/Implementation/Tools/Extensions/Unity/Editor/HumanoidModelBuilder.cs";
+		private const string ImportPath = "Assets/FishMMO/Shared/Implementation/Tools/Extensions/Unity/Editor/HumanoidModelImport.cs";
 
 		/// <summary>The takes in the FBX, in file order (Blender writes "&lt;armature&gt;|&lt;action&gt;").</summary>
-		private static string[] Takes()
+		private static string[] Takes(string body)
 		{
-			string text = Encoding.ASCII.GetString(File.ReadAllBytes(ModelPath));
-			return Regex.Matches(text, @"TestHuman\|([0-9A-Za-z]+)").Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToArray();
+			string text = Encoding.ASCII.GetString(File.ReadAllBytes(ProjectFiles.Path($"Assets/Prefabs/Client/Models/{body}/{body}.fbx")));
+			return Regex.Matches(text, body + @"\|([0-9A-Za-z]+)").Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToArray();
 		}
 
-		[Test]
-		public void EveryClipTheBodyPlaysIsInTheModel()
+		[TestCaseSource(nameof(Bodies))]
+		public void EveryClipTheBodyPlaysIsInTheModel(string body)
 		{
-			string[] takes = Takes();
-			string migration = ProjectFiles.ReadAllText(MigrationPath);
-			string[] wanted = Regex.Matches(migration, @"Clip\(ModelPath, ""([A-Za-z]+)""\)").Cast<Match>().Select(m => m.Groups[1].Value).ToArray();
-			Assert.That(wanted, Is.SupersetOf(new[] { "SwimSurface", "SwimUnder", "SwimTread", "SitGround", "SitSeat", "Cast", "Block", "Roll", "Death" }));
+			string[] takes = Takes(body);
+			string builder = ProjectFiles.ReadAllText(BuilderPath);
+			string[] wanted = Regex.Matches(builder, @"Clip\(model\.ModelPath, ""([A-Za-z]+)""\)").Cast<Match>().Select(m => m.Groups[1].Value).ToArray();
+			Assert.That(wanted, Is.SupersetOf(new[] { "SwimSurface", "SwimUnder", "SwimTread", "SitGround", "SitSeat", "Cast", "Block", "Roll", "Death", "DeathForward", "DeathSide", "DeathWater", "Ride" }));
 			foreach (string clip in wanted)
 			{
-				Assert.That(takes, Does.Contain(clip), $"{clip} is played but the model has no such take: re-export it (memory autorig/anim.py)");
+				Assert.That(takes, Does.Contain(clip), $"{clip} is played but the model has no such take: re-export it");
 			}
 		}
 
-		[Test]
-		public void TheRestPoseIsTheModelsFirstTake()
+		[TestCaseSource(nameof(Bodies))]
+		public void TheRestPoseIsTheModelsFirstTake(string body)
 		{
 			// Unity takes the default pose, and builds the Humanoid avatar, from the first take's first frame.
-			Assert.That(Takes().First(), Is.EqualTo("0Rest"));
+			Assert.That(Takes(body).First(), Is.EqualTo("0Rest"));
 		}
 
 		[Test]
@@ -324,7 +323,7 @@ namespace FishMMO.UnitTests
 			{
 				Assert.That(looping.Groups[1].Value, Does.Contain($"\"{clip}\""), $"{clip} cycles");
 			}
-			Assert.That(Takes(), Has.No.Member("SwimCrawl"), "the face-down crawl at the surface was the fault; it is not shipped");
+			Assert.That(Bodies.SelectMany(Takes), Has.No.Member("SwimCrawl"), "the face-down crawl at the surface was the fault; it is not shipped");
 		}
 	}
 }

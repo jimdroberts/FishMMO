@@ -41,7 +41,7 @@ namespace FishMMO.Shared
 		public const float SampleRate = 30f;
 
 		/// <summary>
-		/// Where character model prefabs live (<c>CharacterModelMigration</c> makes them there). Searched instead of every
+		/// Where character model prefabs live (<c>HumanoidModelBuilder</c> makes them there). Searched instead of every
 		/// prefab in the project, which a build would pay for on every run; the races' own model references are added to it.
 		/// </summary>
 		public static readonly string[] ModelSearchRoots = { "Assets/Prefabs/Client/Models" };
@@ -71,7 +71,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// The humanoid hitboxes, radii as shares of standing height (about the TestHuman's flesh round each bone): a head,
+		/// The humanoid hitboxes, radii as shares of standing height (about the humanoid's flesh round each bone): a head,
 		/// the chest and the pelvis, both arms in two pieces, both legs in two and the feet. Thirteen in all.
 		/// </summary>
 		private static readonly Recipe[] Recipes =

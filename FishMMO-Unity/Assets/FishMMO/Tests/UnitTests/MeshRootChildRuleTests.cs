@@ -14,7 +14,7 @@ namespace FishMMO.UnitTests
 		[TestCase("CameraFollowPoint", true)]
 		[TestCase("AbilitySpawnPoint", true)]
 		[TestCase("EquipmentRoot", true)]
-		[TestCase("TestHuman", false)]
+		[TestCase("HumanoidMale", false)]
 		[TestCase("Armature", false)]
 		[TestCase("EquipmentRoot (1)", false)]
 		[TestCase(null, false)]

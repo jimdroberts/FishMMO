@@ -368,6 +368,26 @@ namespace FishMMO.Shared
 
 #if !UNITY_SERVER
 		/// <summary>
+		/// Whether the body a character wears is already the one asked for, so it is kept: by its mesh's and its avatar's
+		/// names, because a body nested in an NPC's prefab comes from that prefab's bundle and is never the same object.
+		/// </summary>
+		private static bool IsSameModel(CharacterModel worn, CharacterModel wanted)
+		{
+			if (wanted == null || worn.Animations == null || wanted.Animations == null || worn.Animations.name != wanted.Animations.name)
+			{
+				return false;
+			}
+			Animator wornAnimator = worn.GetComponent<Animator>();
+			Animator wantedAnimator = wanted.GetComponent<Animator>();
+			SkinnedMeshRenderer wornSkin = worn.GetComponentInChildren<SkinnedMeshRenderer>(true);
+			SkinnedMeshRenderer wantedSkin = wanted.GetComponentInChildren<SkinnedMeshRenderer>(true);
+			return wornAnimator != null && wantedAnimator != null && wornAnimator.avatar != null && wantedAnimator.avatar != null &&
+				wornAnimator.avatar.name == wantedAnimator.avatar.name &&
+				wornSkin != null && wantedSkin != null && wornSkin.sharedMesh != null && wantedSkin.sharedMesh != null &&
+				wornSkin.sharedMesh.name == wantedSkin.sharedMesh.name;
+		}
+
+		/// <summary>
 		/// Instantiates the character's race model prefab at the specified index and attaches it to the mesh root.
 		/// Removes any previous child models except for labels and special points.
 		/// </summary>
@@ -404,6 +424,18 @@ namespace FishMMO.Shared
 				{
 					return;
 				}
+				// An NPC's prefab is authored with a body, at the size that kind of NPC is.
+				float size = 1f;
+				CharacterModel worn = CharacterAnimationController.FindLiveModel(MeshRoot);
+				if (worn != null)
+				{
+					if (IsSameModel(worn, go.GetComponent<CharacterModel>()))
+					{
+						NotifyModelReady();
+						return;
+					}
+					size = worn.transform.localScale.y;
+				}
 				// Remove previous child models except for labels, special points and the equipment root (made once, in
 				// EquipmentVisualController.OnStartCharacter, before a model that loads late arrives, and never remade).
 				if (MeshRoot.childCount > 0)
@@ -422,7 +454,7 @@ namespace FishMMO.Shared
 				GameObject modelInstance = Instantiate(go);
 				modelInstance.transform.SetParent(MeshRoot);
 				modelInstance.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-				modelInstance.transform.localScale = Vector3.one;
+				modelInstance.transform.localScale = Vector3.one * size;
 
 				/* The instantiated model arrives on the layer its prefab was authored with —
 				 * Default — because Instantiate copies the prefab's layers and never inherits the

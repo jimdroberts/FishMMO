@@ -243,7 +243,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			RaceTemplate raceTemplate = RaceTemplate.Get<RaceTemplate>(msg.RaceTemplateID);
 			if (raceTemplate == null ||
 				raceTemplate.Prefab == null ||
-				raceTemplate.GetModelReference(msg.ModelIndex) == null)
+				!raceTemplate.IsSelectableModel(msg.Gender, msg.ModelIndex))
 			{
 				conn.Kick();
 				return;
@@ -523,6 +523,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 					instanceRotW: 0f,
 					raceID: msg.RaceTemplateID,
 					modelIndex: msg.ModelIndex,
+					gender: (byte)msg.Gender,
 					x: preparedSpawn.PosX,
 					y: preparedSpawn.PosY,
 					z: preparedSpawn.PosZ,

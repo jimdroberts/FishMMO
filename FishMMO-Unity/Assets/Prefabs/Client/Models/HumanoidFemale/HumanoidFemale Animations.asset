@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 82d9647feef95bc1290d03e721061062, type: 3}
+  m_Name: HumanoidFemale Animations
+  m_EditorClassIdentifier: FishMMO.Shared::FishMMO.Shared.CharacterAnimationSet
+  Idle: {fileID: 7400000, guid: dffa50cfe77e0434bbfa71245b3dd529, type: 3}
+  Walk: {fileID: 7400000, guid: b1a5e04ae51004842aba06704a6c2903, type: 3}
+  Run: {fileID: 7400000, guid: 1cb8ed3cbba15f0479fbae54e0a963df, type: 3}
+  CrouchIdle: {fileID: 7400002, guid: d89ea37480b6d75458aa38843e9688dc, type: 3}
+  CrouchWalk: {fileID: 7400004, guid: d89ea37480b6d75458aa38843e9688dc, type: 3}
+  JumpUp: {fileID: 7400006, guid: 0d9d26e2162aa4d11ab075b34c029673, type: 3}
+  MidAir: {fileID: 7400008, guid: 0d9d26e2162aa4d11ab075b34c029673, type: 3}
+  Fall: {fileID: 7400004, guid: 0d9d26e2162aa4d11ab075b34c029673, type: 3}
+  Tread: {fileID: 5202724126112066437, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  SwimSurface: {fileID: 7051280982499109707, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  SwimUnder: {fileID: 4117819110778508666, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  StrokePace: 2
+  Climb: {fileID: 251481292260585882, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  ClimbCycleMetres: 1.2
+  PunchRight: {fileID: -6754620604463647746, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  PunchLeft: {fileID: 8627053110377047137, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  Cast: {fileID: -6911921351405945626, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  Block: {fileID: -5337754300405223100, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  Deflect: {fileID: -8683987142658777953, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  Roll: {fileID: 5905637199483416033, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  Death: {fileID: 5607790220842014094, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  DeathForward: {fileID: -6505953995651614973, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  DeathSide: {fileID: 2460037740445011222, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  DeathWater: {fileID: -3160656745355265573, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  SitGround: {fileID: -5298382018811253396, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  SitSeat: {fileID: 6175357839795669621, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  SeatHeight: 0.46
+  KeyedHeight: 1.8
+  Ride: {fileID: 3341477836985991379, guid: 2dc1e84bc537dd3b4a245649bd173bce, type: 3}
+  RideHipHeight: 0.935

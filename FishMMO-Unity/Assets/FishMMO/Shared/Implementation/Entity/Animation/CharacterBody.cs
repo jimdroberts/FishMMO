@@ -141,6 +141,9 @@ namespace FishMMO.Shared
 		private float saddleHeight;
 		/// <summary>How far the mount's stride holds the saddle over <see cref="saddleHeight"/> this frame, metres.</summary>
 		private float saddleSway;
+		/// <summary>Where the mount holds its rider (<see cref="SetSeat"/>): nothing without a modelled mount.</summary>
+		private RiderSeat seat;
+		private RiderPose rider;
 		private bool onSeat;
 		private float seatHeight;
 		private float seatBack;
@@ -158,6 +161,9 @@ namespace FishMMO.Shared
 		private float rollTime = -1f;
 		private bool dead;
 		private float deathTime;
+		/// <summary>How the ground it lies on tips it, degrees, from the ground found once under it.</summary>
+		private float liePitch, lieRoll;
+		private bool lieKnown;
 
 		/// <summary>The figure's height over its capsule's feet, metres (the swell it rides, the ground it finds).</summary>
 		public float Lift => lift;
@@ -368,6 +374,47 @@ namespace FishMMO.Shared
 			graph.Connect(playable, 0, arms, input);
 			arms.SetInputWeight(input, 0f);
 			armClips[input] = playable;
+		}
+
+		/// <summary>Which of the land deaths a character dies: the same one on every client, from its ID alone.</summary>
+		/// <returns>The clip, or null when the set has none.</returns>
+		internal static AnimationClip DeathClip(CharacterAnimationSet set, long characterID, bool inWater)
+		{
+			if (inWater && set.DeathWater != null)
+			{
+				return set.DeathWater;
+			}
+			int count = (set.Death != null ? 1 : 0) + (set.DeathForward != null ? 1 : 0) + (set.DeathSide != null ? 1 : 0);
+			if (count == 0)
+			{
+				return null;
+			}
+			// IDs run in order: mixed, so neighbours who fall together do not fall in step.
+			ulong mixed = unchecked((ulong)characterID * 0x9E3779B97F4A7C15UL);
+			int pick = (int)((mixed >> 32) % (ulong)count);
+			if (set.Death != null && pick-- == 0)
+			{
+				return set.Death;
+			}
+			if (set.DeathForward != null && pick-- == 0)
+			{
+				return set.DeathForward;
+			}
+			return set.DeathSide;
+		}
+
+		/// <summary>Puts <paramref name="clip"/> in the death's place in the mixer.</summary>
+		private void SetDeathClip(AnimationClip clip)
+		{
+			if (clip == null || clips[Dying].GetAnimationClip() == clip)
+			{
+				return;
+			}
+			mixer.DisconnectInput(Dying);
+			clips[Dying].Destroy();
+			Connect(Dying, clip, true);
+			clips[Dying].SetSpeed(0d);
+			mixer.SetInputWeight(Dying, weights[Dying]);
 		}
 
 		private float Length(int input) => Mathf.Max(0.05f, clips[input].GetAnimationClip().length);
@@ -624,16 +671,27 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Dies: falls and lies. <paramref name="already"/> lies at once, for a character that was dead before this client saw
-		/// it (a corpse walked up to, a reconnect).
+		/// Dies: falls and lies, on its back, its face or its side (<see cref="DeathClip"/>), or goes slack in the water.
 		/// </summary>
-		public void Die(bool already = false)
+		/// <param name="characterID">Whose death it is, which picks the way it falls: every client shows the same corpse.</param>
+		/// <param name="already">Lies at once, for a character that was dead before this client saw it (a corpse walked up to,
+		/// a reconnect).</param>
+		public void Die(long characterID = 0, bool already = false)
 		{
 			if (dead && !already)
 			{
 				return;
 			}
+			bool inWater = swimming;
+			if (already)
+			{
+				// Nothing has moved it yet, so whether it lies in water is asked of the water itself.
+				Vector3 at = Feet;
+				inWater = SurfaceWater.TryGetSurfaceAt(at.x, at.z, out float level) && ObservedMotion.Swimming(false, level, at.y, CapsuleHeight);
+			}
+			SetDeathClip(DeathClip(set, characterID, inWater));
 			dead = true;
+			lieKnown = false;
 			deathTime = already ? Length(Dying) : 0f;
 			rollTime = -1f;
 			armsTime = -1f;
@@ -683,6 +741,19 @@ namespace FishMMO.Shared
 				sitting = false;
 				armsTime = -1f;
 			}
+			else
+			{
+				seat = default;
+			}
+		}
+
+		/// <summary>
+		/// Where the mount it rides holds it this frame: its saddle, its stirrups and reins, and what its stride asks
+		/// (<see cref="RiderPose"/>). Forgotten when it gets off.
+		/// </summary>
+		public void SetSeat(in RiderSeat held)
+		{
+			seat = held;
 		}
 
 		/// <summary>Gets up again (at the sit's pace, from wherever the sit has got to).</summary>
@@ -710,6 +781,7 @@ namespace FishMMO.Shared
 			surfaceShare = 0f;
 			tiltPitch = 0f;
 			tiltRoll = 0f;
+			lieKnown = false;
 			Array.Clear(weights, 0, Inputs);
 			weights[dead ? Dying : Idle] = 1f;
 		}
@@ -1102,20 +1174,71 @@ namespace FishMMO.Shared
 					Quaternion turnTo = Quaternion.Euler(tiltPitch, 0f, tiltRoll) * Quaternion.Euler(pitch, 0f, 0f);
 					Vector3 inFigure = Vector3.Scale(shown.localScale, shown.InverseTransformPoint(head.position));
 					float headAt = baseY + (shownRest + pivot - turnTo * pivot + turnTo * (shownRestRotation * inFigure)).y;
-					target = Mathf.Clamp(SwimPose.HeadLift(headAt, stillWater, wave, surfaceShare), -2f * MaxLift, 2f * MaxLift + Mathf.Abs(wave));
+					target = SwimPose.HeadLift(headAt, stillWater, wave, surfaceShare);
+					if (dead)
+					{
+						// Afloat face down: the head hangs in the water, the back of it awash.
+						target -= (SwimPose.HeadAboveWater + SwimPose.DeadHeadUnderWater) * surfaceShare;
+					}
+					target = Mathf.Clamp(target, -2f * MaxLift, 2f * MaxLift + Mathf.Abs(wave));
 				}
 				lift = Mathf.Lerp(lift, target, swimming ? waveEase : ease);
 			}
 			else
 			{
-				tiltPitch = Mathf.Lerp(tiltPitch, 0f, ease);
-				tiltRoll = Mathf.Lerp(tiltRoll, 0f, ease);
+				if (dead && grounded && !lieKnown)
+				{
+					FindLie();
+				}
+				// A corpse lies along the slope it fell on, turned about where it stood.
+				float lying = dead && lieKnown ? Mathf.Clamp01(deathTime / Length(Dying)) : 0f;
+				tiltPitch = Mathf.Lerp(tiltPitch, liePitch * lying, ease);
+				tiltRoll = Mathf.Lerp(tiltRoll, lieRoll * lying, ease);
+				if (dead)
+				{
+					pivot = Vector3.zero;
+				}
 			}
 			// Turned about the chest, not the soles, so lying along a swim keeps it in the water.
 			Quaternion turn = Quaternion.Euler(tiltPitch, 0f, tiltRoll) * Quaternion.Euler(pitch, 0f, 0f);
 			shown.localRotation = turn * shownRestRotation;
 			shown.localPosition = shownRest + seatOffset + Vector3.up * (riding && !dead ? lift + saddleSway : lift) + pivot - turn * pivot;
+			if (riding && !dead && seat.Saddle != null && weights[Ride] > 0.001f && Visible())
+			{
+				rider ??= new RiderPose(animator, shown, restHeight);
+				rider.Apply(in seat, parent != null ? parent : shown, weights[Ride]);
+			}
 			TrackFootfalls(deltaTime, feetSeen);
+		}
+
+		/// <summary>How far round its feet the ground a corpse lies on is felt for, metres: about a body's length across.</summary>
+		private const float LieReach = 0.8f;
+		/// <summary>The most a corpse is tipped by the ground under it, degrees.</summary>
+		private const float MaxLie = 40f;
+
+		/// <summary>Finds the slope a corpse lies on, once: the ground before and behind it and to each side of it.</summary>
+		private void FindLie()
+		{
+			lieKnown = true;
+			Transform frame = shown.parent != null ? shown.parent : shown;
+			PhysicsScene physics = shown.gameObject.scene.GetPhysicsScene();
+			// A rise ahead tips the head up, a negative pitch; a rise to the right lifts the right side, a positive roll.
+			liePitch = -LieAngle(physics, frame.forward);
+			lieRoll = LieAngle(physics, frame.right);
+		}
+
+		/// <summary>
+		/// How steeply the ground rises along <paramref name="along"/> under the feet, degrees. None over a ledge.
+		/// </summary>
+		private float LieAngle(PhysicsScene physics, Vector3 along)
+		{
+			Vector3 at = Feet + Vector3.up * LieReach;
+			if (!physics.Raycast(at + along * LieReach, Vector3.down, out RaycastHit ahead, 2f * LieReach, groundMask, QueryTriggerInteraction.Ignore) ||
+				!physics.Raycast(at - along * LieReach, Vector3.down, out RaycastHit behind, 2f * LieReach, groundMask, QueryTriggerInteraction.Ignore))
+			{
+				return 0f;
+			}
+			return Mathf.Clamp(Mathf.Atan2(ahead.point.y - behind.point.y, 2f * LieReach) * Mathf.Rad2Deg, -MaxLie, MaxLie);
 		}
 
 		/// <summary>

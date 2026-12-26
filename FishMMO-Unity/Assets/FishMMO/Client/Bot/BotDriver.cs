@@ -441,6 +441,7 @@ namespace FishMMO.Bot
 			{
 				CharacterName = options.CharacterName,
 				RaceTemplateID = choice.RaceTemplateID,
+				Gender = choice.Gender,
 				ModelIndex = choice.ModelIndex,
 				SceneName = choice.Spawn.SceneName,
 				SpawnerName = choice.Spawn.SpawnerName,

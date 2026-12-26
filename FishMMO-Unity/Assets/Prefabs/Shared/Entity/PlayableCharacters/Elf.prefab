@@ -585,7 +585,7 @@ MonoBehaviour:
   _systemSource: {fileID: 0}
   _simulationOrder: 0
   maximumRoundTripMilliseconds: 500
-  hitboxModelKey: TestHumanAvatar
+  hitboxModelKey: HumanoidMaleAvatar
   hitboxModelPosition: {x: 0, y: 0, z: 0}
   hitboxModelRotation: {x: 0, y: 0, z: 0, w: 1}
   hitboxModelScale: 1

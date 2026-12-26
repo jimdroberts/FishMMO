@@ -11,6 +11,8 @@
                 <ui:TextField name="create-name" class="fish-input create-input" />
                 <ui:Label text="Race" class="fish-label fish-label--caption create-field-label" />
                 <ui:DropdownField name="create-race" class="fish-dropdown create-dropdown" />
+                <ui:Label text="Gender" class="fish-label fish-label--caption create-field-label" />
+                <ui:DropdownField name="create-gender" class="fish-dropdown create-dropdown" />
                 <ui:Label text="Model" class="fish-label fish-label--caption create-field-label" />
                 <ui:DropdownField name="create-model" class="fish-dropdown create-dropdown" />
                 <ui:Label text="Starting Location" class="fish-label fish-label--caption create-field-label" />

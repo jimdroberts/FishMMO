@@ -7,7 +7,7 @@ using UnityEngine;
 namespace FishMMO.UnitTests
 {
 	/// <summary>
-	/// The gate for per-bone hits: the TestHuman's baked hitbox tracks against its own animated bones, through a scripted
+	/// The gate for per-bone hits: the humanoid's baked hitbox tracks against its own animated bones, through a scripted
 	/// run of everything its body does that the tracks cover; and the server's pose twin against the body it mirrors.
 	/// </summary>
 	/// <remarks>
@@ -35,7 +35,7 @@ namespace FishMMO.UnitTests
 	[TestFixture]
 	public class HitboxGateTests
 	{
-		private const string ModelPrefab = "Assets/Prefabs/Client/Models/TestHuman/TestHuman.prefab";
+		private const string ModelPrefab = "Assets/Prefabs/Client/Models/HumanoidMale/HumanoidMale.prefab";
 		private const float Dt = 1f / 60f;
 
 		/// <summary>
@@ -75,12 +75,12 @@ namespace FishMMO.UnitTests
 			GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPrefab);
 			LogAssert.IsNotNull(prefab, ModelPrefab);
 			baked = HitboxTrackBaker.Bake(prefab, out string problem);
-			LogAssert.IsNotNull(baked, "the TestHuman bakes: " + problem);
+			LogAssert.IsNotNull(baked, "the humanoid bakes: " + problem);
 
 			root = new GameObject("HitboxGateTests");
 			Object.Instantiate(prefab, root.transform);
 			CharacterModel model = root.GetComponentInChildren<CharacterModel>(true);
-			LogAssert.IsNotNull(model, "the TestHuman carries its CharacterModel");
+			LogAssert.IsNotNull(model, "the humanoid carries its CharacterModel");
 			animations = model.Animations;
 			Animator animator = model.GetComponent<Animator>();
 			/* As the baker does, and as a client does for its own character: the model imports culling its bone updates
@@ -88,7 +88,7 @@ namespace FishMMO.UnitTests
 			 * compares a statue with a statue. */
 			animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 			body = CharacterBody.Create(animator, animations, "HitboxGateTests");
-			LogAssert.IsNotNull(body, "the TestHuman is animated");
+			LogAssert.IsNotNull(body, "the humanoid is animated");
 			rig = HitboxTrackBaker.Resolve(animator);
 		}
 
@@ -187,11 +187,11 @@ namespace FishMMO.UnitTests
 		// ── The tests ──
 
 		[Test]
-		public void Bake_TestHuman_CoversEverySlotTheBodyPlays()
+		public void Bake_HumanoidMale_CoversEverySlotTheBodyPlays()
 		{
 			LogAssert.IsTrue(baked.IsUsable, "a usable set");
 			LogAssert.IsTrue(!string.IsNullOrEmpty(baked.ModelKey), "named by its avatar");
-			LogAssert.AreEqual(13, baked.Hitboxes.Length, "the TestHuman maps every hitbox bone");
+			LogAssert.AreEqual(13, baked.Hitboxes.Length, "the humanoid maps every hitbox bone");
 			for (int input = 0; input < CharacterBody.Inputs; input++)
 			{
 				HitboxClipTrack track = baked.Track(CharacterBody.ClipOfInput(input));

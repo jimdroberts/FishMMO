@@ -55,8 +55,14 @@ namespace FishMMO.Shared
 
 		[Header("Whole body")]
 		public AnimationClip Roll;
-		[Tooltip("Played once; its last pose is held while dead.")]
+		[Tooltip("A death on its back. Played once; its last pose is held while dead. One of the three land deaths is picked for each character, the same on every client.")]
 		public AnimationClip Death;
+		[Tooltip("A death on its face.")]
+		public AnimationClip DeathForward;
+		[Tooltip("A death on its side.")]
+		public AnimationClip DeathSide;
+		[Tooltip("A death in the water: it goes slack and floats face down.")]
+		public AnimationClip DeathWater;
 
 		[Header("Sitting")]
 		public AnimationClip SitGround;

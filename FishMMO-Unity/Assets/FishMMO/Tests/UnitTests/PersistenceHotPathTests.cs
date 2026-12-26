@@ -45,7 +45,7 @@ namespace FishMMO.UnitTests
 				sceneName: "s", sceneHandle: 1, bindScene: "b", bindX: 0, bindY: 0, bindZ: 0,
 				instanceID: 0, instanceX: 0, instanceY: 0, instanceZ: 0,
 				instanceRotX: 0, instanceRotY: 0, instanceRotZ: 0, instanceRotW: 1,
-				raceID: 1, modelIndex: 0, x: 0, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0, rotW: 1,
+				raceID: 1, modelIndex: 0, gender: 1, x: 0, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0, rotW: 1,
 				accessLevel: 1, online: true, flags: 0, version: version,
 				timeCreated: DateTime.UtcNow, lastSaved: DateTime.UtcNow);
 			return new CharacterPersistRequest(data, owned ? new CharacterSessionLeaseData(18, 7, Mine) : (CharacterSessionLeaseData?)null);

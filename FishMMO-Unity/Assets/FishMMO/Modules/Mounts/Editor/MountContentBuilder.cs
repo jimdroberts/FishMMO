@@ -70,6 +70,7 @@ namespace FishMMO.Shared
 			new MountSpec
 			{
 				Name = "Cow", Saddle = "Cow Saddle", Price = 50,
+				Model = CowModel.Build, ModelSaddleHeight = CowModel.Spec.SaddleHeight,
 				Description = "Riding a cow: steady, patient and not very fast.",
 				Body = new WildlifeBodySpec
 				{
@@ -83,6 +84,7 @@ namespace FishMMO.Shared
 			new MountSpec
 			{
 				Name = "Llama", Saddle = "Llama Saddle", Price = 120,
+				Model = LlamaModel.Build, ModelSaddleHeight = LlamaModel.Spec.SaddleHeight,
 				Description = "Riding a llama: sure-footed on slopes a horse would refuse.",
 				Body = new WildlifeBodySpec
 				{
@@ -96,6 +98,7 @@ namespace FishMMO.Shared
 			new MountSpec
 			{
 				Name = "Horse", Saddle = "Horse Saddle", Price = 250,
+				Model = HorseModel.Build, ModelSaddleHeight = HorseModel.Spec.SaddleHeight,
 				Description = "Riding a horse: the fastest thing on four legs.",
 				Body = new WildlifeBodySpec
 				{
@@ -109,6 +112,7 @@ namespace FishMMO.Shared
 			new MountSpec
 			{
 				Name = "Giant Frog", Saddle = "Frog Saddle", Price = 300,
+				Model = GiantFrogModel.Build, ModelSaddleHeight = GiantFrogModel.Spec.SaddleHeight,
 				Description = "Riding a giant frog: slow on its feet, but one leap clears a wall and the field beyond it.",
 				Body = new WildlifeBodySpec
 				{
@@ -122,7 +126,7 @@ namespace FishMMO.Shared
 			new MountSpec
 			{
 				Name = "Dragon", Saddle = "Dragon Saddle", Price = 2000,
-				Model = DragonModel.Build, ModelSaddleHeight = DragonModel.SaddleHeight,
+				Model = DragonModel.Build, ModelSaddleHeight = DragonModel.Spec.SaddleHeight,
 				Description = "Riding a dragon: jump to take off, hold jump to climb, crouch to descend. Flight costs stamina; spent, it glides down.",
 				Body = new WildlifeBodySpec
 				{

@@ -89,7 +89,7 @@ namespace FishMMO.Client
 		public bool Shows(CharacterDetails details)
 		{
 			return details != null && Details.CharacterName == details.CharacterName &&
-				Details.RaceTemplateID == details.RaceTemplateID && Details.ModelIndex == details.ModelIndex &&
+				Details.RaceTemplateID == details.RaceTemplateID && Details.Gender == details.Gender && Details.ModelIndex == details.ModelIndex &&
 				SameEquipment(Details.EquippedItems, details.EquippedItems);
 		}
 
@@ -119,10 +119,10 @@ namespace FishMMO.Client
 		private void Load()
 		{
 			RaceTemplate race = RaceTemplate.Get<RaceTemplate>(Details.RaceTemplateID);
-			AssetReference reference = race != null ? race.GetModelReference(Details.ModelIndex) : null;
+			AssetReference reference = race != null ? race.GetModelReference(Details.Gender, Details.ModelIndex) : null;
 			if (reference == null || !reference.RuntimeKeyIsValid())
 			{
-				Debug.LogWarning($"[Character select] No model for '{Details.CharacterName}' (race {Details.RaceTemplateID}, model {Details.ModelIndex}).");
+				Debug.LogWarning($"[Character select] No model for '{Details.CharacterName}' (race {Details.RaceTemplateID}, {Details.Gender}, model {Details.ModelIndex}).");
 				failed = true;
 				return;
 			}

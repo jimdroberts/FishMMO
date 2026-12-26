@@ -37,6 +37,9 @@ namespace FishMMO.Shared
 		/// the water at the chin, mouth and eyes clear.</summary>
 		public const float HeadAboveWater = 0.05f;
 
+		/// <summary>How deep the head joint of a body floating dead hangs under the drawn water, metres.</summary>
+		public const float DeadHeadUnderWater = 0.06f;
+
 		/// <summary>How much of a wave's slope a swimmer tips with: a body in the water follows the surface, but not all of it.</summary>
 		public const float WaveTiltShare = 0.6f;
 
@@ -98,7 +101,7 @@ namespace FishMMO.Shared
 		/// How a wave tips a swimmer, degrees, from the drawn surface sampled <paramref name="ahead"/> and
 		/// <paramref name="behind"/> it (<paramref name="length"/> metres apart) and to its <paramref name="right"/> and
 		/// <paramref name="left"/> (<paramref name="width"/> apart): water rising ahead lifts its head (a negative pitch),
-		/// water higher on its right rolls its right side up (a negative roll, Unity turning +Z right side down). Scaled by
+		/// water higher on its right rolls its right side up (a positive roll). Scaled by
 		/// <see cref="WaveTiltShare"/> and <paramref name="surfaceShare"/>, and kept within <see cref="MaxWaveTilt"/>.
 		/// </summary>
 		public static void WaveTilt(float ahead, float behind, float length, float right, float left, float width, float surfaceShare,
@@ -106,7 +109,7 @@ namespace FishMMO.Shared
 		{
 			float share = WaveTiltShare * Mathf.Clamp01(surfaceShare);
 			pitch = Mathf.Clamp(-Mathf.Atan2(ahead - behind, Mathf.Max(length, 1e-3f)) * Mathf.Rad2Deg * share, -MaxWaveTilt, MaxWaveTilt);
-			roll = Mathf.Clamp(-Mathf.Atan2(right - left, Mathf.Max(width, 1e-3f)) * Mathf.Rad2Deg * share, -MaxWaveTilt, MaxWaveTilt);
+			roll = Mathf.Clamp(Mathf.Atan2(right - left, Mathf.Max(width, 1e-3f)) * Mathf.Rad2Deg * share, -MaxWaveTilt, MaxWaveTilt);
 		}
 
 		/// <summary>

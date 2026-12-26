@@ -8,8 +8,8 @@ namespace FishMMO.Shared
 	/// through a <see cref="MountFigure"/>. A mount without a model is drawn as its procedural body instead.
 	/// </summary>
 	/// <remarks>
-	/// The model stands with its feet on its origin's plane, facing +Z, with a Generic avatar and no controller. Every clip loops
-	/// and keeps the root still: the rider moves the mount.
+	/// The model stands with its feet on its origin's plane, facing +Z, with a Generic avatar and no controller. Every clip but
+	/// <see cref="Leap"/> and <see cref="Land"/> loops, and every one keeps the root still: the rider moves the mount.
 	/// </remarks>
 	[DisallowMultipleComponent]
 	[RequireComponent(typeof(Animator))]
@@ -17,6 +17,14 @@ namespace FishMMO.Shared
 	{
 		[Tooltip("The bone the rider's hips sit on.")]
 		public Transform Saddle;
+
+		[Tooltip("The treads of its stirrups, which the rider's feet stand in. None: the rider's legs hang as the ride clip has them.")]
+		public Transform LeftStirrup;
+		public Transform RightStirrup;
+
+		[Tooltip("Where the rider's fists hold the reins. None: the hands rest as the ride clip has them.")]
+		public Transform LeftRein;
+		public Transform RightRein;
 
 		[Header("On the ground")]
 		public AnimationClip Idle;
@@ -50,6 +58,16 @@ namespace FishMMO.Shared
 		[Tooltip("Wings held out: sinking, and between spells of beating in level flight.")]
 		public AnimationClip Glide;
 
+		[Header("Leaping")]
+		[Tooltip("A whole jump, push to touchdown: played by how it rises and falls, not by time. None: it jumps as it stands or steps.")]
+		public AnimationClip Leap;
+		[Tooltip("Coming down from a jump on the spot, once.")]
+		public AnimationClip Land;
+
+		[Tooltip("How fast it leaves the ground, metres per second: the leap is at its top when that is spent.")]
+		[Min(0.1f)]
+		public float TakeOffSpeed = 6.5f;
+
 		/// <summary>The clip played for <paramref name="gait"/>, or null when the model has none.</summary>
 		public AnimationClip ClipFor(MountGait gait)
 		{
@@ -62,6 +80,8 @@ namespace FishMMO.Shared
 				case MountGait.Fly: return Fly;
 				case MountGait.Hover: return Hover;
 				case MountGait.Glide: return Glide;
+				case MountGait.Leap: return Leap;
+				case MountGait.Land: return Land;
 				default: return null;
 			}
 		}
@@ -77,5 +97,9 @@ namespace FishMMO.Shared
 		Fly,
 		Hover,
 		Glide,
+		/// <summary>Off the ground in a jump.</summary>
+		Leap,
+		/// <summary>Down from one, and standing.</summary>
+		Land,
 	}
 }

@@ -810,6 +810,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				instanceRotW: instanceRot.w,
 				raceID: character.RaceID,
 				modelIndex: character.ModelIndex,
+				gender: (byte)character.Gender,
 				x: worldPos.x,
 				y: worldPos.y,
 				z: worldPos.z,

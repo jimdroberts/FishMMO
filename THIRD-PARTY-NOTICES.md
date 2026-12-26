@@ -316,13 +316,13 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Licence text: [MIT License](#text-mit)
 - Note: Used in FishMMO's lava, water, heat shimmer, weathering and ground path shaders.
 
-### TestHuman character model n/a
+### HumanoidMale and HumanoidFemale character models n/a
 
 - Upstream: <https://www.tripo3d.ai>
-- Licence: `LicenseRef-TestHuman-Permission`
-- Made by Ungh (Discord) with Tripo
-- Licence text: [TestHuman model: used with the creator's permission, under Tripo's two conditions](#text-testhuman-permission)
-- Note: Generated with Tripo on a paid plan; used with the creator's permission. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata.
+- Licence: `LicenseRef-Humanoid-Models-Notice`
+- Made by FishMMO with Tripo
+- Licence text: [HumanoidMale and HumanoidFemale models: FishMMO's own, under Tripo's two conditions](#text-humanoid-models-notice)
+- Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeletons, skinning and animations are FishMMO's own.
 
 ### Dragon mount model n/a
 
@@ -339,6 +339,38 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Made for FishMMO with Tripo
 - Licence text: [Boar model: FishMMO's own, under Tripo's two conditions](#text-boar-permission)
 - Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning and animations are FishMMO's own.
+
+### Horse mount model n/a
+
+- Upstream: <https://www.tripo3d.ai>
+- Licence: `LicenseRef-Horse-Permission`
+- Made for FishMMO with Tripo
+- Licence text: [Horse model: FishMMO's own, under Tripo's two conditions](#text-horse-permission)
+- Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning, tack and animations are FishMMO's own.
+
+### Cow mount model n/a
+
+- Upstream: <https://www.tripo3d.ai>
+- Licence: `LicenseRef-Cow-Permission`
+- Made for FishMMO with Tripo
+- Licence text: [Cow model: FishMMO's own, under Tripo's two conditions](#text-cow-permission)
+- Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning, tack and animations are FishMMO's own.
+
+### Llama mount model n/a
+
+- Upstream: <https://www.tripo3d.ai>
+- Licence: `LicenseRef-Llama-Permission`
+- Made for FishMMO with Tripo
+- Licence text: [Llama model: FishMMO's own, under Tripo's two conditions](#text-llama-permission)
+- Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning, tack and animations are FishMMO's own.
+
+### Giant Frog mount model n/a
+
+- Upstream: <https://www.tripo3d.ai>
+- Licence: `LicenseRef-GiantFrog-Permission`
+- Made for FishMMO with Tripo
+- Licence text: [Giant Frog model: FishMMO's own, under Tripo's two conditions](#text-giantfrog-permission)
+- Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning, tack and animations are FishMMO's own.
 
 ### Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording) n/a
 
@@ -722,13 +754,13 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 - Licence text: [MIT License](#text-mit)
 - Note: Used in FishMMO's lava, water, heat shimmer, weathering and ground path shaders.
 
-### TestHuman character model n/a
+### HumanoidMale and HumanoidFemale character models n/a
 
 - Upstream: <https://www.tripo3d.ai>
-- Licence: `LicenseRef-TestHuman-Permission`
-- Made by Ungh (Discord) with Tripo
-- Licence text: [TestHuman model: used with the creator's permission, under Tripo's two conditions](#text-testhuman-permission)
-- Note: Generated with Tripo on a paid plan; used with the creator's permission. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata.
+- Licence: `LicenseRef-Humanoid-Models-Notice`
+- Made by FishMMO with Tripo
+- Licence text: [HumanoidMale and HumanoidFemale models: FishMMO's own, under Tripo's two conditions](#text-humanoid-models-notice)
+- Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeletons, skinning and animations are FishMMO's own.
 
 ### Dragon mount model n/a
 
@@ -745,6 +777,38 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 - Made for FishMMO with Tripo
 - Licence text: [Boar model: FishMMO's own, under Tripo's two conditions](#text-boar-permission)
 - Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning and animations are FishMMO's own.
+
+### Horse mount model n/a
+
+- Upstream: <https://www.tripo3d.ai>
+- Licence: `LicenseRef-Horse-Permission`
+- Made for FishMMO with Tripo
+- Licence text: [Horse model: FishMMO's own, under Tripo's two conditions](#text-horse-permission)
+- Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning, tack and animations are FishMMO's own.
+
+### Cow mount model n/a
+
+- Upstream: <https://www.tripo3d.ai>
+- Licence: `LicenseRef-Cow-Permission`
+- Made for FishMMO with Tripo
+- Licence text: [Cow model: FishMMO's own, under Tripo's two conditions](#text-cow-permission)
+- Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning, tack and animations are FishMMO's own.
+
+### Llama mount model n/a
+
+- Upstream: <https://www.tripo3d.ai>
+- Licence: `LicenseRef-Llama-Permission`
+- Made for FishMMO with Tripo
+- Licence text: [Llama model: FishMMO's own, under Tripo's two conditions](#text-llama-permission)
+- Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning, tack and animations are FishMMO's own.
+
+### Giant Frog mount model n/a
+
+- Upstream: <https://www.tripo3d.ai>
+- Licence: `LicenseRef-GiantFrog-Permission`
+- Made for FishMMO with Tripo
+- Licence text: [Giant Frog model: FishMMO's own, under Tripo's two conditions](#text-giantfrog-permission)
+- Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeleton, skinning, tack and animations are FishMMO's own.
 
 ### Fantozzi's Footsteps (Grass/Sand & Stone) (sound recording) n/a
 
@@ -4451,14 +4515,15 @@ Unity Technologies SF (“Unity”) grants to you a worldwide, non-exclusive, no
 10. Governing Law and Venue. This License is governed by and construed in accordance with the laws of the United States and the state of California, except for its conflict of laws rules; the United Nations Convention on Contracts for the International Sale of Goods will not apply. You and Unity agree to submit to the personal and exclusive jurisdiction of and venue in the state and federal courts located in San Francisco County, California concerning any dispute arising out of this License.
 ````
 
-<a id="text-testhuman-permission"></a>
+<a id="text-humanoid-models-notice"></a>
 
-### TestHuman model: used with the creator's permission, under Tripo's two conditions
+### HumanoidMale and HumanoidFemale models: FishMMO's own, under Tripo's two conditions
 
 ````text
-The TestHuman character model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/TestHuman) were made by
-Ungh (Discord) on a paid plan of Tripo (https://www.tripo3d.ai), an AI 3D generator. Ungh gave FishMMO permission to
-use, modify and distribute them.
+The HumanoidMale and HumanoidFemale character models and their textures
+(FishMMO-Unity/Assets/Prefabs/Client/Models/HumanoidMale and HumanoidFemale) are FishMMO's own, made on a paid plan of
+Tripo (https://www.tripo3d.ai), an AI 3D generator. Their skeletons, skinning and animations are FishMMO's own work.
+Anyone may use, modify and distribute them.
 
 Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
 
@@ -4499,6 +4564,74 @@ Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone
 
 The model's size and stance, its levels of detail, and the skeleton, skinning and animations added to it
 (BuildTools/BoarRig) are FishMMO's own work.
+````
+
+<a id="text-horse-permission"></a>
+
+### Horse model: FishMMO's own, under Tripo's two conditions
+
+````text
+The Horse mount model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/Horse) were made for FishMMO on a paid plan of
+Tripo (https://www.tripo3d.ai), an AI 3D generator. FishMMO gives permission to use, modify and distribute them.
+
+Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
+
+1. Do not use them to develop, train or improve an AI model, product or service that competes with Tripo.
+2. Do not remove or hide any label, watermark or metadata that marks them as AI-generated.
+
+The model's size and stance, its saddle and reins, its levels of detail, and the skeleton, skinning and animations added to
+it (BuildTools/HorseRig) are FishMMO's own work.
+````
+
+<a id="text-cow-permission"></a>
+
+### Cow model: FishMMO's own, under Tripo's two conditions
+
+````text
+The Cow mount model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/Cow) were made for FishMMO on a paid plan of
+Tripo (https://www.tripo3d.ai), an AI 3D generator. FishMMO gives permission to use, modify and distribute them.
+
+Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
+
+1. Do not use them to develop, train or improve an AI model, product or service that competes with Tripo.
+2. Do not remove or hide any label, watermark or metadata that marks them as AI-generated.
+
+The model's size and stance, its saddle and reins, its levels of detail, and the skeleton, skinning and animations added to
+it (BuildTools/MountRig) are FishMMO's own work.
+````
+
+<a id="text-llama-permission"></a>
+
+### Llama model: FishMMO's own, under Tripo's two conditions
+
+````text
+The Llama mount model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/Llama) were made for FishMMO on a paid plan of
+Tripo (https://www.tripo3d.ai), an AI 3D generator. FishMMO gives permission to use, modify and distribute them.
+
+Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
+
+1. Do not use them to develop, train or improve an AI model, product or service that competes with Tripo.
+2. Do not remove or hide any label, watermark or metadata that marks them as AI-generated.
+
+The model's size and stance, its saddle and reins, its levels of detail, and the skeleton, skinning and animations added to
+it (BuildTools/MountRig) are FishMMO's own work.
+````
+
+<a id="text-giantfrog-permission"></a>
+
+### Giant Frog model: FishMMO's own, under Tripo's two conditions
+
+````text
+The Giant Frog mount model and its texture (FishMMO-Unity/Assets/Prefabs/Client/Models/Giant Frog) were made for FishMMO on a paid plan of
+Tripo (https://www.tripo3d.ai), an AI 3D generator. FishMMO gives permission to use, modify and distribute them.
+
+Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
+
+1. Do not use them to develop, train or improve an AI model, product or service that competes with Tripo.
+2. Do not remove or hide any label, watermark or metadata that marks them as AI-generated.
+
+The model's size and stance, its saddle and reins, its levels of detail, and the skeleton, skinning and animations added to
+it (BuildTools/MountRig) are FishMMO's own work.
 ````
 
 <a id="text-bsl-1.0"></a>

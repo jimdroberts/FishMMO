@@ -227,6 +227,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 						CharacterName = data.Name,
 						SceneName = data.SceneName,
 						RaceTemplateID = data.RaceID,
+						Gender = (CharacterGender)data.Gender,
 						ModelIndex = data.ModelIndex,
 						IsCombatLogged = data.Flags.IsFlagged(CharacterFlags.IsCombatLogged),
 						EquippedItems = await FetchEquippedItemsAsync(itemService, data.ID),

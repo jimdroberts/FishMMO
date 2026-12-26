@@ -17,9 +17,11 @@ namespace FishMMO.Shared
 		public string SceneName;
 		/// <summary>Template ID representing the character's race.</summary>
 		public int RaceTemplateID;
+		/// <summary>The gender the character chose at creation, which picks the race's set of models.</summary>
+		public CharacterGender Gender;
 		/// <summary>
-		/// Which of the race's models the character chose at creation
-		/// (<see cref="RaceTemplate.GetModelReference(int)"/>), so the character select preview shows
+		/// Which of the race's models for that gender the character chose at creation
+		/// (<see cref="RaceTemplate.GetModelReference(CharacterGender, int)"/>), so the character select preview shows
 		/// this character's body rather than the race's first.
 		/// </summary>
 		public int ModelIndex;

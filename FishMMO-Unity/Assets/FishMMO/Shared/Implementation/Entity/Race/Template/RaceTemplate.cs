@@ -298,6 +298,29 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
+		/// How many models a player of this race may choose from for a gender: the gender's set, or the placeholder alone when
+		/// the race has no set for it. None for anything but male or female.
+		/// </summary>
+		/// <param name="gender">The gender chosen.</param>
+		public int GetSelectableModelCount(CharacterGender gender)
+		{
+			if (gender != CharacterGender.Male && gender != CharacterGender.Female)
+			{
+				return 0;
+			}
+			int count = GetModelCount(gender);
+			return count > 0 ? count : PlaceholderModel != null && PlaceholderModel.RuntimeKeyIsValid() ? 1 : 0;
+		}
+
+		/// <summary>Whether a player of this race may be created with this gender and model.</summary>
+		/// <param name="gender">The gender asked for, as the client sent it.</param>
+		/// <param name="index">The model asked for, as the client sent it.</param>
+		public bool IsSelectableModel(CharacterGender gender, int index)
+		{
+			return index >= 0 && index < GetSelectableModelCount(gender);
+		}
+
+		/// <summary>
 		/// Gets model references for a specific gender.
 		/// </summary>
 		/// <param name="gender">The selected character gender.</param>
@@ -306,17 +329,6 @@ namespace FishMMO.Shared
 		{
 			GenderedRaceModelSet modelSet = GetModelSet(gender);
 			return modelSet == null ? null : modelSet.ModelReferences;
-		}
-
-		/// <summary>
-		/// Gets the display name for a model in the flattened gendered model list.
-		/// </summary>
-		/// <param name="index">The flattened model index.</param>
-		/// <returns>The model asset name, or an empty string when unavailable.</returns>
-		public string GetModelName(int index)
-		{
-			AssetReference modelReference = GetModelReference(index);
-			return modelReference == null || modelReference.Asset == null ? string.Empty : modelReference.Asset.name;
 		}
 
 		/// <summary>

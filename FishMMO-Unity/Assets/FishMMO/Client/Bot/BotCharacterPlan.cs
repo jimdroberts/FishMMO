@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FishMMO.Shared;
 
 namespace FishMMO.Bot
 {
@@ -35,7 +36,10 @@ namespace FishMMO.Bot
 		/// <summary>The race's name, for the log.</summary>
 		public string RaceName;
 
-		/// <summary>The model index (always the race's first).</summary>
+		/// <summary>Male or Female, by the seed.</summary>
+		public CharacterGender Gender;
+
+		/// <summary>The model index (always the gender's first).</summary>
 		public int ModelIndex;
 
 		/// <summary>The starting location.</summary>
@@ -129,6 +133,8 @@ namespace FishMMO.Bot
 			{
 				RaceTemplateID = race.RaceTemplateID,
 				RaceName = race.Name,
+				// Drawn last, so adding it changed no seed's race or start.
+				Gender = random.Next(2) == 0 ? CharacterGender.Male : CharacterGender.Female,
 				ModelIndex = 0,
 				Spawn = spawn,
 			};

@@ -6,14 +6,14 @@ using UnityEngine;
 namespace FishMMO.UnitTests
 {
 	/// <summary>
-	/// The rider's figure on and off the saddle: <see cref="CharacterBody.Place"/> lifts the TestHuman to a mount's saddle, and
+	/// The rider's figure on and off the saddle: <see cref="CharacterBody.Place"/> lifts the rider's model to a mount's saddle, and
 	/// brings it back down to the capsule's feet when it gets off (by casting, by pressing Mount again, or by losing the buff),
 	/// however far above the feet's ground probe the saddle held it.
 	/// </summary>
 	[TestFixture]
 	public class MountRiderLiftTests
 	{
-		private const string RiderPrefab = "Assets/Prefabs/Client/Models/TestHuman/TestHuman.prefab";
+		private const string RiderPrefab = "Assets/Prefabs/Client/Models/HumanoidMale/HumanoidMale.prefab";
 		private const float Dt = 1f / 60f;
 
 		private GameObject rider;
@@ -28,9 +28,9 @@ namespace FishMMO.UnitTests
 			rider = root;
 			Object.Instantiate(prefab, root.transform);
 			CharacterModel model = root.GetComponentInChildren<CharacterModel>(true);
-			Assert.That(model, Is.Not.Null, "the TestHuman carries its CharacterModel");
+			Assert.That(model, Is.Not.Null, "the rider's model carries its CharacterModel");
 			body = CharacterBody.Create(model.GetComponent<Animator>(), model.Animations, "MountRiderLiftTests");
-			Assert.That(body, Is.Not.Null, "the TestHuman is animated");
+			Assert.That(body, Is.Not.Null, "the rider's model is animated");
 		}
 
 		[TearDown]

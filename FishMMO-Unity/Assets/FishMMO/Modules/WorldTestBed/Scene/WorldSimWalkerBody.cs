@@ -7,7 +7,7 @@ using UnityEditor;
 namespace FishMMO.TestHarness.World
 {
 	/// <summary>
-	/// What the walker looks like: the game's character (the TestHuman prefab every race wears), animated by the game's
+	/// What the walker looks like: the game's character (the male humanoid prefab), animated by the game's
 	/// own <see cref="CharacterBody"/> from what the walker is doing; or, outside the editor or with the prefab missing, a
 	/// plain capsule the size of its collider.
 	/// </summary>
@@ -19,8 +19,8 @@ namespace FishMMO.TestHarness.World
 	/// </remarks>
 	public sealed class WorldSimWalkerBody : MonoBehaviour
 	{
-		/// <summary>The character every race wears (built by CharacterModelMigration).</summary>
-		public const string PrefabPath = "Assets/Prefabs/Client/Models/TestHuman/TestHuman.prefab";
+		/// <summary>The character every race wears (built by HumanoidModelBuilder).</summary>
+		public const string PrefabPath = "Assets/Prefabs/Client/Models/HumanoidMale/HumanoidMale.prefab";
 
 		private CharacterBody body;
 
@@ -114,7 +114,7 @@ namespace FishMMO.TestHarness.World
 			var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
 			if (prefab == null || prefab.GetComponent<CharacterModel>() == null)
 			{
-				Debug.LogWarning($"[World Sim] The character ({PrefabPath}) is missing; walking as a capsule. Run FishMMO.Shared.CharacterModelMigration.Run to build it.");
+				Debug.LogWarning($"[World Sim] The character ({PrefabPath}) is missing; walking as a capsule. Run FishMMO.Shared.HumanoidModelBuilder.Run to build it.");
 				return false;
 			}
 			GameObject shape = Instantiate(prefab, transform, false);

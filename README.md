@@ -2767,9 +2767,11 @@ distributed in this repository.
 Two exceptions inside the repository. The shader files adapted from Unity's Universal Render
 Pipeline (each starts with a "Portions Copyright (c) Unity Technologies ApS" header) stay under the
 [Unity Companion License](Licenses/texts/Unity-Companion-License.txt), not MIT, and may only be
-used with Unity. The TestHuman, Dragon and Boar models (`FishMMO-Unity/Assets/Prefabs/Client/Models`) were
-made with Tripo and are shared under their own notices
-([TestHuman](Licenses/texts/TestHuman-Permission.txt), [Dragon](Licenses/texts/Dragon-Permission.txt),
+used with Unity. The HumanoidMale, HumanoidFemale, Dragon, Horse, Cow, Llama, Giant Frog and Boar models
+(`FishMMO-Unity/Assets/Prefabs/Client/Models`) were made with Tripo and are shared under their own notices
+([humanoids](Licenses/texts/Humanoid-Models-Notice.txt), [Dragon](Licenses/texts/Dragon-Permission.txt),
+[Horse](Licenses/texts/Horse-Permission.txt), [Cow](Licenses/texts/Cow-Permission.txt),
+[Llama](Licenses/texts/Llama-Permission.txt), [Giant Frog](Licenses/texts/GiantFrog-Permission.txt),
 [Boar](Licenses/texts/Boar-Permission.txt)),
 not MIT: they may not be used to train or improve AI that competes with Tripo, and any AI label,
 watermark or metadata must stay. The third-party components

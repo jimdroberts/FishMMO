@@ -36,11 +36,20 @@ Dismount effect, and the Stablemaster who sells them at a town's stables.
   rider's mesh root on every client, poses its legs (and a dragon's wings) from how fast the rider really moves, sits the rider
   astride (`CharacterAnimationController.SetRiding`: the `Ride` clip, hips raised to `MountRules.SaddleHeight`) and raises the
   name plate with it.
-- **A modelled mount** (the Dragon). A mount template with a `Model` (a prefab carrying `MountModel`) is drawn as that model
+- **A modelled mount** (the Dragon, the Horse, the Cow, the Llama, the Giant Frog). A mount template with a `Model` (a prefab carrying `MountModel`) is drawn as that model
   instead: `MountFigure` plays its clips by what is seen of its motion (`MountGaits`: idle, walk, trot, gallop, and in the air
   beating, hovering or gliding), at the rate that keeps planted feet planted, leans it to the slope under its feet with the
   saddle kept over the rider, and moves the rider with the saddle bone's stride. The prefab is fetched the first time a client
   sees one ridden; the procedural body stands in until it arrives. The server never loads it.
+- **A mount that leaps** (a `MountModel` with a `Leap`, the Giant Frog). Off the ground its jump is one clip, push to touchdown,
+  placed by how fast it is seen to rise and fall (`MountGaits.LeapPhase`), so the top of the clip is the top of the jump. Down
+  again it settles once where it stands, or is away in its next hop. The owner and everyone watching use the same look at the
+  ground (`MountFigure.Watch`); nothing is sent for it.
+- **The rider on a modelled mount** (`RiderPose`, over the `Ride` clip, for riders on screen). The hips follow the `Saddle` bone;
+  `MountGaits.AskOfRider` says what each gait asks (upright at the walk, posting at the trot, a half seat at the gallop) and the
+  spine shares the lean while the head stays up. A model that names `LeftStirrup`/`RightStirrup` and `LeftRein`/`RightRein` also
+  gets the feet stood in its stirrups and the fists closed on its reins, whatever the rider's size; one without them leaves the
+  legs and hands as the clip has them.
 
 ## NPC riders
 
@@ -85,15 +94,18 @@ Assets/FishMMO/Modules/Mounts/
 │                                       ECA/ (MountAction, DismountAction, CanMountCondition)
 ├── Editor/     FishMMO.Mounts.Editor   MountContentBuilder (Dashboard > Mounts > Build mounts; batch
 │                                       -executeMethod FishMMO.Shared.MountContentBuilder.BuildBatch),
-│                                       DragonModel (the dragon FBX's import, its prefab, material and Addressables entry),
+│                                       MountModelBuilder (a rigged FBX's import, its prefab, material and Addressables entry) and the
+│                                       DragonModel, HorseModel, CowModel, LlamaModel and GiantFrogModel it is given,
 │                                       StablemasterService (the Stablemaster among the towns' service NPCs)
 ├── Prefabs/    a stablemaster.prefab (the general merchant's recipe, the Stablemaster's stock)
 ├── Templates/  Mounts/, Saddles/, Abilities/Mount, Events/ (Mount Event, Dismount), Premade/Premade Mount, NPCs/Stablemaster
-└── Tests/      FishMMO.Mounts.Tests    MountsModuleTests, MountContentTests, MountFigureTests, MountRiderLiftTests, NpcRidingTests
+└── Tests/      FishMMO.Mounts.Tests    MountsModuleTests, MountContentTests, MountFigureTests, MountRiderLiftTests, RiderPoseTests,
+                                        NpcRidingTests
 ```
 
 The dragon's mesh and texture are Ungh's (`Assets/Prefabs/Client/Models/Dragon`, licence record in `Licenses/`); its skeleton,
-skinning and clips are made by `BuildTools/DragonRig`.
+skinning and clips are made by `BuildTools/DragonRig`. The horse was made with Tripo, and its skeleton, saddle and clips are made by `BuildTools/HorseRig`. The cow, the llama and the frog were made with Tripo too; their skeletons, skinning,
+saddles, reins and clips are made by `BuildTools/MountRig`.
 
 Core tests: `Tests/UnitTests/Prediction/MountMotionTests.cs` (flight and glide), `KCCGroundSpeedTests` (mount speed cases).
 

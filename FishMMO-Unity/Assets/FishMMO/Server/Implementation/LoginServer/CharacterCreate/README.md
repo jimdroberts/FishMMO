@@ -43,7 +43,7 @@ All Unity object access (templates, prefabs, `SpawnablePrefabs`) occurs on the m
 
 - Character name validation via `Authentication.IsAllowedCharacterName` with field-length guards (`maxSceneFieldLength`, default `256`)
 - Account binding verification through `AccountManager.GetAccountNameByConnection`
-- Race template and model validation via `RaceTemplate.Get<RaceTemplate>(msg.RaceTemplateID)` and `GetModelReference(msg.ModelIndex)`
+- Race template and model validation via `RaceTemplate.Get<RaceTemplate>(msg.RaceTemplateID)` and `IsSelectableModel(msg.Gender, msg.ModelIndex)`
 - Spawnable prefab validation through `IPlayerCharacter` component check and `SpawnablePrefabs.GetObject`
 - Spawn point validation against `WorldSceneDetailsCache` with per-spawner allowed-race enforcement
 - Per-account character count limit enforcement (configurable `maxCharacters`, default 8)
@@ -110,7 +110,7 @@ This is an integrated module within the FishMMO server architecture. No separate
 
 ### Character Creation Flow (Client)
 
-1. Client sends a `CharacterCreateBroadcast` with `CharacterName`, `RaceTemplateID`, `ModelIndex`, `SceneName`, and `SpawnerName`.
+1. Client sends a `CharacterCreateBroadcast` with `CharacterName`, `RaceTemplateID`, `Gender`, `ModelIndex`, `SceneName`, and `SpawnerName`.
 2. Server validates and processes the request asynchronously.
 3. Client receives a `CharacterCreateResultBroadcast` with the result (`Success`, `TooMany`, `InvalidCharacterName`, `CharacterNameTaken`, `InvalidSpawn`, or `Error`).
 4. On success, the original `CharacterCreateBroadcast` is echoed back to the client as confirmation.
@@ -140,7 +140,8 @@ This is an integrated module within the FishMMO server architecture. No separate
 |---|---|---|
 | `CharacterName` | `string` | Name of the character to create |
 | `RaceTemplateID` | `int` | Template ID for the character's race |
-| `ModelIndex` | `int` | Index of the character model to use |
+| `Gender` | `CharacterGender` | Male or Female; anything else is refused |
+| `ModelIndex` | `int` | Which of the race's models for that gender to use |
 | `SceneName` | `string` | Name of the scene where the character will be spawned |
 | `SpawnerName` | `string` | Name of the spawner to use for character placement |
 
@@ -185,7 +186,7 @@ Equipment uses `ItemGenerator.Generate(1, template)` to produce a deterministic 
 | Character name validation | Rejects names failing `Authentication.IsAllowedCharacterName` | Returns `InvalidCharacterName` result |
 | Scene/spawner field length | Fields > 256 characters trigger kick | `maxSceneFieldLength` inspector field |
 | Account not bound | Connection kicked | `KickReason.UnusualActivity` |
-| Invalid race/model/prefab | Connection kicked | `KickReason.UnusualActivity` |
+| Invalid race/gender/model/prefab | Connection kicked | `KickReason.UnusualActivity` |
 | Invalid spawn scene | Returns `InvalidSpawn` | Scene not in `WorldSceneDetailsCache` |
 | Invalid spawner name | Returns `InvalidSpawn` | Spawner not in scene's `InitialSpawnPositions` |
 | Race not allowed at spawner | Connection kicked | `KickReason.UnusualActivity` |

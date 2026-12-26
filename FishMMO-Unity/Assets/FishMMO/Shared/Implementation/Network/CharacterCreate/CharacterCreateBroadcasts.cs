@@ -5,7 +5,7 @@ namespace FishMMO.Shared
 {
 	/// <summary>
 	/// Broadcast for creating a new character.
-	/// Contains character name, race, model, and spawn location details.
+	/// Contains character name, race, gender, model, and spawn location details.
 	/// </summary>
 	[NetworkType]
 	public struct CharacterCreateBroadcast : IMessage
@@ -14,7 +14,9 @@ namespace FishMMO.Shared
 		public string CharacterName;
 		/// <summary>Template ID for the character's race.</summary>
 		public int RaceTemplateID;
-		/// <summary>Index of the character model to use.</summary>
+		/// <summary>Male or Female: which of the race's bodies the character has. Anything else is refused.</summary>
+		public CharacterGender Gender;
+		/// <summary>Which of the race's models for that gender to use.</summary>
 		public int ModelIndex;
 		/// <summary>Name of the scene where the character will be spawned.</summary>
 		public string SceneName;

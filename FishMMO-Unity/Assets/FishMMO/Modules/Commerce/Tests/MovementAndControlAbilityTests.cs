@@ -22,7 +22,7 @@ namespace FishMMO.UnitTests
 		private const string Root = "Assets/FishMMO/Modules/Abilities/Templates/Types/Control/Root.asset";
 		private const string RootBuff = "Assets/FishMMO/Modules/Buffs/Templates/Root.asset";
 		private const string Merchant = "Assets/FishMMO/Modules/Commerce/Templates/NPCs/Human/Merchants/GeneralGoods/GeneralGoods.asset";
-		private const string TestHuman = "Assets/Prefabs/Client/Models/TestHuman/TestHuman.prefab";
+		private const string HumanoidMale = "Assets/Prefabs/Client/Models/HumanoidMale/HumanoidMale.prefab";
 
 		private static AbilityTemplate Load(string path)
 		{
@@ -214,10 +214,10 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void TheRootVines_SitOnTheTestHumansAnkles()
+		public void TheRootVines_SitOnTheHumanoidsAnkles()
 		{
 			BaseBuffTemplate buff = AssetDatabase.LoadAssetAtPath<BaseBuffTemplate>(ProjectFiles.Path(RootBuff));
-			GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectFiles.Path(TestHuman));
+			GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectFiles.Path(HumanoidMale));
 			if (buff == null || model == null) Assert.Inconclusive("not generated");
 			GameObject fx = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(buff.FXPrefabReference.AssetGUID));
 

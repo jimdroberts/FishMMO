@@ -582,7 +582,7 @@ crossing no bone drops it, crossing one moves the hit onto that bone. Additive: 
 | `CharacterHitboxTracker` | One character's binding (set, model pose under its MeshRoot), twin and ring, owned by its `CharacterPositionHistory`. |
 | `HitboxQuery` | The narrow phase: rebuilds the capsules for the characters a shot is tested against, at the rewound tick, and casts the ray (or a swept sphere). Used by `LagCompensatedQuery.RaycastNearest` and `AbilityObjectSweep.RefineByHitboxes`. |
 
-The gate (`HitboxGateTests`, TestHuman, a scripted run of every covered action) measured: capsule ends mean 0.68 cm from
+The gate (`HitboxGateTests`, the earlier character model, a scripted run of every covered action) measured: capsule ends mean 0.68 cm from
 the animated bones, 99% of frames within 10.5 cm, frames showing one clip within 3.25 cm, worst 14.4 cm (a foot at the
 top of a jump, where the graph's muscle blend and the tracks' rotation blend part most); 98.6% of rays through and
 around the body answer the same against the tracks as against the bones.

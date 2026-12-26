@@ -247,6 +247,7 @@ namespace FishMMO.UnitTests.NPCs
 			public RaceTemplate RaceTemplate => null;
 			public string RaceName => null;
 			public int ModelIndex { get; set; }
+			public CharacterGender Gender { get; set; }
 			public string BindScene { get; set; }
 			public Vector3 BindPosition { get; set; }
 			public string SceneName { get; set; }

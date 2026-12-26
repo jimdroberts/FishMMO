@@ -204,6 +204,23 @@ namespace FishMMO.Shared
 		}
 		private int modelIndex;
 		/// <summary>
+		/// The character's gender, which picks the race's set of models.
+		/// </summary>
+		/// <remarks>Spawn state: set on the server, it is written to <see cref="CharacterComponent.Gender"/>.</remarks>
+		public CharacterGender Gender
+		{
+			get { return gender; }
+			set
+			{
+				gender = value;
+				if (TryGetServerComponent(out CharacterComponent component))
+				{
+					component.Gender.Value = (byte)value;
+				}
+			}
+		}
+		private CharacterGender gender;
+		/// <summary>
 		/// The name of the bind scene for respawn.
 		/// </summary>
 		public string BindScene { get; set; }
@@ -318,6 +335,7 @@ namespace FishMMO.Shared
 			}
 			RaceID = component.RaceID.Value;
 			ModelIndex = component.ModelIndex.Value;
+			Gender = (CharacterGender)component.Gender.Value;
 
 			/* Only the OWNER is told where it is standing and what it may do (the component's owner layer); an observer
 			 * needs neither and used to receive both. */
@@ -341,7 +359,7 @@ namespace FishMMO.Shared
 			RaceTemplate raceTemplate = RaceTemplate.Get<RaceTemplate>(RaceID);
 			if (raceTemplate != null)
 			{
-				InstantiateRaceModelFromIndex(raceTemplate, ModelIndex);
+				InstantiateRaceModelFromIndex(raceTemplate, ModelIndex, Gender);
 			}
 #endif
 		}
@@ -384,6 +402,7 @@ namespace FishMMO.Shared
 			}
 			component.RaceID.Value = RaceID;
 			component.ModelIndex.Value = ModelIndex;
+			component.Gender.Value = (byte)Gender;
 
 			component.SceneName.Value = SceneName;
 			component.InstanceSceneName.Value = InstanceSceneName ?? string.Empty;

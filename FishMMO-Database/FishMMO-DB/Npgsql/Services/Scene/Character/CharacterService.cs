@@ -184,6 +184,7 @@ namespace FishMMO.Database.Npgsql.Services
 							instance_rot_w,
 							race_id,
 							model_index,
+							gender,
 							x,
 							y,
 							z,
@@ -224,6 +225,7 @@ namespace FishMMO.Database.Npgsql.Services
 							{{17}},
 							{{18}},
 							{{19}},
+							{{33}},
 							{{20}},
 							{{21}},
 							{{22}},
@@ -286,7 +288,8 @@ namespace FishMMO.Database.Npgsql.Services
 						DateTime.UnixEpoch,
 						characterData.Flags,
 						now,
-						now
+						now,
+						characterData.Gender
 					},
 					cancellationToken).ConfigureAwait(false);
 
@@ -386,6 +389,7 @@ namespace FishMMO.Database.Npgsql.Services
 						instance_rot_w = {{16}},
 						race_id = {{17}},
 						model_index = {{18}},
+						gender = {{31}},
 						x = {{19}},
 						y = {{20}},
 						z = {{21}},
@@ -399,7 +403,7 @@ namespace FishMMO.Database.Npgsql.Services
 						last_saved = {{29}}
 					WHERE id = {{30}} AND deleted = FALSE AND version < {{28}}"
 					+ (ownership.HasValue
-						? $" AND session_state = {{31}} AND session_owner_server_id = {{32}} AND session_owner_token = {{33}}"
+						? $" AND session_state = {{32}} AND session_owner_server_id = {{33}} AND session_owner_token = {{34}}"
 						: string.Empty);
 
 				var parameters = new object[]
@@ -435,6 +439,7 @@ namespace FishMMO.Database.Npgsql.Services
 						characterData.Version,
 						now,
 						characterData.ID,
+						characterData.Gender,
 					};
 
 				if (ownership.HasValue)
@@ -674,6 +679,8 @@ namespace FishMMO.Database.Npgsql.Services
 			var instanceRotW = new float[n];
 			var raceIds = new int[n];
 			var modelIndexes = new int[n];
+			// smallint, as accessLevels below.
+			var genders = new short[n];
 			var x = new float[n];
 			var y = new float[n];
 			var z = new float[n];
@@ -712,6 +719,7 @@ namespace FishMMO.Database.Npgsql.Services
 				instanceRotW[i] = d.InstanceRotW;
 				raceIds[i] = d.RaceID;
 				modelIndexes[i] = d.ModelIndex;
+				genders[i] = d.Gender;
 				x[i] = d.X;
 				y[i] = d.Y;
 				z[i] = d.Z;
@@ -752,6 +760,7 @@ namespace FishMMO.Database.Npgsql.Services
 					instance_rot_w = u.instance_rot_w,
 					race_id = u.race_id,
 					model_index = u.model_index,
+					gender = u.gender,
 					x = u.x,
 					y = u.y,
 					z = u.z,
@@ -771,7 +780,7 @@ namespace FishMMO.Database.Npgsql.Services
 					{{18}}::integer[], {{19}}::integer[],
 					{{20}}::real[], {{21}}::real[], {{22}}::real[], {{23}}::real[], {{24}}::real[], {{25}}::real[], {{26}}::real[],
 					{{27}}::smallint[], {{28}}::integer[], {{29}}::bigint[],
-					{{30}}::boolean[], {{31}}::bigint[], {{32}}::uuid[]
+					{{30}}::boolean[], {{31}}::bigint[], {{32}}::uuid[], {{35}}::smallint[]
 				) AS u(id, name, account, world_server_id, scene_name, scene_handle,
 					bind_scene, bind_x, bind_y, bind_z,
 					instance_id, instance_x, instance_y, instance_z,
@@ -779,7 +788,7 @@ namespace FishMMO.Database.Npgsql.Services
 					race_id, model_index,
 					x, y, z, rot_x, rot_y, rot_z, rot_w,
 					access_level, flags, version,
-					gated, owner_server_id, owner_token)
+					gated, owner_server_id, owner_token, gender)
 				WHERE c.id = u.id
 					AND c.deleted = FALSE
 					AND c.version < u.version
@@ -804,6 +813,7 @@ namespace FishMMO.Database.Npgsql.Services
 					gated, ownerServerIds, ownerTokens,
 					DateTime.UtcNow,
 					(short)CharacterSessionState.Online,
+					genders,
 				},
 				reader => reader.GetInt64(0),
 				cancellationToken).ConfigureAwait(false);
@@ -2834,6 +2844,7 @@ namespace FishMMO.Database.Npgsql.Services
 				entity.InstanceRotW,
 				entity.RaceID,
 				entity.ModelIndex,
+				entity.Gender,
 				entity.X,
 				entity.Y,
 				entity.Z,

@@ -52,6 +52,8 @@ namespace FishMMO.Database.Data
 		public readonly int RaceID;
 		/// <summary>Character model index.</summary>
 		public readonly int ModelIndex;
+		/// <summary>Character gender: 1 male, 2 female.</summary>
+		public readonly byte Gender;
 		/// <summary>World position X.</summary>
 		public readonly float X;
 		/// <summary>World position Y.</summary>
@@ -113,7 +115,7 @@ namespace FishMMO.Database.Data
 		/// <summary>
 		/// Initializes a new instance of the <see cref="CharacterData"/> struct.
 		/// </summary>
-		public CharacterData(long id, string name, string nameLowercase, string account, bool selected, long worldServerID, string sceneName, long sceneHandle, string bindScene, float bindX, float bindY, float bindZ, long instanceID, float instanceX, float instanceY, float instanceZ, float instanceRotX, float instanceRotY, float instanceRotZ, float instanceRotW, int raceID, int modelIndex, float x, float y, float z, float rotX, float rotY, float rotZ, float rotW, byte accessLevel, bool online, int flags, long version, DateTime timeCreated, DateTime lastSaved, IReadOnlyList<CharacterBuffData> buffs = null)
+		public CharacterData(long id, string name, string nameLowercase, string account, bool selected, long worldServerID, string sceneName, long sceneHandle, string bindScene, float bindX, float bindY, float bindZ, long instanceID, float instanceX, float instanceY, float instanceZ, float instanceRotX, float instanceRotY, float instanceRotZ, float instanceRotW, int raceID, int modelIndex, byte gender, float x, float y, float z, float rotX, float rotY, float rotZ, float rotW, byte accessLevel, bool online, int flags, long version, DateTime timeCreated, DateTime lastSaved, IReadOnlyList<CharacterBuffData> buffs = null)
 		{
 			ID = id;
 			Name = name;
@@ -137,6 +139,7 @@ namespace FishMMO.Database.Data
 			InstanceRotW = instanceRotW;
 			RaceID = raceID;
 			ModelIndex = modelIndex;
+			Gender = gender;
 			X = x;
 			Y = y;
 			Z = z;
@@ -155,12 +158,12 @@ namespace FishMMO.Database.Data
 
 		public CharacterData WithVersion(long newVersion)
 		{
-			return new CharacterData(ID, Name, NameLowercase, Account, Selected, WorldServerID, SceneName, SceneHandle, BindScene, BindX, BindY, BindZ, InstanceID, InstanceX, InstanceY, InstanceZ, InstanceRotX, InstanceRotY, InstanceRotZ, InstanceRotW, RaceID, ModelIndex, X, Y, Z, RotX, RotY, RotZ, RotW, AccessLevel, Online, Flags, newVersion, TimeCreated, LastSaved, Buffs);
+			return new CharacterData(ID, Name, NameLowercase, Account, Selected, WorldServerID, SceneName, SceneHandle, BindScene, BindX, BindY, BindZ, InstanceID, InstanceX, InstanceY, InstanceZ, InstanceRotX, InstanceRotY, InstanceRotZ, InstanceRotW, RaceID, ModelIndex, Gender, X, Y, Z, RotX, RotY, RotZ, RotW, AccessLevel, Online, Flags, newVersion, TimeCreated, LastSaved, Buffs);
 		}
 
 		public CharacterData WithFlagsVersionAndTimestamp(int flags, long version, DateTime lastSaved)
 		{
-			return new CharacterData(ID, Name, NameLowercase, Account, Selected, WorldServerID, SceneName, SceneHandle, BindScene, BindX, BindY, BindZ, InstanceID, InstanceX, InstanceY, InstanceZ, InstanceRotX, InstanceRotY, InstanceRotZ, InstanceRotW, RaceID, ModelIndex, X, Y, Z, RotX, RotY, RotZ, RotW, AccessLevel, Online, flags, version, TimeCreated, lastSaved, Buffs);
+			return new CharacterData(ID, Name, NameLowercase, Account, Selected, WorldServerID, SceneName, SceneHandle, BindScene, BindX, BindY, BindZ, InstanceID, InstanceX, InstanceY, InstanceZ, InstanceRotX, InstanceRotY, InstanceRotZ, InstanceRotW, RaceID, ModelIndex, Gender, X, Y, Z, RotX, RotY, RotZ, RotW, AccessLevel, Online, flags, version, TimeCreated, lastSaved, Buffs);
 		}
 	}
 }

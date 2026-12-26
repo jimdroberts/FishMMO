@@ -584,6 +584,7 @@ namespace FishMMO.Client
 				CharacterName = msg.CharacterName,
 				SceneName = msg.SceneName,
 				RaceTemplateID = msg.RaceTemplateID,
+				Gender = msg.Gender,
 				ModelIndex = msg.ModelIndex,
 			};
 
