@@ -6,6 +6,8 @@ using FishMMO.UnitTests.Harness;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
 
 namespace FishMMO.UnitTests
 {
@@ -116,6 +118,51 @@ namespace FishMMO.UnitTests
 			Assert.That(listed.RaceTemplateID, Is.EqualTo(made.RaceTemplateID));
 			Assert.That(listed.Gender, Is.EqualTo(made.Gender));
 			Assert.That(listed.ModelIndex, Is.EqualTo(made.ModelIndex));
+		}
+
+		/// <summary>
+		/// An animated body takes a new build and face at any time: a clip that keys a shape holds it at the clip's own value,
+		/// and a slider moved after the model stands there changes nothing.
+		/// </summary>
+		[Test]
+		public void NoClipHoldsAShapeOfTheBodyOrTheFace([Values("HumanoidMale", "HumanoidFemale")] string body)
+		{
+			string folder = $"Assets/Prefabs/Client/Models/{body}/{body}";
+			AnimationClip[] clips = AssetDatabase.LoadAllAssetsAtPath($"{folder}.fbx").OfType<AnimationClip>()
+				.Where(clip => !clip.name.StartsWith("__preview__")).ToArray();
+			Assert.That(clips, Is.Not.Empty);
+			GameObject model = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"{folder}.prefab"));
+			try
+			{
+				Animator animator = model.GetComponentInChildren<Animator>();
+				var shapes = (from skin in animator.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+					where skin.sharedMesh != null
+					from shape in Enumerable.Range(0, skin.sharedMesh.blendShapeCount)
+					select (skin, shape)).ToArray();
+				Assert.That(shapes, Is.Not.Empty);
+				// Nothing is on screen in a test, and an animator that is not drawn writes nothing.
+				animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+				var held = new System.Collections.Generic.List<string>();
+				foreach (AnimationClip clip in clips)
+				{
+					AnimationPlayableUtilities.PlayClip(animator, clip, out PlayableGraph graph);
+					graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+					graph.Evaluate(0.05f);
+					foreach ((SkinnedMeshRenderer skin, int shape) in shapes)
+					{
+						skin.SetBlendShapeWeight(shape, 37f);
+					}
+					graph.Evaluate(0.05f);
+					held.AddRange(shapes.Where(s => Mathf.Abs(s.skin.GetBlendShapeWeight(s.shape) - 37f) > 0.01f)
+						.Select(s => $"{clip.name}: {s.skin.name} {s.skin.sharedMesh.GetBlendShapeName(s.shape)}"));
+					graph.Destroy();
+				}
+				Assert.That(held, Is.Empty, "shapes a clip holds");
+			}
+			finally
+			{
+				UnityEngine.Object.DestroyImmediate(model);
+			}
 		}
 
 		[TestCase("Human", 1.8f)]

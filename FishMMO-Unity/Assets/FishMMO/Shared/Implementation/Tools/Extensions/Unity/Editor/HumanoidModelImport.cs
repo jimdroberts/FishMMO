@@ -104,7 +104,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		private const string RestTake = "0Rest";
 
-		public override uint GetVersion() => 13;
+		public override uint GetVersion() => 14;
 
 		private void OnPreprocessModel()
 		{
@@ -297,6 +297,26 @@ namespace FishMMO.Shared
 				clip.keepOriginalPositionXZ = true;
 			}
 			importer.clipAnimations = clips.ToArray();
+		}
+
+		/// <summary>
+		/// Takes the shape keys out of the clips. The file gives every take a curve for each shape of the mesh, all at rest,
+		/// and the Animator writes what its clips key each frame: a build or a face chosen after the model stands there would
+		/// never be drawn.
+		/// </summary>
+		private void OnPostprocessAnimation(GameObject root, AnimationClip clip)
+		{
+			if (HumanoidModel.AtPath(assetPath) == null)
+			{
+				return;
+			}
+			foreach (EditorCurveBinding binding in AnimationUtility.GetCurveBindings(clip))
+			{
+				if (binding.type == typeof(SkinnedMeshRenderer))
+				{
+					AnimationUtility.SetEditorCurve(clip, binding, null);
+				}
+			}
 		}
 	}
 }
