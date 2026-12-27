@@ -28,7 +28,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>
 	/// <b>Cost.</b> Fixed memory: the twin's arrays and the ring, sized once. Per recorded tick: one twin step, and for a
-	/// player one ground probe (an observer probes the same ground). Nothing is recorded while per-bone hits are off.
+	/// player in the air one ground probe (an observer probes the same ground). Nothing is recorded while per-bone hits are off.
 	/// </para>
 	/// <para>
 	/// <b>Off the main thread.</b> The twin and the ring are a row of <see cref="HitPoseRows"/> (plain data in native
@@ -268,8 +268,8 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Footing as an observer's body reads it (<c>CharacterAnimationController.Observe</c>): what the server tells
-		/// observers of a player (swimming, climbing, flying), the ground under its feet otherwise; every NPC stands unless
-		/// the water is over it. True in <paramref name="probe"/> when a player's ground probe still has to settle it.
+		/// observers of a player (swimming, climbing, flying, standing), the ground under its feet otherwise; every NPC stands
+		/// unless the water is over it. True in <paramref name="probe"/> when a player's ground probe still has to settle it.
 		/// </summary>
 		private byte ReadFooting(Vector3 feet, out bool probe)
 		{
@@ -282,7 +282,7 @@ namespace FishMMO.Shared
 				{
 					return (byte)((swimming ? HitPoseStepInput.Swimming : 0) | (climbing ? HitPoseStepInput.Climbing : 0));
 				}
-				if (movement.IsFlying)
+				if (movement.IsFlying || movement.StandsOnGround)
 				{
 					return HitPoseStepInput.Grounded;
 				}

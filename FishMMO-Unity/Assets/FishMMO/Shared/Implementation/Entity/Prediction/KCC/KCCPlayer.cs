@@ -187,6 +187,7 @@ namespace FishMMO.Shared
 			return (byte)((CharacterController.IsSwimming ? MovementModeBits.Swimming : 0) |
 				(CharacterController.IsClimbing ? MovementModeBits.Climbing : 0) |
 				(CharacterController.IsFlying ? MovementModeBits.Flying : 0) |
+				(CharacterController.StandsOnGround ? MovementModeBits.Standing : 0) |
 				(GameMasterInvisibility.IsHidden(base.NetworkObject) ? MovementModeBits.Hidden : 0));
 		}
 

@@ -542,5 +542,7 @@ namespace FishMMO.Shared
 		/// observe a hidden character, so only they receive it, and they draw the model half see-through.
 		/// </summary>
 		public const byte Hidden = 8;
+		/// <summary>Standing on ground its motor holds. Not set, it may still be a step's height off the ground (<see cref="ObservedMotion"/>).</summary>
+		public const byte Standing = 16;
 	}
 }

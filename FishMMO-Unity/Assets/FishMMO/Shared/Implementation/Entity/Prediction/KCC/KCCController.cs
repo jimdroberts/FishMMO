@@ -217,6 +217,9 @@ namespace FishMMO.Shared
 		public bool IsMountFlying => mounted && mountMotion.Flies && !isSwimming && !climb.IsClimbing && !isFlying &&
 			!Motor.GroundingStatus.IsStableOnGround;
 
+		/// <summary>True while the character stands on ground it can hold, and is not launching from it.</summary>
+		public bool StandsOnGround => Motor != null && Motor.GroundingStatus.IsStableOnGround && !IsLeavingGround;
+
 		/// <summary>
 		/// Tracks which <see cref="Character"/> reference the cached components belong to.
 		/// Re-caches when the reference changes (e.g., NPC possession or respawn).

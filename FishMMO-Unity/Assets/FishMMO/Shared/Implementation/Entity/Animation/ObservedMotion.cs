@@ -9,8 +9,8 @@ namespace FishMMO.Shared
 	/// instead, with the movement's own thresholds, so a watched swimmer swims where the swimmer itself does.
 	/// </summary>
 	/// <remarks>
-	/// Nothing goes on the wire for it. Crouching cannot be seen this way (the capsule's height is not synced), so a
-	/// watched character never crouches.
+	/// A player's server says what it cannot be sure of from there (<see cref="Tell"/>). Crouching is neither seen (the
+	/// capsule's height is not synced) nor told, so a watched character never crouches.
 	/// </remarks>
 	public static class ObservedMotion
 	{
@@ -32,6 +32,30 @@ namespace FishMMO.Shared
 
 		/// <summary>A frame's move past this (squared, in (m/s)²) is a teleport or a respawn, not a sprint: the velocity reads zero.</summary>
 		public const float TeleportSpeedSquared = 900f;
+
+		/// <summary>
+		/// Puts the server's word (<see cref="MovementModeBits"/>) over what was seen of a watched player.
+		/// </summary>
+		/// <remarks>
+		/// Standing is told because the ray under the feet misses ground a player stands on: a capsule rests on a slope with
+		/// its side, and on an edge with its middle past it, so the ground under its middle can be further down than
+		/// <see cref="GroundTolerance"/>. Such a player was drawn falling for as long as it stood there. Ground that is seen
+		/// still counts when standing is not told, so a hop down a step is no fall.
+		/// </remarks>
+		public static void Tell(byte mode, ref CharacterMotion motion)
+		{
+			motion.Swimming = (mode & MovementModeBits.Swimming) != 0;
+			motion.Climbing = (mode & MovementModeBits.Climbing) != 0;
+			if (motion.Swimming || motion.Climbing)
+			{
+				motion.Grounded = false;
+			}
+			else if ((mode & (MovementModeBits.Standing | MovementModeBits.Flying)) != 0)
+			{
+				// A flying game master stands as on the ground rather than falls (KCCController feeds its owner alike).
+				motion.Grounded = true;
+			}
+		}
 
 		/// <summary>
 		/// Whether a watched character swims, from the still water over it (<paramref name="stillWater"/>, NaN for none) and

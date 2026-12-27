@@ -18,8 +18,8 @@ namespace FishMMO.Shared
 	/// <list type="bullet">
 	/// <item>Velocity: the body measures it from how far the model moved; the server from how far the recorded position
 	/// moved between ticks. Both smooth it at the body's rate.</item>
-	/// <item>Grounded: an observer probes the ground under a player's feet (<see cref="ObservedMotion.GroundProbeHeight"/>)
-	/// and stands every NPC; the server runs the same probe against the same colliders.</item>
+	/// <item>Grounded: the server tells observers when a player's motor stands, and both probe the ground under its feet
+	/// (<see cref="ObservedMotion.GroundProbeHeight"/>) when it does not; every NPC stands.</item>
 	/// <item>Swimming, climbing, riding, death: what the server already tells observers (the movement-mode broadcast, the
 	/// mount buff, the death flag). These poses are not covered (the figure is lifted, tilted or seated past its clips), so
 	/// the key reads unknown and the whole body decides.</item>

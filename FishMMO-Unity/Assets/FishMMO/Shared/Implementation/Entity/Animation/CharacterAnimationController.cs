@@ -383,17 +383,7 @@ namespace FishMMO.Shared
 				// The server's word, once it has spoken, over the guess (CharacterMotorPoseComponent.MovementMode, via KCCPlayer).
 				if (observedModeKnown)
 				{
-					motion.Swimming = (observedMode & MovementModeBits.Swimming) != 0;
-					motion.Climbing = (observedMode & MovementModeBits.Climbing) != 0;
-					if (motion.Swimming || motion.Climbing)
-					{
-						motion.Grounded = false;
-					}
-					else if ((observedMode & MovementModeBits.Flying) != 0)
-					{
-						// A flying game master stands as on the ground rather than falls (KCCController feeds its owner alike).
-						motion.Grounded = true;
-					}
+					ObservedMotion.Tell(observedMode, ref motion);
 				}
 			}
 			body.Pose(in motion, deltaTime);
