@@ -60,10 +60,17 @@ namespace FishMMO.UnitTests
 				if (!input.HasData)
 				{
 					State.ServerTickWasBlank = true;
-					if (State.AbilityId != AbilityActivation.None && ++State.BlankTicksInCast > Cast.BlankTicksAllowed)
+					if (State.AbilityId != AbilityActivation.None)
 					{
-						State.BlankTicksInCast = 0;
-						Cancel();
+						if (++State.BlankTicksInCast > Cast.BlankTicksAllowed)
+						{
+							State.BlankTicksInCast = 0;
+							Cancel();
+						}
+						else if (Count.HasLastTick && Cast.PulseTicks == 0u && !Cast.IsChannelled)
+						{
+							Count.MissedBudget++;
+						}
 					}
 					return;
 				}
@@ -78,9 +85,14 @@ namespace FishMMO.UnitTests
 					Cancel();
 					return;
 				}
-				if (State.AbilityId == AbilityActivation.None && input.QueuedAbilityId != AbilityActivation.None)
+				if (State.AbilityId == AbilityActivation.None && input.QueuedAbilityId != AbilityActivation.None &&
+					(input.PressNumber == 0 || input.PressNumber != State.PressTaken))
 				{
 					Acted = true;
+					if (input.PressNumber != 0)
+					{
+						State.PressTaken = input.PressNumber;
+					}
 					if (world.Able)
 					{
 						Cast = next;
@@ -249,6 +261,8 @@ namespace FishMMO.UnitTests
 					input.Interrupts = random.Next(300) == 0;
 					input.ClaimsHit = random.Next(100) == 0;
 					input.QueuedAbilityId = random.Next(6) == 0 ? 1 : AbilityActivation.None;
+					// Few numbers, so that many a press is a repeat of the last one taken; 0 is a press without one.
+					input.PressNumber = input.QueuedAbilityId == AbilityActivation.None ? (byte)0 : (byte)random.Next(4);
 				}
 				AbilityCastSettings next = RandomCast(random);
 				uint castTicks = random.Next(6) == 0 ? 0u : (uint)random.Next(50);
@@ -361,11 +375,66 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
-		/// The two cheating bounds of a cast are authored in seconds: at 30 ticks a second they are the 6 made-up ticks and
-		/// 15 blank ticks they always were, at 20 a second two thirds of that, the same fifth and half of a second.
+		/// An owner whose inputs mostly come too late: the server runs one in five, blank ticks between. The cast ends on the
+		/// input the owner ended it on, and after no fewer server ticks than the cast is long, less the budget it began with.
 		/// </summary>
-		[TestCase(30, 6u, 15)]
-		[TestCase(20, 4u, 10)]
+		[Test]
+		public void BlankTicks_AreMadeUpByTheNextInput_AndNeverShortenTheCast()
+		{
+			const uint CastTicks = 30u;
+			AbilityActivation state = AbilityActivation.Idle;
+			state.AbilityId = 3;
+			state.RemainingTicks = CastTicks;
+			AbilityCastCount count = default;
+			var cast = new AbilityCastSettings { AbilityId = 3, BlankTicksAllowed = 30 };
+			uint serverTicks = 0u;
+			uint owner = 100u;
+			while (true)
+			{
+				bool blank = serverTicks % 5u != 0u;
+				var input = new AbilityStepInput { HasData = !blank, Tick = owner + serverTicks };
+				if (!AbilityStepRules.TryCount(ref state, ref count, in cast, in input, false, true, 4u))
+				{
+					break;
+				}
+				serverTicks++;
+				Assert.Less(serverTicks, 200u, "it ends");
+			}
+			Assert.AreEqual(CastTicks, serverTicks, "it finishes on the owner's own last input");
+
+			// The same silence, then a counter that claims far more ticks than the server waited.
+			state.RemainingTicks = 100u;
+			count = default;
+			var first = new AbilityStepInput { HasData = true, Tick = 500u };
+			Assert.IsTrue(AbilityStepRules.TryCount(ref state, ref count, in cast, in first, false, true, 4u));
+			for (int i = 0; i < 10; i++)
+			{
+				AbilityStepInput silent = default;
+				Assert.IsTrue(AbilityStepRules.TryCount(ref state, ref count, in cast, in silent, false, true, 4u));
+			}
+			var leap = new AbilityStepInput { HasData = true, Tick = 1000u };
+			Assert.IsTrue(AbilityStepRules.TryCount(ref state, ref count, in cast, in leap, false, true, 4u));
+			Assert.AreEqual(100u - 1u - 14u - 1u, state.RemainingTicks, "the ten it waited and the four of the budget, no more");
+		}
+
+		/// <summary>A beam or a channel does something on the ticks it counts: its blank ticks are not made up.</summary>
+		[Test]
+		public void ABeamAndAChannel_MakeUpNothingForBlankTicks()
+		{
+			var count = new AbilityCastCount { HasLastTick = true, MissedBudget = 4u };
+			AbilityStepRules.CountBlankTick(ref count, new AbilityCastSettings { PulseTicks = 5u });
+			AbilityStepRules.CountBlankTick(ref count, new AbilityCastSettings { IsChannelled = true });
+			Assert.AreEqual(4u, count.MissedBudget);
+			AbilityStepRules.CountBlankTick(ref count, default);
+			Assert.AreEqual(5u, count.MissedBudget, "any other cast does");
+		}
+
+		/// <summary>
+		/// The two cheating bounds of a cast are authored in seconds: a fifth of a second made up and a second and a half of
+		/// silence, whatever the tick rate.
+		/// </summary>
+		[TestCase(30, 6u, 45)]
+		[TestCase(20, 4u, 30)]
 		public void CastBounds_AreTheSameSecondsAtEitherTickRate(int ticksPerSecond, uint missedTicks, int blankTicks)
 		{
 			float tickDelta = 1f / ticksPerSecond;
@@ -378,7 +447,7 @@ namespace FishMMO.UnitTests
 		public void CastBounds_WithNoClock_AreThoseOfThirtyTicksASecond()
 		{
 			Assert.AreEqual(6u, FishMMO.Shared.AbilityController.MaximumMissedCastTicks(0f));
-			Assert.AreEqual(15, FishMMO.Shared.AbilityController.MaximumBlankTicksInCast(0f));
+			Assert.AreEqual(45, FishMMO.Shared.AbilityController.MaximumBlankTicksInCast(0f));
 		}
 
 		/// <summary>

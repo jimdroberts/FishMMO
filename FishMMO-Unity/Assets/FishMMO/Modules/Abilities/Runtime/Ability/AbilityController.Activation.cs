@@ -1938,7 +1938,8 @@ namespace FishMMO.Shared
 			 * reconcile restores resources but not the inventory, so the item checks below would now refuse the very use
 			 * being replayed and its effect would never be re-applied. Never true on the server, which does not replay. */
 			bool replayOfPredictedUse = state.ContainsReplayed() &&
-				predictedConsumableStarts.TryGetValue(useTick, out int predictedID) && predictedID == templateID;
+				predictedConsumableStarts.TryGetValue(PredictedStartTick(useTick, activationData.ActivationFlags), out int predictedID) &&
+				predictedID == templateID;
 
 			// Both client and server validate the item exists in inventory.
 			// Deterministic: both iterate the same slot order, finding the same item.
@@ -2098,6 +2099,15 @@ namespace FishMMO.Shared
 			}
 			predictedConsumableStarts[tick] = templateID;
 		}
+
+		/// <summary>
+		/// The tick a use replayed on <paramref name="tick"/> was predicted on: its press's first, when the input is a repeat of
+		/// the press (<see cref="pressOffer"/>) that the server's answer has left to be acted on.
+		/// </summary>
+		private uint PredictedStartTick(uint tick, int activationFlags) =>
+			pressOffer.IsConsumable && pressOffer.Number != 0 && pressOffer.Number == AbilityPressNumber.Read(activationFlags)
+				? pressOffer.FirstTick
+				: tick;
 
 		/// <summary>How long a predicted use is remembered, in ticks: ten seconds at 30 Hz, far beyond any replay.</summary>
 		private const uint PredictedConsumableHistoryTicks = 300;

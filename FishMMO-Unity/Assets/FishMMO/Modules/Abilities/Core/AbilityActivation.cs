@@ -38,6 +38,9 @@ namespace FishMMO.Abilities
 		/// <summary>The inventory slot a consumable use has locked; -1 for none.</summary>
 		public int ConsumableSlot;
 
+		/// <summary>The number of the last press acted on, started or refused; 0 before the first (<see cref="AbilityPressOffer"/>).</summary>
+		public byte PressTaken;
+
 		/// <summary>Consecutive server ticks without input while a cast was running.</summary>
 		public int BlankTicksInCast;
 

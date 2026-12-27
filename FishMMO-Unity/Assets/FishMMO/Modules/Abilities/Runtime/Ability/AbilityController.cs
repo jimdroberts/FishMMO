@@ -75,6 +75,12 @@ namespace FishMMO.Shared
 		/// </summary>
 		private ref bool wasDenied => ref activation.WasDenied;
 
+		/// <summary>The number of the last press acted on; reconciled, so the owner's replay repeats no press the server has had.</summary>
+		private ref byte pressTaken => ref activation.PressTaken;
+
+		/// <summary>Owner: the last press, and the inputs that carry it.</summary>
+		private FishMMO.Abilities.AbilityPressOffer pressOffer;
+
 		/// <summary>Server: a Denied or NoSpawn report that still rides the reconciles of ticks without input.</summary>
 		private ref bool stickyDenied => ref activation.StickyDenied;
 		private ref bool stickyNoSpawn => ref activation.StickyNoSpawn;
@@ -534,6 +540,8 @@ namespace FishMMO.Shared
 			queuedAbilityID = NO_ABILITY;
 			localInputFlags = 0;
 			replicatedFlags = 0;
+			pressTaken = 0;
+			pressOffer = default;
 			// Clear the server-side denial sentinel so a respawn/possession does not
 			// carry over a stale Denied bit into the next reconcile.
 			stickyDenied = false;
@@ -1148,12 +1156,59 @@ namespace FishMMO.Shared
 				localInputFlags.DisableBit(AbilityActivationFlags.IsConsumable);
 			}
 
-			AbilityActivationReplicateData activationEventData = new AbilityActivationReplicateData(activationFlags,
-																									queuedAbilityID);
+			long pressedID = queuedAbilityID;
 			queuedAbilityID = NO_ABILITY;
-
-			return activationEventData;
+			OfferPress(ref pressedID, ref activationFlags);
+			return new AbilityActivationReplicateData(activationFlags, pressedID);
 		}
+
+		/// <summary>
+		/// Owner: numbers a press on its first input and puts it on the next ones too (<see cref="FishMMO.Abilities.AbilityPressOffer"/>),
+		/// so that it reaches the server when its own input comes too late. Only where input travels: what the server drives
+		/// itself is never lost, and goes unnumbered.
+		/// </summary>
+		private void OfferPress(ref long pressedID, ref int activationFlags)
+		{
+			if (!base.IsOwner || base.IsServerStarted)
+			{
+				return;
+			}
+			OfferPress(ref pressOffer, pressTaken, OwnerInputTick, ref pressedID, ref activationFlags);
+		}
+
+		/// <summary>The body of <see cref="OfferPress(ref long, ref int)"/>, on plain values.</summary>
+		internal static void OfferPress(ref FishMMO.Abilities.AbilityPressOffer offer, byte lastTaken, uint tick, ref long pressedID, ref int activationFlags)
+		{
+			if (activationFlags.IsFlagged(AbilityActivationFlags.Interrupt))
+			{
+				// A cancel takes back a press the server may not have had yet.
+				offer.Withdraw();
+				return;
+			}
+			if (pressedID != NO_ABILITY)
+			{
+				offer = FishMMO.Abilities.AbilityPressOffer.Begin(pressedID,
+					activationFlags.IsFlagged(AbilityActivationFlags.IsConsumable), AbilityPressNumber.Next(lastTaken), tick);
+			}
+			else if (offer.TryRepeat(tick))
+			{
+				pressedID = offer.Id;
+				if (offer.IsConsumable)
+				{
+					activationFlags.EnableBit(AbilityActivationFlags.IsConsumable);
+				}
+			}
+			else
+			{
+				return;
+			}
+			activationFlags = AbilityPressNumber.Write(activationFlags, offer.Number);
+		}
+
+		/// <summary>The tick of the input being written: the one the reconciles name.</summary>
+		private uint OwnerInputTick => predictionController != null
+			? predictionController.CurrentLocalTickSnapshot
+			: base.NetworkLoopManager != null ? base.NetworkLoopManager.Tick : NetworkLoopManager.UnsetTick;
 
 		/// <summary>
 		/// The last created replicate data from a Ticked replicate state on an observer.
@@ -1208,15 +1263,15 @@ namespace FishMMO.Shared
 		public static long BlankCastCancels;
 
 		/// <summary>
-		/// How long, in seconds, a cast waits for input the server does not have before the server cancels it: half a
-		/// second, counted in whole ticks by <see cref="MaximumBlankTicksInCast"/>.
+		/// How long, in seconds, a cast waits for input the server does not have before the server cancels it, counted in
+		/// whole ticks by <see cref="MaximumBlankTicksInCast"/>.
 		/// </summary>
 		/// <remarks>
-		/// Long enough for any stall a playable connection produces (the input queue and the adaptive timing absorb far
-		/// less than this), short enough that withholding input cannot bank a finished cast to release later. The owner
-		/// learns of the cancel from the reconcile, like any other.
+		/// Long enough for an owner at a few frames a second, whose inputs come in clumps with up to a second of nothing the
+		/// server can run between them; short enough that withholding input cannot bank a finished cast to release much
+		/// later. The owner learns of the cancel from the reconcile, like any other.
 		/// </remarks>
-		internal const float MaximumBlankSecondsInCast = 0.5f;
+		internal const float MaximumBlankSecondsInCast = 1.5f;
 
 		/// <summary>
 		/// <see cref="MaximumBlankSecondsInCast"/> as whole ticks of <paramref name="tickDelta"/>, rounded up (no clock counts as
@@ -1320,6 +1375,10 @@ namespace FishMMO.Shared
 						// The owner is told by the members the cancel changed: Nucleus sends a changed member unasked.
 						Cancel(state);
 					}
+					else if (CastSettingsStand() || ReadCastSettings())
+					{
+						FishMMO.Abilities.AbilityStepRules.CountBlankTick(ref castCount, in castSettings);
+					}
 				}
 				return;
 			}
@@ -1352,9 +1411,19 @@ namespace FishMMO.Shared
 
 			/* If we aren't activating anything, try to start a new ability or consumable. Only when one is queued: with none,
 			 * both starts refuse at once (NO_ABILITY is neither a known ability nor an item) and nothing is denied, so the
-			 * whole block did nothing on the many ticks a character casts nothing. */
-			if (!IsActivating && activationData.QueuedAbilityID != NO_ABILITY)
+			 * whole block did nothing on the many ticks a character casts nothing.
+			 *
+			 * A numbered press is acted on once: the inputs after the first repeat it for a server that did not get the first
+			 * (AbilityPressOffer). A press that comes while something is still being cast is not used up: the next repeat may
+			 * find the caster free. */
+			byte pressNumber = AbilityPressNumber.Read(activationData.ActivationFlags);
+			if (!IsActivating && activationData.QueuedAbilityID != NO_ABILITY &&
+				!FishMMO.Abilities.AbilityStepRules.IsPressTaken(in activation, pressNumber))
 			{
+				if (pressNumber != 0)
+				{
+					pressTaken = pressNumber;
+				}
 				bool tried = activationData.QueuedAbilityID != NO_ABILITY;
 				bool started;
 
@@ -1639,7 +1708,7 @@ namespace FishMMO.Shared
 			reconcileData.RemainingTicks = remainingTicks;
 			reconcileData.ChargedHoldTicks = chargedHoldTicks;
 			reconcileData.Seed = currentSeed;
-			reconcileData.PackedFlagsAndSlot = CharacterReconcileData.Pack(flags, consumableSlot);
+			reconcileData.PackedFlagsAndSlot = CharacterReconcileData.Pack(AbilityPressNumber.Write(flags, pressTaken), consumableSlot);
 			reconcileData.RngS0 = rngS0;
 			reconcileData.RngS1 = rngS1;
 			reconcileData.RngS2 = rngS2;
@@ -1688,6 +1757,11 @@ namespace FishMMO.Shared
 		private void ReconcilePredictedHistory(CharacterReconcileData rd, uint reconcileTick)
 		{
 			bool denied = rd.UnpackFlags.IsFlagged(AbilityActivationFlags.Denied);
+
+			if (SettlePress(rd, reconcileTick, denied))
+			{
+				return;
+			}
 
 			/* Compare like with like. This reconcile describes the server's state AFTER tick
 			 * reconcileTick; the client's live fields describe its state after its latest local
@@ -1808,6 +1882,40 @@ namespace FishMMO.Shared
 				 * cancelled ability. Trigger-based animations are transient and need no clear. */
 				cachedAnimationController?.SetBlocking(false);
 			}
+		}
+
+		/// <summary>
+		/// Judges the last press against the server's state after <paramref name="reconcileTick"/>. True while the server has not
+		/// had it but a later input still brings it: the replay then starts it on that input, so what the owner has begun (the
+		/// cast bar, a projectile already in the air) stands, and nothing is taken back yet.
+		/// </summary>
+		/// <remarks>
+		/// What the press launched was launched on its first tick, and the server's answer may be about a later one: the sweeps of
+		/// <see cref="ReconcilePredictedHistory"/>, which start at the answer's tick, would miss it. So when the answer is that
+		/// nothing was launched (refused, no target, or never heard), everything from the press on is taken back here.
+		/// </remarks>
+		private bool SettlePress(in CharacterReconcileData rd, uint reconcileTick, bool denied)
+		{
+			FishMMO.Abilities.AbilityPressVerdict verdict = pressOffer.Judge(reconcileTick, AbilityPressNumber.Read(rd.UnpackFlags));
+			if (verdict == FishMMO.Abilities.AbilityPressVerdict.None)
+			{
+				return false;
+			}
+			if (verdict == FishMMO.Abilities.AbilityPressVerdict.Waiting)
+			{
+				return !denied;
+			}
+			if (reconcileTick != pressOffer.FirstTick && !pressOffer.IsConsumable &&
+				(denied || verdict == FishMMO.Abilities.AbilityPressVerdict.Lost || rd.UnpackFlags.IsFlagged(AbilityActivationFlags.NoSpawn)) &&
+				KnownAbilities.TryGetValue(pressOffer.Id, out Ability pressed))
+			{
+				pressed.DestroyAbilityObjectsAfterTick(pressOffer.FirstTick, includeTick: true);
+				DropPendingHitClaims(pressOffer.FirstTick, includeTick: true, pressOffer.Id);
+			}
+			// The repeats still to go, if any, are ignored by a server that has had the press.
+			pressOffer.Number = 0;
+			pressOffer.TicksLeft = 0;
+			return false;
 		}
 
 		/// <summary>
@@ -2038,7 +2146,8 @@ namespace FishMMO.Shared
 			// Restore only the replicated flags from the server.
 			// localInputFlags is NOT touched — any input queued since the last tick
 			// (e.g. Release() or Interrupt()) is preserved.
-			replicatedFlags = rd.UnpackFlags;
+			pressTaken = AbilityPressNumber.Read(rd.UnpackFlags);
+			replicatedFlags = AbilityPressNumber.Write(rd.UnpackFlags, 0);
 			replicatedFlags.DisableBit(AbilityActivationFlags.Denied);
 
 			// Restore consumable slot lock state from server.

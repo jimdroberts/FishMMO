@@ -14,9 +14,8 @@
 	/// </para>
 	/// <para>
 	/// <b>Constraint:</b> All enum values are bit positions and must remain in the
-	/// range 0–15 (bits 0–15 after shifting).
-	/// <see cref="CharacterReconcileData.Pack"/> stores flags in the lower 16 bits.
-	/// Values at or above 16 will be silently truncated during reconcile.
+	/// range 0–11. <see cref="CharacterReconcileData.Pack"/> stores flags in the lower 16 bits, and the
+	/// highest four of those are the press's number (<see cref="AbilityPressNumber"/>).
 	/// </para>
 	/// </summary>
 	public enum AbilityActivationFlags : int
@@ -71,5 +70,27 @@
 		/// tells it. It does not fire <c>OnAbilityDenied</c> — the cast was not denied.
 		/// </remarks>
 		NoSpawn,
+	}
+
+	/// <summary>
+	/// The number of an ability or item press, in the four highest of the sixteen activation bits: in an input, the press it
+	/// carries; in a reconcile, the last press the server acted on. The owner puts a press on several inputs in a row, and its
+	/// number is what tells a repeat from a second press (<c>AbilityPressOffer</c>).
+	/// </summary>
+	public static class AbilityPressNumber
+	{
+		private const int Shift = 12;
+
+		/// <summary>The bits the number is in.</summary>
+		public const int Mask = 0xF << Shift;
+
+		/// <summary>The number in <paramref name="flags"/>; 0 for none.</summary>
+		public static byte Read(int flags) => (byte)((flags & Mask) >> Shift);
+
+		/// <summary><paramref name="flags"/> with <paramref name="number"/> as its press number.</summary>
+		public static int Write(int flags, byte number) => (flags & ~Mask) | ((number << Shift) & Mask);
+
+		/// <summary>The number after <paramref name="number"/>: 1 to 15 and round again, never 0.</summary>
+		public static byte Next(byte number) => (byte)(number >= 15 ? 1 : number + 1);
 	}
 }

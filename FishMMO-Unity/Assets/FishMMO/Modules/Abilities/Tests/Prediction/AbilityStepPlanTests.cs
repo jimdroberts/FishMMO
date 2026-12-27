@@ -252,6 +252,60 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(29u, next.RemainingTicks, "from the countdown as it now stands");
 		}
 
+		/// <summary>Counts the presses that reach it, as the Mount ability's does while mounted.</summary>
+		private sealed class PressCounter : IAbilityPressOverride
+		{
+			public ICharacter Of;
+			public int Presses;
+			public bool Applies(ICharacter caster, Ability ability) => ReferenceEquals(caster, Of);
+			public void Press(ICharacter caster, Ability ability) => Presses++;
+		}
+
+		private static void Run(Caster caster, uint tick, long pressed, byte number)
+		{
+			CharacterReplicateData input = Input(tick);
+			input.QueuedAbilityID = pressed;
+			input.ActivationFlags = AbilityPressNumber.Write(input.ActivationFlags, number);
+			caster.Controller.OnReplicate(ref input, ReplicateState.Ticked | ReplicateState.Created);
+		}
+
+		/// <summary>
+		/// The server's step on inputs that repeat one press: acted on once, on whichever input comes first, and the number goes
+		/// out with the state. A second press, or one without a number, is acted on for itself.
+		/// </summary>
+		[Test]
+		public void ARepeatedPress_IsActedOnOnce()
+		{
+			Caster caster = MakeCaster();
+			Set(caster.Controller, "activation", AbilityActivation.Idle);
+			caster.Controller.KnownAbilities[7L] = caster.Ability;
+			var counter = new PressCounter { Of = caster.Body };
+			AbilityPressOverrides.Register(counter);
+			try
+			{
+				// The first two inputs of the press never came.
+				for (uint tick = 103u; tick < 107u; ++tick)
+				{
+					Run(caster, tick, 7L, 4);
+				}
+				LogAssert.AreEqual(1, counter.Presses, "four inputs with one press");
+				CharacterReconcileData state = default;
+				caster.Controller.OnCreateReconcile(ref state);
+				LogAssert.AreEqual((byte)4, AbilityPressNumber.Read(state.UnpackFlags), "the state says which press was taken");
+				LogAssert.AreEqual((short)-1, state.UnpackConsumableSlot, "and nothing else of it is touched");
+
+				Run(caster, 107u, 7L, 5);
+				LogAssert.AreEqual(2, counter.Presses, "another press");
+				Run(caster, 108u, 7L, 0);
+				Run(caster, 109u, 7L, 0);
+				LogAssert.AreEqual(4, counter.Presses, "presses without a number are each their own");
+			}
+			finally
+			{
+				AbilityPressOverrides.Unregister(counter);
+			}
+		}
+
 		[Test]
 		public void AnInterrupt_IsTheWholeSteps()
 		{

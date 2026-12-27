@@ -22,6 +22,7 @@ namespace FishMMO.UnitTests
 			{ "currentSeed", "Seed" },
 			{ "replicatedFlags", "Flags" },
 			{ "consumableSlot", "ConsumableSlot" },
+			{ "pressTaken", "PressTaken" },
 			{ "blankTicksInCast", "BlankTicksInCast" },
 			{ "stickyBlankTicks", "StickyBlankTicks" },
 			{ "serverSpawnedNothingTick", "SpawnedNothingTick" },

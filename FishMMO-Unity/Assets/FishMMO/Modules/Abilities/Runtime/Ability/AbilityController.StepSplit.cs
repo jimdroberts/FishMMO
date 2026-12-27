@@ -95,6 +95,7 @@ namespace FishMMO.Shared
 			{
 				Tick = input.GetTick(),
 				QueuedAbilityId = input.QueuedAbilityID,
+				PressNumber = AbilityPressNumber.Read(flags),
 				HasData = flags.IsFlagged(AbilityActivationFlags.IsActualData),
 				IsHeld = flags.IsFlagged(AbilityActivationFlags.IsHeld),
 				Interrupts = flags.IsFlagged(AbilityActivationFlags.Interrupt),

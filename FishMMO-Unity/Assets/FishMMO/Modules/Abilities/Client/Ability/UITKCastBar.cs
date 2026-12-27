@@ -83,6 +83,9 @@ namespace FishMMO.Client
 		/// <summary>The fraction (0-1) the fill should currently show.</summary>
 		private float activeFraction;
 
+		/// <summary>Moves the fill between the cast's reports, which come once a network tick.</summary>
+		private CastBarMotion motion;
+
 		/// <summary>
 		/// <c>Time.unscaledTime</c> of the most recent progress report, used by the timeout sweep.
 		/// </summary>
@@ -212,6 +215,11 @@ namespace FishMMO.Client
 			{
 				castLabel.text = activeCastLabel ?? string.Empty;
 			}
+			ApplyFill();
+		}
+
+		private void ApplyFill()
+		{
 			if (fill != null)
 			{
 				fill.style.width = Length.Percent(Mathf.Clamp01(activeFraction) * 100.0f);
@@ -233,10 +241,10 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Closes a cast bar whose activation stopped reporting progress.
+		/// Moves the fill, and closes a cast bar whose activation stopped reporting progress.
 		/// </summary>
 		/// <remarks>
-		/// This is the catch-all for every ending nobody announced: a server reply that never
+		/// The closing is the catch-all for every ending nobody announced: a server reply that never
 		/// arrived, a despawn, a scene server hand-off mid-cast. Uses <c>unscaledTime</c> so a
 		/// paused or time-scaled client still recovers.
 		/// </remarks>
@@ -250,6 +258,14 @@ namespace FishMMO.Client
 			if (Time.unscaledTime - lastUpdateTime >= CastTimeoutSeconds)
 			{
 				EndCast();
+				return;
+			}
+
+			float fraction = motion.Advance(Time.unscaledTime);
+			if (fraction != activeFraction)
+			{
+				activeFraction = fraction;
+				ApplyFill();
 			}
 		}
 
@@ -282,9 +298,11 @@ namespace FishMMO.Client
 			 * different cast, not a continuation of the old one. Recording the label makes that
 			 * detectable, and re-applying the state below is what stops the new cast inheriting
 			 * the previous one's fill for a frame. */
-			activeCastLabel = label ?? string.Empty;
-			activeFraction = fraction;
+			string castName = label ?? string.Empty;
 			lastUpdateTime = Time.unscaledTime;
+			motion.Report(remainingTime, totalTime, lastUpdateTime, isNewCast: activeCastLabel != castName);
+			activeCastLabel = castName;
+			activeFraction = motion.Advance(lastUpdateTime);
 
 			// Show the cast bar if it is not already visible. Show() ends in OnAfterShow, which
 			// applies the state above to the tree the player will actually see.
@@ -404,6 +422,7 @@ namespace FishMMO.Client
 		{
 			activeCastLabel = null;
 			activeFraction = 0.0f;
+			motion = default;
 
 			if (fill != null)
 			{

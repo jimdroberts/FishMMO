@@ -9,7 +9,10 @@ namespace FishMMO.Abilities
 		/// <summary>False until the cast has been counted on an input.</summary>
 		public bool HasLastTick;
 
-		/// <summary>The ticks whose inputs never arrived that the cast may still make up for.</summary>
+		/// <summary>
+		/// The ticks whose inputs never arrived that the cast may still make up for: what it started with, and one more for every
+		/// tick the server ran without input since (<see cref="AbilityStepRules.CountBlankTick"/>).
+		/// </summary>
 		public uint MissedBudget;
 
 		/// <summary>Made-up ticks of the last input that fell past the countdown, into a charged hold.</summary>
@@ -72,6 +75,9 @@ namespace FishMMO.Abilities
 
 		/// <summary>The ability or item it asks to start; <see cref="AbilityActivation.None"/> for none.</summary>
 		public long QueuedAbilityId;
+
+		/// <summary>The number of the press <see cref="QueuedAbilityId"/> belongs to; 0 for one that has none and is always acted on.</summary>
+		public byte PressNumber;
 
 		/// <summary>False for a tick the server ran without input.</summary>
 		public bool HasData;
@@ -136,6 +142,28 @@ namespace FishMMO.Abilities
 			return true;
 		}
 
+		/// <summary>
+		/// A tick of a running cast the server ran without input: the cast waits, and may make up one more missing input when the
+		/// next one comes.
+		/// </summary>
+		/// <remarks>
+		/// The time did pass, on the server's own clock, so a cast that makes it up ends no sooner than it would have with every
+		/// input on time. Without it an owner at a few frames a second, most of whose inputs come too late to run, waited
+		/// several times the cast's length for it. Not for a cast that does something on the ticks it counts (a beam's pulses, a
+		/// channel's spawns): made-up ticks would skip those.
+		/// </remarks>
+		public static void CountBlankTick(ref AbilityCastCount count, in AbilityCastSettings cast)
+		{
+			if (count.HasLastTick && cast.PulseTicks == 0u && !cast.IsChannelled)
+			{
+				count.MissedBudget++;
+			}
+		}
+
+		/// <summary>Whether the press an input carries was already acted on: a repeat of it, which does nothing.</summary>
+		public static bool IsPressTaken(in AbilityActivation activation, byte pressNumber) =>
+			pressNumber != 0 && pressNumber == activation.PressTaken;
+
 		/// <summary>Ticks a held beam has run, from the countdown it started with.</summary>
 		public static uint PulseElapsed(uint pulseStartTicks, uint remainingTicks) =>
 			pulseStartTicks >= remainingTicks ? pulseStartTicks - remainingTicks : 0u;
@@ -165,6 +193,7 @@ namespace FishMMO.Abilities
 						return false;
 					}
 					activation.BlankTicksInCast++;
+					CountBlankTick(ref count, in cast);
 				}
 				activation.ServerTickWasBlank = true;
 				return true;
@@ -175,7 +204,7 @@ namespace FishMMO.Abilities
 			}
 			if (!activating)
 			{
-				if (input.QueuedAbilityId != AbilityActivation.None)
+				if (input.QueuedAbilityId != AbilityActivation.None && !IsPressTaken(in activation, input.PressNumber))
 				{
 					return false;
 				}
@@ -243,7 +272,7 @@ namespace FishMMO.Abilities
 		/// <summary>Whether two activation states are the same in every field.</summary>
 		public static bool Same(in AbilityActivation a, in AbilityActivation b) =>
 			a.AbilityId == b.AbilityId && a.RemainingTicks == b.RemainingTicks && a.ChargedHoldTicks == b.ChargedHoldTicks &&
-			a.Seed == b.Seed && a.Flags == b.Flags && a.ConsumableSlot == b.ConsumableSlot &&
+			a.Seed == b.Seed && a.Flags == b.Flags && a.ConsumableSlot == b.ConsumableSlot && a.PressTaken == b.PressTaken &&
 			a.BlankTicksInCast == b.BlankTicksInCast && a.StickyBlankTicks == b.StickyBlankTicks &&
 			a.SpawnedNothingTick == b.SpawnedNothingTick && a.ServerTickWasBlank == b.ServerTickWasBlank &&
 			a.WasDenied == b.WasDenied && a.StickyDenied == b.StickyDenied && a.StickyNoSpawn == b.StickyNoSpawn;
