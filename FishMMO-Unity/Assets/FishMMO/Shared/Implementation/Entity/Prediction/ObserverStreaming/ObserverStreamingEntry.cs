@@ -42,9 +42,10 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// The object's id (its first system's when filed; 0 for a probe), the key the per-viewer pairs and resource wants are kept
-		/// by. Kept rather than read, so the ranking threads never touch the object.
+		/// by. Kept rather than read, so the ranking threads never touch the object. An object has no id until it starts
+		/// (<see cref="ReadStarted"/>).
 		/// </summary>
-		public int ObjectId { get; }
+		public int ObjectId { get; private set; }
 
 		/// <summary>
 		/// This object's companion check (its owner always observes it), for the world budget condition, which keeps
@@ -82,11 +83,33 @@ namespace FishMMO.Shared
 		/// </summary>
 		private readonly bool isProbe;
 		internal bool ProbeLive = true;
+		internal bool ProbeStarted = true;
 		internal SceneHandle ProbeScene;
 		internal Vector3 ProbePosition;
 
 		/// <summary>True while the object is still spawned; a pass over an occupied scene drops entries that are not.</summary>
-		internal bool IsLive => isProbe ? ProbeLive : NetworkSystem != null && NetworkSystem.IsStarted && NetworkObject != null;
+		internal bool IsLive => isProbe ? ProbeLive && ProbeStarted : NetworkSystem != null && NetworkSystem.IsStarted && NetworkObject != null;
+
+		/// <summary>
+		/// True once the object has started on the network. A character can be registered before that: one taken from the pool
+		/// links, and runs its server start, while it is still held for its spawn, which for a player is when its client has
+		/// loaded the scene. Until then it has no id, stands in the pool's scene, and reads as not live.
+		/// </summary>
+		internal bool HasStarted => isProbe ? ProbeStarted : NetworkSystem != null && NetworkSystem.IsStarted;
+
+		/// <summary>True when an object still waiting to start was destroyed instead.</summary>
+		internal bool IsDestroyed => isProbe ? !ProbeLive : NetworkSystem == null || NetworkObject == null;
+
+		/// <summary>Reads again what an object only has once it has started: its id, and the scene and place it was spawned in.</summary>
+		internal void ReadStarted()
+		{
+			SceneHandle = ReadLiveScene();
+			if (!isProbe)
+			{
+				ObjectId = (int)NetworkSystem.Id;
+				ReadPose();
+			}
+		}
 
 		/// <summary>The scene the object is in now (a native read), for a pass over an occupied scene to notice a move.</summary>
 		internal SceneHandle ReadLiveScene() => isProbe ? ProbeScene : GameObject.scene.handle;

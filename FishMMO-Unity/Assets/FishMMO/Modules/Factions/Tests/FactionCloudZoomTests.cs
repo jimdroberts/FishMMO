@@ -141,6 +141,33 @@ namespace FishMMO.UnitTests
 		}
 
 		[UnityTest]
+		public IEnumerator TheAxesCrossAtTheCharactersOwnFactionAndReachAcrossTheFrame()
+		{
+			yield return LaidOut();
+			for (int turn = 0; turn < 4; ++turn)
+			{
+				float longest = 0f;
+				for (int end = 0; end < FactionCloudView.AxisEndCount; end += 2)
+				{
+					Vector2 from = cloud.AxisEndAt(end);
+					Vector2 along = cloud.AxisEndAt(end + 1) - from;
+					Assert.IsTrue(cloud.contentRect.Contains(from) && cloud.contentRect.Contains(from + along), $"axis {end / 2} leaves the frame");
+					longest = Mathf.Max(longest, along.magnitude);
+					if (along.magnitude < 1f)
+					{
+						continue;
+					}
+					Vector2 toStar = cloud.ScreenAt(0) - from;
+					float off = Mathf.Abs(along.x * toStar.y - along.y * toStar.x) / along.magnitude;
+					Assert.Less(off, 0.5f, $"axis {end / 2} passes {off} px from the star");
+					Assert.That(Vector2.Dot(toStar, along) / along.sqrMagnitude, Is.InRange(0.35f, 0.65f), $"and the star is about half way along axis {end / 2}");
+				}
+				Assert.Greater(longest, Size * 0.6f, "the cross fills the frame");
+				Steps(120);
+			}
+		}
+
+		[UnityTest]
 		public IEnumerator TheZoomStaysInItsRangeAndZoomingOutReturnsToTheFittedView()
 		{
 			yield return LaidOut();

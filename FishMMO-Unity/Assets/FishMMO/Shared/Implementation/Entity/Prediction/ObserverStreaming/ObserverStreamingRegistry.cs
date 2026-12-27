@@ -146,6 +146,17 @@ namespace FishMMO.Shared
 		private static readonly Stack<SceneGroup> spareGroups = new Stack<SceneGroup>();
 
 		private static int registeredCount;
+
+		/// <summary>
+		/// Entries registered before their object started (<see cref="ObserverStreamingEntry.HasStarted"/>), in no group yet:
+		/// the next pass after the start files them (<see cref="FileStarted"/>).
+		/// </summary>
+		/// <remarks>
+		/// Filed at once, such an entry read as despawned to the next pass, which dropped it for good. A player's character is
+		/// always registered early, so a player alone in a scene was no viewer there, every NPC read "no player near", and
+		/// none looked for an enemy.
+		/// </remarks>
+		private static readonly List<ObserverStreamingEntry> waitingToStart = new List<ObserverStreamingEntry>();
 		private static uint passSerial;
 
 		/// <summary>Pass scratch: entries a pass found in a scene other than the one they are filed under, and where they are.</summary>
@@ -501,7 +512,7 @@ namespace FishMMO.Shared
 		public static long ParallelRankedViewers, MainRankedViewers, RankFaults;
 
 		/// <summary>Number of objects currently registered — characters and budgeted statics alike.</summary>
-		public static int Count => registeredCount;
+		public static int Count => registeredCount + waitingToStart.Count;
 
 		/// <summary>Scene instances holding at least one registered object.</summary>
 		public static int SceneCount => groups.Count;
@@ -724,7 +735,7 @@ namespace FishMMO.Shared
 				entriesBySystem[entry.NetworkSystem] = entry;
 			}
 			EntriesChanged();
-			File(entry);
+			FileOrWait(entry);
 			networkObject.SystemsUnlinked += onSystemsUnlinked;
 
 			CoreManager coreManager = entry.NetworkSystem != null ? entry.NetworkSystem.CoreManager : null;
@@ -777,7 +788,42 @@ namespace FishMMO.Shared
 		{
 			if (probe != null && probe.Group == null)
 			{
-				File(probe);
+				FileOrWait(probe);
+			}
+		}
+
+		/// <summary>Files an entry whose object has started; any other waits for that (<see cref="waitingToStart"/>).</summary>
+		private static void FileOrWait(ObserverStreamingEntry entry)
+		{
+			if (entry.HasStarted)
+			{
+				File(entry);
+			}
+			else
+			{
+				waitingToStart.Add(entry);
+			}
+		}
+
+		/// <summary>
+		/// Files the waiting entries whose object has started since, under the scene it was spawned in, and drops those whose
+		/// object was destroyed instead (a load that failed). One still waiting stays unmeasured, which is not "nobody near".
+		/// </summary>
+		private static void FileStarted()
+		{
+			for (int i = waitingToStart.Count - 1; i >= 0; --i)
+			{
+				ObserverStreamingEntry entry = waitingToStart[i];
+				if (entry.IsDestroyed)
+				{
+					Detach(entry);
+				}
+				else if (entry.HasStarted)
+				{
+					waitingToStart.RemoveAt(i);
+					entry.ReadStarted();
+					File(entry);
+				}
 			}
 		}
 
@@ -943,6 +989,10 @@ namespace FishMMO.Shared
 			}
 
 			NetworkSystemObject networkObject = entry.NetworkObject;
+			if (entry.Group == null)
+			{
+				waitingToStart.Remove(entry);
+			}
 			Unfile(entry);
 			if (!ReferenceEquals(networkObject, null) &&
 				entriesByObject.TryGetValue(networkObject, out ObserverStreamingEntry filed) && ReferenceEquals(filed, entry))
@@ -963,7 +1013,7 @@ namespace FishMMO.Shared
 				networkObject.SystemsUnlinked -= onSystemsUnlinked;
 			}
 
-			if (registeredCount == 0 && timeManager != null)
+			if (Count == 0 && timeManager != null)
 			{
 				NetworkLanes.Unregister(timeManager, postTickCallback);
 				timeManager = null;
@@ -1071,6 +1121,10 @@ namespace FishMMO.Shared
 				{
 					Detach(list[i]);
 				}
+			}
+			for (int i = waitingToStart.Count - 1; i >= 0; --i)
+			{
+				Detach(waitingToStart[i]);
 			}
 			entriesByObject.Clear();
 			entriesBySystem.Clear();
@@ -1557,6 +1611,7 @@ namespace FishMMO.Shared
 			passViewerIndex = 0;
 			passViewersLeft = 0;
 			passSerial++;
+			FileStarted();
 
 			/* Occupied scenes: prune despawned objects, refresh cached inputs, and notice any object now in another scene.
 			 * Last group first, as a group that empties is released by moving the last group into its slot. */
@@ -2768,7 +2823,7 @@ namespace FishMMO.Shared
 		public static void LogSummary()
 		{
 			Log.Debug(LogTag,
-				$"registered={registeredCount} scenes={groups.Count} quietScenes={LastPassQuietScenes} refreshed={LastPassEntriesRefreshed} viewers={LastPassViewers} limitedPairs={LastPassLimitedPairs} rangeChanges={LastPassRangeChanges}");
+				$"registered={Count} waiting={waitingToStart.Count} scenes={groups.Count} quietScenes={LastPassQuietScenes} refreshed={LastPassEntriesRefreshed} viewers={LastPassViewers} limitedPairs={LastPassLimitedPairs} rangeChanges={LastPassRangeChanges}");
 		}
 	}
 }

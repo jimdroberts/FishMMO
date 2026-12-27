@@ -203,6 +203,78 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual(scene, computedScenes[0], "The one the player joined.");
 		}
 
+		/// <summary>An entry registered before its object started, as a player's always is: held for its spawn, in the pool's scene.</summary>
+		private static ObserverStreamingEntry Held(SceneHandle poolScene, bool isPlayer)
+		{
+			ObserverStreamingEntry entry = new ObserverStreamingEntry(poolScene, isPlayer) { ProbeStarted = false };
+			ObserverStreamingRegistry.AdoptProbe(entry);
+			return entry;
+		}
+
+		private static void Spawn(ObserverStreamingEntry entry, SceneHandle scene)
+		{
+			entry.ProbeScene = scene;
+			entry.ProbeStarted = true;
+		}
+
+		[Test]
+		public void APlayerRegisteredBeforeItsSpawn_IsAViewerOnceSpawned()
+		{
+			SceneHandle pool = Scene(51);
+			SceneHandle world = Scene(52);
+			ObserverStreamingEntry npc = Npc(world);
+			ObserverStreamingEntry player = Held(pool, true);
+
+			// Its client takes seconds to load the scene, so many passes run first. They dropped it as despawned.
+			for (int pass = 0; pass < 5; ++pass)
+			{
+				ObserverStreamingRegistry.RunPassCore();
+			}
+			LogAssert.AreEqual(2, ObserverStreamingRegistry.Count, "The player is still registered while it waits for its spawn.");
+			LogAssert.IsNull(player.Group, "It is in no scene yet.");
+			LogAssert.IsFalse(player.HasViewerMeasurement, "Nor measured: nobody has asked about it.");
+			LogAssert.AreEqual(0, computedScenes.Count, "A player still loading is nobody's viewer.");
+			AssertNoViewer(npc, "The NPC, with the player still loading");
+
+			Spawn(player, world);
+			ObserverStreamingRegistry.RunPassCore();
+			LogAssert.AreEqual(1, computedScenes.Count, "The player's scene is computed, so its NPCs are measured and look for enemies.");
+			LogAssert.AreEqual(world, computedScenes[0], "The scene it was spawned in, not the pool's.");
+			LogAssert.AreEqual(2, computedCounts[0], "The NPC and the player.");
+			LogAssert.AreEqual(1, ObserverStreamingRegistry.SceneCount, "Nothing was ever filed in the pool's scene.");
+
+			ObserverStreamingRegistry.RunPassCore();
+			LogAssert.AreEqual(2, computedScenes.Count, "And it stays a viewer.");
+		}
+
+		[Test]
+		public void AnNpcRegisteredBeforeItsSpawn_IsMeasuredWhereItSpawned()
+		{
+			SceneHandle world = Scene(54);
+			Player(world);
+			ObserverStreamingEntry npc = Held(Scene(53), false);
+			ObserverStreamingRegistry.RunPassCore();
+			LogAssert.IsFalse(npc.HasViewerMeasurement, "Unmeasured, which the AI reads as a player being near, never as nobody.");
+
+			Spawn(npc, world);
+			ObserverStreamingRegistry.RunPassCore();
+			LogAssert.IsTrue(npc.HasViewerMeasurement, "Measured with the scene it spawned in.");
+			LogAssert.AreEqual(2, computedCounts[1], "It is in the player's scene.");
+		}
+
+		[Test]
+		public void AnObjectDestroyedBeforeItsSpawn_IsDropped()
+		{
+			ObserverStreamingEntry failedLoad = Held(Scene(55), true);
+			failedLoad.ProbeLive = false;
+			ObserverStreamingRegistry.RunPassCore();
+			LogAssert.AreEqual(0, ObserverStreamingRegistry.Count, "A load that failed leaves nothing behind.");
+
+			Held(Scene(55), true);
+			ObserverStreamingRegistry.Clear();
+			LogAssert.AreEqual(0, ObserverStreamingRegistry.Count, "Nor does a shutdown with a player still loading.");
+		}
+
 		[Test]
 		public void StackedInstancesOfOneScene_AreIndependent()
 		{

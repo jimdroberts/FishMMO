@@ -22,7 +22,8 @@ namespace FishMMO.Client
 	/// <para>
 	/// <b>Framing.</b> The view looks at a pivot, the point of affinity space drawn mid-frame. Fitted, that is the
 	/// star, the character's own faction: how far anything lies from the middle is how far it is from you, and the frame is
-	/// sized to the furthest faction, so nothing falls outside it. With no star it is the middle of the cloud. The wheel zooms about
+	/// sized to the furthest faction, so nothing falls outside it. The axes cross there too and reach across the frame, so each
+	/// reads as a direction from you (more Order than your people, more Chaos). With no star it is the middle of the cloud. The wheel zooms about
 	/// the pointer (the pivot moves to what is under it, so a turn then orbits that), a right or middle drag moves the view,
 	/// and a faction selected while zoomed in is brought to the middle. The pivot is held within a reach that shrinks to
 	/// nothing as the zoom returns to 1, so zooming out always ends at the fitted view.
@@ -107,7 +108,11 @@ namespace FishMMO.Client
 		private static readonly Color AxisColor = new Color(0.50f, 0.64f, 0.72f, 0.22f);
 		private static readonly Color FocusLine = new Color(1f, 0.85f, 0.40f, 0.85f);
 
-		/// <summary>The world axis end points, in the order of <see cref="AxisNames"/>.</summary>
+		/// <summary>How far each axis line, and the label beyond it, runs from the fitted view's middle, in shares of the cloud's reach.</summary>
+		private const float AxisLength = 0.84f;
+		private const float AxisLabelAt = 0.93f;
+
+		/// <summary>The direction of each axis end, in the order of <see cref="AxisNames"/>.</summary>
 		private static readonly Vector3[] AxisEnds =
 		{
 			new Vector3(1f, 0f, 0f), new Vector3(-1f, 0f, 0f),
@@ -291,7 +296,7 @@ namespace FishMMO.Client
 			starIndex = -1;
 			starPosition = baseline != null ? AffinityOf(baseline) : Vector3.zero;
 
-			// The axes are drawn too, so they bound the view as well: the cloud never clips its own frame.
+			// With no star, the middle of affinity space, moved only by factions beyond its ends.
 			Vector3 min = -Vector3.one;
 			Vector3 max = Vector3.one;
 			for (int i = 0; i < count; ++i)
@@ -316,14 +321,11 @@ namespace FishMMO.Client
 			}
 
 			home = baseline != null ? starPosition : (min + max) * 0.5f;
-			float farthest = 0f;
+			// Never less than an axis' own length, so a handful of close factions are not blown up to fill the frame.
+			float farthest = 1f;
 			for (int i = 0; i < count; ++i)
 			{
 				farthest = Mathf.Max(farthest, (positions[i] - home).magnitude);
-			}
-			for (int a = 0; a < AxisEnds.Length; ++a)
-			{
-				farthest = Mathf.Max(farthest, (AxisEnds[a] - home).magnitude);
 			}
 			extent = farthest;
 			if (!sameStar)
@@ -363,6 +365,12 @@ namespace FishMMO.Client
 
 		/// <summary>Where a point is drawn now, in the element's own coordinates.</summary>
 		public Vector2 ScreenAt(int index) => index >= 0 && index < count ? screen[index] : Vector2.zero;
+
+		/// <summary>How many axis ends there are: each axis' two, one after the other.</summary>
+		public static int AxisEndCount => AxisEnds.Length;
+
+		/// <summary>Where an axis end is drawn now, in the element's own coordinates.</summary>
+		public Vector2 AxisEndAt(int end) => axisScreen[end];
 
 		/// <summary>The colour a point is drawn in.</summary>
 		public Color ColorAt(int index) => index >= 0 && index < count ? colors[index] : Color.clear;
@@ -730,9 +738,9 @@ namespace FishMMO.Client
 
 			for (int a = 0; a < AxisEnds.Length; ++a)
 			{
-				ProjectPoint(AxisEnds[a], out axisScreen[a], out _);
-				// The label sits a little beyond the end of its axis, away from the centre of the cloud.
-				ProjectPoint(AxisEnds[a] * 1.12f, out Vector2 labelAt, out float labelDepth);
+				ProjectPoint(home + AxisEnds[a] * (extent * AxisLength), out axisScreen[a], out _);
+				// The label sits a little beyond the end of its axis.
+				ProjectPoint(home + AxisEnds[a] * (extent * AxisLabelAt), out Vector2 labelAt, out float labelDepth);
 				PlaceIfClear(axisLabels[a], labelAt, Mathf.Lerp(0.45f, 0.9f, Near(labelDepth)));
 			}
 
@@ -956,7 +964,7 @@ namespace FishMMO.Client
 			painter.lineCap = LineCap.Round;
 			painter.lineJoin = LineJoin.Round;
 
-			// Axes: faint lines through the middle of affinity space, so the star's offset from it is part of the picture.
+			// Axes: faint lines crossing at the star, the middle of the fitted view.
 			painter.lineWidth = 1f;
 			painter.strokeColor = AxisColor;
 			for (int a = 0; a < AxisEnds.Length; a += 2)
