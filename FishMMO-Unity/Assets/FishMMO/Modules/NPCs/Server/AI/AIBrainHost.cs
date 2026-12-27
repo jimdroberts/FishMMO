@@ -1022,15 +1022,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 		/// <summary>
 		/// A brain's LOD bands: its settings' (every band infinite without, so always Active), with the Nearby and Far bands
-		/// opened to infinity while it carries a raid order, so the LOD pass never puts it below Nearby
-		/// (<see cref="RaidOrderRules.ClampTier"/>).
+		/// opened to infinity while it carries a raid order or is somebody's companion, so the LOD pass never puts it below
+		/// Nearby (<see cref="RaidOrderRules.ClampTier"/>, <see cref="AIController.ClampCompanionTier"/>).
 		/// </summary>
 		internal static BrainLodBands BandsFor(AIController brain, AILodSettings settings)
 		{
 			BrainLodBands bands = settings != null
 				? new BrainLodBands { ActiveSqr = settings.ActiveDistanceSqr, NearbySqr = settings.NearbyDistanceSqr, FarSqr = settings.FarDistanceSqr }
 				: new BrainLodBands { ActiveSqr = float.PositiveInfinity, NearbySqr = float.PositiveInfinity, FarSqr = float.PositiveInfinity };
-			if (brain != null && brain.RaidOrder != RaidOrder.None)
+			if (brain != null && (brain.RaidOrder != RaidOrder.None || brain.IsCompanion))
 			{
 				bands.NearbySqr = float.PositiveInfinity;
 				bands.FarSqr = float.PositiveInfinity;

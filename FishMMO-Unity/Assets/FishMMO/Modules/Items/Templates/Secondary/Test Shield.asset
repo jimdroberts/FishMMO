@@ -23,10 +23,28 @@ MonoBehaviour:
     m_SubObjectType: 
     m_SubObjectGUID: 
     m_EditorAssetChanged: 0
+  MeshReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
   Attributes: []
   Slot: 8
   MaxItemAttributes: 0
   RandomAttributeDatabases: []
   ModelSeed: 0
   ModelPools: 
+  EquipmentMeshes:
+  - m_AssetGUID: 6ca2943b0eca7905c98bf4478cc2d585
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  FemaleEquipmentMeshes: []
+  HiddenRegions: 
+  BlendShapes:
+    Entries: []
+  WornShapes:
+    Entries: []
   ArmorBonus: {fileID: 11400000, guid: cb16e96639b06ca4d9f2ed6c038bc1a9, type: 2}

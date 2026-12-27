@@ -57,6 +57,18 @@ namespace FishMMO.Shared.Core
 		event Action<IEquipmentController, EquipmentChange> OnServerEquipmentChanged;
 
 		/// <summary>
+		/// Which hand holds the character's light burning, or that it is put away. Shows only while an item is worn in
+		/// <see cref="ItemSlot.LightSource"/>.
+		/// </summary>
+		LightHand Light { get; }
+
+		/// <summary>Fired on every client when <see cref="Light"/> changes.</summary>
+		event Action OnLightChanged;
+
+		/// <summary>Lights the character's light in a hand, or puts it away. Its own client's to call; everyone sees it.</summary>
+		void SetLight(LightHand hand);
+
+		/// <summary>
 		/// Triggers invoked when this character equips an item. EventData: EquipItemEventData.
 		/// </summary>
 		List<Trigger> OnEquipTriggers { get; }

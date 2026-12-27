@@ -11,7 +11,7 @@
             </ui:VisualElement>
 
             <ui:VisualElement name="dialog-body" class="dialog-body">
-                <ui:Label name="dialog-input-label" text="" class="fish-label fish-label--secondary dialog-label" />
+                <ui:Label name="dialog-input-label" text="" class="fish-label dialog-label" />
                 <ui:TextField name="dialog-input-field" class="fish-input dialog-input-field" />
             </ui:VisualElement>
 

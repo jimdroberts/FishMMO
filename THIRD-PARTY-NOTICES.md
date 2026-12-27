@@ -316,12 +316,12 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-Client.txt`.
 - Licence text: [MIT License](#text-mit)
 - Note: Used in FishMMO's lava, water, heat shimmer, weathering and ground path shaders.
 
-### HumanoidMale and HumanoidFemale character models, Elf and Orc heads, cloth armor set n/a
+### HumanoidMale and HumanoidFemale character models, Elf and Orc heads, cloth armor set, torch, sword and shield n/a
 
 - Upstream: <https://www.tripo3d.ai>
 - Licence: `LicenseRef-Humanoid-Models-Notice`
 - Made by FishMMO with Tripo
-- Licence text: [Character bodies, heads and cloth armor models: FishMMO's own, under Tripo's two conditions](#text-humanoid-models-notice)
+- Licence text: [Character bodies, heads, cloth armor, torch, sword and shield models: FishMMO's own, under Tripo's two conditions](#text-humanoid-models-notice)
 - Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeletons, skinning, fitting and animations are FishMMO's own.
 
 ### Dragon mount model n/a
@@ -754,12 +754,12 @@ Shipped as `Licenses/THIRD-PARTY-NOTICES-WebGL.txt`.
 - Licence text: [MIT License](#text-mit)
 - Note: Used in FishMMO's lava, water, heat shimmer, weathering and ground path shaders.
 
-### HumanoidMale and HumanoidFemale character models, Elf and Orc heads, cloth armor set n/a
+### HumanoidMale and HumanoidFemale character models, Elf and Orc heads, cloth armor set, torch, sword and shield n/a
 
 - Upstream: <https://www.tripo3d.ai>
 - Licence: `LicenseRef-Humanoid-Models-Notice`
 - Made by FishMMO with Tripo
-- Licence text: [Character bodies, heads and cloth armor models: FishMMO's own, under Tripo's two conditions](#text-humanoid-models-notice)
+- Licence text: [Character bodies, heads, cloth armor, torch, sword and shield models: FishMMO's own, under Tripo's two conditions](#text-humanoid-models-notice)
 - Note: Generated with Tripo on a paid plan. Not for training or improving AI that competes with Tripo; keep any AI label, watermark or metadata. The skeletons, skinning, fitting and animations are FishMMO's own.
 
 ### Dragon mount model n/a
@@ -4517,7 +4517,7 @@ Unity Technologies SF (“Unity”) grants to you a worldwide, non-exclusive, no
 
 <a id="text-humanoid-models-notice"></a>
 
-### Character bodies, heads and cloth armor models: FishMMO's own, under Tripo's two conditions
+### Character bodies, heads, cloth armor, torch, sword and shield models: FishMMO's own, under Tripo's two conditions
 
 ````text
 The character models listed here and their textures are FishMMO's own, made on a paid plan of Tripo
@@ -4528,6 +4528,7 @@ Anyone may use, modify and distribute them.
   (FishMMO-Unity/Assets/Prefabs/Client/Models/HumanoidMale and HumanoidFemale)
 - The Elf and Orc heads (FishMMO-Unity/Assets/Prefabs/Client/Models/Races)
 - The cloth armor set and its icons (FishMMO-Unity/Assets/Prefabs/Client/Models/Armor/Armor_Cloth_T1)
+- The torch and its icon, the sword and the shield (FishMMO-Unity/Assets/Prefabs/Client/Models/Held)
 
 Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
 

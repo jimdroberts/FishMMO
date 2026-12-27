@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using FishMMO.Core;
 using FishMMO.Shared;
 using NUnit.Framework;
+using Nucleus.Components;
 using UnityEditor;
 using UnityEngine;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
@@ -62,6 +63,20 @@ namespace FishMMO.UnitTests
 				"the equipment's state is its own component");
 			LogAssert.IsTrue(typeof(EquipmentControllerOwnerComponent).IsAssignableFrom(typeof(EquipmentControllerComponent)),
 				"which layers the owner's sockets under what observers receive");
+		}
+
+		[Test]
+		public void APlayersOwnClientSaysWhichHandHoldsTheLight_AndNothingElse()
+		{
+			var equipment = new EquipmentControllerComponent();
+			foreach (LightHand hand in System.Enum.GetValues(typeof(LightHand)))
+			{
+				LogAssert.IsTrue(equipment.ValidateMemberWrite(equipment.LightInput, (byte)hand, null) == MemberWriteAction.Accept, $"{hand} is taken");
+				LogAssert.IsTrue(equipment.ValidateMemberWrite(equipment.LightHand, (byte)hand, null) == MemberWriteAction.Reject, "what everyone else is shown is the server's to write");
+			}
+			LogAssert.IsTrue(equipment.ValidateMemberWrite(equipment.LightInput, 3, null) == MemberWriteAction.Reject, "a hand nobody has is refused");
+			// A value a client writes once is lost when it stands still for a few ticks just then (a map loading); input is not.
+			LogAssert.IsTrue(equipment.LightInput.Role == PredictionRole.Predict, "it goes with every tick's input");
 		}
 
 		[Test]

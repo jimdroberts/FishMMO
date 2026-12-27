@@ -15,7 +15,7 @@
         <ui:VisualElement name="dialogue-body" class="dialogue-body">
             <ui:VisualElement class="fish-rail dialogue-rail" />
             <ui:ScrollView name="dialogue-text-scroll" class="fish-scroll dialogue-text-scroll">
-                <ui:Label name="dialogue-text" text="" class="fish-label fish-label--secondary dialogue-text" />
+                <ui:Label name="dialogue-text" text="" class="fish-label dialogue-text" />
             </ui:ScrollView>
         </ui:VisualElement>
 

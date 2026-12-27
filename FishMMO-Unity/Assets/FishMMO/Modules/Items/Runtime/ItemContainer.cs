@@ -713,8 +713,16 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			if (base.Component != null && base.IsStarted(NetworkRole.Server))
+			{
+				ReadInput(base.Component);
+				return;
+			}
 			ReadSlots(memberFlags == ulong.MaxValue);
 		}
+
+		/// <summary>Server: the character's own client sent input this part's component carries.</summary>
+		protected virtual void ReadInput(TComponent component) { }
 
 		/// <summary>
 		/// True on a client whose container is ready for what the server sends: linked, sized and handed over by its

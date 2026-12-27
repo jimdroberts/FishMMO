@@ -113,6 +113,7 @@ namespace FishMMO.UnitTests
 			{
 				"slot-head", "slot-chest", "slot-shoulders", "slot-hands", "slot-legs",
 				"slot-feet", "slot-back", "slot-mainhand", "slot-offhand", "slot-accessory",
+				"slot-saddle", "slot-light",
 			};
 
 			foreach (string slot in slots)

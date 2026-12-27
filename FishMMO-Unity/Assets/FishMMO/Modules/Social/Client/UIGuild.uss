@@ -157,6 +157,8 @@
 .guild-search {
     flex-grow: 1;
     margin-right: 4px;
+    margin-top: 0;
+    margin-bottom: 0;
 }
 
 /*
@@ -183,6 +185,10 @@
     width: 74px;
     min-height: 20px;
     margin-left: 3px;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    padding-bottom: 0;
     flex-shrink: 0;
 }
 
@@ -332,7 +338,7 @@
 }
 
 .guild-log-entry__time {
-    color: var(--abyss-300);
+    color: var(--text-muted);
     font-size: 9px;
 }
 
@@ -401,7 +407,7 @@
 }
 
 .guild-rank__order {
-    color: var(--abyss-300);
+    color: var(--text-muted);
     font-size: 10px;
     margin-right: 8px;
     flex-shrink: 0;

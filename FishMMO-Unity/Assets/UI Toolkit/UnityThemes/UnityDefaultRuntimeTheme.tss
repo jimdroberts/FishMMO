@@ -1,1 +1,2 @@
 @import url("unity-theme://default");
+@import url("/Assets/FishMMO/Client/GUI/FishMMO-Popup.uss");

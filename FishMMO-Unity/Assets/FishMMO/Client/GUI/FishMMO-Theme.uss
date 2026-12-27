@@ -36,7 +36,7 @@
             600  #002333   slot / card
             500  #00304A   hover surface
             400  #0A3A52   border
-            300  #3F6D87   muted text
+            300  #3F6D87   lit border (muted text: --text-muted)
             200  #7FA3B8   secondary text
             100  #C7DCEA   primary text
 
@@ -257,6 +257,8 @@
     --black: rgb(0, 0, 0);
     --white: rgb(255, 255, 255);
     --text-bright: rgb(226, 240, 250);
+    /* Captions, hints and tabs. Between abyss-300, which is a border's colour and too dark to read, and abyss-200. */
+    --text-muted:  rgb(98, 144, 168);
     --gold: rgb(224, 178, 92);
     --swatch-border: rgb(10, 58, 82);
     --cast: rgb(88, 179, 241);
@@ -323,7 +325,7 @@
 
 /* Secondary line in a header — item counts, connection state, gold. */
 .fish-panel__subtitle {
-    color: var(--abyss-300);
+    color: var(--text-muted);
     font-size: 10px;
     letter-spacing: 1px;
     -unity-text-align: middle-left;
@@ -378,7 +380,7 @@
     border-color: var(--abyss-400);
     border-width: 1px;
     border-radius: 3px;
-    color: var(--abyss-300);
+    color: var(--text-muted);
     /* Larger than the body text: the multiplication sign is drawn small for its size. */
     font-size: 17px;
     -unity-font-style: bold;
@@ -418,7 +420,7 @@
     border-bottom-width: 2px;
     border-bottom-color: var(--clear);
     border-radius: 0;
-    color: var(--abyss-300);
+    color: var(--text-muted);
     font-size: 10px;
     -unity-font-style: bold;
     letter-spacing: 1.5px;
@@ -555,8 +557,8 @@
 
 /* Slot name label, for sockets that show what belongs in them. */
 .fish-slot__label {
-    color: var(--abyss-300);
-    font-size: 8px;
+    color: var(--text-muted);
+    font-size: 9px;
     letter-spacing: 0.5px;
     -unity-text-align: lower-center;
 }
@@ -611,7 +613,7 @@
 }
 
 .fish-preview__label {
-    color: var(--abyss-400);
+    color: var(--text-muted);
     font-size: 9px;
     letter-spacing: 1.5px;
     -unity-text-align: middle-center;
@@ -763,6 +765,8 @@
 */
 .fish-row {
     background-color: var(--clear);
+    border-top-width: 0;
+    border-right-width: 0;
     border-bottom-color: var(--abyss-700);
     border-bottom-width: 1px;
     border-left-color: var(--clear);
@@ -789,7 +793,7 @@
 }
 
 .fish-row__meta {
-    color: var(--abyss-300);
+    color: var(--text-muted);
     font-size: 10px;
     -unity-text-align: middle-left;
 }
@@ -803,7 +807,7 @@
 
 /* Column captions above a roster. */
 .fish-col-head {
-    color: var(--abyss-300);
+    color: var(--text-muted);
     font-size: 9px;
     -unity-font-style: bold;
     letter-spacing: 1.5px;
@@ -876,7 +880,7 @@
 .fish-chip__dot--stam { background-color: var(--stam); }
 
 .fish-chip__label {
-    color: var(--abyss-300);
+    color: var(--text-muted);
     font-size: 10px;
     letter-spacing: 0.5px;
     -unity-text-align: middle-left;
@@ -1067,7 +1071,7 @@ Button.fish-button:disabled {
     border-color: var(--abyss-700);
     border-top-color: var(--abyss-700);
     border-bottom-color: var(--abyss-700);
-    color: var(--abyss-300);
+    color: var(--text-muted);
     opacity: 0.5;
 }
 
@@ -1129,28 +1133,38 @@ Label.fish-label {
     -unity-text-align: middle-left;
 }
 
-.fish-label--muted     { color: var(--abyss-300); }
-.fish-label--secondary { color: var(--abyss-200); }
-.fish-label--accent    { color: var(--brand-300); }
-.fish-label--danger    { color: var(--danger); }
-.fish-label--good      { color: var(--stam); }
+/*
+    The variants name the type as .fish-label does. A bare class ranks below Label.fish-label whatever its place in the
+    file, so every one of these used to be ignored on a label that carried both.
+*/
+.fish-label--muted,     Label.fish-label--muted     { color: var(--text-muted); }
+.fish-label--secondary, Label.fish-label--secondary { color: var(--abyss-200); }
+.fish-label--accent,    Label.fish-label--accent    { color: var(--brand-300); }
+.fish-label--danger,    Label.fish-label--danger    { color: var(--danger); }
+.fish-label--good,      Label.fish-label--good      { color: var(--stam); }
 
-.fish-label--title {
+.fish-label--title,
+Label.fish-label--title {
     color: var(--abyss-100);
-    font-size: 15px;
+    font-size: 14px;
     -unity-font-style: bold;
     letter-spacing: 1.5px;
 }
 
+/*
+    Bare on purpose. On a .fish-label, which is what the name over a field is, that rule's size and colour stand and this
+    adds only the weight and the spacing; alone it is a small, quiet heading.
+*/
 .fish-label--caption {
-    color: var(--abyss-300);
-    font-size: 9px;
+    color: var(--text-muted);
+    font-size: 10px;
     -unity-font-style: bold;
     letter-spacing: 1.2px;
 }
 
 /* Numbers that line up in a column. */
-.fish-label--numeric {
+.fish-label--numeric,
+Label.fish-label--numeric {
     -unity-text-align: middle-right;
     -unity-font-style: bold;
 }
@@ -1214,6 +1228,7 @@ TextField.fish-input > #unity-text-input .unity-text-element {
 .fish-input > .unity-base-field__label,
 .fish-toggle > .unity-base-field__label {
     color: var(--abyss-200);
+    font-size: 11px;
     min-width: auto;
 }
 
@@ -1266,6 +1281,12 @@ LongField.fish-input--compact > #unity-text-input,
 DoubleField.fish-input--compact > #unity-text-input {
     padding-top: 0;
     padding-bottom: 0;
+}
+
+/* One no height is given has nothing else to stand on once that padding is gone, and closed to a slit. */
+.fish-input--compact,
+.fish-dropdown--compact {
+    min-height: 22px;
 }
 
 /*
@@ -1329,7 +1350,7 @@ TextField.unity-base-text-field {
 TextField.fish-input:disabled > #unity-text-input {
     background-color: var(--abyss-800);
     border-color: var(--abyss-700);
-    color: var(--abyss-300);
+    color: var(--text-muted);
     opacity: 0.5;
 }
 
@@ -1364,6 +1385,11 @@ TextField.fish-input:disabled > #unity-text-input {
     border-radius: 3px;
     color: var(--abyss-100);
     font-size: 11px;
+}
+
+/* In line with the text fields: Unity sets a popup field's box 3px in from the field's own edge. */
+DropdownField.fish-dropdown.unity-base-field--no-label > .unity-base-popup-field__input {
+    margin-left: 0;
 }
 
 .fish-dropdown > .unity-base-popup-field__input:hover {
@@ -1442,7 +1468,7 @@ DropdownField.fish-dropdown--compact > .unity-base-popup-field__input {
 */
 .fish-section {
     color: var(--brand-300);
-    font-size: 9px;
+    font-size: 10px;
     -unity-font-style: bold;
     letter-spacing: 2px;
     -unity-text-align: middle-left;
@@ -1455,14 +1481,15 @@ DropdownField.fish-dropdown--compact > .unity-base-popup-field__input {
     a blank area reads as broken, a sentence reads as empty.
 */
 .fish-empty {
-    color: var(--abyss-300);
+    white-space: normal;
+    color: var(--text-muted);
     font-size: 11px;
     -unity-text-align: middle-center;
 }
 
 .fish-hint {
-    color: var(--abyss-300);
-    font-size: 9px;
+    color: var(--text-muted);
+    font-size: 10px;
     -unity-text-align: middle-center;
 }
 
@@ -1475,7 +1502,7 @@ DropdownField.fish-dropdown--compact > .unity-base-popup-field__input {
 
 .fish-text--primary   { color: var(--abyss-100); }
 .fish-text--secondary { color: var(--abyss-200); }
-.fish-text--muted     { color: var(--abyss-300); }
+.fish-text--muted     { color: var(--text-muted); }
 .fish-text--accent    { color: var(--brand-500); }
 .fish-text--teal      { color: var(--teal); }
 .fish-text--danger    { color: var(--danger); }

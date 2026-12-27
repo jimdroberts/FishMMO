@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using FishMMO.Shared;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
+using UnityEngine.Rendering;
 using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace FishMMO.Client
@@ -46,7 +47,15 @@ namespace FishMMO.Client
 		private readonly Transform ahead;
 		private CharacterBody body;
 		private CharacterGender gender;
-		private int hiddenRegions;
+		/// <summary>What it wears, once each has loaded, and the slots not shown (<see cref="ShowPieces"/>).</summary>
+		private readonly List<(ItemSlot Slot, EquippableItemTemplate Template, GameObject Worn)> pieces = new List<(ItemSlot, EquippableItemTemplate, GameObject)>();
+		private int hiddenSlots;
+		/// <summary>The body's own weight of each shape a piece has changed.</summary>
+		private readonly Dictionary<(SkinnedMeshRenderer, int), float> ownShapes = new Dictionary<(SkinnedMeshRenderer, int), float>();
+		/// <summary>Its renderers, looked up again when they change; null until then.</summary>
+		private Renderer[] renderers;
+		private bool lit;
+		private static MaterialPropertyBlock lighting;
 		private bool disposed;
 		private bool failed;
 		private int equipmentLoading;
@@ -174,6 +183,59 @@ namespace FishMMO.Client
 			body?.Place(deltaTime);
 		}
 
+		/// <summary>The bit that stands for <paramref name="slot"/> in <see cref="ShowPieces"/>.</summary>
+		public static int Bit(ItemSlot slot) => 1 << (int)slot;
+
+		/// <summary>Shows what it wears except in the slots whose bits are set; the skin under a piece not shown is there.</summary>
+		public void ShowPieces(int hidden)
+		{
+			if (hidden == hiddenSlots)
+			{
+				return;
+			}
+			hiddenSlots = hidden;
+			if (model != null)
+			{
+				ApplyPieces();
+				Changed?.Invoke(this);
+			}
+		}
+
+		/// <summary>
+		/// Lights it by <paramref name="light"/> alone in place of the sky's ambient light, or by the sky again for null.
+		/// </summary>
+		/// <remarks>As light probe coefficients, which every quality level draws; the lower ones draw no lamp's light.</remarks>
+		public void LightBy(SphericalHarmonicsL2? light)
+		{
+			if (model == null || (light == null && !lit))
+			{
+				return;
+			}
+			renderers ??= model.GetComponentsInChildren<Renderer>(true);
+			lighting ??= new MaterialPropertyBlock();
+			lit = light != null;
+			if (lit)
+			{
+				Probe[0] = light.Value;
+			}
+			foreach (Renderer renderer in renderers)
+			{
+				if (renderer == null)
+				{
+					continue;
+				}
+				renderer.GetPropertyBlock(lighting);
+				if (lit)
+				{
+					lighting.CopySHCoefficientArraysFrom(Probe);
+				}
+				renderer.lightProbeUsage = lit ? LightProbeUsage.CustomProvided : LightProbeUsage.BlendProbes;
+				renderer.SetPropertyBlock(lighting);
+			}
+		}
+
+		private static readonly SphericalHarmonicsL2[] Probe = new SphericalHarmonicsL2[1];
+
 		private void Dress()
 		{
 			if (Details.EquippedItems == null)
@@ -183,9 +245,9 @@ namespace FishMMO.Client
 			foreach (EquippedItemEntry entry in Details.EquippedItems)
 			{
 				EquippableItemTemplate template = BaseItemTemplate.Get<BaseItemTemplate>(entry.TemplateID) as EquippableItemTemplate;
-				if (template == null)
+				if (template == null || entry.Slot == ItemSlot.LightSource)
 				{
-					continue;
+					continue;   // nobody stands here with a torch lit
 				}
 				AssetReference mesh = template.GetEquipmentMesh(gender, 0) ?? template.MeshReference;
 				if (mesh == null || !mesh.RuntimeKeyIsValid())
@@ -211,9 +273,9 @@ namespace FishMMO.Client
 			{
 				return;
 			}
-			if (template is WeaponTemplate weapon)
+			if (EquipmentVisualAttach.IsHeld(template))
 			{
-				GameObject held = EquipmentVisualAttach.AttachWeapon(handle.Result, weapon, skeletonRoot, out Mesh baked);
+				GameObject held = EquipmentVisualAttach.AttachWeapon(handle.Result, template, skeletonRoot, out Mesh baked);
 				if (baked != null)
 				{
 					owned.Add(baked);
@@ -221,6 +283,7 @@ namespace FishMMO.Client
 				if (held != null)
 				{
 					owned.Add(held);
+					pieces.Add((slot, template, held));
 				}
 			}
 			else
@@ -231,45 +294,86 @@ namespace FishMMO.Client
 				BaseCharacter.ApplyVisualLayer(worn);
 				if (EquipmentVisualAttach.AttachArmor(handle.Result, renderer, skeletonRoot))
 				{
-					Cover(template);
+					pieces.Add((slot, template, worn));
 				}
 				else
 				{
 					Object.Destroy(worn);
 				}
 			}
+			ApplyPieces();
 			Changed?.Invoke(this);
 		}
 
-		/// <summary>Leaves out the skin an item covers, and gives the body the shapes it asks for, as the live character's does.</summary>
-		private void Cover(EquippableItemTemplate template)
+		/// <summary>
+		/// Shows the pieces that are to be shown, leaves out the skin they cover, and gives the body the shapes they ask
+		/// for, as the live character's does. All of it again each time: a piece taken off gives its skin back.
+		/// </summary>
+		private void ApplyPieces()
 		{
-			if (template.HiddenRegions != null)
+			renderers = null;
+			foreach (KeyValuePair<(SkinnedMeshRenderer Part, int Shape), float> own in ownShapes)
 			{
-				foreach (BodyRegion region in template.HiddenRegions)
+				if (own.Key.Part != null)
 				{
-					hiddenRegions |= BodyRegionMesh.Bit(region);
-				}
-				foreach (BodyRegionMesh mesh in model.GetComponentsInChildren<BodyRegionMesh>())
-				{
-					mesh.SetHidden(hiddenRegions);
+					own.Key.Part.SetBlendShapeWeight(own.Key.Shape, own.Value);
 				}
 			}
-			if (template.WornShapes?.Entries == null)
+			int hiddenRegions = 0;
+			HandHold left = HandHold.Free, right = HandHold.Free;
+			SkinnedMeshRenderer[] parts = model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+			foreach ((ItemSlot slot, EquippableItemTemplate template, GameObject worn) in pieces)
 			{
-				return;
-			}
-			foreach (SkinnedMeshRenderer part in model.GetComponentsInChildren<SkinnedMeshRenderer>())
-			{
-				foreach (BlendShapeEntry shape in template.WornShapes.Entries)
+				bool shown = (hiddenSlots & Bit(slot)) == 0;
+				if (worn != null)
 				{
-					int at = part.sharedMesh != null ? part.sharedMesh.GetBlendShapeIndex(shape.Name) : -1;
-					if (at >= 0)
+					worn.SetActive(shown);
+				}
+				if (!shown)
+				{
+					continue;
+				}
+				if (EquipmentVisualAttach.IsHeld(template))
+				{
+					if (EquipmentVisualAttach.InLeftHand(template))
 					{
-						part.SetBlendShapeWeight(at, shape.Value);
+						left = HandHold.Closed;
+					}
+					else
+					{
+						right = HandHold.Closed;
+					}
+					continue;
+				}
+				if (template.HiddenRegions != null)
+				{
+					foreach (BodyRegion region in template.HiddenRegions)
+					{
+						hiddenRegions |= BodyRegionMesh.Bit(region);
+					}
+				}
+				if (template.WornShapes?.Entries == null)
+				{
+					continue;
+				}
+				foreach (SkinnedMeshRenderer part in parts)
+				{
+					foreach (BlendShapeEntry shape in template.WornShapes.Entries)
+					{
+						int at = part.sharedMesh != null ? part.sharedMesh.GetBlendShapeIndex(shape.Name) : -1;
+						if (at >= 0)
+						{
+							ownShapes.TryAdd((part, at), part.GetBlendShapeWeight(at));
+							part.SetBlendShapeWeight(at, shape.Value);
+						}
 					}
 				}
 			}
+			foreach (BodyRegionMesh mesh in model.GetComponentsInChildren<BodyRegionMesh>(true))
+			{
+				mesh.SetHidden(hiddenRegions);
+			}
+			body?.SetHolding(left, right);
 		}
 
 		/// <summary>Takes it out of the scene and lets go of what it loaded.</summary>
@@ -292,6 +396,9 @@ namespace FishMMO.Client
 			model = null;
 			prefab = null;
 			skeletonRoot = null;
+			renderers = null;
+			pieces.Clear();
+			ownShapes.Clear();
 			foreach (Object o in owned)
 			{
 				if (o != null)

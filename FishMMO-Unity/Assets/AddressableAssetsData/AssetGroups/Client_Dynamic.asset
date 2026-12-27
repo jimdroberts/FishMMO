@@ -1013,6 +1013,13 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6ca2943b0eca7905c98bf4478cc2d585
+    m_Address: Shield_Round_T1.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 6dbd7063c7e74a887a3b5c98679711ab
     m_Address: HumanoidFemale.prefab
     m_ReadOnly: 0
@@ -1104,6 +1111,13 @@ MonoBehaviour:
     m_Address: UIAchievements
     m_ReadOnly: 0
     m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 765031d55de4c1180bc20d86f12d9ff1
+    m_Address: Sword_OneHanded_T1.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 76e9edc15e762685ebd8e55e1fbdb458
@@ -1493,6 +1507,13 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: a509ea8eadab04c2bb92a4d18a00b499
+    m_Address: Sword_OneHanded_T1.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: a5dab4d9c09d28e72b315f83721e35e0
     m_Address: Root Bolt
     m_ReadOnly: 0
@@ -1661,6 +1682,13 @@ MonoBehaviour:
     - Client_Dynamic
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: bb82cef5e2bdedd1a9a066d20965ab62
+    m_Address: Torch.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: bcfda08a0239494199a39e1b38352ea7
     m_Address: UICapturePoint
     m_ReadOnly: 0
@@ -1724,6 +1752,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: c4acd928d2fbcc2bcb0f09c9cd9b1044
     m_Address: Armor Nova
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c646bd991e7db6e6987de4f4ffecf2d3
+    m_Address: Torch.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Dynamic
@@ -1909,6 +1944,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: dbeed9365f755d244b7ae32d395fa380
     m_Address: Invisibility Shimmer
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: ddc76c10ee24bd49a9afc9279d1e0bc7
+    m_Address: Shield_Round_T1.mat
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Dynamic

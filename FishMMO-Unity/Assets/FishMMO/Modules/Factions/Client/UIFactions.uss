@@ -102,7 +102,7 @@
 
 .faction-search__label {
     font-size: 10px;
-    color: var(--abyss-300);
+    color: var(--text-muted);
     margin-right: 6px;
 }
 
@@ -196,7 +196,7 @@
 
 .faction-row__kin {
     font-size: 10px;
-    color: var(--abyss-300);
+    color: var(--text-muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -333,7 +333,7 @@
 
 .faction-details__kin {
     font-size: 11px;
-    color: var(--abyss-300);
+    color: var(--text-muted);
     padding: 0;
     margin: 0 0 4px 0;
 }
@@ -355,7 +355,7 @@
 
 .faction-details__desc {
     font-size: 10px;
-    color: var(--abyss-300);
+    color: var(--text-muted);
     white-space: normal;
     overflow: hidden;
     flex-shrink: 1;

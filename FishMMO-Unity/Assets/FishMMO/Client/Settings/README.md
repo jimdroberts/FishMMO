@@ -27,7 +27,7 @@ The settings screen itself is `UITKOptions` in
 | `ClientCloudSettings` | Whether the volumetric clouds (and their ground shadows and god rays) are drawn, and how far they are softened. |
 | `ClientVisualSettings` | The Graphics tab's SKY, WEATHER and AMBIENT LIFE rows: cloud quality, cloud shadows, sun shafts, weather effects, volumetric fog, heat haze, lightning flashes, falling leaves, wildlife and its amount, sea life, floating debris. Overlays read where each system reads its Weather Render Profile; levels pick a Quality preset's tier. |
 | `ClientColorVisionSettings` | Colour vision (Normal, Protanopia, Deuteranopia, Tritanopia): sets `ColorVision.Mode` (the meaningful colours in shared code), the `fish-cvd--*` class on every panel root (FishMMO-Theme.uss §17), and the full-screen correction filter (`ColorVisionFeature`) and its strength. The **UI** tab's Accessibility rows. |
-| `ClientCarriedLightSettings` | The torch or lantern the player's character carries, stepped by its key and restored on entering the world. |
+| `ClientLightSettings` | Whether the light the player's character wears is lit (its key), and the hand it is held in; restored on entering the world. |
 | `UIProfile` | Reads and writes a shareable UI layout/colour file, separate from `Configuration.cfg`. |
 
 ## Boot order

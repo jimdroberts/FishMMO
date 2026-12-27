@@ -47,7 +47,7 @@ MonoBehaviour:
     m_SubObjectType: 
     m_SubObjectGUID: 
     m_EditorAssetChanged: 0
-  HiddenRegions: 05000000y
+  HiddenRegions: 05y
   BlendShapes:
     Entries: []
   WornShapes:

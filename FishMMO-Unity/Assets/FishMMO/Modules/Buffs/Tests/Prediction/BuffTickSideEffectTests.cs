@@ -311,6 +311,7 @@ namespace FishMMO.UnitTests
 			public void CompleteHeal() { }
 			public void Revive(ICharacter resurrector, int amount) { }
 			public bool IsInCombat => false;
+			public bool IsEngaged { get; set; }
 			public uint LastCombatTick => 0u;
 			public uint CombatDurationTicks => 0u;
 			public void EnterCombat() { }

@@ -39,6 +39,23 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(code.Contains("Addressables.LoadAssetAsync<GameObject>(assetRef.RuntimeKey)"), "equipment prefabs load by runtime key, one handle per equip");
 		}
 
+		/// <summary>What a piece hides is the skin it covers, each part named once: a tunic that hid the head too left its wearer without one.</summary>
+		[Test]
+		public void APieceHidesOnlyWhatItCovers()
+		{
+			foreach (string guid in UnityEditor.AssetDatabase.FindAssets("t:EquippableItemTemplate"))
+			{
+				var item = UnityEditor.AssetDatabase.LoadAssetAtPath<FishMMO.Shared.EquippableItemTemplate>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+				if (item?.HiddenRegions == null || item.HiddenRegions.Length == 0)
+				{
+					continue;
+				}
+				string hides = $"{item.name} hides {string.Join(", ", item.HiddenRegions)}";
+				Assert.That(item.HiddenRegions, Is.Unique, hides);
+				Assert.That(Array.IndexOf(item.HiddenRegions, FishMMO.Shared.BodyRegion.Head) >= 0, Is.EqualTo(item.Slot == FishMMO.Shared.ItemSlot.Head), hides);
+			}
+		}
+
 		[Test]
 		public void ABakedWeaponMeshIsOwnedBySlotAndDestroyedOnRelease()
 		{
@@ -48,6 +65,15 @@ namespace FishMMO.UnitTests
 			string release = MethodBody(code, "private void ReleaseSlotRenderer(SlotRenderer renderer)");
 			LogAssert.IsTrue(release.Contains("renderer.BakedMesh"), "ReleaseSlotRenderer destroys the baked mesh; destroying the weapon GameObject does not free it");
 			LogAssert.IsTrue(release.Contains("Destroy(renderer.BakedMesh)"), "the baked mesh is destroyed, not merely dropped");
+		}
+
+		/// <summary>OnStartCharacter runs for the player's own character alone: started there, nobody else's equipment was drawn.</summary>
+		[Test]
+		public void EquipmentIsDrawnOnEveryCharacterNotOnlyThePlayersOwn()
+		{
+			string code = CodeOnly(Read(ControllerPath));
+			LogAssert.IsFalse(code.Contains("OnStartCharacter"), "the visuals start with the client's start, which every character has");
+			LogAssert.IsTrue(MethodBody(code, "public override void OnStartClient()").Contains("OnItemEquipped += OnItemEquipped"), "and listen to the equipment from there");
 		}
 
 		[Test]

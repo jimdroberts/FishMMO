@@ -105,6 +105,7 @@ namespace FishMMO.Client
 		private const string CAMERA_ZOOM_STEP_SLIDER_NAME = "camera-zoom-step-slider";
 		private const string CAMERA_ZOOM_STEP_VALUE_NAME = "camera-zoom-step-value";
 		private const string SHOULDER_SIDE_DROPDOWN_NAME = "shoulder-side-dropdown";
+		private const string LIGHT_HAND_DROPDOWN_NAME = "light-hand-dropdown";
 		private const string SHOULDER_OFFSET_SLIDER_NAME = "shoulder-offset-slider";
 		private const string SHOULDER_OFFSET_VALUE_NAME = "shoulder-offset-value";
 		private const string SHOULDER_HEIGHT_SLIDER_NAME = "shoulder-height-slider";
@@ -380,7 +381,7 @@ namespace FishMMO.Client
 			{ "Lore", "Lore" },
 			{ "ArenaScoreboard", "Arena Scoreboard" },
 			{ "PinTarget", "Pin Target" },
-			{ "CarriedLight", "Torch / Lantern" },
+			{ "CarriedLight", "Light Torch" },
 			{ "Pet", "Pet" },
 			{ "Options", "Options" },
 			{ "Menu", "Menu" },
@@ -1841,6 +1842,14 @@ namespace FishMMO.Client
 			BindCameraSlider(cameraZoomStepSlider, cameraZoomStepValueLabel,
 				ClientCameraSettings.MinimumZoomStep, ClientCameraSettings.MaximumZoomStep,
 				() => ClientCameraSettings.ZoomStep, v => Mathf.Round(v * 20f) / 20f, ClientCameraSettings.SetZoomStep, UpdateCentimetreLabel);
+
+			DropdownField lightHand = Root.Q<DropdownField>(LIGHT_HAND_DROPDOWN_NAME);
+			if (lightHand != null)
+			{
+				lightHand.choices = new List<string>(ClientLightSettings.HandLabels);
+				lightHand.SetValueWithoutNotify(ClientLightSettings.HandLabels[ClientLightSettings.Hand == LightHand.Right ? 1 : 0]);
+				lightHand.RegisterValueChangedCallback((evt) => ClientLightSettings.SetHand(lightHand.index == 1 ? LightHand.Right : LightHand.Left));
+			}
 
 			if (shoulderSideDropdown != null)
 			{

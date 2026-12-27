@@ -10,7 +10,7 @@
             </ui:VisualElement>
 
             <ui:VisualElement name="dialog-body" class="dialog-body">
-                <ui:Label name="dialog-label" text="" class="fish-label fish-label--secondary dialog-label" />
+                <ui:Label name="dialog-label" text="" class="fish-label dialog-label" />
             </ui:VisualElement>
 
             <ui:VisualElement name="panel-footer" class="fish-panel__footer dialog-buttons" >

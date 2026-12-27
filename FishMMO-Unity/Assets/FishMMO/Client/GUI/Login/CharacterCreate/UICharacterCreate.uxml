@@ -19,7 +19,10 @@
                 <ui:DropdownField name="create-model" class="fish-dropdown create-dropdown" />
                 <ui:Label text="Starting Location" class="fish-label fish-label--caption create-field-label" />
                 <ui:DropdownField name="create-location" class="fish-dropdown create-dropdown" />
-                <ui:Label name="create-result" text="" class="fish-label fish-label--muted create-result" />
+                <ui:Label name="create-pieces-label" text="Show" class="fish-label fish-label--caption create-field-label" />
+                <!-- A switch for each piece the race starts in, so the face and body under it can be seen. Built in C#. -->
+                <ui:VisualElement name="create-pieces" class="create-pieces" />
+                <ui:Label name="create-result" text="" class="fish-label create-result" />
                 <ui:VisualElement name="create-buttons" class="create-buttons">
                     <ui:Button name="create-submit-btn" text="Create" class="fish-button create-btn fish-button--primary" />
                     <ui:Button name="create-quit-login-btn" text="Back" class="fish-button create-btn" />

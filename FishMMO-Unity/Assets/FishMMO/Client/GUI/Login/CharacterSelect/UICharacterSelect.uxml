@@ -14,7 +14,7 @@
                 Status line for a list that did not arrive. The screen had no way at all to say
                 "the server refused this request", and no way to ask again — see H2.
             -->
-            <ui:Label name="character-status" text="" class="fish-label fish-label--muted character-status" />
+            <ui:Label name="character-status" text="" class="fish-label character-status" />
             <ui:VisualElement name="character-buttons" class="character-buttons">
                 <ui:Button name="character-quit-btn" text="Quit" class="fish-button character-btn" />
                 <ui:Button name="character-quit-login-btn" text="Back" class="fish-button character-btn" />

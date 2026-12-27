@@ -14,6 +14,7 @@ namespace FishMMO.Shared
 	{
 		/// <summary>Packed one asset to a bundle and fetched when first worn.</summary>
 		public const string ClientGroup = "Client_Dynamic";
+		private const string IconGroup = "Client_Static_Permanent";
 
 		/// <summary>
 		/// Imports a piece at the body's own scale, bound to bones of the body's names, with its shapes. Kept in the model's
@@ -76,6 +77,29 @@ namespace FishMMO.Shared
 				EditorUtility.SetDirty(material);
 			}
 			return material;
+		}
+
+		/// <summary>Imports a picture as an item's icon and registers it. Its GUID, or null when there is none at that path.</summary>
+		public static string Icon(string path, string address)
+		{
+			if (!(AssetImporter.GetAtPath(path) is TextureImporter importer))
+			{
+				return null;
+			}
+			if (importer.textureType != TextureImporterType.Sprite || importer.spriteImportMode != SpriteImportMode.Single ||
+				importer.textureCompression != TextureImporterCompression.CompressedHQ || !importer.alphaIsTransparency)
+			{
+				importer.textureType = TextureImporterType.Sprite;
+				importer.spriteImportMode = SpriteImportMode.Single;
+				importer.alphaIsTransparency = true;
+				importer.textureCompression = TextureImporterCompression.CompressedHQ;
+				importer.SaveAndReimport();
+			}
+			if (!Register(path, IconGroup, address))
+			{
+				Debug.LogError($"{path} could not be registered in {IconGroup}.");
+			}
+			return AssetDatabase.AssetPathToGUID(path);
 		}
 
 		/// <summary>Registers an asset in a group under its label, once. False when the group is missing.</summary>

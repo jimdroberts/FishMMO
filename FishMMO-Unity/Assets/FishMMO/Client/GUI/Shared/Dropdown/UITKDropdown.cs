@@ -286,6 +286,7 @@ namespace FishMMO.Client
 						name = entry.Name,
 						value = entry.ToggleValue,
 					};
+					toggle.AddToClassList("fish-toggle");
 					toggle.AddToClassList("dropdown-item");
 
 					// Captured by value; the loop variable would be shared by every handler.

@@ -49,49 +49,93 @@ namespace FishMMO.Shared
 			return true;
 		}
 
-		/// <summary>
-		/// Makes <paramref name="prefab"/>'s mesh a child of <paramref name="weapon"/>'s attach bone under
-		/// <paramref name="skeletonRoot"/>, and returns that new object (null when it cannot). A skinned weapon is baked
-		/// into <paramref name="bakedMesh"/>, which the caller owns and must destroy with the weapon.
-		/// </summary>
-		public static GameObject AttachWeapon(GameObject prefab, WeaponTemplate weapon, Transform skeletonRoot, out Mesh bakedMesh)
+		/// <summary>Whether an item is held in a hand rather than worn on the body: a weapon, a shield, a light.</summary>
+		public static bool IsHeld(EquippableItemTemplate item)
 		{
-			bakedMesh = null;
-			if (prefab == null || weapon == null || skeletonRoot == null || string.IsNullOrEmpty(weapon.AttachBoneName))
-			{
-				return null;
-			}
-			MeshFilter mf = prefab.GetComponentInChildren<MeshFilter>();
-			MeshRenderer mr = prefab.GetComponentInChildren<MeshRenderer>();
-			if (mf == null || mr == null)
-			{
-				SkinnedMeshRenderer smr = prefab.GetComponentInChildren<SkinnedMeshRenderer>();
-				if (smr != null)
-				{
-					Mesh bm = new Mesh();
-					smr.BakeMesh(bm);
-					bakedMesh = bm;
-					return AttachWeaponMesh(bm, smr.sharedMaterials, weapon, skeletonRoot);
-				}
-				Debug.LogError($"[EVC] '{prefab.name}' has no MeshRenderer or SkinnedMeshRenderer.");
-				return null;
-			}
-			return AttachWeaponMesh(mf.sharedMesh, mr.sharedMaterials, weapon, skeletonRoot);
+			return item is WeaponTemplate || item.Slot == ItemSlot.Primary || item.Slot == ItemSlot.Secondary || item.Slot == ItemSlot.LightSource;
 		}
 
-		private static GameObject AttachWeaponMesh(Mesh mesh, Material[] materials, WeaponTemplate weapon, Transform skeletonRoot)
+		/// <summary>Whether a held item goes in the left hand. A light goes where its bearer says (<see cref="LightHand"/>).</summary>
+		public static bool InLeftHand(EquippableItemTemplate item)
 		{
-			if (mesh == null) return null;
-			Transform bone = SkeletonBinder.GetBoneTransform(skeletonRoot, weapon.AttachBoneName);
-			if (bone == null) { Debug.LogError($"[EVC] Bone '{weapon.AttachBoneName}' not found."); return null; }
-			GameObject go = new GameObject($"Weapon_{weapon.Name}");
+			return item is WeaponTemplate weapon && item.Slot != ItemSlot.Secondary ? weapon.AttachBoneName == "LeftHand" : item.Slot == ItemSlot.Secondary;
+		}
+
+		/// <summary>How far a shield's face is turned from the back of the hand to ahead of the knuckles, degrees: what the closed
+		/// wrist bends back (<see cref="HoldingPose"/>) and a little more, so its back runs clear of the forearm, which
+		/// thickens to the elbow.</summary>
+		public const float ShieldAhead = 18f;
+
+		/// <summary>A shield's own frame in the held thing's.</summary>
+		private static Quaternion ShieldTurn(HandGrip grip) => Quaternion.FromToRotation(Vector3.forward,
+			grip.Back * Mathf.Cos(ShieldAhead * Mathf.Deg2Rad) + Vector3.forward * Mathf.Sin(ShieldAhead * Mathf.Deg2Rad));
+
+		/// <summary>Puts a weapon or a shield in its own hand (<see cref="AttachHeld"/>).</summary>
+		public static GameObject AttachWeapon(GameObject prefab, EquippableItemTemplate item, Transform skeletonRoot, out Mesh bakedMesh)
+		{
+			return AttachHeld(prefab, item, skeletonRoot, InLeftHand(item), out bakedMesh);
+		}
+
+		/// <summary>
+		/// Puts <paramref name="prefab"/>'s mesh in a hand of the body under <paramref name="skeletonRoot"/>, by its grip
+		/// (<see cref="HandGrip"/>), at the body's own scale, and returns that new object (null when it cannot). A shield is
+		/// turned to face out past the back of the hand. A weapon with a bone of its own that is no hand hangs on that bone.
+		/// A skinned one is baked into <paramref name="bakedMesh"/>, which the caller owns and must destroy with the object.
+		/// </summary>
+		public static GameObject AttachHeld(GameObject prefab, EquippableItemTemplate item, Transform skeletonRoot, bool left, out Mesh bakedMesh)
+		{
+			bakedMesh = null;
+			if (prefab == null || item == null || skeletonRoot == null)
+			{
+				return null;
+			}
+			MeshFilter filter = prefab.GetComponentInChildren<MeshFilter>();
+			MeshRenderer renderer = prefab.GetComponentInChildren<MeshRenderer>();
+			Mesh mesh = null;
+			Material[] materials = null;
+			if (filter != null && renderer != null)
+			{
+				mesh = filter.sharedMesh;
+				materials = renderer.sharedMaterials;
+			}
+			else
+			{
+				SkinnedMeshRenderer skinned = prefab.GetComponentInChildren<SkinnedMeshRenderer>();
+				if (skinned != null)
+				{
+					mesh = bakedMesh = new Mesh();
+					skinned.BakeMesh(mesh);
+					materials = skinned.sharedMaterials;
+				}
+			}
+			if (mesh == null)
+			{
+				Debug.LogError($"[EVC] '{prefab.name}' has no mesh to hold.");
+				return null;
+			}
+
+			string named = item is WeaponTemplate weapon && item.Slot != ItemSlot.LightSource ? weapon.AttachBoneName : null;
+			bool inHand = string.IsNullOrEmpty(named) || named == "LeftHand" || named == "RightHand";
+			HandGrip grip = inHand ? HandGrip.Of(skeletonRoot.GetComponentInChildren<Animator>(), left) : null;
+			Transform bone = grip != null ? grip.Hand : SkeletonBinder.GetBoneTransform(skeletonRoot, inHand ? (left ? "LeftHand" : "RightHand") : named);
+			if (bone == null)
+			{
+				Debug.LogError($"[EVC] No {(inHand ? "hand" : named)} to hold '{item.Name}' by.");
+				return null;
+			}
+			GameObject go = new GameObject($"Held_{item.Name}");
 			go.transform.SetParent(bone, false);
 			BaseCharacter.ApplyVisualLayer(go);
-			go.transform.localPosition = Vector3.zero;
-			go.transform.localRotation = Quaternion.identity;
-			go.transform.localScale = Vector3.one;
+			if (grip != null)
+			{
+				bool strapped = item.Slot == ItemSlot.Secondary && !(item is WeaponTemplate);
+				go.transform.localPosition = grip.Point;
+				go.transform.localRotation = strapped ? grip.Turn * ShieldTurn(grip) : grip.Turn;
+				// Metres in the hand of a figure at its own scale, whatever scale its bones were exported at.
+				go.transform.localScale = Vector3.one * (skeletonRoot.lossyScale.y / Mathf.Max(1e-5f, bone.lossyScale.y));
+			}
 			go.AddComponent<MeshFilter>().sharedMesh = mesh;
-			go.AddComponent<MeshRenderer>().materials = materials;
+			go.AddComponent<MeshRenderer>().sharedMaterials = materials;
 			return go;
 		}
 	}

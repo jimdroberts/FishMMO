@@ -242,7 +242,7 @@ Label.trade-currency__label {
     opacity: 1;
     background-color: var(--abyss-900);
     border-color: var(--abyss-600);
-    color: var(--abyss-300);
+    color: var(--text-muted);
 }
 
 /* The balance the field is clamped to, so the player sees the ceiling before they hit it. */
@@ -252,7 +252,7 @@ Label.trade-currency__balance {
     margin-left: 6px;
     font-size: 10px;
     -unity-text-align: middle-left;
-    color: var(--abyss-300);
+    color: var(--text-muted);
     overflow: hidden;
 }
 

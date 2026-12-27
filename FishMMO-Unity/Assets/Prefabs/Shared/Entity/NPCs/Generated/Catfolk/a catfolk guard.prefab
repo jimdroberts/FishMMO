@@ -83,6 +83,7 @@ GameObject:
   - component: {fileID: 6941437132823096281}
   - component: {fileID: 7268034718613146375}
   - component: {fileID: 4811539024386174521}
+  - component: {fileID: 3386127016568535843}
   m_Layer: 6
   m_Name: a catfolk guard
   m_TagString: Untagged
@@ -257,6 +258,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _childGraphicEnabled: 1
   _childGraphic: {fileID: 1961563306183404631}
+  _useSharedSmoothing: 1
+  _systemLink: 0
+  _systemSource: {fileID: 0}
+  _smoothOnServerOnly: 0
+  _spectatorSmoothingDurationSeconds: 0
+  _spectatorMinimumSmoothingDurationSeconds: 0
+  _spectatorMaximumSmoothingDurationSeconds: 0.1
   _smoothingDurationMode: 0
   _smoothingDurationSeconds: 0.1
   _minimumSmoothingDurationSeconds: 0
@@ -382,6 +390,21 @@ MonoBehaviour:
   _systemLink: 0
   _systemSource: {fileID: 0}
   _simulationOrder: 0
+--- !u!114 &3386127016568535843
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4811273059840484731}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 82012b4c679a4f41881d3719dfc28075, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FishMMO.Shared::FishMMO.Shared.GuardGear
+  Light: {fileID: 11400000, guid: c9d5b22ce7224a1c9fdd697f7a05359d, type: 2}
+  Weapon: {fileID: 11400000, guid: 2a666181fba14f54a8a1e2729e38e44e, type: 2}
+  LightHand: 2
 --- !u!1 &6971922322758707998
 GameObject:
   m_ObjectHideFlags: 0

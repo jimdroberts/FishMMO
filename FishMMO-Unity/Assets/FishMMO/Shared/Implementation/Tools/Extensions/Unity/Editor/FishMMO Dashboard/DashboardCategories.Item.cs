@@ -28,6 +28,7 @@ namespace FishMMO.Shared
 				{
 					("Weapon", typeof(WeaponTemplate)),
 					("Armor", typeof(ArmorTemplate)),
+					("Light Source", typeof(LightSourceTemplate)),
 				},
 				GetGroupLabel = asset =>
 				{

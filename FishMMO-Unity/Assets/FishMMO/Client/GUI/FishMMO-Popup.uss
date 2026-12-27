@@ -1,0 +1,116 @@
+/*
+    FishMMO-Popup.uss
+    The list a drop-down opens, and any other menu Unity draws over a panel, in the colours of FishMMO-Theme.uss.
+
+    Imported by the panel theme (UnityDefaultRuntimeTheme.tss), not by a panel. Unity hangs an open list on the panel
+    itself, beside the window that opened it, so no window's style sheet reaches it and it kept Unity's own white look.
+
+    Literal colours, each named for the token it is: the tokens are declared on the windows' own roots, which an open
+    list does not sit under. Two classes to a rule, to outrank Unity's own whatever order the sheets load in.
+*/
+
+.unity-base-dropdown .unity-base-dropdown__container-outer {
+    background-color: rgb(0, 14, 20);              /* --abyss-850 */
+    border-width: 1px;
+    border-color: rgb(63, 109, 135);               /* --abyss-300 */
+    border-radius: 3px;
+    padding: 2px;
+    margin-top: 2px;
+}
+
+.unity-base-dropdown .unity-base-dropdown__container-inner {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    padding: 0;
+}
+
+.unity-base-dropdown .unity-base-dropdown__item {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-radius: 2px;
+    min-height: 24px;
+    padding: 2px 10px 2px 6px;
+}
+
+.unity-base-dropdown .unity-base-dropdown__item:hover,
+.unity-base-dropdown .unity-base-dropdown__item:focus,
+.unity-base-dropdown .unity-base-dropdown__item:active:hover {
+    background-color: rgb(0, 81, 138);             /* --brand-600 */
+}
+
+.unity-base-dropdown .unity-base-dropdown__item:disabled {
+    opacity: 0.5;
+}
+
+.unity-base-dropdown .unity-base-dropdown__label {
+    color: rgb(199, 220, 234);                     /* --abyss-100 */
+    font-size: 12px;
+    -unity-text-align: middle-left;
+}
+
+.unity-base-dropdown .unity-base-dropdown__checkmark {
+    -unity-background-image-tint-color: rgb(88, 179, 241);   /* --brand-300 */
+}
+
+.unity-base-dropdown .unity-base-dropdown__separator {
+    background-color: rgb(10, 58, 82);             /* --abyss-400 */
+}
+
+/* A long list's scrollbar: the theme's slim rail (FishMMO-Theme.uss, 7). */
+.unity-base-dropdown .unity-scroller {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    margin: 0;
+}
+
+.unity-base-dropdown .unity-scroller--vertical {
+    width: 8px;
+    min-width: 8px;
+}
+
+.unity-base-dropdown .unity-scroller > .unity-scroller__low-button,
+.unity-base-dropdown .unity-scroller > .unity-scroller__high-button {
+    display: none;
+}
+
+.unity-base-dropdown .unity-scroller--vertical > .unity-scroller__slider {
+    margin: 0;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+}
+
+.unity-base-dropdown .unity-scroller .unity-base-slider__tracker {
+    background-color: rgb(0, 28, 40);              /* --abyss-700 */
+    border-width: 0;
+    border-radius: 4px;
+    margin: 0;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: auto;
+}
+
+.unity-base-dropdown .unity-scroller .unity-base-slider__dragger {
+    background-color: rgb(0, 115, 192);            /* --brand-500 */
+    border-width: 0;
+    border-radius: 4px;
+    margin: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+}
+
+.unity-base-dropdown .unity-scroller .unity-base-slider__dragger:hover {
+    background-color: rgb(42, 151, 220);           /* --brand-400 */
+}
+
+.unity-base-dropdown .unity-scroller .unity-base-slider__dragger-border {
+    display: none;
+}

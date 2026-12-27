@@ -89,7 +89,7 @@ namespace FishMMO.UnitTests
 		{
 			foreach (ItemSlot slot in Enum.GetValues(typeof(ItemSlot)))
 			{
-				LogAssert.AreEqual(slot != ItemSlot.MountSaddle, MercenaryRules.Wears(slot), $"{slot}");
+				LogAssert.AreEqual(slot != ItemSlot.MountSaddle && slot != ItemSlot.LightSource, MercenaryRules.Wears(slot), $"{slot}");
 			}
 		}
 
@@ -147,6 +147,45 @@ namespace FishMMO.UnitTests
 			LogAssert.IsTrue(found, "the mercenary gear is registered once");
 			// Put the module's own registration back for whatever runs next.
 			MercenariesModule.InstallSeams();
+		}
+
+		[Test]
+		public void AMercenary_IsSeenInWhatTheServerSaysItWears()
+		{
+			foreach (Type part in new[] { typeof(MercenarySeenGear), typeof(EquipmentVisualController), typeof(BodyVisibilityManager), typeof(CharacterAppearanceManager) })
+			{
+				Assert.That(CharacterParts.PartsFor(typeof(Mercenary)), Has.Member(part), "every hired mercenary is dressed");
+				Assert.That(CharacterParts.PartsFor(typeof(Mercenary)), Is.Unique);
+			}
+			Assert.That(CharacterParts.PartsFor(typeof(PlayerCharacter)), Has.No.Member(typeof(MercenarySeenGear)));
+
+			ArmorTemplate chest = ScriptableObject.CreateInstance<ArmorTemplate>();
+			GameObject body = new GameObject("mercenary");
+			body.SetActive(false);
+			try
+			{
+				chest.name = "Seen Chest";
+				chest.Slot = ItemSlot.Chest;
+				chest.AddToCache(chest.name);
+				Mercenary mercenary = body.AddComponent<Mercenary>();
+				var said = new List<string>();
+				mercenary.OnGearWorn += (item, slot) => said.Add($"on {slot} {item.Template.name}");
+				mercenary.OnGearTakenOff += (item, slot) => said.Add($"off {slot} {item.Template.name}");
+
+				mercenary.See(ItemSlot.Chest, chest.ID, 0);
+				mercenary.See(ItemSlot.Chest, chest.ID, 0);
+				Assert.That(mercenary.TryGetSeenGear(ItemSlot.Chest, out Item seen) && seen.Template == chest, "it is seen in it");
+				Assert.That(mercenary.TryGetSeenGear(ItemSlot.Head, out _), Is.False);
+				mercenary.See(ItemSlot.Chest, 0, 0);
+				Assert.That(mercenary.TryGetSeenGear(ItemSlot.Chest, out _), Is.False, "and not after it came off");
+				Assert.That(said, Is.EqualTo(new[] { "on Chest Seen Chest", "off Chest Seen Chest" }), "told again, nothing is put on twice");
+			}
+			finally
+			{
+				chest.RemoveFromCache();
+				UnityEngine.Object.DestroyImmediate(body);
+				UnityEngine.Object.DestroyImmediate(chest);
+			}
 		}
 	}
 }

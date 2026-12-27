@@ -122,6 +122,8 @@
 }
 
 .pet-health-text {
+    margin: 0;
+    padding: 0;
     position: absolute;
     left: 0;
     right: 0;
@@ -167,9 +169,13 @@
     padding-top: 4px;
 }
 
+/* A third of the row each: with a button's own side padding and spacing the longer two ran out of it. */
 .pet-stance {
     width: 32%;
     font-size: 10px;
+    letter-spacing: 0;
+    padding-left: 0;
+    padding-right: 0;
 }
 
 .pet-stance--active {

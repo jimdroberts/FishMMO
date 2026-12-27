@@ -13958,6 +13958,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: c9d5b22ce7224a1c9fdd697f7a05359d
+    m_Address: Torch
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: c465e7b59afa76ab9a870036e3a16b0b
     m_Address: Frostbloom
     m_ReadOnly: 0

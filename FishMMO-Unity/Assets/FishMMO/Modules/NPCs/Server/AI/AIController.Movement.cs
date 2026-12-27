@@ -431,6 +431,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <returns>True if the agent was placed on the NavMesh.</returns>
 		public bool WarpTo(Vector3 position)
 		{
+			// A parked agent is switched off: moved like that, the body would go without it and never be put on the ground.
+			if (agentParked)
+			{
+				WakeAgent();
+			}
+
 			if (!HasNavigator || !Navigator.IsActiveAndEnabled)
 			{
 				Character.Transform.position = position;

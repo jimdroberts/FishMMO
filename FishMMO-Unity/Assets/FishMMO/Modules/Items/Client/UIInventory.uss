@@ -279,6 +279,8 @@
     top: 0;
     bottom: 0;
     font-size: 9px;
+    margin: 0;
+    padding: 0;
 }
 
 /*

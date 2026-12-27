@@ -803,7 +803,8 @@ namespace FishMMO.Client
 						CharacterSelectLayout.PanelPoint(camera.WorldToViewportPoint(head + Vector3.up * NAME_HEIGHT), panelSize));
 					row.Root.style.left = name.x;
 					row.Root.style.top = name.y;
-					row.Root.style.visibility = Visibility.Visible;
+					// The screen's own: a tag that says it is visible stays on screen when this one is hidden.
+					row.Root.style.visibility = StyleKeyword.Null;
 				}
 				else
 				{

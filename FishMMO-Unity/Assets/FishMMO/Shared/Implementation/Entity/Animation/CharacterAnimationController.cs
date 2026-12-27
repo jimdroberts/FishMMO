@@ -174,6 +174,7 @@ namespace FishMMO.Shared
 			// A pooled character reused by another player must not arrive faded.
 			faded = false;
 			concealCount = 0;
+			leftHold = rightHold = HandHold.Free;
 			EndAppear();
 			fade.Restore();
 #endif
@@ -332,6 +333,7 @@ namespace FishMMO.Shared
 			}
 			RestorePoseForCurrentState();
 			body.SetRiding(ridingWanted, rideHipHeight);
+			body.SetHolding(leftHold, rightHold);
 			if (poseHolds > 0)
 			{
 				body.SetPlaying(false);
@@ -488,7 +490,39 @@ namespace FishMMO.Shared
 		// Riding (SetRiding), kept so a body built later (a model swap) sits on the saddle too.
 		private bool ridingWanted;
 		private float rideHipHeight;
+
+		// What the hands hold (SetHolding), kept likewise.
+		private HandHold leftHold, rightHold;
 #endif
+
+		/// <summary>
+		/// Closes the hands on what they hold, or lifts a torch in one. Told by whatever puts the things there (the worn
+		/// equipment's visuals, a guard's gear), on every client: nothing on the wire.
+		/// </summary>
+		public void SetHolding(HandHold left, HandHold right)
+		{
+#if !UNITY_SERVER
+			leftHold = left;
+			rightHold = right;
+			body?.SetHolding(left, right);
+#endif
+		}
+
+		/// <summary>
+		/// Whether a light in its hand shows now: not in the water, on a climb, rolling or dead, nor on one hidden from this
+		/// viewer, whom the light would give away.
+		/// </summary>
+		public bool ShowsHeldLight
+		{
+			get
+			{
+#if !UNITY_SERVER
+				return (body == null || body.CanRaiseLight) && (base.IsOwner || (!faded && concealCount == 0));
+#else
+				return false;
+#endif
+			}
+		}
 
 		/// <summary>
 		/// An observed character's movement mode as the server tells it (<see cref="MovementModeBits"/>). Used instead of

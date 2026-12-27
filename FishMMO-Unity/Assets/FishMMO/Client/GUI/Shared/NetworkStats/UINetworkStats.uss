@@ -73,7 +73,7 @@
 }
 
 .netstats-backend {
-    color: var(--abyss-300);
+    color: var(--text-muted);
     font-size: 8px;
     -unity-font-style: bold;
     letter-spacing: 1px;
@@ -147,7 +147,7 @@
     position: absolute;
     left: 3px;
     top: 1px;
-    color: var(--abyss-300);
+    color: var(--text-muted);
     font-size: 7px;
 }
 
@@ -204,7 +204,7 @@
 }
 
 .netstats-total {
-    color: var(--abyss-300);
+    color: var(--text-muted);
     font-size: 8px;
     -unity-text-align: middle-right;
     white-space: nowrap;
@@ -270,13 +270,13 @@
 }
 
 .netstats-badge--unavailable {
-    color: var(--abyss-300);
+    color: var(--text-muted);
     border-color: var(--abyss-400);
     background-color: var(--clear);
 }
 
 .netstats-badge--pending {
-    color: var(--abyss-300);
+    color: var(--text-muted);
     border-color: var(--abyss-500);
     background-color: var(--clear);
 }

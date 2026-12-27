@@ -49,6 +49,7 @@
 .chat-tabs-bar {
     flex-direction: row;
     height: 24px;
+    flex-shrink: 0;   /* a full log squeezed it and cut the tabs' names */
     padding-left: 4px;
     padding-right: 4px;
 }
@@ -60,6 +61,8 @@
 }
 
 .chat-tab {
+    padding-top: 0;
+    padding-bottom: 0;
     margin-right: 2px;
     font-size: 11px;
     padding-left: 8px;

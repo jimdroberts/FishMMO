@@ -86,7 +86,11 @@ namespace FishMMO.RenderScratch
 			float began = Time.realtimeSinceStartup;
 			while (Time.realtimeSinceStartup - began < 5f || (SceneContentLoads.Busy && Time.realtimeSinceStartup - began < 60f)) { yield return null; }
 			SceneContentLoads.Covered = false;
-			WorldDayNightCycle.PreviewLocalTime01 = 0.45;
+			string at = Environment.GetEnvironmentVariable("FISHMMO_SHOT_TIME");
+			WorldDayNightCycle.PreviewLocalTime01 = string.IsNullOrEmpty(at) ? 0.45 : double.Parse(at, System.Globalization.CultureInfo.InvariantCulture);
+			string quality = Environment.GetEnvironmentVariable("FISHMMO_SHOT_QUALITY");
+			if (!string.IsNullOrEmpty(quality)) { QualitySettings.SetQualityLevel(int.Parse(quality), true); }
+			Debug.Log($"[Looks] quality {QualitySettings.names[QualitySettings.GetQualityLevel()]}, local time {WorldDayNightCycle.PreviewLocalTime01}");
 			LoginBackdrop.Current.ApplyView();
 			// The backdrop circles the camera each frame while it has one to circle; here the pictures aim it.
 			LoginBackdrop.Current.Cinematic = null;
@@ -106,6 +110,12 @@ namespace FishMMO.RenderScratch
 			yield return Settle(stand);
 			stand.Frame(Camera.main, 100f);
 			yield return Take("together");
+			var alone = new List<CharacterDetails> { all[0] };
+			stand.Show(alone);
+			stand.Select(all[0]);
+			yield return Settle(stand);
+			stand.Frame(Camera.main, 100f);
+			yield return Take("alone");
 
 			foreach (RaceTemplate race in Environment.GetEnvironmentVariable("FISHMMO_SHOT_CREATION_ONLY") == "1" ? new List<RaceTemplate>() : races)
 			{
@@ -191,6 +201,39 @@ namespace FishMMO.RenderScratch
 			var race = UnityEngine.UIElements.UQueryExtensions.Q<UnityEngine.UIElements.DropdownField>(pick, "create-race");
 			var gender = UnityEngine.UIElements.UQueryExtensions.Q<UnityEngine.UIElements.DropdownField>(pick, "create-gender");
 			Debug.Log($"[Looks] screen visible {screen.Visible}, races {(race != null ? string.Join(",", race.choices) : "none")}, genders {(gender != null ? string.Join(",", gender.choices) : "none")}");
+			IEnumerator Both(string name)
+			{
+				yield return Take(name);
+				var ui = new Texture2D(Width, Height, TextureFormat.RGBA32, false);
+				RenderTexture.active = layer;
+				ui.ReadPixels(new Rect(0f, 0f, Width, Height), 0, 0);
+				RenderTexture.active = null;
+				File.WriteAllBytes(Path.Combine(dir, $"{name}_ui.png"), ui.EncodeToPNG());
+				Destroy(ui);
+			}
+			// The screen as it says what is wrong with a name, with pieces switched off, and with each list open.
+			screen.CharacterName = "x1";
+			typeof(UITKCharacterCreate).GetMethod("SetResult", Hidden).Invoke(screen, new object[] { Authentication.InvalidCharacterNameError });
+			foreach (UnityEngine.UIElements.Toggle piece in UnityEngine.UIElements.UQueryExtensions.Query<UnityEngine.UIElements.Toggle>(pick).ToList())
+			{
+				if (piece.name == "create-piece-Head" || piece.name == "create-piece-Shoulders") { piece.value = false; }
+			}
+			for (int f = 0; f < 60; f++) { yield return null; }
+			yield return Both("screen_pieces");
+			foreach (UnityEngine.UIElements.Toggle piece in UnityEngine.UIElements.UQueryExtensions.Query<UnityEngine.UIElements.Toggle>(pick).ToList()) { piece.value = false; }
+			yield return Both("screen_none");
+			foreach (UnityEngine.UIElements.Toggle piece in UnityEngine.UIElements.UQueryExtensions.Query<UnityEngine.UIElements.Toggle>(pick).ToList()) { piece.value = true; }
+			foreach (string list in new[] { "create-race", "create-location" })
+			{
+				var field = UnityEngine.UIElements.UQueryExtensions.Q<UnityEngine.UIElements.DropdownField>(pick, list);
+				using (var submit = UnityEngine.UIElements.NavigationSubmitEvent.GetPooled()) { submit.target = field; field.SendEvent(submit); }
+				for (int f = 0; f < 10; f++) { yield return null; }
+				var open = UnityEngine.UIElements.UQueryExtensions.Q(pick.panel.visualTree, null, "unity-base-dropdown");
+				Debug.Log($"[Looks] {list} open {open != null}" + (open == null ? "" : ": " + string.Join(" > ", UnityEngine.UIElements.UQueryExtensions.Query(open).ToList().Select(e => e.GetType().Name + "." + string.Join(".", e.GetClasses())))));
+				yield return Both($"screen_list_{list}");
+				open?.RemoveFromHierarchy();
+				yield return null;
+			}
 			for (int i = 0; race != null && i < race.choices.Count; i++)
 			{
 				race.index = i;

@@ -374,6 +374,14 @@ namespace FishMMO.RenderScratch
 		public event Action<Item, ItemSlot> OnItemEquipped;
 		public event Action<Item, ItemSlot> OnItemUnequipped;
 
+		public LightHand Light { get; private set; }
+		public event Action OnLightChanged;
+		public void SetLight(LightHand hand)
+		{
+			Light = hand;
+			OnLightChanged?.Invoke();
+		}
+
 		public List<Trigger> OnEquipTriggers { get; } = new List<Trigger>();
 		public List<Trigger> OnUnequipTriggers { get; } = new List<Trigger>();
 

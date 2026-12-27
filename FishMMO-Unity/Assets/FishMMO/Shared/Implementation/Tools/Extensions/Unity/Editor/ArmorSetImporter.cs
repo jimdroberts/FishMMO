@@ -34,7 +34,6 @@ namespace FishMMO.Shared
 		public const string SetsFolder = "Assets/Prefabs/Client/Models/Armor";
 
 		private const string ItemsFolder = "Assets/FishMMO/Modules/Items/Templates";
-		private const string IconGroup = "Client_Static_Permanent";
 
 		private static int errors;
 
@@ -117,7 +116,7 @@ namespace FishMMO.Shared
 				item.FemaleEquipmentMeshes = female != null && male != null ? new List<AssetReference> { new AssetReference(female) } : new List<AssetReference>();
 				item.HiddenRegions = piece.HiddenRegions.ToArray();
 				item.WornShapes = new BlendShapeProfile { Entries = piece.WornShapes.Entries.ToArray() };
-				string icon = Icon(folder, name, piece.Slot);
+				string icon = WornModelImport.Icon($"{folder}/{name}_{piece.Slot}.png", $"ItemIcon_{name}_{piece.Slot}");
 				if (icon != null)
 				{
 					item.icon = new AssetReferenceSprite(icon);
@@ -227,30 +226,6 @@ namespace FishMMO.Shared
 			}
 			Log($"made the item {path}.");
 			return made;
-		}
-
-		/// <summary>Imports and registers a piece's icon. Its GUID, or null when the set has none for it.</summary>
-		private static string Icon(string folder, string name, ItemSlot slot)
-		{
-			string path = $"{folder}/{name}_{slot}.png";
-			if (!(AssetImporter.GetAtPath(path) is TextureImporter importer))
-			{
-				return null;
-			}
-			if (importer.textureType != TextureImporterType.Sprite || importer.spriteImportMode != SpriteImportMode.Single ||
-				importer.textureCompression != TextureImporterCompression.CompressedHQ || !importer.alphaIsTransparency)
-			{
-				importer.textureType = TextureImporterType.Sprite;
-				importer.spriteImportMode = SpriteImportMode.Single;
-				importer.alphaIsTransparency = true;
-				importer.textureCompression = TextureImporterCompression.CompressedHQ;
-				importer.SaveAndReimport();
-			}
-			if (!WornModelImport.Register(path, IconGroup, $"ItemIcon_{name}_{slot}"))
-			{
-				Error($"{path} could not be registered in {IconGroup}.");
-			}
-			return AssetDatabase.AssetPathToGUID(path);
 		}
 	}
 }

@@ -84,7 +84,7 @@
    "file": "texts/Unity-Companion-License.txt"
   },
   "Humanoid-Models-Notice": {
-   "title": "Character bodies, heads and cloth armor models: FishMMO's own, under Tripo's two conditions",
+   "title": "Character bodies, heads, cloth armor, torch, sword and shield models: FishMMO's own, under Tripo's two conditions",
    "file": "texts/Humanoid-Models-Notice.txt"
   },
   "Dragon-Permission": {
@@ -1210,7 +1210,7 @@
    "notes": "Used in FishMMO's lava, water, heat shimmer, weathering and ground path shaders."
   },
   {
-   "name": "HumanoidMale and HumanoidFemale character models, Elf and Orc heads, cloth armor set",
+   "name": "HumanoidMale and HumanoidFemale character models, Elf and Orc heads, cloth armor set, torch, sword and shield",
    "version": "n/a",
    "url": "https://www.tripo3d.ai",
    "license": "LicenseRef-Humanoid-Models-Notice",

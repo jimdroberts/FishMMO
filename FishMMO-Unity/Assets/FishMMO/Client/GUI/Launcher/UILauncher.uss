@@ -199,7 +199,7 @@
 
 .launcher-settings-note {
     font-size: 10px;
-    color: var(--abyss-300);
+    color: var(--text-muted);
     white-space: normal;
     margin-top: 4px;
 }
@@ -284,7 +284,7 @@
 
 .launcher-progress-text {
     font-size: 10px;
-    color: var(--abyss-300);
+    color: var(--text-muted);
     -unity-text-align: middle-right;
     margin-top: 4px;
 }

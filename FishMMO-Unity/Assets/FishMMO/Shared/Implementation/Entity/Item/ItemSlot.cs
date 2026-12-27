@@ -68,6 +68,11 @@ namespace FishMMO.Shared
 		/// Mounts module's SaddleTemplate). Nothing is drawn on the body for it.
 		/// </summary>
 		MountSaddle = 10,
+		/// <summary>
+		/// Light source slot (e.g., a torch): held up burning in the hand the player chose while it is lit
+		/// (<see cref="LightHand"/>), and put away otherwise.
+		/// </summary>
+		LightSource = 11,
 	}
 
 	/// <summary>
@@ -113,6 +118,8 @@ namespace FishMMO.Shared
 				case ItemSlot.MountSaddle:
 					// "Mount Saddle" is wider than a socket's label (EquipmentPanelLayoutTests); a saddle is only ever a mount's.
 					return "Saddle";
+				case ItemSlot.LightSource:
+					return "Light";
 				default:
 					return slot.ToString();
 			}

@@ -1580,6 +1580,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 5d5fff2ca1ac464e933eed93f41e1bf2
+    m_Address: ItemIcon_Torch
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 5d691002a5cacac32e646fce69bd0fad
     m_Address: ItemIcon_MoonwortFrond
     m_ReadOnly: 0

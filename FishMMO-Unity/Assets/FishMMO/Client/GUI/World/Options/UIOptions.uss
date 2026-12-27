@@ -183,6 +183,9 @@
 
 .options-screen-status {
     flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    white-space: normal;
     font-size: 10px;
     -unity-text-align: middle-left;
     overflow: hidden;
@@ -291,13 +294,17 @@
 }
 
 /*
-    Equal shares of the strip rather than text-sized buttons. "UI" and "Key Bindings" differ by a
-    factor of five in width, and a strip of proportionally sized tabs makes the short one an
-    awkward target and moves every tab whenever a label is edited.
+    Each as wide as its name, with what is left of the strip shared equally, and never narrower than
+    a comfortable target. Equal shares of the whole strip gave "UI" room to spare and "Key Bindings"
+    less than its own width, so it ran into the name beside it.
 */
 .options-tab {
     flex-grow: 1;
-    flex-basis: 0;
+    flex-basis: auto;
+    min-width: 44px;
+    padding-left: 4px;
+    padding-right: 4px;
+    letter-spacing: 1px;
     height: 28px;
     font-size: 11px;
 }

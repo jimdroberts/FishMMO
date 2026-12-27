@@ -39,10 +39,18 @@ namespace FishMMO.Client
 		[Tooltip("The middle of the row, and which way the characters face. This object's own transform when unset.")]
 		public Transform Spot;
 
+		[Tooltip("The two torches that stand at the ends of the row, the viewer's left first.")]
+		public Transform[] Torches = System.Array.Empty<Transform>();
+
+		[Tooltip("The torches' flames, which follow them.")]
+		public PlacedFires TorchFlames;
+
 		private readonly List<CharacterSelectFigure> figures = new List<CharacterSelectFigure>();
 		private readonly List<CharacterSelectFigure> kept = new List<CharacterSelectFigure>();
 		private CharacterDetails selected;
 		private CharacterDetails standIn;
+		/// <summary>The slots nobody here is shown wearing, one bit each (<see cref="ShowPieces"/>).</summary>
+		private int hiddenSlots;
 		/// <summary>How far everyone here has been turned by hand, degrees.</summary>
 		private float turned;
 
@@ -113,6 +121,24 @@ namespace FishMMO.Client
 			for (int i = 0; i < figures.Count; i++)
 			{
 				figures[i].Place(Time.deltaTime);
+				figures[i].LightBy(CharacterStageLight.At(figures[i].Root.position, Anchor.forward, Torches));
+			}
+		}
+
+		/// <summary>
+		/// Shows whoever stands here without the pieces in <paramref name="slots"/>, until others stand here in their
+		/// place. Only how they look: what they wear is not changed.
+		/// </summary>
+		public void HidePieces(IEnumerable<ItemSlot> slots)
+		{
+			hiddenSlots = 0;
+			foreach (ItemSlot slot in slots)
+			{
+				hiddenSlots |= CharacterSelectFigure.Bit(slot);
+			}
+			for (int i = 0; i < figures.Count; i++)
+			{
+				figures[i].ShowPieces(hiddenSlots);
 			}
 		}
 
@@ -121,6 +147,7 @@ namespace FishMMO.Client
 		{
 			standIn = null;
 			turned = 0f;
+			hiddenSlots = 0;
 			CoveredRight = 0f;
 			Stand(characters);
 		}
@@ -189,6 +216,7 @@ namespace FishMMO.Client
 					figure = new CharacterSelectFigure(details, i, Anchor);
 					figure.Changed += OnFigureChanged;
 				}
+				figure.ShowPieces(hiddenSlots);
 				figures.Add(figure);
 			}
 			for (int k = 0; k < kept.Count; k++)
@@ -217,6 +245,18 @@ namespace FishMMO.Client
 				Vector3 facing = toViewer.sqrMagnitude > 1e-4f ? (anchor.forward + toViewer.normalized) * 0.5f : anchor.forward;
 				facing.y = 0f;
 				figures[i].Root.SetPositionAndRotation(at, Quaternion.LookRotation(facing, Vector3.up) * Quaternion.Euler(0f, turned, 0f));
+			}
+			for (int i = 0; i < Torches.Length; i++)
+			{
+				if (Torches[i] != null)
+				{
+					Vector2 slot = CharacterSelectLayout.Torch(i == 0 ? -1 : 1, figures.Count);
+					Torches[i].position = Ground(anchor.position - anchor.right * slot.x + anchor.forward * slot.y, anchor.position.y);
+				}
+			}
+			if (TorchFlames != null)
+			{
+				TorchFlames.Refresh();
 			}
 		}
 
@@ -331,6 +371,7 @@ namespace FishMMO.Client
 		{
 			standIn = null;
 			selected = null;
+			hiddenSlots = 0;
 			turned = 0f;
 			CoveredRight = 0f;
 			for (int i = 0; i < figures.Count; i++)

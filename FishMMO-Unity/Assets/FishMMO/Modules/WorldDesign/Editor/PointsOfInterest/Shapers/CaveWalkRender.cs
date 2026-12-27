@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using FishMMO.Shared.Biomes;
 using FishMMO.Shared.NameGeneration;
 using UnityEditor;
@@ -1064,72 +1063,25 @@ namespace FishMMO.Shared.WorldDesign
 			}
 		}
 
-		private static Light carriedTorch;
-		private static object[] carriedModes;
-		private static MethodInfo carriedSet;
-
-		/// <summary>
-		/// The player's carried light on the camera: the game's own (a <c>CarriedLight</c> type, found by name so this editor
-		/// assembly need not reference the client), else a stand-in matching the wall torches.
-		/// </summary>
+		/// <summary>A light held at the camera, as a player's torch lights what they see: near a wall torch's strength.</summary>
 		private static Light PlayerLight(Transform holder, out string source)
 		{
-			foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
-			{
-				Type type = assembly.GetTypes().FirstOrDefault(t => t.Name == "CarriedLight" && t.GetMethod("Attach", BindingFlags.Public | BindingFlags.Static) != null);
-				if (type == null)
-				{
-					continue;
-				}
-				MethodInfo attach = type.GetMethod("Attach", BindingFlags.Public | BindingFlags.Static);
-				Type modeType = attach.GetParameters().Length > 1 ? attach.GetParameters()[1].ParameterType : null;
-				if (modeType == null || !modeType.IsEnum)
-				{
-					continue;
-				}
-				carriedModes = Enum.GetValues(modeType).Cast<object>().ToArray();
-				carriedSet = attach;
-				object made = attach.Invoke(null, new[] { holder, carriedModes[Mathf.Min(1, carriedModes.Length - 1)] });
-				carriedTorch = made as Light ?? (made as Component)?.GetComponentInChildren<Light>();
-				if (carriedTorch != null)
-				{
-					source = $"the game's {type.FullName} ({string.Join("/", carriedModes)})";
-					return carriedTorch;
-				}
-			}
-			carriedSet = null;
 			var light = new GameObject("Carried light").AddComponent<Light>();
 			light.type = LightType.Point;
 			light.transform.SetParent(holder, false);
 			light.transform.localPosition = new Vector3(0.25f, -0.25f, 0.3f);
 			light.shadows = LightShadows.Soft;
-			carriedTorch = light;
-			source = "stand-in (no CarriedLight type found)";
+			source = "a light held by the camera";
 			return light;
 		}
 
 		/// <summary>0 none, 1 torch, 2 lantern.</summary>
 		private static void SetMode(Light light, int mode)
 		{
-			if (carriedSet != null && carriedModes != null && carriedModes.Length >= 3)
-			{
-				Transform holder = light.transform.parent != null ? light.transform.parent : light.transform;
-				object made = carriedSet.Invoke(null, new[] { holder, carriedModes[Mathf.Clamp(mode, 0, carriedModes.Length - 1)] });
-				Light now = made as Light ?? (made as Component)?.GetComponentInChildren<Light>();
-				if (now != null && now != light)
-				{
-					light.enabled = false;
-				}
-				if (now != null)
-				{
-					now.enabled = mode != 0;
-				}
-				return;
-			}
 			light.enabled = mode != 0;
-			light.color = mode == 2 ? new Color(1f, 0.86f, 0.68f) : new Color(1f, 0.66f, 0.36f);
-			light.range = mode == 2 ? 22f : 12f;
-			light.intensity = mode == 2 ? 3.2f : 1.9f;
+			light.color = mode == 2 ? new Color(1f, 0.86f, 0.68f) : new Color(1f, 0.62f, 0.31f);
+			light.range = mode == 2 ? 22f : 14f;
+			light.intensity = mode == 2 ? 3.2f : 6f;
 		}
 
 		private static Light Sun()

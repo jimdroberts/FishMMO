@@ -13,6 +13,7 @@
         "FishMMO.UnitTests",
         "KinematicCharacterController",
         "FishMMO.Mercenaries",
+        "FishMMO.Appearance",
         "FishMMO.Mercenaries.Server",
         "FishMMO.Mercenaries.Client",
         "FishMMO.NPCs",

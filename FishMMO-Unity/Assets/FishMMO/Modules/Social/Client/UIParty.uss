@@ -279,6 +279,8 @@
 .party-member__name {
     height: 14px;
     overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     -unity-text-align: middle-left;
 }
 
@@ -381,7 +383,7 @@
     font-size: 8px;
     -unity-font-style: bold;
     letter-spacing: 0.5px;
-    color: var(--abyss-300);
+    color: var(--text-muted);
     -unity-text-align: middle-left;
     flex-shrink: 0;
 }
@@ -404,7 +406,7 @@
     watching to decide whether somebody is contributing.
 */
 .party-meter__value--idle {
-    color: var(--abyss-300);
+    color: var(--text-muted);
     -unity-font-style: normal;
 }
 
@@ -482,9 +484,9 @@
 .party-member--away .fish-bar__fill--mp   { background-color: var(--mp-muted); }
 .party-member--away .fish-bar__fill--stam { background-color: var(--stam-muted); }
 
-.party-member--away .party-member__name  { color: var(--abyss-300); }
+.party-member--away .party-member__name  { color: var(--text-muted); }
 .party-member--away .party-bar__label    { color: var(--abyss-200); }
-.party-member--away .party-meter__value  { color: var(--abyss-300); }
+.party-member--away .party-meter__value  { color: var(--text-muted); }
 
 /*
     Buff icons are sprites, so the only way to desaturate one is to tint it.

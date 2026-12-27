@@ -349,7 +349,7 @@ DropdownField.staff-field__pick > .unity-base-popup-field__input {
     margin: 0 8px 0 0;
     white-space: normal;
     font-size: 10px;
-    color: var(--abyss-300);
+    color: var(--text-muted);
 }
 
 .staff-status--error {
@@ -457,7 +457,7 @@ DropdownField.staff-field__pick > .unity-base-popup-field__input {
 
 .staff-message__head {
     font-size: 10px;
-    color: var(--abyss-300);
+    color: var(--text-muted);
 }
 
 .staff-message__tag {
@@ -521,7 +521,7 @@ DropdownField.staff-field__pick > .unity-base-popup-field__input {
 }
 
 .staff-output__line--notice {
-    color: var(--abyss-300);
+    color: var(--text-muted);
 }
 
 .staff-output__line--error {

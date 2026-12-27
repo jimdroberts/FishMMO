@@ -7,6 +7,8 @@ using UnityEngine;
 // Every player has a mercenary controller and a gear container; no prefab authors them.
 [assembly: FishMMO.Shared.CharacterPart(typeof(FishMMO.Shared.MercenaryController), typeof(FishMMO.Shared.Core.IPlayerCharacter))]
 [assembly: FishMMO.Shared.CharacterPart(typeof(FishMMO.Shared.MercenaryGearController), typeof(FishMMO.Shared.Core.IPlayerCharacter))]
+// Every hired mercenary is seen in what it wears.
+[assembly: FishMMO.Shared.CharacterPart(typeof(FishMMO.Shared.MercenarySeenGear), typeof(FishMMO.Shared.Mercenary))]
 
 namespace FishMMO.Shared
 {

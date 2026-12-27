@@ -77,6 +77,14 @@ namespace FishMMO.Client
 		/// The name of the model dropdown's caption.
 		/// </summary>
 		private const string MODEL_LABEL_NAME = "create-model-label";
+		/// <summary>
+		/// The name of the element that holds the switches for what the character wears, and of its caption.
+		/// </summary>
+		private const string PIECES_NAME = "create-pieces", PIECES_LABEL_NAME = "create-pieces-label";
+		/// <summary>
+		/// The classes of one of those switches.
+		/// </summary>
+		private const string TOGGLE_CLASS = "fish-toggle", PIECE_CLASS = "create-piece";
 
 		/// <summary>How far the character turns for each point the pointer is dragged across it, degrees.</summary>
 		private const float TurnPerPoint = 0.5f;
@@ -154,7 +162,14 @@ namespace FishMMO.Client
 		private VisualElement stage;
 		private VisualElement formPanel;
 		private Label modelLabel;
+		private VisualElement piecesPanel;
+		private Label piecesLabel;
 		private bool turning;
+
+		/// <summary>The slots whose switch is there now, in their order.</summary>
+		private readonly List<ItemSlot> pieceSlots = new List<ItemSlot>();
+		/// <summary>The slots switched off. Only what is shown: the character starts with everything its race does.</summary>
+		private readonly HashSet<ItemSlot> hiddenPieces = new HashSet<ItemSlot>();
 
 		/// <summary>
 		/// Resolves and caches visual elements and wires up callbacks.
@@ -176,6 +191,9 @@ namespace FishMMO.Client
 			stage = Root.Q<VisualElement>(STAGE_NAME);
 			formPanel = Root.Q<VisualElement>(PANEL_NAME);
 			modelLabel = Root.Q<Label>(MODEL_LABEL_NAME);
+			piecesPanel = Root.Q<VisualElement>(PIECES_NAME);
+			piecesLabel = Root.Q<Label>(PIECES_LABEL_NAME);
+			pieceSlots.Clear();
 
 			if (stage != null)
 			{
@@ -187,7 +205,15 @@ namespace FishMMO.Client
 
 			if (nameField != null)
 			{
-				nameField.RegisterValueChangedCallback((evt) => CharacterName = evt.newValue);
+				nameField.RegisterValueChangedCallback((evt) =>
+				{
+					CharacterName = evt.newValue;
+					// What was said was about the name as it was; a request on its way still says so.
+					if (!replyGuard.IsPending)
+					{
+						SetResult(null);
+					}
+				});
 			}
 			if (raceDropdown != null)
 			{
@@ -691,14 +717,92 @@ namespace FishMMO.Client
 			{
 				return;
 			}
+			List<EquippedItemEntry> outfit = race.StartingOutfit();
+			BuildPieceToggles(outfit);
 			preview.ShowStandIn(new CharacterDetails
 			{
 				CharacterName = "New character",
 				RaceTemplateID = raceTemplateID,
 				Gender = Gender,
 				ModelIndex = ModelIndex,
-				EquippedItems = race.StartingOutfit(),
+				EquippedItems = outfit,
 			}, outlined: false);
+			preview.HidePieces(hiddenPieces);
+		}
+
+		/// <summary>
+		/// A switch for each slot <paramref name="outfit"/> fills. One switched off stays off when another race or gender
+		/// is chosen, so the same part of each can be compared. None for a light: it is put away until it is lit.
+		/// </summary>
+		private void BuildPieceToggles(List<EquippedItemEntry> outfit)
+		{
+			if (piecesPanel == null)
+			{
+				return;
+			}
+			var slots = new List<ItemSlot>();
+			foreach (EquippedItemEntry entry in outfit)
+			{
+				if (entry.Slot != ItemSlot.LightSource && !slots.Contains(entry.Slot))
+				{
+					slots.Add(entry.Slot);
+				}
+			}
+			slots.Sort();
+			bool same = slots.Count == pieceSlots.Count;
+			for (int i = 0; same && i < slots.Count; i++)
+			{
+				same = slots[i] == pieceSlots[i];
+			}
+			if (same)
+			{
+				return;
+			}
+			pieceSlots.Clear();
+			pieceSlots.AddRange(slots);
+			piecesPanel.Clear();
+			foreach (ItemSlot slot in slots)
+			{
+				var toggle = new Toggle { name = $"create-piece-{slot}", text = PieceName(slot), value = !hiddenPieces.Contains(slot) };
+				toggle.AddToClassList(TOGGLE_CLASS);
+				toggle.AddToClassList(PIECE_CLASS);
+				toggle.RegisterValueChangedCallback(evt => ShowPiece(slot, evt.newValue));
+				piecesPanel.Add(toggle);
+			}
+			if (piecesLabel != null)
+			{
+				piecesLabel.style.display = slots.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+			}
+		}
+
+		private void ShowPiece(ItemSlot slot, bool shown)
+		{
+			if (shown)
+			{
+				hiddenPieces.Remove(slot);
+			}
+			else
+			{
+				hiddenPieces.Add(slot);
+			}
+			if (CharacterSelectPreview.Current != null && CharacterSelectPreview.Current.HasStandIn)
+			{
+				CharacterSelectPreview.Current.HidePieces(hiddenPieces);
+			}
+		}
+
+		/// <summary>What a slot is called on its switch.</summary>
+		private static string PieceName(ItemSlot slot)
+		{
+			switch (slot)
+			{
+				case ItemSlot.Primary:
+					return "Weapon";
+				case ItemSlot.Secondary:
+					return "Off hand";
+				default:
+					return slot.ToString();
+			}
 		}
 
 		/// <summary>Keeps the character beside the panel and the camera on it.</summary>
@@ -761,8 +865,8 @@ namespace FishMMO.Client
 			}
 
 			// Remember the selection by name; the index means nothing across a rebuild.
-			string selectedSpawner = locationDropdown.index >= 0 && locationDropdown.index < locationDropdown.choices.Count
-				? locationDropdown.choices[locationDropdown.index]
+			string selectedSpawner = locationDropdown.index >= 0 && locationDropdown.index < InitialSpawnLocationNames.Count
+				? InitialSpawnLocationNames[locationDropdown.index]
 				: null;
 
 			InitialSpawnLocationNames.Clear();
@@ -776,7 +880,7 @@ namespace FishMMO.Client
 				}
 			}
 
-			locationDropdown.choices = new List<string>(InitialSpawnLocationNames);
+			locationDropdown.choices = PlaceNames(InitialSpawnLocationNames);
 
 			int spawnIndex = selectedSpawner != null ? InitialSpawnLocationNames.IndexOf(selectedSpawner) : -1;
 			if (spawnIndex < 0)
@@ -785,6 +889,34 @@ namespace FishMMO.Client
 			}
 			SelectedSpawnPosition = spawnIndex;
 			locationDropdown.index = spawnIndex;
+		}
+
+		/// <summary>What a cut names a site's respawn point: the site's name, this, and the site's number.</summary>
+		private static readonly System.Text.RegularExpressions.Regex RespawnPointSuffix =
+			new System.Text.RegularExpressions.Regex(@"( Respawn)?( \[[0-9a-fA-F]+\])?$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+		/// <summary>
+		/// The spawners' names as a player reads them, in the same order: the place alone ("Ungate" for
+		/// "Ungate Respawn [7c14b111]"), numbered where two places share a name. The server is still sent the spawner's own.
+		/// </summary>
+		public static List<string> PlaceNames(IReadOnlyList<string> spawners)
+		{
+			var names = new List<string>(spawners.Count);
+			foreach (string spawner in spawners)
+			{
+				string place = RespawnPointSuffix.Replace(spawner, string.Empty, 1).Trim();
+				if (place.Length == 0)
+				{
+					place = spawner;
+				}
+				string name = place;
+				for (int n = 2; names.Contains(name); n++)
+				{
+					name = $"{place} ({n})";
+				}
+				names.Add(name);
+			}
+			return names;
 		}
 
 		/// <summary>
@@ -885,7 +1017,7 @@ namespace FishMMO.Client
 
 			// The spawner is in this panel's own list but in none of the loaded scenes, which
 			// means the scene cache and the spawn map disagree. Nothing the player can do.
-			SetResult($"Starting location '{spawnerName}' is not available. Please choose another.");
+			SetResult($"{locationDropdown?.value ?? "That starting location"} is not available. Please choose another.");
 			Log.Warning("UITKCharacterCreate", $"Spawner '{spawnerName}' was offered but exists in no loaded WorldSceneDetails.");
 		}
 

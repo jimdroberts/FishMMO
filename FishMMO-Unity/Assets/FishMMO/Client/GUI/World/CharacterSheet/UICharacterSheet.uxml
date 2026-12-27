@@ -158,7 +158,7 @@
                     <!-- eq-preview__label   → bottom margin     -->
                     <ui:Label name="preview-label"
                               class="fish-preview__label eq-preview__label"
-                              text="CHARACTER PREVIEW" />
+                              text="" />
                 </ui:VisualElement>
 
                 <!-- eq-center-slots → flex-direction row, height -->
@@ -197,6 +197,18 @@
                         <ui:Label         name="cooldown-saddle"
                                           class="fish-slot__cooldown eq-slot__cooldown eq-hidden" />
                         <ui:VisualElement name="lock-saddle"
+                                          class="fish-slot__lock eq-slot__lock eq-hidden" />
+                    </ui:VisualElement>
+
+                    <!-- ItemSlot.LightSource = 11: a torch, held up while it is lit. -->
+                    <ui:VisualElement name="slot-light" class="fish-slot eq-slot">
+                        <ui:VisualElement class="fish-slot__icon eq-slot__icon" />
+                        <ui:Label         class="fish-slot__label eq-slot__label" text="Light" />
+                        <ui:Label         name="amount-light"
+                                          class="fish-slot__amount eq-slot__amount eq-hidden" />
+                        <ui:Label         name="cooldown-light"
+                                          class="fish-slot__cooldown eq-slot__cooldown eq-hidden" />
+                        <ui:VisualElement name="lock-light"
                                           class="fish-slot__lock eq-slot__lock eq-hidden" />
                     </ui:VisualElement>
 

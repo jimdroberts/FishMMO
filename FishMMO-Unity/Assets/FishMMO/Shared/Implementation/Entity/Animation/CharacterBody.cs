@@ -163,6 +163,10 @@ namespace FishMMO.Shared
 		private int punchSide;
 		private float armsWeight;
 
+		// What the hands hold (SetHolding), over whatever the animation does with the arms.
+		private HandHold leftHold, rightHold;
+		private HoldingPose holding;
+
 		private float rollTime = -1f;
 		private bool dead;
 		private float deathTime;
@@ -679,6 +683,16 @@ namespace FishMMO.Shared
 			}
 		}
 
+		/// <summary>Closes its hands on what they hold, lifts a torch in one, or lets them go.</summary>
+		public void SetHolding(HandHold left, HandHold right)
+		{
+			leftHold = left;
+			rightHold = right;
+		}
+
+		/// <summary>Whether it could hold up a light now: not in the water, on a climb, rolling or dead.</summary>
+		public bool CanRaiseLight => !dead && !swimming && !climbing && rollTime < 0f;
+
 		/// <summary>Raises the guard, or lowers it.</summary>
 		public void SetBlocking(bool block)
 		{
@@ -1108,6 +1122,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			holding?.Restore();
 			bool feetSeen = false;
 			float ease = 1f - Mathf.Exp(-GroundRate * deltaTime);
 			Transform parent = shown.parent;
@@ -1232,6 +1247,15 @@ namespace FishMMO.Shared
 			{
 				rider ??= new RiderPose(animator, shown, restHeight);
 				rider.Apply(in seat, parent != null ? parent : shown, weights[Ride]);
+			}
+			if (holding != null || leftHold != HandHold.Free || rightHold != HandHold.Free)
+			{
+				if (Visible())
+				{
+					holding ??= new HoldingPose(animator);
+					// A punch, a cast or a guard has the arm to itself, and so does a roll or a climb.
+					holding.Apply(parent != null ? parent : shown, leftHold, rightHold, CanRaiseLight ? 1f - armsWeight : 0f, deltaTime);
+				}
 			}
 			TrackFootfalls(deltaTime, feetSeen);
 		}

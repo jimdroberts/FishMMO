@@ -23,9 +23,30 @@ MonoBehaviour:
     m_SubObjectType: 
     m_SubObjectGUID: 
     m_EditorAssetChanged: 0
+  MeshReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Attributes: []
   Slot: 7
   MaxItemAttributes: 0
+  RandomAttributeDatabases: []
   ModelSeed: 0
   ModelPools: 
+  EquipmentMeshes:
+  - m_AssetGUID: 765031d55de4c1180bc20d86f12d9ff1
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  FemaleEquipmentMeshes: []
+  HiddenRegions: 
+  BlendShapes:
+    Entries: []
+  WornShapes:
+    Entries: []
   AttackPower: {fileID: 11400000, guid: 23b76e39682ae764690280034e76f280, type: 2}
   AttackSpeed: {fileID: 11400000, guid: 8a24237090e0f5a45a5ea60c0137f86e, type: 2}
+  AttachBoneName: RightHand

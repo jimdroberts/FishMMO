@@ -44,6 +44,8 @@ namespace FishMMO.Shared
 			public Mesh BakedMesh;
 			/// <summary>The instantiated weapon GameObject, if this slot holds a weapon.</summary>
 			public GameObject WeaponInstance;
+			/// <summary>Whether <see cref="WeaponInstance"/> is in the left hand.</summary>
+			public bool InLeftHand;
 			/// <summary>The shapes the item worn here gives the body, taken off again with it.</summary>
 			public BlendShapeProfile WornShapes;
 			/// <summary>Incrementing generation counter to reject stale async load completions.</summary>
@@ -53,6 +55,8 @@ namespace FishMMO.Shared
 		private SlotRenderer[] slotRenderers;
 		private Transform equipmentRoot;
 		private IEquipmentController equipmentController;
+		/// <summary>Where the gear of a character without an equipment controller comes from (an NPC that wears some).</summary>
+		private IWearsGear wearer;
 		private IBodyVisibilityManager bodyVisibilityManager;
 		private ICharacterAppearanceManager appearanceManager;
 		private Transform skeletonRoot;
@@ -60,13 +64,18 @@ namespace FishMMO.Shared
 		private CharacterGender bodyGender;
 		private int slotCount;
 		private bool modelReady;
+		private CharacterAnimationController animationController;
 
 		// ── Overrides from CharacterBehaviour (must exist unconditionally) ──
 
 		/// <summary>Initializes the equipment system: creates EquipmentRoot, pre-allocates renderers, subscribes to equip events.</summary>
-		public override void OnStartCharacter()
+		/// <remarks>
+		/// From here and not from <see cref="CharacterPart.OnStartCharacter"/>, which only the player's own character runs:
+		/// started there, nobody else's equipment was ever drawn.
+		/// </remarks>
+		public override void OnStartClient()
 		{
-			base.OnStartCharacter();
+			base.OnStartClient();
 #if !UNITY_SERVER
 			if (Character == null) return;
 
@@ -105,19 +114,31 @@ namespace FishMMO.Shared
 			{
 				equipmentController.OnItemEquipped += OnItemEquipped;
 				equipmentController.OnItemUnequipped += OnItemUnequipped;
+				equipmentController.OnLightChanged += OnLightChanged;
+			}
+			else if (Character is IWearsGear gear)
+			{
+				wearer = gear;
+				wearer.OnGearWorn += OnItemEquipped;
+				wearer.OnGearTakenOff += OnItemUnequipped;
 			}
 
-			TryRefreshModelState();
+			TryGetComponent(out animationController);
+			if (TryRefreshModelState())
+			{
+				// A model that was ready first has already said so, to nobody.
+				RefreshAllEquipment();
+			}
 #endif
 		}
 
 		/// <summary>Unsubscribes from equipment events and releases all slot renderers.</summary>
-		public override void OnStopCharacter()
+		public override void OnStopClient()
 		{
 #if !UNITY_SERVER
 			TearDownVisuals();
 #endif
-			base.OnStopCharacter();
+			base.OnStopClient();
 		}
 
 		/// <summary>Destroys the equipment root GameObject and clears the skeleton bone cache.</summary>
@@ -136,9 +157,8 @@ namespace FishMMO.Shared
 		/// <para>
 		/// <b>Neither existing teardown covers a pooled despawn.</b> <see cref="OnDestroying"/> is
 		/// the destroy path, which a pooled object never takes, and
-		/// <see cref="OnStopCharacter"/> is dispatched by <c>PlayerCharacter.OnStopClient</c>
-		/// only when <c>IsOwner</c> — so an object recycled for a different character kept the
-		/// previous one's loaded prefabs. Each of those holds an Addressables handle and, for
+		/// <see cref="OnStopClient"/> is a client's stop, not the pool's — so an object recycled for a
+		/// different character could keep the previous one's loaded prefabs. Each of those holds an Addressables handle and, for
 		/// weapons, an instantiated GameObject parented under a mesh root that is about to be
 		/// destroyed: a leak that grows by one handle per equipped slot per reuse and never
 		/// returns.
@@ -178,10 +198,10 @@ namespace FishMMO.Shared
 		public void RefreshAllEquipment()
 		{
 #if !UNITY_SERVER
-			if (equipmentController == null || !modelReady) return;
+			if (!modelReady) return;
 			for (int i = 0; i < slotCount; i++)
 			{
-				if (equipmentController.TryGetItem(i, out Item item) && item != null)
+				if (TryGetWorn((ItemSlot)i, out Item item) && item != null)
 					EquipItemVisual(item, (ItemSlot)i);
 			}
 #endif
@@ -190,6 +210,12 @@ namespace FishMMO.Shared
 		// ── Private helpers (client-only, all rendering APIs) ──
 
 #if !UNITY_SERVER
+		private bool TryGetWorn(ItemSlot slot, out Item item)
+		{
+			item = null;
+			return equipmentController != null ? equipmentController.TryGetItem((int)slot, out item) : wearer != null && wearer.TryGetSeenGear(slot, out item);
+		}
+
 		private bool TryRefreshModelState()
 		{
 			/* The old skeleton's bone cache is keyed by that root's instance ID, and the only
@@ -233,6 +259,58 @@ namespace FishMMO.Shared
 		private void OnItemEquipped(Item item, ItemSlot slot) => EquipItemVisual(item, slot);
 		private void OnItemUnequipped(Item item, ItemSlot slot) => UnequipItemVisual(slot);
 
+		/// <summary>The light was lit, put away, or changed hands: put it where it is now.</summary>
+		private void OnLightChanged()
+		{
+			UnequipItemVisual(ItemSlot.LightSource);
+			if (equipmentController != null && equipmentController.TryGetItem((int)ItemSlot.LightSource, out Item item) && item != null)
+			{
+				EquipItemVisual(item, ItemSlot.LightSource);
+			}
+		}
+
+		/// <summary>
+		/// Closes the hands on what is in them. A burning light has its hand to itself: the sword or shield of that hand is
+		/// not drawn while it is lit.
+		/// </summary>
+		private void RefreshHands()
+		{
+			if (slotRenderers == null)
+			{
+				return;
+			}
+			HandHold left = HandHold.Free, right = HandHold.Free;
+			GameObject torch = slotRenderers[(int)ItemSlot.LightSource]?.WeaponInstance;
+			if (torch != null)
+			{
+				if (heldLightLeft) left = HandHold.Raised;
+				else right = HandHold.Raised;
+			}
+			for (int i = 0; i < slotRenderers.Length; i++)
+			{
+				GameObject held = slotRenderers[i]?.WeaponInstance;
+				if (held == null || held == torch)
+				{
+					continue;
+				}
+				bool inLeft = slotRenderers[i].InLeftHand;
+				bool shown = (inLeft ? left : right) != HandHold.Raised;
+				held.SetActive(shown);
+				if (shown)
+				{
+					if (inLeft) left = HandHold.Closed;
+					else right = HandHold.Closed;
+				}
+			}
+			if (animationController != null)
+			{
+				animationController.SetHolding(left, right);
+			}
+		}
+
+		/// <summary>Whether the light drawn now is in the left hand.</summary>
+		private bool heldLightLeft;
+
 		private void EquipItemVisual(Item item, ItemSlot slot)
 		{
 			if (item?.Template == null || !modelReady) return;
@@ -241,6 +319,8 @@ namespace FishMMO.Shared
 
 			int index = (int)slot;
 			if (index < 0 || index >= slotRenderers.Length) return;
+			// Put away, a light is not on the body at all.
+			if (slot == ItemSlot.LightSource && (equipmentController == null || equipmentController.Light == LightHand.Away)) return;
 
 			AssetReference assetRef = SelectEquipmentMesh(template, item, bodyGender)
 				?? template.MeshReference;
@@ -271,9 +351,7 @@ namespace FishMMO.Shared
 			int equipGen = ++renderer.EquipGeneration;
 
 			BodyRegion[] hiddenRegions = template.HiddenRegions;
-			WeaponTemplate weaponTemplate = template as WeaponTemplate;
-			bool isWeapon = weaponTemplate != null;
-			string boneName = isWeapon ? weaponTemplate.AttachBoneName : null;
+			bool isHeld = EquipmentVisualAttach.IsHeld(template);
 
 			/* Loaded by key, not through the AssetReference instance. An AssetReference holds ONE
 			 * operation: its LoadAssetAsync logs "already been loaded", returns an invalid handle,
@@ -302,8 +380,8 @@ namespace FishMMO.Shared
 				}
 				GameObject prefab = handle.Result;
 
-				if (isWeapon)
-					AttachWeaponVisual(prefab, weaponTemplate, renderer);
+				if (isHeld)
+					AttachHeldVisual(prefab, template, renderer);
 				else
 					AttachArmorVisual(prefab, template, renderer);
 
@@ -320,6 +398,7 @@ namespace FishMMO.Shared
 				renderer.WornShapes = template.WornShapes;
 				SetWornShapes(renderer.WornShapes, true);
 				renderer.IsActive = true;
+				RefreshHands();
 			};
 		}
 
@@ -358,9 +437,11 @@ namespace FishMMO.Shared
 			}
 		}
 
-		private void AttachWeaponVisual(GameObject prefab, WeaponTemplate wt, SlotRenderer renderer)
+		private void AttachHeldVisual(GameObject prefab, EquippableItemTemplate template, SlotRenderer renderer)
 		{
-			GameObject weapon = EquipmentVisualAttach.AttachWeapon(prefab, wt, skeletonRoot, out Mesh baked);
+			LightSourceTemplate light = renderer.Slot == ItemSlot.LightSource ? template as LightSourceTemplate : null;
+			renderer.InLeftHand = light != null ? equipmentController != null && equipmentController.Light == LightHand.Left : EquipmentVisualAttach.InLeftHand(template);
+			GameObject weapon = EquipmentVisualAttach.AttachHeld(prefab, template, skeletonRoot, renderer.InLeftHand, out Mesh baked);
 			// Owned by the slot so ReleaseSlotRenderer can destroy it; nothing else frees a runtime Mesh.
 			renderer.BakedMesh = baked;
 			if (weapon == null) return;
@@ -368,12 +449,18 @@ namespace FishMMO.Shared
 			renderer.MeshRenderer = weapon.GetComponent<MeshRenderer>();
 			renderer.MeshFilter = weapon.GetComponent<MeshFilter>();
 			renderer.GameObject.SetActive(true);
+			if (light != null)
+			{
+				heldLightLeft = renderer.InLeftHand;
+				Transform meshRoot = Character.MeshRoot;
+				HeldLight.Attach(weapon, light, animationController, meshRoot != null && meshRoot.parent != null ? meshRoot.parent : Character.Transform, base.IsOwner);
+			}
 		}
 
 		private void UnequipItemVisual(ItemSlot slot)
 		{
 			int i = (int)slot;
-			// slotRenderers is null before the first OnStartCharacter and again after
+			// slotRenderers is null before the first OnStartClient and again after
 			// TearDownVisuals, and unlike EquipItemVisual there is no modelReady test above to
 			// have caught it.
 			if (slotRenderers == null || i < 0 || i >= slotRenderers.Length || slotRenderers[i] == null) return;
@@ -384,6 +471,7 @@ namespace FishMMO.Shared
 			if (r.SkinnedRenderer != null && appearanceManager != null)
 				appearanceManager.UnregisterEquipmentRenderer(r.SkinnedRenderer);
 			ReleaseSlotRenderer(r);
+			RefreshHands();
 		}
 
 		/// <summary>
@@ -397,6 +485,13 @@ namespace FishMMO.Shared
 			{
 				equipmentController.OnItemEquipped -= OnItemEquipped;
 				equipmentController.OnItemUnequipped -= OnItemUnequipped;
+				equipmentController.OnLightChanged -= OnLightChanged;
+			}
+			if (wearer != null)
+			{
+				wearer.OnGearWorn -= OnItemEquipped;
+				wearer.OnGearTakenOff -= OnItemUnequipped;
+				wearer = null;
 			}
 			if (slotRenderers != null)
 			{
@@ -424,12 +519,17 @@ namespace FishMMO.Shared
 				equipmentRoot = null;
 			}
 
-			/* Rediscovered by OnStartCharacter on the next spawn. Held references to sibling
+			/* Rediscovered by OnStartClient on the next spawn. Held references to sibling
 			 * behaviours are harmless in themselves, but modelReady must not stay true across a
 			 * despawn: RefreshAllEquipment reads it as "the skeleton is live". */
 			equipmentController = null;
 			bodyVisibilityManager = null;
 			appearanceManager = null;
+			if (animationController != null)
+			{
+				animationController.SetHolding(HandHold.Free, HandHold.Free);
+				animationController = null;
+			}
 			modelReady = false;
 			slotCount = 0;
 		}

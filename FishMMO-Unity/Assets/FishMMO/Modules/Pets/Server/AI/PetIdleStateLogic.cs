@@ -265,7 +265,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				ownerPosition,
 				ArrivalRadius(settings.FollowDistance, controller.Navigator.Radius));
 
-			controller.WarpTo(arrival);
+			/* Nothing to stand on there: the owner is flying, or out on the water. Warping would throw the body into the air
+			 * and the agent would snap it back a tick later, over and over; it waits where it is and comes once they land. */
+			if (AIController.TrySampleNavMesh(arrival, out Vector3 ground))
+			{
+				controller.WarpTo(ground);
+			}
 			controller.Stop();
 			controller.PetStuckTimer = 0f;
 		}

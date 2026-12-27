@@ -34,6 +34,24 @@
     justify-content: center;
 }
 
+.craft-header > .fish-panel__icon {
+    width: 12px;
+    height: 12px;
+    margin-right: 9px;
+    flex-shrink: 0;
+}
+
+/* Two lines in a 44px header: at their own heights they come to more, and the second is cut. */
+.craft-header__titles > .fish-panel__title {
+    height: 15px;
+    flex-shrink: 0;
+}
+
+.craft-header__titles > .fish-panel__subtitle {
+    height: 14px;
+    flex-shrink: 0;
+}
+
 .craft-body {
     flex-direction: row;
     flex-grow: 1;
@@ -84,7 +102,7 @@
 
 .craft-main__meta {
     font-size: 10px;
-    color: var(--abyss-300);
+    color: var(--text-muted);
 }
 
 .craft-slot-scroll {
@@ -108,7 +126,7 @@
 .craft-slot__index {
     width: 16px;
     font-size: 10px;
-    color: var(--abyss-300);
+    color: var(--text-muted);
     flex-shrink: 0;
 }
 
@@ -133,7 +151,7 @@
 
 .craft-slot__meta {
     font-size: 9px;
-    color: var(--abyss-300);
+    color: var(--text-muted);
 }
 
 .craft-slot__price {
@@ -144,7 +162,7 @@
 
 /* An empty slot is an invitation, so its text is set apart from a filled one's. */
 .craft-slot--empty .craft-slot__name {
-    color: var(--abyss-300);
+    color: var(--text-muted);
     -unity-font-style: italic;
 }
 
@@ -195,7 +213,7 @@
 
 .craft-balance {
     font-size: 10px;
-    color: var(--abyss-300);
+    color: var(--text-muted);
 }
 
 .craft-balance--short {

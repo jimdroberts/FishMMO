@@ -309,8 +309,10 @@ namespace FishMMO.Client
 		/// <summary>Whether the sea's floating weed, wood and ice are drawn.</summary>
 		public const string FloatingDebrisKey = "Life.FloatingDebris";
 
-		/// <summary>What the player's character carries to see by, as its number (<see cref="ClientCarriedLightSettings"/>).</summary>
-		public const string CarriedLightModeKey = "CarriedLight.Mode";
+		/// <summary>Whether the player's character has its light lit (<see cref="ClientLightSettings"/>).</summary>
+		public const string LightLitKey = "Light.Lit";
+		/// <summary>The hand it is held in: 0 left, 1 right (<see cref="ClientLightSettings"/>).</summary>
+		public const string LightHandKey = "Light.Hand";
 
 		/// <summary>Configuration key for world label opacity, 0 to 1.</summary>
 		public const string WorldLabelOpacityKey = "WorldLabels.Opacity";

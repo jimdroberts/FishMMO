@@ -118,11 +118,11 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// Whether a mercenary wears what goes in <paramref name="slot"/>: everything a player wears but a saddle (a
-		/// mercenary does not ride). The container keeps one slot per socket all the same, so its indexes stay the sockets'.
+		/// mercenary does not ride) and a light. The container keeps one slot per socket all the same, so its indexes stay the sockets'.
 		/// </summary>
 		public static bool Wears(ItemSlot slot)
 		{
-			return slot != ItemSlot.MountSaddle;
+			return slot != ItemSlot.MountSaddle && slot != ItemSlot.LightSource;
 		}
 
 		/// <summary>The gear slot an item goes in, or -1 when a mercenary does not wear it (only equippable items, no saddle).</summary>

@@ -47,7 +47,7 @@ namespace FishMMO.UnitTests
 		{
 			Assert.That((int)ItemSlot.MountSaddle, Is.EqualTo(10));
 			Assert.That(ItemSlotNames.DisplayName(ItemSlot.MountSaddle), Is.EqualTo("Saddle"));
-			Assert.That(System.Enum.GetValues(typeof(ItemSlot)).Length, Is.EqualTo(11));
+			Assert.That(System.Enum.GetValues(typeof(ItemSlot)).Length, Is.EqualTo(12));
 		}
 
 		/// <summary>The sheet draws every slot: the names array and the markup both carry the saddle socket.</summary>

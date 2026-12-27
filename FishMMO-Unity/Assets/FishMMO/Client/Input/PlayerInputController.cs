@@ -272,8 +272,8 @@ namespace FishMMO.Client
 			 * too. Cheap and idempotent: it reads one float and writes one field. */
 			ClientCameraSettings.ApplySaved();
 
-			// The torch or lantern the player last carried comes back with them.
-			ClientCarriedLightSettings.Begin(Character);
+			// The torch they left lit is lit again.
+			ClientLightSettings.Begin(Character);
 
 			SubscribeToInputActions();
 		}
@@ -299,7 +299,7 @@ namespace FishMMO.Client
 				Character.KCCPlayer.OnHandleCharacterInput -= KCCPlayer_OnHandleCharacterInput;
 			}
 
-			ClientCarriedLightSettings.End();
+			ClientLightSettings.End();
 			BindCameraToTicks(unbind: true);
 			UnsubscribeFromInputActions();
 		}
@@ -1041,17 +1041,23 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Callback for the carried-light key: steps what the character carries through Off, Torch and Lantern.
+		/// Callback for the light key: lights the torch the character wears, or puts it away.
 		/// </summary>
 		/// <remarks>
-		/// Gated on typing alone, like the HUD shortcuts: it changes only what this client draws, so a dead character or a
-		/// free cursor is no reason to refuse it.
+		/// Gated on typing alone, like the HUD shortcuts: it changes nothing but how the character is seen, so a free cursor is
+		/// no reason to refuse it.
 		/// </remarks>
 		private void OnCarriedLightPerformed(InputAction.CallbackContext context)
 		{
 			if (TypingIntoField) return;
 
-			ClientCarriedLightSettings.Cycle();
+			ClientLightSettings.Toggle(text =>
+			{
+				if (UIManager.TryGetTK("UIToast", out UITKToast toast))
+				{
+					toast.Show(text, ToastSeverity.Warning);
+				}
+			});
 		}
 
 		/// <summary>

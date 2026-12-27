@@ -6,13 +6,17 @@ using FishMMO.Shared.Core;
 [assembly: CharacterPart(typeof(BodyVisibilityManager), typeof(IPlayerCharacter))]
 [assembly: CharacterPart(typeof(CharacterAppearanceManager), typeof(IPlayerCharacter))]
 [assembly: CharacterPart(typeof(EquipmentVisualController), typeof(IPlayerCharacter))]
+[assembly: CharacterPart(typeof(BodyVisibilityManager), typeof(IWearsGear))]
+[assembly: CharacterPart(typeof(CharacterAppearanceManager), typeof(IWearsGear))]
+[assembly: CharacterPart(typeof(EquipmentVisualController), typeof(IWearsGear))]
 
 namespace FishMMO.Shared
 {
 	/// <summary>
 	/// The Appearance module: how a player's body looks. Race proportions and blend shapes
 	/// (<see cref="CharacterAppearanceManager"/>), body regions hidden under armour (<see cref="BodyVisibilityManager"/>) and the
-	/// equipment drawn on the body (<see cref="EquipmentVisualController"/>), each added to every player as a character part.
+	/// equipment drawn on the body (<see cref="EquipmentVisualController"/>), each added to every player, and to every NPC that
+	/// wears gear (<see cref="IWearsGear"/>), as a character part.
 	/// </summary>
 	/// <remarks>
 	/// The core keeps the model load and its ready signal (<see cref="IModelReadyHandler"/>), the data item templates carry

@@ -43,6 +43,24 @@ namespace FishMMO.Client
 			return new Vector2(x, x * x / (2f * BendRadius));
 		}
 
+		/// <summary>How far outside the row's last character a torch stands, and how far in front of it.</summary>
+		public const float TorchAside = 0.9f, TorchAhead = 0.15f;
+
+		/// <summary>Half the width kept in the picture for a torch.</summary>
+		public const float TorchHalfWidth = 0.2f;
+
+		/// <summary>
+		/// Where the torch at one end of the row stands: outside the last character and a little in front of it, so it
+		/// lights the faces, hides nobody, and its flame is in the picture.
+		/// </summary>
+		/// <param name="side">-1 for the viewer's left, 1 for the right.</param>
+		/// <param name="count">Characters standing.</param>
+		public static Vector2 Torch(int side, int count)
+		{
+			Vector2 last = Slot(side < 0 ? 0 : Mathf.Max(0, count - 1), Mathf.Max(1, count));
+			return new Vector2(last.x + side * TorchAside, last.y + TorchAhead);
+		}
+
 		/// <summary>
 		/// How far in front of the stand the camera sees every one of <paramref name="count"/> characters, side to side.
 		/// </summary>
@@ -58,6 +76,12 @@ namespace FishMMO.Client
 			{
 				Vector2 slot = Slot(i, count);
 				distance = Mathf.Max(distance, slot.y + (Mathf.Abs(slot.x) + HalfWidth) / across);
+			}
+			if (count > 1)
+			{
+				// The torches at the row's ends may stand right at the picture's edge.
+				Vector2 torch = Torch(1, count);
+				distance = Mathf.Max(distance, torch.y + (torch.x + TorchHalfWidth) * WidthShare / across);
 			}
 			return distance;
 		}

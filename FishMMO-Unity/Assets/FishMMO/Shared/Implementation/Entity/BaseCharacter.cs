@@ -439,7 +439,7 @@ namespace FishMMO.Shared
 					size = worn.transform.localScale.y;
 				}
 				// Remove previous child models except for labels, special points and the equipment root (made once, in
-				// EquipmentVisualController.OnStartCharacter, before a model that loads late arrives, and never remade).
+				// EquipmentVisualController.OnStartClient, before a model that loads late arrives, and never remade).
 				if (MeshRoot.childCount > 0)
 				{
 					foreach (Transform child in MeshRoot)

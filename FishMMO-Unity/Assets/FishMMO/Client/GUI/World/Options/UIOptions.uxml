@@ -139,6 +139,10 @@
                 <ui:Label text="GENERAL" class="fish-attr-category options-section" />
                 <ui:VisualElement name="options-gameplay-list" class="options-list" />
 
+                <ui:VisualElement class="options-row">
+                    <ui:Label text="Torch Hand" class="fish-label options-row-label" />
+                    <ui:DropdownField name="light-hand-dropdown" class="fish-dropdown options-row-field" />
+                </ui:VisualElement>
                 <ui:Label text="CAMERA" class="fish-attr-category options-section" />
                 <ui:VisualElement class="options-row">
                     <ui:Label text="Camera Style" class="fish-label options-row-label" />

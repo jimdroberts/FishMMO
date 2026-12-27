@@ -44,7 +44,8 @@
     what tells a template apart from a finished ability before anything is bought.
 */
 .merchant-hint {
-    height: 13px;
+    min-height: 13px;
+    white-space: normal;
     margin-top: 2px;
     margin-left: 6px;
     margin-right: 6px;
@@ -270,7 +271,8 @@ Label.merchant-transaction__total {
 */
 .merchant-status {
     margin-top: 4px;
-    height: 13px;
+    min-height: 13px;
+    white-space: normal;
     font-size: 10px;
     flex-shrink: 0;
     overflow: hidden;

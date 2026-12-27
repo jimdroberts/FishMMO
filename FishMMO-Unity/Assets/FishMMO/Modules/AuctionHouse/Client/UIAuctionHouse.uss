@@ -73,11 +73,13 @@
 }
 
 .ah-toolbar__search {
+    height: 24px;
     flex: 1;
     margin-right: 6px;
 }
 
 .ah-toolbar__dropdown {
+    height: 24px;
     width: 130px;
     margin-right: 6px;
 }

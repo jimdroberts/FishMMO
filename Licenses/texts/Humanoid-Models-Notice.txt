@@ -6,6 +6,7 @@ Anyone may use, modify and distribute them.
   (FishMMO-Unity/Assets/Prefabs/Client/Models/HumanoidMale and HumanoidFemale)
 - The Elf and Orc heads (FishMMO-Unity/Assets/Prefabs/Client/Models/Races)
 - The cloth armor set and its icons (FishMMO-Unity/Assets/Prefabs/Client/Models/Armor/Armor_Cloth_T1)
+- The torch and its icon, the sword and the shield (FishMMO-Unity/Assets/Prefabs/Client/Models/Held)
 
 Two conditions from Tripo's terms (https://www.tripo3d.ai/terms) apply to anyone who uses these files:
 

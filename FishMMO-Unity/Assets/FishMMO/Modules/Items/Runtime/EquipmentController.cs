@@ -47,6 +47,27 @@ namespace FishMMO.Shared
 		public event Action<EquipmentRequestKind, ItemSlot, InventoryType, int, bool> OnRequestResolved;
 		/// <inheritdoc />
 		public event Action<IEquipmentController, EquipmentChange> OnServerEquipmentChanged;
+		/// <inheritdoc />
+		public event Action OnLightChanged;
+
+		/// <inheritdoc />
+		public LightHand Light { get; private set; }
+
+		/// <inheritdoc />
+		public void SetLight(LightHand hand)
+		{
+			// The next tick's input carries it to the server (PopulateInput), which shows it to everyone else.
+			ShowLight(hand);
+		}
+
+		private void ShowLight(LightHand hand)
+		{
+			if (Light != hand)
+			{
+				Light = hand;
+				OnLightChanged?.Invoke();
+			}
+		}
 
 		[Header("ECA - Equipment")]
 		[Tooltip("Triggers invoked when this character equips an item.")]
@@ -163,6 +184,12 @@ namespace FishMMO.Shared
 		/// <inheritdoc />
 		public void PopulateInput(ref CharacterReplicateData input)
 		{
+			/* With every tick's input and not once as it changes: a value a client writes once is lost for good when the game
+			 * stands still for a few ticks just then, as it does while a map loads. */
+			if (base.Component != null && base.IsController(ControllerType.Client) && base.Component.LightInput.Value != (byte)Light)
+			{
+				base.Component.LightInput.Value = (byte)Light;
+			}
 			if (!queuedRequest.HasValue)
 			{
 				return;
@@ -1204,6 +1231,7 @@ namespace FishMMO.Shared
 			}
 
 			Clear();
+			Light = LightHand.Away;
 			WakeFromStage();
 			queuedRequest = null;
 			predictedEquips.Clear();
@@ -1283,6 +1311,17 @@ namespace FishMMO.Shared
 			 * alone and this is the observer's one writer. See ObserverSyncMode. */
 			ownedSlotsRead = false;
 			ReadObservedSlots(component, isSpawn);
+			ShowLight((LightHand)component.LightHand.Value);
+		}
+
+		/// <summary>Server: shows everyone else the hand the character's own client says its light is in.</summary>
+		protected override void ReadInput(EquipmentControllerComponent component)
+		{
+			if (component.LightHand.Value != component.LightInput.Value)
+			{
+				component.LightHand.Value = component.LightInput.Value;
+				ShowLight((LightHand)component.LightInput.Value);
+			}
 		}
 
 		/// <summary>
@@ -1804,10 +1843,20 @@ namespace FishMMO.Shared
 	/// (<see cref="ItemContainerComponent.Slots"/>). Clients cannot write it.
 	/// </summary>
 	[Audience(ComponentAudience.ControllerOnly)]
-	public partial class EquipmentControllerOwnerComponent : ItemContainerComponent, IMemberWriteValidator<uint>
+	public partial class EquipmentControllerOwnerComponent : ItemContainerComponent, IMemberWriteValidator<uint>, IMemberWriteValidator<byte>
 	{
 		/// <summary><see cref="EquipmentReconcileEntry.Checksum"/> of the tick's sockets.</summary>
 		public readonly NetworkMember<uint> EquipmentChecksum = new(role: PredictionRole.Validate);
+
+		/// <summary>
+		/// Which hand holds its light burning (<see cref="FishMMO.Shared.LightHand"/>), as its own client says with every tick's
+		/// input. How the player wants to be seen; it shows nothing without an item in the light socket.
+		/// </summary>
+		public readonly NetworkMember<byte> LightInput = new(role: PredictionRole.Predict);
+
+		/// <summary>Only the input is the client's to write, and anything that is no hand is refused.</summary>
+		public MemberWriteAction ValidateMemberWrite(NetworkMember<byte> networkMember, byte proposedValue, Connection writingClientConnection) =>
+			networkMember.Role == PredictionRole.Predict && proposedValue <= (byte)LightHand.Left ? MemberWriteAction.Accept : MemberWriteAction.Reject;
 
 		/// <summary>Every peer works the checksum out for itself: a client's write is rejected.</summary>
 		public MemberWriteAction ValidateMemberWrite(NetworkMember<uint> networkMember, uint proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
@@ -1816,8 +1865,7 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// The equipment's state: the owner's layers (<see cref="ItemContainerComponent.Slots"/>,
 	/// <see cref="EquipmentControllerOwnerComponent.EquipmentChecksum"/>) and, in this layer, what every other observer sees of
-	/// each slot (<see cref="ObservedSlots"/>). Written by the server alone; replaces the spawn payload and the observed-slot
-	/// message.
+	/// each slot (<see cref="ObservedSlots"/>), written by the server alone, and of its light (<see cref="LightHand"/>). Replaces the spawn payload and the observed-slot message.
 	/// </summary>
 	[Audience(ComponentAudience.ObserversExceptController)]
 	public partial class EquipmentControllerComponent : EquipmentControllerOwnerComponent,
@@ -1825,6 +1873,9 @@ namespace FishMMO.Shared
 	{
 		/// <summary>The slots that hold an item, by slot index (a byte cast of <see cref="ItemSlot"/>).</summary>
 		public readonly NetworkDictionaryMember<byte, EquipmentObservedSlotData> ObservedSlots = new();
+
+		/// <summary>Which hand holds its light burning: <see cref="EquipmentControllerOwnerComponent.LightInput"/>, put here by the server.</summary>
+		public readonly NetworkMember<byte> LightHand = new(options: MemberOptionPresets.ExtrapolationDisabled);
 
 		/// <summary>The server alone writes the slots: a client's write is rejected.</summary>
 		public MemberWriteAction ValidateCollectionWrite(NetworkDictionaryMember<byte, EquipmentObservedSlotData> networkMember, Dictionary<byte, EquipmentObservedSlotData> proposedValues, Connection writingClientConnection) => MemberWriteAction.Reject;

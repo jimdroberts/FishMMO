@@ -536,6 +536,22 @@ namespace FishMMO.UnitTests.AI
 			Assert.AreEqual(0.75f, healer.AllyScanTimer, 1e-5f, "the asset forwards to the same logic, by its own variant");
 		}
 
+		[Test]
+		public void ABrain_IsEngaged_FromTheMomentItSetsOff_UntilItTurnsBack()
+		{
+			UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+			AIBrainHost host = NewHost();
+			AIController brain = PrepareLivingOrc(host, out LivingBody body);
+			AIController enemy = PrepareLivingOrc(host, out _);
+			Assert.IsFalse(body.IsEngaged, "calm at first");
+
+			brain.ChangeState(brain.AttackingState, new List<ICharacter> { enemy.Character });
+			Assert.IsTrue(body.IsEngaged, "before any blow is struck");
+
+			brain.ChangeState(brain.InitialState);
+			Assert.IsFalse(body.IsEngaged, "and calm again once the fight is off");
+		}
+
 		// --- Helpers -------------------------------------------------------------------------------------------------------
 
 		/// <summary>One update of the brain's current state, by its kind and variant, as the host's state phase runs it.</summary>
@@ -605,6 +621,7 @@ namespace FishMMO.UnitTests.AI
 			public void CompleteHeal() { }
 			public void Revive(ICharacter resurrector, int amount) { Alive = true; }
 			public bool IsInCombat => false;
+			public bool IsEngaged { get; set; }
 			public uint LastCombatTick => 0u;
 			public uint CombatDurationTicks => 0u;
 			public void EnterCombat() { }

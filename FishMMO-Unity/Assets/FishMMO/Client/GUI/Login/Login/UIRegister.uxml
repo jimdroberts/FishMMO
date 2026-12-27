@@ -30,9 +30,9 @@
                         <ui:Toggle name="register-verify-email" text="Email" value="true" class="fish-toggle register-toggle" />
                         <ui:Toggle name="register-verify-sms" text="SMS (needs a phone number)" class="fish-toggle register-toggle" />
                         <ui:Toggle name="register-verify-discord" text="Discord message (needs a Discord username)" class="fish-toggle register-toggle" />
-                        <ui:Label text="Discord username (e.g. fishfan or FishFan#1234)" class="fish-label fish-label--caption register-field-label" />
+                        <ui:Label text="Discord username (e.g. fishfan)" class="fish-label fish-label--caption register-field-label" />
                         <ui:TextField name="register-discord" class="fish-input register-input" />
-                        <ui:Label name="register-discord-hint" text="" style="display: none;" class="fish-label fish-label--muted register-field-label" />
+                        <ui:Label name="register-discord-hint" text="" style="display: none; white-space: normal;" class="fish-label fish-label--muted register-field-label" />
                     </ui:VisualElement>
                     <ui:VisualElement name="register-column-optional" class="register-column">
                         <ui:Label text="Optional details" class="fish-label fish-label--accent register-section-caption" />
@@ -64,7 +64,7 @@
                         <ui:Label text="Sign-in will also ask for a code from the app." class="fish-label fish-label--muted register-field-label register-hint" />
                     </ui:VisualElement>
                 </ui:VisualElement>
-                <ui:Label name="register-status" text="" class="fish-label fish-label--muted register-status" />
+                <ui:Label name="register-status" text="" class="fish-label register-status" />
                 <ui:VisualElement name="register-buttons" class="register-buttons">
                     <ui:Button name="register-submit-btn" text="Register" class="fish-button register-btn fish-button--primary" />
                     <ui:Button name="register-quit-btn" text="Back" class="fish-button register-btn" />

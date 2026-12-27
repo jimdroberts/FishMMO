@@ -51,10 +51,27 @@
     margin-bottom: 4px;
 }
 
-.create-result {
+.create-pieces {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+/* Three to a row. */
+.create-piece {
+    width: 33.3%;
+    margin: 2px 0;
+}
+
+.create-piece .unity-toggle__text {
+    margin-left: 6px;
+}
+
+/* Whole sentences: they wrap, and the line keeps the height of two so that the buttons stay where they are. */
+Label.create-result {
     font-size: 12px;
     -unity-text-align: middle-center;
-    min-height: 16px;
+    white-space: normal;
+    min-height: 34px;
     margin-top: 6px;
     margin-bottom: 6px;
 }

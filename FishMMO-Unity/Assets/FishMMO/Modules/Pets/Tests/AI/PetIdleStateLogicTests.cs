@@ -21,6 +21,7 @@ namespace FishMMO.UnitTests.AI
 	public class PetIdleStateLogicTests
 	{
 		private const string ORC = "Assets/Prefabs/Shared/Entity/NPCs/Monsters/Orcs/an orc.prefab";
+		private const string PET = "Assets/Prefabs/Shared/Entity/NPCs/Pets/a lesser fire elemental.prefab";
 
 		private readonly List<Object> created = new List<Object>();
 
@@ -179,6 +180,44 @@ namespace FishMMO.UnitTests.AI
 			AIStateDispatch.Update(brain, brain.CurrentState, brain.CurrentStateKind, brain.StateData.Variant, 0.25f);
 			Assert.AreNotEqual(AIStateKind.PetIdle, brain.CurrentStateKind);
 			Assert.AreNotEqual(AIStateKind.None, brain.CurrentStateKind);
+		}
+
+		/// <summary>
+		/// Following is the pet's own think, so a pet asleep because its owner had left it far behind never came back to them.
+		/// </summary>
+		[Test]
+		public void APet_IsNeverPutToSleep_HoweverFarItsOwnerIs()
+		{
+			Assert.AreEqual(AILodTier.Nearby, AIController.ClampCompanionTier(true, AILodTier.Dormant));
+			Assert.AreEqual(AILodTier.Nearby, AIController.ClampCompanionTier(true, AILodTier.Far));
+			Assert.AreEqual(AILodTier.Active, AIController.ClampCompanionTier(true, AILodTier.Active));
+			Assert.AreEqual(AILodTier.Dormant, AIController.ClampCompanionTier(false, AILodTier.Dormant), "anyone else sleeps as before");
+
+			UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+			AIBrainCatalogue catalogue = AssetDatabase.LoadAssetAtPath<AIBrainCatalogue>(ProjectFiles.Path(BrainCatalogueYaml.CataloguePath));
+			catalogue.Invalidate();
+			AIBrainHost host = new AIBrainHost(null, catalogue);
+			Assert.IsTrue(host.AttachScheduler(new FishMMO.Core.World(), new ViewerFeed(8), null, 16));
+
+			const float farAway = 5000f * 5000f;
+			Assert.AreEqual(BrainTier.Nearby, BrainSchedule.Resolve(BandsOf(host, PET), true, farAway), "the pet's row keeps thinking");
+			Assert.AreEqual(BrainTier.Dormant, BrainSchedule.Resolve(BandsOf(host, ORC), true, farAway), "an orc's sleeps");
+		}
+
+		private BrainLodBands BandsOf(AIBrainHost host, string prefab)
+		{
+			GameObject instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(ProjectFiles.Path(prefab)));
+			created.Add(instance);
+			NPC npc = instance.GetComponent<NPC>();
+			BindingFlags flags = BindingFlags.Instance | BindingFlags.Public;
+			typeof(BaseCharacter).GetProperty(nameof(BaseCharacter.GameObject), flags).SetValue(npc, instance);
+			typeof(BaseCharacter).GetProperty(nameof(BaseCharacter.Transform), flags).SetValue(npc, instance.transform);
+			typeof(BaseCharacter).GetProperty(nameof(BaseCharacter.NetworkObject), flags).SetValue(npc, instance.GetComponent<Nucleus.Integrations.Unity.Systems.NetworkSystemObject>());
+			AIController brain = host.Prepare(npc, Vector3.zero);
+			Assert.IsNotNull(brain, prefab);
+			host.FlushPendingRows();
+			Assert.IsTrue(host.TryGetRow(brain.BrainIndex, out Table table, out int row), prefab);
+			return table.Cell<BrainLodBands>(row);
 		}
 	}
 }

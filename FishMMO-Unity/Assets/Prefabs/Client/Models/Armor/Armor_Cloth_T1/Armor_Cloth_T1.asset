@@ -22,7 +22,7 @@ MonoBehaviour:
         Value: 100
   - Slot: 1
     ItemName: Test Tunic
-    HiddenRegions: 01000000
+    HiddenRegions: 01
     WornShapes:
       Entries: []
   - Slot: 2
@@ -32,16 +32,16 @@ MonoBehaviour:
       Entries: []
   - Slot: 3
     ItemName: Test Gloves
-    HiddenRegions: 03000000
+    HiddenRegions: 03
     WornShapes:
       Entries: []
   - Slot: 4
     ItemName: Test Leggings
-    HiddenRegions: 04000000
+    HiddenRegions: 04
     WornShapes:
       Entries: []
   - Slot: 5
     ItemName: Test Boots
-    HiddenRegions: 05000000
+    HiddenRegions: 05
     WornShapes:
       Entries: []

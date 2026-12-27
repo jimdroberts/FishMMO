@@ -130,6 +130,13 @@ namespace FishMMO.Shared.Core
 		bool IsInCombat { get; }
 
 		/// <summary>
+		/// True while an NPC's brain is after an enemy (its attacking state), from the moment it notices one: before the first
+		/// blow starts <see cref="IsInCombat"/>, and with none of that flag's rules. For how it looks only. The server sets it;
+		/// every observer reads it. Always false on a player.
+		/// </summary>
+		bool IsEngaged { get; set; }
+
+		/// <summary>
 		/// Gets the tick of the last combat action.
 		/// </summary>
 		uint LastCombatTick { get; }

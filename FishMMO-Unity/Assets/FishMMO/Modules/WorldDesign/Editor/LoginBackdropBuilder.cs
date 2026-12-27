@@ -84,6 +84,45 @@ namespace FishMMO.Shared.WorldDesign
 			return notes;
 		}
 
+		[DashboardTool(DashboardToolAttribute.Maintenance, "Place login torches", Section = "Login", Order = 4,
+			Tooltip = "Puts the two torches the characters stand between in the login backdrop, replacing those there. Nothing else in the scene changes.")]
+		public static void ReplaceTorches() => Report(PlaceTorchesAgain());
+
+		/// <summary>Headless entry for <see cref="ReplaceTorches"/>. Exits 0 on success.</summary>
+		public static void TorchesBatch()
+		{
+			List<string> notes = PlaceTorchesAgain();
+			Report(notes);
+			EditorApplication.Exit(notes.Any(n => n.StartsWith("FAILED", StringComparison.Ordinal) || n.StartsWith("WARNING", StringComparison.Ordinal)) ? 1 : 0);
+		}
+
+		private static List<string> PlaceTorchesAgain()
+		{
+			var notes = new List<string>();
+			string scenePath = ExistingScenePath();
+			if (scenePath == null)
+			{
+				notes.Add("FAILED: the backdrop has not been cut.");
+				return notes;
+			}
+			if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+			{
+				notes.Add("FAILED: cancelled while saving open scenes.");
+				return notes;
+			}
+			Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+			GameObject rig = scene.GetRootGameObjects().FirstOrDefault(g => g.name == RigName);
+			if (rig == null)
+			{
+				notes.Add("FAILED: the backdrop has no rig to stand torches at.");
+				return notes;
+			}
+			PlaceTorches(rig, notes);
+			EditorSceneManager.MarkSceneDirty(scene);
+			EditorSceneManager.SaveScene(scene);
+			return notes;
+		}
+
 		[DashboardTool(DashboardToolAttribute.Maintenance, "Re-cut login backdrop", Section = "Login", Order = 3,
 			Confirm = "Cuts the login backdrop's terrain again and places its rig again. Continue?",
 			Tooltip = "Cuts the login screen's world again from the generator, then places its rig.")]
@@ -374,6 +413,71 @@ namespace FishMMO.Shared.WorldDesign
 			{
 				PlaceAtSite(scene, notes);
 			}
+			GameObject rig = scene.GetRootGameObjects().FirstOrDefault(g => g.name == RigName);
+			if (rig != null)
+			{
+				PlaceTorches(rig, notes);
+			}
+		}
+
+		/// <summary>
+		/// The two torches the characters stand between. The stand moves them to the ends of its row
+		/// (CharacterSelectLayout.Torch), so where they are here is only where one character has them.
+		/// </summary>
+		private static void PlaceTorches(GameObject rig, List<string> notes)
+		{
+			Component stand = rig.GetComponentsInChildren<MonoBehaviour>(true).FirstOrDefault(c => c != null && c.GetType().Name == "CharacterSelectPreview");
+			var piece = AssetDatabase.LoadAssetAtPath<GameObject>($"{SharedPieces}/{TorchPiece}.prefab");
+			if (stand == null || piece == null)
+			{
+				notes.Add($"WARNING: no {(stand == null ? "character stand" : $"'{TorchPiece}'")} for the torches.");
+				return;
+			}
+			Transform old = rig.transform.Find("Torches");
+			if (old != null)
+			{
+				UnityEngine.Object.DestroyImmediate(old.gameObject);
+			}
+			var torches = new GameObject("Torches");
+			torches.transform.SetParent(rig.transform, false);
+			Component burning = AddClient(torches, "FishMMO.Client.PlacedFires", notes);
+			if (burning == null)
+			{
+				return;
+			}
+			var fires = new SerializedObject(burning);
+			var preview = new SerializedObject(stand);
+			SerializedProperty flames = fires.FindProperty("Flames"), posts = preview.FindProperty("Torches");
+			fires.FindProperty("Kind").intValue = (int)SceneEmitterKind.Torch;
+			flames.arraySize = posts.arraySize = 2;
+			Transform spot = stand.transform;
+			string looks = $"{Path.GetDirectoryName(rig.scene.path)?.Replace('\\', '/')}/{WorldEditorAssets.Sanitize(SceneName)} Terrain";
+			for (int i = 0; i < 2; i++)
+			{
+				var torch = new GameObject(i == 0 ? "Torch Left" : "Torch Right");
+				torch.transform.SetParent(torches.transform, false);
+				// The stand faces the viewer: its right is the viewer's left.
+				torch.transform.SetPositionAndRotation(spot.position + spot.right * (i == 0 ? 1f : -1f), spot.rotation);
+				var post = (GameObject)PrefabUtility.InstantiatePrefab(piece, torch.transform);
+				post.transform.SetLocalPositionAndRotation(Vector3.down * TorchSunk, Quaternion.identity);
+				foreach (Collider collider in post.GetComponentsInChildren<Collider>(true))
+				{
+					collider.enabled = false;   // the stand looks for the ground under where it puts one
+				}
+				foreach (Renderer renderer in post.GetComponentsInChildren<Renderer>(true))
+				{
+					// The scene's own copies of the materials, which everything else in it is drawn with.
+					renderer.sharedMaterials = renderer.sharedMaterials
+						.Select(m => m == null ? null : AssetDatabase.LoadAssetAtPath<Material>($"{looks}/{m.name} (scene look).mat") ?? m).ToArray();
+				}
+				Transform flame = Child(torch.transform, "Flames", torch.transform.position + Vector3.up * (TorchFlameHeight - TorchSunk), Quaternion.identity);
+				flames.GetArrayElementAtIndex(i).objectReferenceValue = flame;
+				posts.GetArrayElementAtIndex(i).objectReferenceValue = torch.transform;
+			}
+			preview.FindProperty("TorchFlames").objectReferenceValue = burning;
+			fires.ApplyModifiedPropertiesWithoutUndo();
+			preview.ApplyModifiedPropertiesWithoutUndo();
+			notes.Add("Two torches beside the character stand.");
 		}
 
 		// ── The rig in the town ─────────────────────────────────
@@ -390,6 +494,11 @@ namespace FishMMO.Shared.WorldDesign
 		/// <summary>How far in front of the fires the characters stand, and the camera from them.</summary>
 		private const float StandFromFront = 3.2f, CameraFromStand = 5.2f;
 		private const string FirePiece = "Structure_CampfireRing_0";
+		/// <summary>A pitch torch on a pole, and how high over its foot it burns (StructurePieces' own flame).</summary>
+		private const string TorchPiece = "Structure_TorchPost_0";
+		private const float TorchFlameHeight = 2.92f;
+		/// <summary>How much of the post is in the ground, so its flame is over the characters' heads and inside the picture.</summary>
+		private const float TorchSunk = 0.95f;
 		private const string SharedPieces = "Assets/Prefabs/Shared/Biomes/Generated/Prefabs/Structures";
 
 		/// <summary>

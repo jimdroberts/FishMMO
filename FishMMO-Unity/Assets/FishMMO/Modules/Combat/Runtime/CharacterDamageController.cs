@@ -209,6 +209,46 @@ namespace FishMMO.Shared
 		/// </summary>
 		public bool IsInCombat => combatTimerActive;
 
+		/// <summary>Server: what <see cref="IsEngaged"/> was last set to.</summary>
+		private bool engaged;
+
+		/// <inheritdoc />
+		public bool IsEngaged
+		{
+			get
+			{
+				if (base.IsStarted(NetworkRole.Server))
+				{
+					return engaged;
+				}
+				CharacterDamageControllerComponent component = base.Component;
+				return component != null && component.Engaged.Value;
+			}
+			set
+			{
+				if (engaged == value)
+				{
+					return;
+				}
+				engaged = value;
+				// Posted, as the combat state is: a brain may change state inside a pass over its copy.
+				CopyOutbox.Post(sendEngagedState, this);
+			}
+		}
+
+		private static readonly Action<CharacterDamageController> sendEngagedState = controller => controller.SendEngagedState();
+
+		/// <summary>Server: writes <see cref="IsEngaged"/> to the component every observer receives; an equal write sends nothing.</summary>
+		private void SendEngagedState()
+		{
+			CharacterDamageControllerComponent component = base.Component;
+			if (component == null || !base.IsStarted(NetworkRole.Server))
+			{
+				return;
+			}
+			component.Engaged.Value = engaged;
+		}
+
 		/// <summary>
 		/// Gets the tick of the last combat action.
 		/// </summary>
@@ -370,6 +410,7 @@ namespace FishMMO.Shared
 			}
 			SendCombatState(combatTimerActive);
 			SendDeathState(Character.IsFlagged(CharacterFlags.IsDead));
+			SendEngagedState();
 		}
 
 		/// <summary>
@@ -464,6 +505,7 @@ namespace FishMMO.Shared
 		public override void OnStopNetwork()
 		{
 			CombatTickList.Leave(this);
+			engaged = false;
 
 			/* A character leaving the world must not stay on other characters' contributor lists.
 			 * A logged-out player holds no loot rights worth preserving, and the stale entry would
@@ -2225,6 +2267,9 @@ namespace FishMMO.Shared
 
 		/// <summary>True while the character is dead (<see cref="CharacterFlags.IsDead"/>).</summary>
 		public readonly NetworkMember<bool> Dead = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>True while an NPC is after an enemy (<see cref="ICharacterDamageController.IsEngaged"/>).</summary>
+		public readonly NetworkMember<bool> Engaged = new(options: MemberOptionPresets.ExtrapolationDisabled);
 
 		/// <summary>Raised from <see cref="OnMembersChanged"/>, for the controller.</summary>
 		public event Action<ulong, MemberChangeDirection> MembersChanged;

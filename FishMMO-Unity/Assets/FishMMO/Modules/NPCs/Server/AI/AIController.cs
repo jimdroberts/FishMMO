@@ -3360,7 +3360,24 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				tier = ResolveLodTier(LodSettings, measured, nearestSqrDistance);
 			}
 			// A raid order holds the brain at Nearby at least (AIController.Raid; a hosted row's bands do the same).
-			return RaidOrderRules.ClampTier(raidOrder, tier);
+			return ClampCompanionTier(IsCompanion, RaidOrderRules.ClampTier(raidOrder, tier));
+		}
+
+		/// <summary>
+		/// Whether this NPC is of a kind that follows somebody (a pet, a hired mercenary). Asked of the character, so the
+		/// answer holds before the brain is initialised and before the owner is set.
+		/// </summary>
+		internal bool IsCompanion => cachedPet != null || Character is IAICompanion;
+
+		/// <summary>
+		/// A companion never thinks below the Nearby tier: following its owner is its own think, so one asleep because its
+		/// owner had left it far behind (a flight, a teleport) stayed where it was for good.
+		/// </summary>
+		/// <param name="isCompanion">Whether the NPC follows somebody.</param>
+		/// <param name="tier">The tier its distance to the players calls for.</param>
+		public static AILodTier ClampCompanionTier(bool isCompanion, AILodTier tier)
+		{
+			return isCompanion && tier > AILodTier.Nearby ? AILodTier.Nearby : tier;
 		}
 
 		/// <summary>
@@ -3990,6 +4007,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			 * or a pack alert can change this brain's state) has made another state current, and that one is entered (again)
 			 * here, exactly as the brain always did; the row follows whichever state is current when the host flushes. */
 			BaseAIState entering = CurrentState;
+			// Told to every client that sees it: a guard draws as it sets off, not at the first blow.
+			if (Character != null && Character.TryGet(out ICharacterDamageController body))
+			{
+				body.IsEngaged = entering is BaseAttackingState;
+			}
 			if (entering != null)
 			{
 				AIStateDispatch.Enter(this, entering, StateData.Kind, StateData.Variant);

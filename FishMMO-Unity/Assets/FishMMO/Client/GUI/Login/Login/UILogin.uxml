@@ -12,7 +12,7 @@
                 <ui:TextField name="login-username" class="fish-input login-input" />
                 <ui:Label text="Password" class="fish-label fish-label--caption login-field-label" />
                 <ui:TextField name="login-password" password="true" class="fish-input login-input" />
-                <ui:Label name="login-handshake" text="" class="fish-label fish-label--muted login-handshake" />
+                <ui:Label name="login-handshake" text="" class="fish-label login-handshake" />
                 <ui:VisualElement name="login-buttons" class="login-buttons">
                     <ui:Button name="login-signin-btn" text="Sign In" class="fish-button login-btn fish-button--primary" />
                     <ui:Button name="login-register-btn" text="Register" class="fish-button login-btn" />

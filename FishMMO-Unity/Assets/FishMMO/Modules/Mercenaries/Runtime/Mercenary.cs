@@ -51,7 +51,7 @@ namespace FishMMO.Shared
 	/// leaving) gives them back their wearer and nothing else.
 	/// </para>
 	/// </remarks>
-	public class Mercenary : NPC, IAICompanion
+	public class Mercenary : NPC, IAICompanion, IWearsGear
 	{
 		/// <summary>Live mercenaries on this peer, by their owner's character ID.</summary>
 		private static readonly Dictionary<long, Mercenary> byOwner = new Dictionary<long, Mercenary>();
@@ -271,6 +271,55 @@ namespace FishMMO.Shared
 			}
 			item.Equippable.Equip(this);
 			wornGear.Add(item);
+			WriteSeenGear((ItemSlot)MercenaryRules.GearSlotFor(item.Template), item);
+		}
+
+		/// <summary>Server: tells everyone who sees it what a slot holds now.</summary>
+		private void WriteSeenGear(ItemSlot slot, Item item)
+		{
+			if (this.TryGet(out MercenarySeenGear seen))
+			{
+				seen.Write(slot, item);
+			}
+		}
+
+		/// <summary>Client: what it is seen in, by slot. Not its items, which are its owner's: only what chooses their models.</summary>
+		private readonly Item[] seenGear = new Item[MercenaryRules.GearSlotCount];
+
+		/// <inheritdoc />
+		public event Action<Item, ItemSlot> OnGearWorn;
+
+		/// <inheritdoc />
+		public event Action<Item, ItemSlot> OnGearTakenOff;
+
+		/// <inheritdoc />
+		public bool TryGetSeenGear(ItemSlot slot, out Item item)
+		{
+			item = (int)slot < seenGear.Length ? seenGear[(int)slot] : null;
+			return item != null;
+		}
+
+		/// <summary>Client: a slot as the server has it (template 0 for empty). The same item again changes nothing.</summary>
+		internal void See(ItemSlot slot, int templateID, int seed)
+		{
+			Item seen = seenGear[(int)slot];
+			if (seen == null ? templateID == 0 : seen.Template.ID == templateID && (seen.IsGenerated ? seen.Generator.Seed : 0) == seed)
+			{
+				return;
+			}
+			if (seen != null)
+			{
+				seenGear[(int)slot] = null;
+				OnGearTakenOff?.Invoke(seen, slot);
+			}
+			BaseItemTemplate template = templateID != 0 ? BaseItemTemplate.Get<BaseItemTemplate>(templateID) : null;
+			if (template == null)
+			{
+				return;
+			}
+			seen = new Item(0, seed, template, 1);
+			seenGear[(int)slot] = seen;
+			OnGearWorn?.Invoke(seen, slot);
 		}
 
 		/// <summary>Takes an item off, releasing its attributes; the item stays its owner's.</summary>
@@ -284,6 +333,9 @@ namespace FishMMO.Shared
 			{
 				item.Equippable.Unequip();
 			}
+			ItemSlot slot = (ItemSlot)MercenaryRules.GearSlotFor(item.Template);
+			// What replaced it may be on already.
+			WriteSeenGear(slot, wornGear.Find(worn => MercenaryRules.Fits(worn, (int)slot)));
 		}
 
 		/// <summary>Takes everything off. Runs as it leaves, so the owner's items never keep a wearer that is gone.</summary>
@@ -347,6 +399,7 @@ namespace FishMMO.Shared
 		{
 			TakeOffAll();
 			base.ResetState(asServer);
+			Array.Clear(seenGear, 0, seenGear.Length);
 
 			payloadOwnerID = 0;
 			payloadKitID = 0;
