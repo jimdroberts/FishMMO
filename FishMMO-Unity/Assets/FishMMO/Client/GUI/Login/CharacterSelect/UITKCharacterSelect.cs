@@ -572,22 +572,28 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
+		/// The list's entry for a character just made, the same as the server lists it from then on: with the looks its player
+		/// chose, wearing what its race starts in.
+		/// </summary>
+		internal static CharacterDetails Created(in CharacterCreateBroadcast msg) => new CharacterDetails
+		{
+			CharacterName = msg.CharacterName,
+			SceneName = msg.SceneName,
+			RaceTemplateID = msg.RaceTemplateID,
+			Gender = msg.Gender,
+			ModelIndex = msg.ModelIndex,
+			Features = msg.Features,
+			EquippedItems = RaceTemplate.Get<RaceTemplate>(msg.RaceTemplateID)?.StartingOutfit(),
+		};
+
+		/// <summary>
 		/// Handles a character creation broadcast and adds a new character row.
 		/// </summary>
 		/// <param name="msg">The broadcast message for character creation.</param>
 		/// <param name="context">Where the message came from and which channel carried it.</param>
 		private void OnClientCharacterCreateBroadcastReceived(in MessageContext context, CharacterCreateBroadcast msg)
 		{
-			// New characters can be constructed with basic data; they wear what their race starts in.
-			CharacterDetails details = new CharacterDetails()
-			{
-				CharacterName = msg.CharacterName,
-				SceneName = msg.SceneName,
-				RaceTemplateID = msg.RaceTemplateID,
-				Gender = msg.Gender,
-				ModelIndex = msg.ModelIndex,
-				EquippedItems = RaceTemplate.Get<RaceTemplate>(msg.RaceTemplateID)?.StartingOutfit(),
-			};
+			CharacterDetails details = Created(msg);
 
 			/* Into the model, not straight into the tree. This broadcast arrives while the
 			 * character-create panel is the one on screen, so the row would be built into a tree

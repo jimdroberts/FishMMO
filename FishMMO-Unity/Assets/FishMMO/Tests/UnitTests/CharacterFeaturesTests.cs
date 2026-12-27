@@ -96,6 +96,28 @@ namespace FishMMO.UnitTests
 			Assert.That(WireRoundTrip.RoundTrip(new CharacterDetails { CharacterName = "Somebody", Features = features }).Features, Is.EqualTo(features));
 		}
 
+		/// <summary>The client adds the character to its list itself, before the server lists it.</summary>
+		[Test]
+		public void ACharacterJustMade_IsListedAsItWasMade()
+		{
+			var made = new CharacterCreateBroadcast
+			{
+				CharacterName = "Somebody",
+				RaceTemplateID = Race("Human").ID,
+				Gender = CharacterGender.Female,
+				ModelIndex = 1,
+				Features = Everything(),
+				SceneName = "Somewhere",
+			};
+			CharacterDetails listed = UITKCharacterSelect.Created(made);
+			Assert.That(listed.Features, Is.EqualTo(made.Features), "its body and face");
+			Assert.That(listed.CharacterName, Is.EqualTo(made.CharacterName));
+			Assert.That(listed.SceneName, Is.EqualTo(made.SceneName));
+			Assert.That(listed.RaceTemplateID, Is.EqualTo(made.RaceTemplateID));
+			Assert.That(listed.Gender, Is.EqualTo(made.Gender));
+			Assert.That(listed.ModelIndex, Is.EqualTo(made.ModelIndex));
+		}
+
 		[TestCase("Human", 1.8f)]
 		[TestCase("Elf", 1.88f)]
 		[TestCase("Orc", 1.98f)]
