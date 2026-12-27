@@ -121,7 +121,7 @@ namespace FishMMO.Client
 		/// <summary>Name of the footer's cancel button.</summary>
 		private const string CANCEL_BUTTON_NAME = "merchant-cancel-btn";
 
-		/// <summary>Name of the footer's status line.</summary>
+		/// <summary>Name of the status strip above the footer.</summary>
 		private const string STATUS_LABEL_NAME = "merchant-status";
 
 		/// <summary>USS class applied to each generated entry slot.</summary>
@@ -135,6 +135,15 @@ namespace FishMMO.Client
 
 		/// <summary>USS class applied to an entry's price label.</summary>
 		private const string ENTRY_PRICE_CLASS = "merchant-entry__price";
+
+		/// <summary>USS class added to the price label of an offer that costs nothing.</summary>
+		private const string ENTRY_PRICE_FREE_CLASS = "merchant-entry__price--free";
+
+		/// <summary>What a price of zero is called. The server gives such an offer away; it does not refuse it.</summary>
+		private const string FREE_TEXT = "Free";
+
+		/// <summary>USS class that shows the status strip, worn only while it has text.</summary>
+		private const string STATUS_SHOWN_CLASS = "merchant-status--shown";
 
 		/// <summary>USS class marking the currently selected entry.</summary>
 		private const string ENTRY_SELECTED_CLASS = "merchant-entry--selected";
@@ -379,7 +388,11 @@ namespace FishMMO.Client
 			Button cancel = root.Q<Button>(CANCEL_BUTTON_NAME);
 			if (cancel != null)
 			{
-				cancel.clicked += ClearSelection;
+				cancel.clicked += () =>
+				{
+					ClearSelection();
+					SetStatus(string.Empty);
+				};
 			}
 			if (quantityField != null)
 			{
@@ -475,6 +488,9 @@ namespace FishMMO.Client
 		protected override void OnAfterShow()
 		{
 			RebuildAll();
+
+			// The tree persists across a hide, and the last visit's result is not this one's.
+			SetStatus(string.Empty);
 
 			// The scroll position persists with the tree; a merchant's offer opens at its top.
 			ScrollView scroll = Root?.Q<ScrollView>(SCROLL_NAME);
@@ -732,6 +748,14 @@ namespace FishMMO.Client
 			 * has just been re-rendered. */
 			ClearSelection();
 
+			// Which shop this is. The number of offers is already on the badge beside it.
+			Label subtitle = Root?.Q<Label>("merchant-subtitle");
+			if (subtitle != null)
+			{
+				subtitle.text = template != null ? template.Description : string.Empty;
+				subtitle.style.display = string.IsNullOrEmpty(subtitle.text) ? DisplayStyle.None : DisplayStyle.Flex;
+			}
+
 			ApplyTabVisibility();
 		}
 
@@ -962,8 +986,10 @@ namespace FishMMO.Client
 			nameLabel.AddToClassList(ENTRY_NAME_CLASS);
 			slot.Add(nameLabel);
 
-			Label priceLabel = new Label(unitPrice > 0 ? unitPrice.ToString() : "-");
+			bool free = !isSale && unitPrice <= 0;
+			Label priceLabel = new Label(free ? FREE_TEXT : unitPrice.ToString());
 			priceLabel.AddToClassList(ENTRY_PRICE_CLASS);
+			priceLabel.EnableInClassList(ENTRY_PRICE_FREE_CLASS, free);
 			slot.Add(priceLabel);
 
 			slot.RegisterCallback<PointerEnterEvent>(evt => OnEntryPointerEnter(entry, slot, isSale ? MerchantTabType.None : tab));
@@ -1170,8 +1196,7 @@ namespace FishMMO.Client
 		/// live-looking controls that silently refuse every input are how this was reported, and a
 		/// disabled row still asks the player to work out why.
 		/// <para>
-		/// The running total stays: it is the one number that matters for a single purchase, and it
-		/// shares this row with the controls being hidden.
+		/// The running total stays: it is the one number that matters for a single purchase.
 		/// </para>
 		/// </remarks>
 		private void RefreshQuantityControls()
@@ -1179,8 +1204,7 @@ namespace FishMMO.Client
 			bool adjustable = selectedIndex >= 0 && selectedMaxQuantity > 1;
 			DisplayStyle display = adjustable ? DisplayStyle.Flex : DisplayStyle.None;
 
-			/* Individually, not by hiding merchant-quantity-row: the total label lives in that row
-			 * and must survive. */
+			// Individually: they share their row with Cancel and Buy, which stay.
 			if (quantityField != null)
 			{
 				quantityField.style.display = display;
@@ -1224,7 +1248,9 @@ namespace FishMMO.Client
 			if (transactionTotal != null)
 			{
 				long total = (long)selectedUnitPrice * CurrentQuantity();
-				transactionTotal.text = selectionIsSale ? $"+{total}" : $"-{total}";
+				transactionTotal.text =
+					selectionIsSale ? $"+{total}" :
+					total > 0 ? $"-{total}" : FREE_TEXT;
 			}
 			RefreshConfirmState();
 		}
@@ -1261,7 +1287,9 @@ namespace FishMMO.Client
 			string name = transactionLabel != null ? transactionLabel.text : "this";
 			string question = selectionIsSale
 				? $"Sell {quantity} x {name} for {total}?"
-				: $"Buy {quantity} x {name} for {total}?";
+				: total > 0
+					? $"Buy {quantity} x {name} for {total}?"
+					: $"Take {quantity} x {name} for free?";
 
 			if (UIManager.TryGetTK(DIALOG_NAME, out UITKDialogBox dialog) &&
 				dialog.Open(question, SubmitTrade))
@@ -1314,13 +1342,14 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Writes the footer's status line.
+		/// Writes the status strip, which is shown only while it has something to say.
 		/// </summary>
 		private void SetStatus(string text)
 		{
 			if (statusLabel != null)
 			{
 				statusLabel.text = text;
+				statusLabel.EnableInClassList(STATUS_SHOWN_CLASS, !string.IsNullOrEmpty(text));
 			}
 		}
 
@@ -1354,6 +1383,7 @@ namespace FishMMO.Client
 			currentTab = tab;
 			sellTabActive = false;
 			ClearSelection();
+			SetStatus(string.Empty);
 			ApplyTabVisibility();
 		}
 
@@ -1364,6 +1394,7 @@ namespace FishMMO.Client
 		{
 			sellTabActive = true;
 			ClearSelection();
+			SetStatus(string.Empty);
 			BuildSellEntries();
 			ApplyTabVisibility();
 		}
@@ -1400,7 +1431,7 @@ namespace FishMMO.Client
 			BindListChrome(
 				active,
 				Root?.Q<Label>("merchant-count"),
-				Root?.Q<Label>("merchant-subtitle"),
+				null,
 				Root?.Q<Label>("merchant-empty"),
 				sellTabActive ? "item" : "offer",
 				sellTabActive ? "items" : "offers");

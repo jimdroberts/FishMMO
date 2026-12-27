@@ -301,7 +301,7 @@ namespace FishMMO.UnitTests
 		/// second half of this test keeps it that way.
 		/// <para>
 		/// The height is the defect. Unity's default theme pads the editable surface inside a text
-		/// field by 10px top and bottom, sized for a 36px inspector row. The quantity box is pinned to
+		/// field by 10px top and bottom, sized for a 36px inspector row. The quantity box was pinned to
 		/// 22px, so 22 − 10 − 10 − 1 − 1 leaves the element that stretches to that surface — the one
 		/// that draws the characters — nothing at all, and it resolves to zero height. Nothing is
 		/// drawn in the box and there is nothing to click into, which is both reports at once. The fix
@@ -335,8 +335,8 @@ namespace FishMMO.UnitTests
 			LogAssert.IsNotNull(input, "the field's editable surface (#unity-text-input) must exist");
 			LogAssert.IsNotNull(glyph, "and the element inside it that draws the characters");
 
-			LogAssert.IsTrue(Mathf.Abs(field.layout.height - 22f) < 0.5f,
-				$"the panel's own 22px box must survive the fix; it laid out at {field.layout.height}");
+			LogAssert.IsTrue(Mathf.Abs(field.layout.height - 26f) < 0.5f,
+				$"the panel's own 26px box must survive the fix; it laid out at {field.layout.height}");
 			LogAssert.IsTrue(glyph.layout.height > 0f,
 				$"the element that draws the number must have a height to draw in; it resolved to " +
 				$"{glyph.layout.width}x{glyph.layout.height}, so the box renders empty and cannot be " +
@@ -419,18 +419,95 @@ namespace FishMMO.UnitTests
 				"a purchase selection has nothing to do with the sell list");
 		}
 
+		/// <summary>
+		/// A list longer than the window must not take its missing height out of the tab row. It did:
+		/// the hint slid up over the tabs, and a player on the Templates tab could not click another.
+		/// </summary>
+		[UnityTest]
+		public IEnumerator ALongListLeavesTheTabsWholeAndClickable()
+		{
+			VisualElement list = Rows(Field<VisualElement>("abilitiesList"), 60);
+			foreach (VisualElement row in list.Children())
+			{
+				row.AddToClassList("merchant-entry");
+			}
+			Invoke(merchant, "SwitchTab", MerchantTabType.Ability);
+			Select(list[0], 0, 1, "Lesser Flame", false, 0);
+
+			// No merchant is loaded, so the panel has hidden every tab. One that sells everything shows them all.
+			foreach (Button tab in Live.Q("merchant-tabs").Query<Button>().ToList())
+			{
+				tab.style.display = DisplayStyle.Flex;
+			}
+
+			for (int frame = 0; frame < 10; ++frame)
+			{
+				yield return null;
+			}
+
+			VisualElement tabs = Live.Q("merchant-tabs");
+			VisualElement hint = Live.Q("merchant-hint");
+			VisualElement scroll = Live.Q("merchant-scroll");
+			VisualElement footer = Live.Q("merchant-transaction");
+			VisualElement window = Live.Q("merchant-root");
+
+			LogAssert.IsTrue(Mathf.Abs(tabs.layout.height - 32f) < 0.5f,
+				$"the tab row must keep its height above a long list; it laid out at {tabs.layout.height}");
+			LogAssert.IsTrue(hint.layout.yMin >= tabs.layout.yMax - 0.5f,
+				$"the hint must start below the tabs; it starts at {hint.layout.yMin} and they end at {tabs.layout.yMax}");
+			LogAssert.IsTrue(scroll.layout.yMin >= hint.layout.yMax - 0.5f, "the list must start below the hint");
+			LogAssert.IsTrue(scroll.layout.height > 100f,
+				$"the list must keep room for its rows with the footer open; it has {scroll.layout.height}");
+			LogAssert.IsTrue(footer.layout.yMax <= window.layout.height + 0.5f,
+				$"the footer must fit in the window; it ends at {footer.layout.yMax} of {window.layout.height}");
+
+			foreach (Button tab in tabs.Query<Button>().ToList())
+			{
+				VisualElement hit = tab.panel.Pick(tab.worldBound.center);
+				LogAssert.IsTrue(hit == tab || tab.Contains(hit),
+					$"a click on the middle of {tab.name} must reach it; it reached {hit?.name}");
+			}
+		}
+
+		[Test]
+		public void TheResultOfAPurchaseIsStillShownAfterTheFooterCloses()
+		{
+			/* A completed purchase closes the footer. The result used to be written inside it, so the
+			 * line saying where the purchase went was hidden as it arrived. */
+			Label status = Live.Q<Label>("merchant-status");
+			Select(new VisualElement(), 25, 1, "Test Sword", false, 0);
+
+			Invoke(merchant, "OnClientMerchantPurchaseResultReceived",
+				default(Nucleus.Managers.Messages.MessageContext),
+				new MerchantPurchaseResultBroadcast { Success = true, Quantity = 1, Charged = 25, Type = MerchantTabType.Item });
+
+			LogAssert.AreEqual(DisplayStyle.None, Live.Q("merchant-transaction").style.display.value, "the footer closes");
+			LogAssert.IsFalse(Live.Q("merchant-transaction").Contains(status), "the result must not close with it");
+			LogAssert.AreEqual("Bought 1 for 25.", status.text, "the result is written");
+			LogAssert.IsTrue(status.ClassListContains("merchant-status--shown"), "and shown");
+
+			Invoke(merchant, "SwitchTab", MerchantTabType.Item);
+			LogAssert.IsFalse(status.ClassListContains("merchant-status--shown"), "changing tab puts it away");
+		}
+
+		[Test]
+		public void AnOfferThatCostsNothingSaysFree()
+		{
+			Select(new VisualElement(), 0, 1, "Lesser Flame", false, 0);
+			LogAssert.AreEqual("Free", Live.Q<Label>("merchant-transaction-total").text,
+				"a price of zero is a gift, not a total of minus nothing");
+		}
+
 		[Test]
 		public void TheHeaderCountDescribesTheVisibleTab()
 		{
 			Label count = Live.Q<Label>("merchant-count");
-			Label subtitle = Live.Q<Label>("merchant-subtitle");
 
 			Rows(Field<VisualElement>("itemsList"), 3);
 			Rows(Field<VisualElement>("abilitiesList"), 7);
 
 			Invoke(merchant, "SwitchTab", MerchantTabType.Item);
 			LogAssert.AreEqual("3", count.text, "the items tab reports the item rows");
-			LogAssert.AreEqual("3 offers", subtitle.text, "and so does the subtitle");
 
 			Invoke(merchant, "SwitchTab", MerchantTabType.Ability);
 			LogAssert.AreEqual("7", count.text, "the abilities tab reports the ability rows");
@@ -445,7 +522,6 @@ namespace FishMMO.UnitTests
 			 * time its own contents were rebuilt in the background. Whichever container moved last
 			 * won the badge, which is how it came to show the previous tab's number. */
 			Label count = Live.Q<Label>("merchant-count");
-			Label subtitle = Live.Q<Label>("merchant-subtitle");
 
 			VisualElement items = Rows(Field<VisualElement>("itemsList"), 3);
 			Rows(Field<VisualElement>("abilitiesList"), 7);
@@ -456,7 +532,6 @@ namespace FishMMO.UnitTests
 			Relayout(items);
 
 			LogAssert.AreEqual("7", count.text, "the hidden items tab must not write its count over the visible one");
-			LogAssert.AreEqual("7 offers", subtitle.text, "nor over the subtitle");
 		}
 
 		[Test]

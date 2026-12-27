@@ -27,7 +27,9 @@ namespace FishMMO.RenderScratch
 	/// <c>FISHMMO_MERCHANT_RENDER_DIR</c>, defaulting to <c>PanelRenders/</c> beside the repository.
 	/// </para>
 	/// <para>
-	/// Two shots. <c>items</c> is the Buy tab with a stackable row selected and Max applied, which
+	/// Three shots. <c>templates</c> is the Templates tab of the shipped general merchant, whose list is
+	/// far longer than the window, with nothing selected: a list that long is what used to squeeze the
+	/// tab row flat and lay the hint over it. <c>items</c> is the Buy tab with a stackable row selected and Max applied, which
 	/// is issue #263's box. <c>sell</c> is the Sell tab with the deepest bag stack selected and Max
 	/// applied, which is #277's "Max Sell Quantity at a time should be max stack size".
 	/// </para>
@@ -43,6 +45,7 @@ namespace FishMMO.RenderScratch
 	{
 		private const string PANEL_SETTINGS_PATH = "Assets/UI Toolkit/PanelSettings.asset";
 		private const string UXML_PATH = "Assets/FishMMO/Modules/Commerce/Client/UIMerchant.uxml";
+		private const string GENERAL_GOODS_PATH = "Assets/FishMMO/Modules/Commerce/Templates/NPCs/Human/Merchants/GeneralGoods/GeneralGoods.asset";
 		private const int WIDTH = 1200;
 		private const int HEIGHT = 800;
 
@@ -82,6 +85,7 @@ namespace FishMMO.RenderScratch
 			report.Clear();
 
 			queue.Clear();
+			queue.Add("templates");
 			queue.Add("items");
 			queue.Add("sell");
 			current = null;
@@ -177,7 +181,12 @@ namespace FishMMO.RenderScratch
 			Note($"── {stage} " + new string('─', 40));
 			Note($"merchant offers {catalogue.Count} items; bag holds {stackAmount} x {stackTemplate?.name} in one slot");
 
-			if (stage == "items")
+			if (stage == "templates")
+			{
+				Invoke("SwitchTab", MerchantTabType.Ability);
+				Note($"  Templates tab: {root?.Q("merchant-abilities")?.childCount} rows");
+			}
+			else if (stage == "items")
 			{
 				DriveItems(root, catalogue);
 			}
@@ -320,6 +329,9 @@ namespace FishMMO.RenderScratch
 		private static void Measure()
 		{
 			VisualElement root = document?.rootVisualElement;
+			Note($"  measured: tabs {root?.Q("merchant-tabs")?.worldBound}, hint {root?.Q("merchant-hint")?.worldBound}, " +
+				$"list {root?.Q("merchant-scroll")?.worldBound}");
+
 			IntegerField field = root?.Q<IntegerField>("merchant-qty-field");
 			VisualElement input = field?.Q("unity-text-input");
 			VisualElement glyph = input?.Q(className: "unity-text-element");
@@ -385,7 +397,7 @@ namespace FishMMO.RenderScratch
 
 				// The same registration the boot-time loader performs, so Get<T>(id) resolves.
 				item.AddToCache(item.name);
-				ForceIcon(item);
+				ForceIcon(item, typeof(BaseItemTemplate));
 				all.Add(item);
 			}
 
@@ -423,6 +435,20 @@ namespace FishMMO.RenderScratch
 			template.BuysItems = true;
 			template.SellPriceMultiplier = 0.25f;
 			template.Items = catalogue;
+
+			// The shipped general merchant's own abilities, so the list is as long as a player's.
+			MerchantTemplate shipped = AssetDatabase.LoadAssetAtPath<MerchantTemplate>(GENERAL_GOODS_PATH);
+			if (shipped != null)
+			{
+				template.Abilities = shipped.Abilities;
+				template.AbilityEvents = shipped.AbilityEvents;
+				template.PremadeAbilities = shipped.PremadeAbilities;
+				template.Description = shipped.Description;
+				foreach (AbilityTemplate ability in shipped.Abilities)
+				{
+					ForceIcon(ability, typeof(BaseAbilityTemplate));
+				}
+			}
 			template.AddToCache(template.name);
 
 			return catalogue;
@@ -449,12 +475,13 @@ namespace FishMMO.RenderScratch
 		/// loader here, so the same sprite is pulled straight out of the AssetDatabase. The
 		/// reference is read by reflection because this assembly does not reference Addressables.
 		/// </summary>
-		private static void ForceIcon(BaseItemTemplate item)
+		private static void ForceIcon(UnityEngine.Object item, Type declaring)
 		{
 			try
 			{
-				object reference = typeof(BaseItemTemplate)
-					.GetField("icon", BindingFlags.Instance | BindingFlags.Public)
+				if (item == null) { return; }
+				object reference = declaring
+					.GetField("icon", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
 					?.GetValue(item);
 				if (reference == null) { return; }
 
@@ -464,7 +491,7 @@ namespace FishMMO.RenderScratch
 				Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(AssetDatabase.GUIDToAssetPath(guid));
 				if (sprite == null) { return; }
 
-				typeof(BaseItemTemplate)
+				declaring
 					.GetField("loadedIcon", BindingFlags.Instance | BindingFlags.NonPublic)
 					?.SetValue(item, sprite);
 			}
