@@ -259,6 +259,34 @@ namespace FishMMO.UnitTests
 			Assert.That(at30, Is.GreaterThan(1.4f), "but only a little");
 		}
 
+		/// <summary>
+		/// The step that launches solved its ground before it launched, so its report still says it stands: the animation is
+		/// told it is leaving, or the figure's feet are held to the ground it is rising from.
+		/// </summary>
+		[Test]
+		public void TheStepThatLaunches_StillReportsGround_ButIsLeavingIt()
+		{
+			FlatGround();
+			Spawn(Vector3.zero, Hz20);
+			Assert.IsTrue(motor.GroundingStatus.FoundAnyGround, "standing");
+			Assert.IsFalse(controller.IsLeavingGround, "standing still it leaves nothing");
+			float floor = motor.TransientPosition.y;
+
+			Step(Hz20, 1, 0f, Flag(KCCMoveFlags.Jump));
+			Assert.Greater(motor.TransientPosition.y - floor, 0.2f, "it is already off the ground");
+			Assert.IsTrue(motor.GroundingStatus.FoundAnyGround, "by its report it still stands");
+			Assert.IsTrue(controller.IsLeavingGround, "but it is leaving");
+
+			bool landed = false;
+			for (int i = 0; i < 60 && !landed; i++)
+			{
+				Step(Hz20, 1, 0f, 0);
+				landed = motor.GroundingStatus.FoundAnyGround;
+				Assert.IsFalse(landed && controller.IsLeavingGround, "a landing is told as one on its own tick");
+			}
+			Assert.IsTrue(landed, "it came down");
+		}
+
 		// ── Ground velocity ───────────────────────────────────────────────
 
 		[Test]

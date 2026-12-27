@@ -13,6 +13,11 @@ namespace FishMMO.Shared
 		public Vector3 Velocity;
 		/// <summary>On walkable ground.</summary>
 		public bool Grounded;
+		/// <summary>
+		/// How far behind the movement the figure is drawn, seconds (a network tick for a smoothed character, 0 for one drawn
+		/// where it is): a landing is seen this much after <see cref="Grounded"/> says it.
+		/// </summary>
+		public float DrawnBehind;
 		/// <summary>Crouched.</summary>
 		public bool Crouching;
 		/// <summary>In the water, floating or diving.</summary>
@@ -118,6 +123,10 @@ namespace FishMMO.Shared
 		private float climbPhase;
 		private float airborne;
 		private bool grounded;
+		/// <summary>Seconds since it came down on the ground; counts only while it is on it.</summary>
+		private float sinceLanding;
+		/// <summary>Landed, but still drawn coming down (<see cref="CharacterMotion.DrawnBehind"/>).</summary>
+		private bool landing;
 		private bool crouching;
 		private bool swimming;
 		private bool climbing;
@@ -855,7 +864,9 @@ namespace FishMMO.Shared
 			Vector3 velocity = motion.Velocity;
 			swimming = motion.Swimming;
 			climbing = motion.Climbing;
+			sinceLanding = grounded && motion.Grounded ? sinceLanding + deltaTime : 0f;
 			grounded = motion.Grounded;
+			landing = grounded && sinceLanding < motion.DrawnBehind;
 			crouching = motion.Crouching;
 			float flat = new Vector2(velocity.x, velocity.z).magnitude;
 			float measure = climbing ? Mathf.Abs(velocity.y) : swimming ? velocity.magnitude : flat;
@@ -1050,6 +1061,21 @@ namespace FishMMO.Shared
 			top = Mathf.Max(0f, 1f - up - down);
 		}
 
+		/// <summary>
+		/// Whether the feet are set on the ground this frame: on it, and drawn on it. A figure still drawn coming down would
+		/// otherwise be reached down for the ground, and dip under it as the fall caught up.
+		/// </summary>
+		internal bool SeatsFeet => grounded && !landing;
+
+		/// <summary>
+		/// The figure's lift eased a frame toward the one that sets its lower sole on the ground <paramref name="gap"/> metres
+		/// under it, never more than <see cref="MaxLift"/> either way.
+		/// </summary>
+		internal static float SeatFeet(float lift, float gap, float deltaTime)
+		{
+			return Mathf.Lerp(lift, Mathf.Clamp(lift - gap, -MaxLift, MaxLift), 1f - Mathf.Exp(-GroundRate * deltaTime));
+		}
+
 		private void ArmsStep(float deltaTime)
 		{
 			float target = 0f;
@@ -1107,7 +1133,8 @@ namespace FishMMO.Shared
 		/// point is above the ground under its middle. So the lower of the two soles is found against the ground beneath it
 		/// and the body eased up or down to meet it, while the figure is on screen. Sat on the ground the soles are on it too,
 		/// and the same search seats it; on a seat it is raised or lowered by the seat's height against the one the clip was
-		/// keyed for. In the air it holds where it was, so a landing does not pop.
+		/// keyed for. In the air it holds where it was, and until a landing is drawn (<see cref="SeatsFeet"/>), so a landing
+		/// does not pop.
 		/// </para>
 		/// <para>
 		/// <b>In the water</b> the capsule floats on the still surface. At the surface the figure is set by its head instead:
@@ -1154,7 +1181,7 @@ namespace FishMMO.Shared
 					offSaddle = false;
 				}
 			}
-			else if (grounded && feet[0] != null && feet[1] != null && Visible())
+			else if (SeatsFeet && feet[0] != null && feet[1] != null && Visible())
 			{
 				PhysicsScene physics = shown.gameObject.scene.GetPhysicsScene();
 				float gap = float.MaxValue;
@@ -1178,7 +1205,7 @@ namespace FishMMO.Shared
 				feetSeen = true;
 				if (gap < float.MaxValue)
 				{
-					lift = Mathf.Lerp(lift, Mathf.Clamp(lift - gap, -MaxLift, MaxLift), ease);
+					lift = SeatFeet(lift, gap, deltaTime);
 				}
 			}
 
@@ -1331,7 +1358,7 @@ namespace FishMMO.Shared
 				RaiseOnGround(FootfallKind.Land, at, pendingSpeed, 0);
 				return;
 			}
-			if (riding || sitting || swimming || climbing || !grounded)
+			if (riding || sitting || swimming || climbing || !SeatsFeet)
 			{
 				return;
 			}

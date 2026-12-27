@@ -1145,6 +1145,13 @@ namespace FishMMO.Shared
 			}
 		}
 
+		/// <summary>
+		/// True from the step that launches the character (a jump, a push off) until the motor looks for ground again. The
+		/// launching step solved its ground before it launched, so its report still says it stands: drawn by that, the figure's
+		/// feet were held to the ground it was already rising from.
+		/// </summary>
+		internal bool IsLeavingGround => !isFlying && !IsMountFlying && !climb.IsClimbing && Motor.MustUnground();
+
 		/// <summary>Hands the held parameters to the animator in the order the step wrote them, then clears them.</summary>
 		private void FlushAnimation()
 		{
@@ -1165,7 +1172,7 @@ namespace FishMMO.Shared
 				return;
 			}
 			if (pending.HasCrouching) cachedAnimationController.SetCrouching(pending.Crouching);
-			if (pending.HasGrounded) cachedAnimationController.SetGrounded(pending.Grounded);
+			if (pending.HasGrounded) cachedAnimationController.SetGrounded(pending.Grounded && !IsLeavingGround);
 			if (pending.HasSpeed) cachedAnimationController.SetSpeed(pending.Speed);
 			if (pending.HasSwimming) cachedAnimationController.SetSwimming(pending.Swimming, pending.SwimPitch);
 			if (pending.HasClimbing) cachedAnimationController.SetClimbing(pending.Climbing, pending.ClimbRate);

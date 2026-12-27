@@ -44,6 +44,7 @@ namespace FishMMO.Shared
 		/// <summary>The body's avatar name, read once when it is built (the hitbox view asks every frame).</summary>
 		private string bodyModelKey;
 		private Transform bodyRoot;
+		/// <summary>Where the body was last drawn (<see cref="MeasureDrawnMotion"/>).</summary>
 		private Vector3 lastPosition;
 		private bool hasLastPosition;
 		private Vector3 velocity;
@@ -352,17 +353,15 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			Vector3 position = bodyRoot.position;
-			if (hasLastPosition)
-			{
-				Vector3 moved = (position - lastPosition) / deltaTime;
-				// A teleport (or a respawn) is not a sprint.
-				velocity = moved.sqrMagnitude > ObservedMotion.TeleportSpeedSquared ? Vector3.zero : Vector3.Lerp(velocity, moved, 1f - Mathf.Exp(-VelocityRate * deltaTime));
-			}
-			lastPosition = position;
-			hasLastPosition = true;
+			// Where it was last drawn, never where it stands now: see MeasureDrawnMotion.
+			Vector3 position = hasLastPosition ? lastPosition : bodyRoot.position;
 
-			var motion = new CharacterMotion { Velocity = velocity, StillWater = float.NaN };
+			var motion = new CharacterMotion
+			{
+				Velocity = velocity,
+				StillWater = float.NaN,
+				DrawnBehind = NetworkLoopManager != null ? (float)NetworkLoopManager.TickDelta() : 0f,
+			};
 			if (Time.time - fedAt <= FedSeconds)
 			{
 				motion.Grounded = fedGrounded;
@@ -403,8 +402,37 @@ namespace FishMMO.Shared
 		/// <summary>The figure set on the ground, its seat or the waves, after the animation has posed it.</summary>
 		private void LateUpdate()
 		{
+			MeasureDrawnMotion(Time.deltaTime);
 			body?.Place(Time.deltaTime);
 			TickAppear();
+		}
+
+		/// <summary>
+		/// Measures how fast the body goes from where this frame draws it. After the network loop's own <c>LateUpdate</c>, never
+		/// in <c>Update</c>.
+		/// </summary>
+		/// <remarks>
+		/// On a frame that runs a network tick, the tick has already moved the character by <c>Update</c>, and its
+		/// GraphicalSmoother puts the figure back where it is drawn only at the end of the tick, in <c>LateUpdate</c>. Read in
+		/// between, the body leapt a whole tick ahead and fell back a frame later, 20 times a second: a jump's pose, which is
+		/// chosen by the vertical speed, flickered between rising and falling, and a fast frame's leap read as a teleport.
+		/// </remarks>
+		/// <param name="deltaTime">The frame's length, seconds.</param>
+		internal void MeasureDrawnMotion(float deltaTime)
+		{
+			if (bodyRoot == null || deltaTime <= 0f)
+			{
+				return;
+			}
+			Vector3 position = bodyRoot.position;
+			if (hasLastPosition)
+			{
+				Vector3 moved = (position - lastPosition) / deltaTime;
+				// A teleport (or a respawn) is not a sprint.
+				velocity = moved.sqrMagnitude > ObservedMotion.TeleportSpeedSquared ? Vector3.zero : Vector3.Lerp(velocity, moved, 1f - Mathf.Exp(-VelocityRate * deltaTime));
+			}
+			lastPosition = position;
+			hasLastPosition = true;
 		}
 
 		/// <summary>Advances a fade-in, and ends it (the model drawn by its own materials alone) once it is whole.</summary>
