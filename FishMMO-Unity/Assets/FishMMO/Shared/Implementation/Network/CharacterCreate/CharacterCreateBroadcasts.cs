@@ -18,6 +18,8 @@ namespace FishMMO.Shared
 		public CharacterGender Gender;
 		/// <summary>Which of the race's models for that gender to use.</summary>
 		public int ModelIndex;
+		/// <summary>The body and face chosen. One the creation screen cannot ask for is refused.</summary>
+		public CharacterFeatures Features;
 		/// <summary>Name of the scene where the character will be spawned.</summary>
 		public string SceneName;
 		/// <summary>Name of the spawner to use for character placement.</summary>

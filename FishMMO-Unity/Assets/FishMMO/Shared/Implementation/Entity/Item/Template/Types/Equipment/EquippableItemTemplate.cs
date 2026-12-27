@@ -55,17 +55,11 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// Addressable references to equipment mesh variations for this item.
 		/// The specific mesh is selected from this list using ModelSeed and ModelPools.
-		/// These meshes must be skinned to the master skeleton.
+		/// These meshes must be skinned to the master skeleton. Every body wears the same one, in the body's shape
+		/// (<see cref="EquipmentVisualAttach.FitArmor"/>).
 		/// </summary>
 		[Tooltip("Mesh variations for this equipment item. Selected via ModelSeed/ModelPools.")]
 		public List<AssetReference> EquipmentMeshes = new List<AssetReference>();
-
-		/// <summary>
-		/// The same variations made for the female body, in the same order. One missing here is worn in the shape of
-		/// <see cref="EquipmentMeshes"/>.
-		/// </summary>
-		[Tooltip("The same mesh variations fitted to the female body, in the same order. Empty: the meshes above are worn by both.")]
-		public List<AssetReference> FemaleEquipmentMeshes = new List<AssetReference>();
 
 		/// <summary>
 		/// Body regions hidden when this item is equipped.
@@ -89,21 +83,13 @@ namespace FishMMO.Shared
 		public BlendShapeProfile WornShapes;
 
 		/// <summary>
-		/// The model of this item for a body of <paramref name="gender"/>: the <paramref name="variation"/>th of its meshes,
-		/// or null when it has none.
+		/// The model of this item: the <paramref name="variation"/>th of its meshes, or null when it has none.
 		/// </summary>
-		public AssetReference GetEquipmentMesh(CharacterGender gender, int variation)
+		public AssetReference GetEquipmentMesh(int variation)
 		{
-			if (gender == CharacterGender.Female && IsSet(FemaleEquipmentMeshes, variation))
-			{
-				return FemaleEquipmentMeshes[variation];
-			}
-			return IsSet(EquipmentMeshes, variation) ? EquipmentMeshes[variation] : null;
-		}
-
-		private static bool IsSet(List<AssetReference> meshes, int index)
-		{
-			return meshes != null && index >= 0 && index < meshes.Count && meshes[index] != null && meshes[index].RuntimeKeyIsValid();
+			bool set = EquipmentMeshes != null && variation >= 0 && variation < EquipmentMeshes.Count &&
+				EquipmentMeshes[variation] != null && EquipmentMeshes[variation].RuntimeKeyIsValid();
+			return set ? EquipmentMeshes[variation] : null;
 		}
 	}
 }

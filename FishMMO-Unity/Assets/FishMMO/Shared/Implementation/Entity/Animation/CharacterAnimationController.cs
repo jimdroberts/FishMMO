@@ -472,7 +472,7 @@ namespace FishMMO.Shared
 				ObservedMotion.GroundProbeHeight + ObservedMotion.GroundTolerance, groundMask, QueryTriggerInteraction.Ignore);
 
 			float still = SurfaceWater.TryGetSurfaceAt(feet.x, feet.z, out float level) ? level : float.NaN;
-			seenSwimming = ObservedMotion.Swimming(seenSwimming, still, feet.y, CharacterBody.CapsuleHeight);
+			seenSwimming = ObservedMotion.Swimming(seenSwimming, still, feet.y, body != null ? body.StandingHeight : CharacterBody.CapsuleHeight);
 			motion.Swimming = seenSwimming;
 			motion.StillWater = still;
 			if (seenSwimming)

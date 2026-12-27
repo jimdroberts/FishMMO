@@ -1500,6 +1500,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			character.RaceID = charData.RaceID;
 			character.ModelIndex = charData.ModelIndex;
 			character.Gender = (CharacterGender)charData.Gender;
+			if (character is PlayerCharacter drawn)
+			{
+				drawn.Features = new CharacterFeatures(charData.FeaturesLow, charData.FeaturesHigh);
+			}
 			character.SceneName = charData.SceneName;
 			character.SceneHandle = charData.SceneHandle;
 			character.BindScene = charData.BindScene;

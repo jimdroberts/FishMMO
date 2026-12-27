@@ -135,12 +135,16 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Configures <paramref name="slot"/>'s twin from <paramref name="set"/> (<see cref="HitPoseTwinRules.Configure"/>); true when usable.</summary>
-		public static bool Configure(int slot, HitboxTrackSet set)
+		/// <param name="size">How big the body stands beside the baked one: a taller one's strides cover more ground (<see cref="CharacterBody"/>).</param>
+		public static bool Configure(int slot, HitboxTrackSet set, float size = 1f)
 		{
 			HitPoseBatch.Complete();
 			HitPoseTwin twin = Twins[slot];
 			HitPoseNativeLanes lanes = LanesOf(slot);
 			HitPoseTwinRules.Configure(ref twin, ref lanes, set);
+			twin.WalkSpeed *= size;
+			twin.RunSpeed *= size;
+			twin.CrouchWalkSpeed *= size;
 			Twins[slot] = twin;
 			return twin.Configured != 0;
 		}

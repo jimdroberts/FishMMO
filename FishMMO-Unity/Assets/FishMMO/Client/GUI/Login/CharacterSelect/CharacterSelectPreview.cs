@@ -60,6 +60,9 @@ namespace FishMMO.Client
 		/// </summary>
 		public float CoveredRight { get; set; }
 
+		/// <summary>Whether the camera is close on the face of the one who stands here alone.</summary>
+		public bool CloseUp { get; set; }
+
 		private Transform Anchor => Spot != null ? Spot : transform;
 
 		/// <summary>How many characters stand here.</summary>
@@ -149,6 +152,7 @@ namespace FishMMO.Client
 			turned = 0f;
 			hiddenSlots = 0;
 			CoveredRight = 0f;
+			CloseUp = false;
 			Stand(characters);
 		}
 
@@ -329,6 +333,17 @@ namespace FishMMO.Client
 		public void View(Camera camera, out Vector3 position, out Vector3 lookAt)
 		{
 			Transform anchor = Anchor;
+			if (CloseUp && HasStandIn && figures.Count == 1 && figures[0].Head != null)
+			{
+				CharacterSelectFigure figure = figures[0];
+				Vector3 stood = figure.Root.position;
+				// Over the feet and not over the head's joint, which sways with the breath and goes round with a turn.
+				lookAt = new Vector3(stood.x, figure.Head.position.y + figure.Height * CharacterSelectLayout.FaceUp, stood.z)
+					+ anchor.forward * (figure.Height * CharacterSelectLayout.FaceAhead);
+				lookAt -= anchor.right * CharacterSelectLayout.SideStep(CoveredRight, CharacterSelectLayout.FaceDistance, camera.fieldOfView, camera.aspect);
+				position = lookAt + anchor.forward * CharacterSelectLayout.FaceDistance;
+				return;
+			}
 			float open = 1f - Mathf.Clamp01(CoveredRight);
 			float distance = CharacterSelectLayout.CameraDistance(figures.Count, camera.fieldOfView, camera.aspect * open,
 				HasStandIn ? CharacterSelectLayout.ClosestAlone : CharacterSelectLayout.ClosestDistance);
@@ -374,6 +389,7 @@ namespace FishMMO.Client
 			hiddenSlots = 0;
 			turned = 0f;
 			CoveredRight = 0f;
+			CloseUp = false;
 			for (int i = 0; i < figures.Count; i++)
 			{
 				TargetOutline.Hide(figures[i].Root);

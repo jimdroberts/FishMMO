@@ -366,6 +366,41 @@ namespace FishMMO.Shared
 		}
 #endif
 
+		/// <summary>
+		/// How many times the size it was authored at the character stands: its race's height, and a player's own. Its
+		/// model, movement capsule and hitboxes all take it, on the server and on every client alike.
+		/// </summary>
+		public virtual float BodyScale => 1f;
+
+		/// <summary>How much room its body takes, by the looks it was given; the shared body's own for one with none.</summary>
+		public virtual CharacterBuild Build => new CharacterBuild(default, null);
+
+		// What hangs at a height on the body (the camera's point, the hands spells leave from, the name), and the prefab's heights.
+		private static readonly string[] HungNames = { "CameraFollowPoint", "AbilitySpawnPoint", "NameLabels" };
+		private Transform[] hung;
+		private float[] hungAt;
+
+		/// <summary>Moves what hangs at a height on the body to where it is on one <paramref name="scale"/> times the prefab's size.</summary>
+		protected void HangAt(float scale)
+		{
+			if (hung == null)
+			{
+				hung = System.Array.FindAll(GetComponentsInChildren<Transform>(true), child => System.Array.IndexOf(HungNames, child.name) >= 0);
+				hungAt = System.Array.ConvertAll(hung, child => child.localPosition.y);
+			}
+			for (int i = 0; i < hung.Length; i++)
+			{
+				if (hung[i] != null)
+				{
+					Vector3 at = hung[i].localPosition;
+					hung[i].localPosition = new Vector3(at.x, hungAt[i] * scale, at.z);
+				}
+			}
+		}
+
+		/// <summary>Whether the character wears its race's female body, and so has its hitboxes. Known on the server too.</summary>
+		public virtual bool HasFemaleBody => false;
+
 #if !UNITY_SERVER
 		/// <summary>
 		/// Whether the body a character wears is already the one asked for, so it is kept: by its look's, its mesh's and its
@@ -433,10 +468,12 @@ namespace FishMMO.Shared
 				{
 					if (IsSameModel(worn, go.GetComponent<CharacterModel>()))
 					{
+						ShapeModel(worn);
 						NotifyModelReady();
 						return;
 					}
-					size = worn.transform.localScale.y;
+					// Its own size, without what its last player chose.
+					size = worn.transform.localScale.y / worn.Stature;
 				}
 				// Remove previous child models except for labels, special points and the equipment root (made once, in
 				// EquipmentVisualController.OnStartClient, before a model that loads late arrives, and never remade).
@@ -466,11 +503,22 @@ namespace FishMMO.Shared
 				 * behaviour below looks at it. */
 				ApplyVisualLayer(modelInstance);
 
+				// Before anybody measures it.
+				CharacterModel shown = modelInstance.GetComponent<CharacterModel>();
+				if (shown != null)
+				{
+					ShapeModel(shown);
+				}
 				NotifyModelReady();
 
 				Log.Debug("BaseCharacter", $"Setting Child model to identity. {modelInstance.transform.position}");
 			});
 		}
+
+		/// <summary>
+		/// Gives a model just put on, or kept from the last character of this pool slot, the looks of this one's own.
+		/// </summary>
+		protected virtual void ShapeModel(CharacterModel model) => model.Shape(default, null);
 
 		/// <summary>Tells the visual behaviours the model under the mesh root is ready (skeleton, body regions, animator).</summary>
 		protected void NotifyModelReady()

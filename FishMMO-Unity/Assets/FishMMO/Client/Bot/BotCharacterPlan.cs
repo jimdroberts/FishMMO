@@ -42,6 +42,9 @@ namespace FishMMO.Bot
 		/// <summary>The model index (always the gender's first).</summary>
 		public int ModelIndex;
 
+		/// <summary>Its body and face, by the seed.</summary>
+		public CharacterFeatures Features;
+
 		/// <summary>The starting location.</summary>
 		public BotSpawnOption Spawn;
 	}
@@ -136,6 +139,7 @@ namespace FishMMO.Bot
 				// Drawn last, so adding it changed no seed's race or start.
 				Gender = random.Next(2) == 0 ? CharacterGender.Male : CharacterGender.Female,
 				ModelIndex = 0,
+				Features = CharacterFeatures.Random(() => random.NextFloat()),
 				Spawn = spawn,
 			};
 			return true;

@@ -178,7 +178,6 @@ namespace FishMMO.Shared
 				return;
 			}
 			item.EquipmentMeshes = new List<AssetReference> { new AssetReference(AssetDatabase.AssetPathToGUID($"{folder}/{file}.prefab")) };
-			item.FemaleEquipmentMeshes = new List<AssetReference>();
 			string icon = WornModelImport.Icon($"{folder}/{file}.png", $"ItemIcon_{file}");
 			if (icon != null)
 			{

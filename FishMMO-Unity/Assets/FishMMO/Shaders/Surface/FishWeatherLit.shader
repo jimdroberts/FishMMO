@@ -49,6 +49,9 @@ Shader "FishMMO/Weather Lit"
         // FishMMO edit: metres toward the sun its shadow is looked up from, so a large creature is not shaded by its own coarse,
         // crawling shadow (FishWeatherLitForwardPass.hlsl; the plain shader only). 0 is the surface itself.
         [HideInInspector] _FishShadowLift("Sun shadow looked up from (metres toward the sun)", Range(0.0, 8.0)) = 0.0
+        // FishMMO edit: 1 on a character's skin: the colour tints only what the picture's alpha marks as skin, so eyes and
+        // cloth painted on the same picture keep theirs.
+        [HideInInspector] _FishSkin("Colour tints only the skin (the picture's alpha)", Float) = 0.0
         // FishMMO edit: cave rock (keyword _FISH_CAVE_ROCK, FishCaveRock.hlsl): the habitat's floor grounds and wall looks.
         // Set by the cave shaper (CaveRockMaterials) on its clones of the shell rock's material; unused elsewhere.
         [HideInInspector] _FishCaveSiltMap("Cave silt", 2D) = "grey" {}

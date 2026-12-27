@@ -48,6 +48,8 @@ namespace FishMMO.UnitTests
 				LogAssert.AreEqual(0, a.ModelIndex);
 				LogAssert.AreEqual(a.Gender, b.Gender, $"seed {seed}: gender");
 				LogAssert.IsTrue(a.Gender == CharacterGender.Male || a.Gender == CharacterGender.Female, "the server refuses any other");
+				LogAssert.AreEqual(a.Features, b.Features, $"seed {seed}: body and face");
+				LogAssert.IsTrue(a.Features.IsValid, "the server refuses any other");
 				genders.Add(a.Gender);
 			}
 			LogAssert.AreEqual(2, genders.Count, "both are drawn");

@@ -309,6 +309,72 @@ namespace FishMMO.Shared
 			}
 		}
 
+		/// <inheritdoc />
+		public override bool HasFemaleBody => npcGender == CharacterGender.Female && RaceTemplate != null && RaceTemplate.HasModelsFor(npcGender);
+
+		/// <summary>The narrowest and the widest an NPC's body is made, metres of radius: what a small one can be hit by, and what a giant still finds its way with.</summary>
+		private const float NarrowestBody = 0.3f, WidestBody = 1.2f;
+
+		// The prefab's own capsule, read before the first change: a pooled NPC is sized from it each time.
+		private bool capsuleKnown;
+		private float ownRadius;
+		private float bodyScale = 1f;
+
+		/// <inheritdoc />
+		public override float BodyScale => bodyScale;
+
+		/// <summary>Sets the looks' random numbers apart from those of the attributes and the loot, which come from the same seed.</summary>
+		private const int LooksStream = 0x4C4F4F4B;
+
+		private CharacterFeatures features;
+
+		/// <summary>
+		/// Its build, skin and face, rolled within its race's ranges from the seed it was spawned with
+		/// (<see cref="AppearanceSeed"/>): the server and every client work out the same ones, whenever they first see it.
+		/// </summary>
+		public CharacterFeatures Features => features;
+
+		/// <inheritdoc />
+		public override CharacterBuild Build => new CharacterBuild(features, RaceTemplate);
+
+		/// <summary>
+		/// Rolls the NPC's looks and stands it as tall as its race and they make it (<see cref="RaceTemplate.Stature"/>),
+		/// whatever size its prefab was authored at: a spawner may give one prefab any race. Only for one that wears the shared humanoid body; wildlife, and an
+		/// NPC of no race, keep their own size.
+		/// </summary>
+		private void SizeBody()
+		{
+			features = default;
+			RaceTemplate race = RaceTemplate;
+			CapsuleCollider capsule = Collider as CapsuleCollider;
+			if (race == null || Wildlife != null || capsule == null || !TryGetComponent(out CharacterPositionHistory history) ||
+				history.HitboxModelKey != HitboxTrackLibrary.MaleBody || history.HitboxModelScale <= 0f)
+			{
+				return;
+			}
+			if (!capsuleKnown)
+			{
+				capsuleKnown = true;
+				ownRadius = capsule.radius;
+			}
+			if (npcSeed != 0)
+			{
+				features = CharacterFeatures.Random(new DeterministicRNG(npcSeed ^ LooksStream).NextDouble);
+			}
+			CharacterBuild build = Build;
+			float height = build.Height * CharacterBody.CapsuleHeight;
+			bodyScale = build.Height / history.HitboxModelScale;
+			// The prefabs' width is a person's.
+			capsule.radius = Mathf.Min(Mathf.Clamp(ownRadius * build.Width * CharacterBody.CapsuleHeight / PersonHeight, NarrowestBody, WidestBody), height * 0.5f);
+			capsule.height = height;
+			capsule.center = new Vector3(0f, height * 0.5f, 0f);
+			history.ForgetBodyReach();
+			HangAt(bodyScale);
+		}
+
+		/// <summary>How tall somebody as wide as the NPC prefabs' capsules is, metres.</summary>
+		private const float PersonHeight = 1.8f;
+
 		/// <summary>True when the NPC treats every other character as an enemy.</summary>
 		public bool IsAggressive => isAggressive;
 
@@ -420,12 +486,15 @@ namespace FishMMO.Shared
 				return;
 			}
 
-			base.OnStartServer();
-
 			// Re-roll seed and RNG on every spawn (pool reuse).
 			// ResetState clears these when the object returns to the pool.
 			npcSeed = SpawnSeedOverride != 0 ? SpawnSeedOverride : npcSeedGenerator.Next();
 			SpawnSeedOverride = 0;
+			// Its race is settled by now; its brain reads the capsule, and its history its size, after this.
+			SizeBody();
+
+			base.OnStartServer();
+
 			npcRNG = new DeterministicRNG(npcSeed);
 
 			// Regenerate gender and name for model selection and display.
@@ -675,6 +744,8 @@ namespace FishMMO.Shared
 				}
 			}
 
+			SizeBody();
+
 #if !UNITY_SERVER
 			ClientCharacters[ID] = this;
 
@@ -696,11 +767,26 @@ namespace FishMMO.Shared
 				else
 				{
 					// A race with no model set keeps the model authored on the prefab, and nothing else would announce it.
+					CharacterModel worn = CharacterAnimationController.FindLiveModel(MeshRoot);
+					if (worn != null)
+					{
+						ShapeModel(worn);
+					}
 					NotifyModelReady();
 				}
 			}
 #endif
 		}
+
+#if !UNITY_SERVER
+		/// <inheritdoc />
+		protected override void ShapeModel(CharacterModel model)
+		{
+			model.Shape(features, RaceTemplate);
+			// The model is at the size the prefab was authored at: beside that, not beside the shared body.
+			model.Stand(bodyScale);
+		}
+#endif
 
 		/// <summary>
 		/// Writes the NPC's spawn state to its component, including ID and attribute seed. Ensures deterministic attribute generation on clients.

@@ -185,6 +185,8 @@ namespace FishMMO.Database.Npgsql.Services
 							race_id,
 							model_index,
 							gender,
+							features_low,
+							features_high,
 							x,
 							y,
 							z,
@@ -226,6 +228,8 @@ namespace FishMMO.Database.Npgsql.Services
 							{{18}},
 							{{19}},
 							{{33}},
+							{{34}},
+							{{35}},
 							{{20}},
 							{{21}},
 							{{22}},
@@ -289,7 +293,9 @@ namespace FishMMO.Database.Npgsql.Services
 						characterData.Flags,
 						now,
 						now,
-						characterData.Gender
+						characterData.Gender,
+						characterData.FeaturesLow,
+						characterData.FeaturesHigh
 					},
 					cancellationToken).ConfigureAwait(false);
 
@@ -2857,7 +2863,9 @@ namespace FishMMO.Database.Npgsql.Services
 				entity.Flags,
 				entity.Version,
 				entity.TimeCreated,
-				entity.LastSaved
+				entity.LastSaved,
+				featuresLow: entity.FeaturesLow,
+				featuresHigh: entity.FeaturesHigh
 			);
 		}
 	}

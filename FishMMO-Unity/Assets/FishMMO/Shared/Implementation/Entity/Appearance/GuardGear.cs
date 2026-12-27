@@ -135,7 +135,7 @@ namespace FishMMO.Shared
 		/// <summary>Loads and puts a thing in its hand, or puts it away; true while it is there.</summary>
 		private bool Hold(ref Held held, EquippableItemTemplate item, bool wanted, bool left)
 		{
-			AssetReference mesh = item != null ? item.GetEquipmentMesh(model.Gender, 0) : null;
+			AssetReference mesh = item != null ? item.GetEquipmentMesh(0) : null;
 			if (!wanted || mesh == null)
 			{
 				if (held.Wanted)

@@ -110,7 +110,7 @@ namespace FishMMO.Shared
 		private readonly float[] ankleRest = new float[2];
 		private readonly float[] toeRest = new float[2];
 		private readonly Transform head;
-		private readonly float restHeight;
+		private float restHeight;
 
 		/// <summary>The figure's bones and where they stood at rest, put back when the body goes (<see cref="Dispose"/>).</summary>
 		private readonly Transform[] bones = new Transform[(int)HumanBodyBones.LastBone];
@@ -195,6 +195,23 @@ namespace FishMMO.Shared
 		/// <summary>The model's height standing at rest, metres.</summary>
 		public float RestHeight => restHeight;
 
+		/// <summary>The movement capsule's height: the shared body's, as big as this one is shown.</summary>
+		public float StandingHeight => capsuleHeight;
+
+		private float capsuleHeight = CapsuleHeight;
+
+		/// <summary>The model was made <paramref name="by"/> times as tall as it was: its feet still find the ground.</summary>
+		public void Resize(float by)
+		{
+			restHeight *= by;
+			capsuleHeight *= by;
+			for (int i = 0; i < 2; i++)
+			{
+				ankleRest[i] *= by;
+				toeRest[i] *= by;
+			}
+		}
+
 		/// <summary>True while it sits astride a mount (<see cref="SetRiding"/>).</summary>
 		public bool IsRiding => riding;
 
@@ -228,6 +245,7 @@ namespace FishMMO.Shared
 			this.animator = animator;
 			this.set = set;
 			shown = animator.transform;
+			capsuleHeight *= Mathf.Max(0.01f, Mathf.Abs(shown.lossyScale.y));
 			shownRest = shown.localPosition;
 			shownRestRotation = shown.localRotation;
 			renderers = shown.GetComponentsInChildren<Renderer>(true);
@@ -322,9 +340,12 @@ namespace FishMMO.Shared
 			layers.SetInputWeight(1, 0f);
 
 			float scale = animator.humanScale;
-			walkSpeed = NaturalSpeed(set.Walk, scale, 1.5f);
-			runSpeed = Mathf.Max(NaturalSpeed(set.Run, scale, 4f), walkSpeed + 0.5f);
-			crouchWalkSpeed = NaturalSpeed(set.CrouchWalk != null ? set.CrouchWalk : set.Walk, scale, 1.2f);
+			// The bigger it stands the more ground its strides cover; the server's twin has the same (HitPoseRows.Configure).
+			float size = Mathf.Max(0.01f, Mathf.Abs(shown.lossyScale.y));
+			float unscaledWalk = NaturalSpeed(set.Walk, scale, 1.5f);
+			walkSpeed = unscaledWalk * size;
+			runSpeed = Mathf.Max(NaturalSpeed(set.Run, scale, 4f), unscaledWalk + 0.5f) * size;
+			crouchWalkSpeed = NaturalSpeed(set.CrouchWalk != null ? set.CrouchWalk : set.Walk, scale, 1.2f) * size;
 			walkLength = Mathf.Max(walk.length, 0.1f);
 			runLength = Mathf.Max(ResolveInputClip(set, Run, out _).length, 0.1f);
 			weights[Idle] = 1f;
@@ -735,7 +756,7 @@ namespace FishMMO.Shared
 			{
 				// Nothing has moved it yet, so whether it lies in water is asked of the water itself.
 				Vector3 at = Feet;
-				inWater = SurfaceWater.TryGetSurfaceAt(at.x, at.z, out float level) && ObservedMotion.Swimming(false, level, at.y, CapsuleHeight);
+				inWater = SurfaceWater.TryGetSurfaceAt(at.x, at.z, out float level) && ObservedMotion.Swimming(false, level, at.y, capsuleHeight);
 			}
 			SetDeathClip(DeathClip(set, characterID, inWater));
 			dead = true;
@@ -882,7 +903,7 @@ namespace FishMMO.Shared
 					stillWater = SurfaceWater.TryGetSurfaceAt(at.x, at.z, out float level) ? level : float.NaN;
 				}
 			}
-			float targetShare = swimming ? SwimPose.SurfaceShare(stillWater, Feet.y, CapsuleHeight) : 0f;
+			float targetShare = swimming ? SwimPose.SurfaceShare(stillWater, Feet.y, capsuleHeight) : 0f;
 			surfaceShare = Mathf.Lerp(surfaceShare, targetShare, follow);
 
 			float swimPitch = 0f;

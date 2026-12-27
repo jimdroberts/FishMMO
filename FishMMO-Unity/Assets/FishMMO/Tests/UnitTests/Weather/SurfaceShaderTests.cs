@@ -93,6 +93,7 @@ namespace FishMMO.UnitTests
 				if (path.EndsWith("FishWeatherLitInput.hlsl"))
 				{
 					StringAssert.Contains("_FishShadowLift", buffer, $"{path} must declare the shadow lift inside UnityPerMaterial");
+					StringAssert.Contains("_FishSkin", buffer, $"{path} must declare the skin tint inside UnityPerMaterial");
 				}
 			}
 		}

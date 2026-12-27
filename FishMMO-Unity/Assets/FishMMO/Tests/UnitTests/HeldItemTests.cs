@@ -46,7 +46,7 @@ namespace FishMMO.UnitTests
 		{
 			EquippableItemTemplate item = Item(name);
 			Assert.That(item, Is.Not.Null, name);
-			string path = AssetDatabase.GUIDToAssetPath(item.GetEquipmentMesh(CharacterGender.Male, 0).AssetGUID);
+			string path = AssetDatabase.GUIDToAssetPath(item.GetEquipmentMesh(0).AssetGUID);
 			GameObject held = EquipmentVisualAttach.AttachHeld(AssetDatabase.LoadAssetAtPath<GameObject>(path), item, body.transform, left, out Mesh baked);
 			Assert.That(held, Is.Not.Null, name);
 			Assert.That(baked, Is.Null, "a held model is no skinned one");

@@ -53,6 +53,12 @@ namespace FishMMO.Shared
 		/// <summary><see cref="PlayerCharacter.Gender"/>, as its byte. An NPC's comes from its namer instead.</summary>
 		public readonly NetworkMember<byte> Gender = new(options: MemberOptionPresets.ExtrapolationDisabled);
 
+		/// <summary><see cref="PlayerCharacter.Features"/>, the first eight.</summary>
+		public readonly NetworkMember<long> FeaturesLow = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary><see cref="PlayerCharacter.Features"/>, the rest.</summary>
+		public readonly NetworkMember<long> FeaturesHigh = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
 		/// <summary>An NPC's seed, from which every peer draws its attributes and model.</summary>
 		public readonly NetworkMember<int> Seed = new(options: MemberOptionPresets.ExtrapolationDisabled);
 

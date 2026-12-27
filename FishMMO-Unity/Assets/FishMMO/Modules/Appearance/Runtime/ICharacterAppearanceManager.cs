@@ -5,7 +5,7 @@ namespace FishMMO.Shared
 {
 	/// <summary>
 	/// Manages character visual appearance: bone scaling for body proportions,
-	/// blend shape synchronization across body and equipment, and appearance data serialization.
+	/// and the shapes a worn item gives the body and what is worn over it.
 	/// </summary>
 	public interface ICharacterAppearanceManager : ICharacterBehaviour
 	{
@@ -20,7 +20,7 @@ namespace FishMMO.Shared
 		/// Sets a blend shape value on all body region renderers and all equipped equipment renderers
 		/// that have a matching blend shape name.
 		/// </summary>
-		/// <param name="name">Blend shape name (e.g., "Weight", "MuscleMass").</param>
+		/// <param name="name">Blend shape name as the mesh has it.</param>
 		/// <param name="value">Blend weight (0-100).</param>
 		void SetBlendShape(string name, float value);
 
@@ -31,18 +31,6 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <param name="equipmentRenderer">The newly equipped item's SkinnedMeshRenderer.</param>
 		void SyncBlendShapesToEquipment(SkinnedMeshRenderer equipmentRenderer);
-
-		/// <summary>
-		/// Returns a snapshot of the character's current appearance.
-		/// </summary>
-		/// <returns>A snapshot with all proportions, blend shapes, and equipped item IDs.</returns>
-		CharacterAppearanceData GetAppearanceData();
-
-		/// <summary>
-		/// Restores appearance from a serialized data snapshot.
-		/// </summary>
-		/// <param name="data">The appearance data to apply.</param>
-		void ApplyAppearanceData(CharacterAppearanceData data);
 
 		/// <summary>
 		/// Registers an equipment renderer for blend shape syncing.

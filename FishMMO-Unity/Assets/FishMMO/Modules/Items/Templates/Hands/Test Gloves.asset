@@ -41,12 +41,6 @@ MonoBehaviour:
     m_SubObjectType: 
     m_SubObjectGUID: 
     m_EditorAssetChanged: 0
-  FemaleEquipmentMeshes:
-  - m_AssetGUID: a78bd1ea4ea751ed3905af41901ca267
-    m_SubObjectName: 
-    m_SubObjectType: 
-    m_SubObjectGUID: 
-    m_EditorAssetChanged: 0
   HiddenRegions: 03y
   BlendShapes:
     Entries: []

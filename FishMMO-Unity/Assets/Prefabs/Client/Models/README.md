@@ -7,24 +7,29 @@ Everything here is loaded by the client only. The buttons named below are in the
 |---|---|
 | `HumanoidMale`, `HumanoidFemale` | The two bodies every playable race shares: skeleton, animations, body and human head. |
 | `Races/<Race>` | A race's own heads and skin on those bodies. |
-| `Armor/<Set>` | Armor sets, one model per slot and body. |
+| `Armor/<Set>` | Armor sets, one model per slot, worn by every body. |
 | Others | Mounts and wildlife. |
 
 ## Adding an armor set
 
-1. Fit each piece to both bodies in Blender: one mesh per piece, skinned to the bodies' own skeleton, exported as tall as the
-   body (1.8 m) with the same bone names.
+1. Fit each piece to the male body in Blender: one mesh per piece, skinned to that body's own skeleton, exported as tall as the
+   body (1.8 m) with the same bone names. One set fits everyone, by shape keys on each piece:
+
+   | Shape key | The piece's shape on |
+   |---|---|
+   | `Female` | the female body, as seen on the male skeleton |
+   | `Thin`, `Heavy`, `Muscular` | the male body with the shape key of the same name at 1 |
+
+   A piece without one of them is worn as it was made.
 2. Make a folder `Armor/<Set>` and put the files in it, named like this:
 
    ```
    <Set>/<Set>_BaseColor.jpg              the picture every piece is drawn with
    <Set>/<Set>_<Slot>.png                 each item's icon, 128 x 128 (optional)
-   <Set>/Male/<Set>_<Slot>_Male.fbx
-   <Set>/Female/<Set>_<Slot>_Female.fbx
+   <Set>/<Set>_<Slot>.fbx
    ```
 
-   The slots are `Head`, `Chest`, `Shoulders`, `Hands`, `Legs` and `Feet`. A set may leave some out. With a model for only one
-   body, both wear that one.
+   The slots are `Head`, `Chest`, `Shoulders`, `Hands`, `Legs` and `Feet`. A set may leave some out.
 3. Press **Import Armor Sets**.
 
 The first run writes `<Set>/<Set>.asset`. It names the item each piece belongs to and says what the piece does to the body:
@@ -42,9 +47,11 @@ Change those and press the button again. A piece on the wrong skeleton or at the
 1. Fit the head to the body's neck in Blender: one mesh, skinned to the bodies' skeleton, at the bodies' size. Long ears need a
    shape key named `EarsTucked`.
 2. Make a folder `Races/<Race>`, named exactly like the race's template, with `<Race>Male_Head.fbx` and
-   `<Race>Male_Head_BaseColor.jpg`, and the same for `Female`. A gender without files wears the human head.
+   `<Race>Male_Head_BaseColor.jpg`, and the same for `Female`. A gender without files wears the human head. A
+   `<Race>Male_Head_SkinMask.png`, white where the picture shows skin, keeps eyes and tusks from being tinted with the skin.
 3. Press **Build Humanoid Models**. It makes the race's bodies and gives them to the race.
-4. Set **Base Color** on `<Race>Male_Body.mat` until the body matches the head's neck. It is not touched again.
+4. Set **Base Color** on `<Race>Male_Body.mat` until the body matches the head's neck. It is not touched again. It
+   tints only what the body's own `_SkinMask.png` marks as skin.
 
 NPCs of a race use the same bodies, so they get the head too.
 

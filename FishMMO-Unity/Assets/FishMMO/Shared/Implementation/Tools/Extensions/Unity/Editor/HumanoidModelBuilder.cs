@@ -21,6 +21,7 @@ namespace FishMMO.Shared
 	/// <code>
 	/// &lt;Race&gt;/&lt;Race&gt;Male_Head.fbx              the head, skinned to the bodies' skeleton, as tall as they are
 	/// &lt;Race&gt;/&lt;Race&gt;Male_Head_BaseColor.jpg    its picture
+	/// &lt;Race&gt;/&lt;Race&gt;Male_Head_SkinMask.png     where the picture shows skin (white), and not eyes or tusks (optional)
 	/// </code>
 	/// <para>
 	/// A gender without one wears the human head. The race's skin is <c>&lt;Race&gt;Male_Body.mat</c>, made on the first run: set
@@ -102,21 +103,22 @@ namespace FishMMO.Shared
 			{
 				material.shader = shader;
 			}
-			var baseMap = AssetDatabase.LoadAssetAtPath<Texture2D>(model.BaseMapPath);
+			Texture2D baseMap = SkinPictureImporter.Use(model.BaseMapPath);
 			if (baseMap == null)
 			{
 				Error($"no texture at {model.BaseMapPath}.");
 			}
 			material.SetTexture("_BaseMap", baseMap);
 			material.SetFloat("_Smoothness", 0.3f);
+			material.SetFloat("_FishSkin", 1f);
 			EditorUtility.SetDirty(material);
 			return material;
 		}
 
 		private static Material BuildHeadMaterial(HumanoidModel model)
 		{
-			var picture = AssetDatabase.LoadAssetAtPath<Texture2D>(model.HeadMapPath);
-			Material material = picture != null ? WornModelImport.Material(model.HeadMaterialPath, picture, 0.3f) : null;
+			Texture2D picture = SkinPictureImporter.Use(model.HeadMapPath);
+			Material material = picture != null ? WornModelImport.Material(model.HeadMaterialPath, picture, 0.3f, skin: true) : null;
 			if (material == null)
 			{
 				Error($"no head material for {model.Name}: is there a picture at {model.HeadMapPath}?");
@@ -264,8 +266,8 @@ namespace FishMMO.Shared
 		private static void BuildLook(RaceLook look)
 		{
 			HumanoidModel body = look.Body;
-			var picture = AssetDatabase.LoadAssetAtPath<Texture2D>(look.HeadMapPath);
-			if (picture == null || !WornModelImport.Configure(look.HeadModelPath))
+			Texture2D picture = SkinPictureImporter.Use(look.HeadMapPath);
+			if (picture == null || !WornModelImport.Configure(look.HeadModelPath, true))
 			{
 				Error($"no picture at {look.HeadMapPath}, or no model at {look.HeadModelPath}.");
 				return;
@@ -283,8 +285,8 @@ namespace FishMMO.Shared
 				return;
 			}
 			var bodyMaterial = AssetDatabase.LoadAssetAtPath<Material>(body.MaterialPath);
-			Material headMaterial = WornModelImport.Material(look.HeadMaterialPath, picture, 0.3f);
-			Material skin = WornModelImport.Material(look.SkinMaterialPath, (Texture2D)bodyMaterial.GetTexture("_BaseMap"), 0.3f);
+			Material headMaterial = WornModelImport.Material(look.HeadMaterialPath, picture, 0.3f, skin: true);
+			Material skin = WornModelImport.Material(look.SkinMaterialPath, (Texture2D)bodyMaterial.GetTexture("_BaseMap"), 0.3f, skin: true);
 
 			bool exists = AssetDatabase.LoadAssetAtPath<GameObject>(look.PrefabPath) != null;
 			GameObject root = exists

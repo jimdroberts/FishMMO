@@ -44,9 +44,9 @@ namespace FishMMO.Client
 		private GameObject prefab;
 		private GameObject model;
 		private Transform skeletonRoot;
+		private CharacterModel character;
 		private readonly Transform ahead;
 		private CharacterBody body;
-		private CharacterGender gender;
 		/// <summary>What it wears, once each has loaded, and the slots not shown (<see cref="ShowPieces"/>).</summary>
 		private readonly List<(ItemSlot Slot, EquippableItemTemplate Template, GameObject Worn)> pieces = new List<(ItemSlot, EquippableItemTemplate, GameObject)>();
 		private int hiddenSlots;
@@ -75,6 +75,9 @@ namespace FishMMO.Client
 		/// <summary>Its model is in the scene, wearing what it wears, or never will be.</summary>
 		public bool Settled => failed || (model != null && equipmentLoading == 0);
 
+		/// <summary>Its head, or null until its model is in the scene.</summary>
+		public Transform Head { get; private set; }
+
 		/// <summary>Raised when its renderers change: the model built, a piece of equipment put on.</summary>
 		public event System.Action<CharacterSelectFigure> Changed;
 
@@ -94,8 +97,8 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
-		/// Whether this figure already looks as <paramref name="details"/> describes, so a list that says the same again
-		/// keeps it standing.
+		/// Whether this figure can be the one <paramref name="details"/> describes, so a list that says the same again
+		/// keeps it standing. Another height, build or face is only taken on (<see cref="Adopt"/>).
 		/// </summary>
 		public bool Shows(CharacterDetails details)
 		{
@@ -107,7 +110,32 @@ namespace FishMMO.Client
 		/// <summary>Takes a newer description of the same character (see <see cref="Shows"/>).</summary>
 		public void Adopt(CharacterDetails details)
 		{
+			bool shaped = !Details.Features.Equals(details.Features);
 			Details = details;
+			if (shaped && model != null)
+			{
+				Shape();
+				ApplyPieces();
+			}
+		}
+
+		/// <summary>Gives the model its character's height, build, skin and face, and fits what it wears to them.</summary>
+		private void Shape()
+		{
+			if (character == null)
+			{
+				return;
+			}
+			float before = character.Stature;
+			character.Shape(Details.Features, RaceTemplate.Get<RaceTemplate>(Details.RaceTemplateID));
+			body?.Resize(character.Stature / before);
+			foreach ((ItemSlot _, EquippableItemTemplate template, GameObject worn) in pieces)
+			{
+				if (worn != null && !EquipmentVisualAttach.IsHeld(template))
+				{
+					EquipmentVisualAttach.FitArmor(worn.GetComponent<SkinnedMeshRenderer>(), skeletonRoot);
+				}
+			}
 		}
 
 		private static bool SameEquipment(List<EquippedItemEntry> a, List<EquippedItemEntry> b)
@@ -152,10 +180,11 @@ namespace FishMMO.Client
 				return;
 			}
 			model = Object.Instantiate(prefab, Root.position, Root.rotation, Root);
-			CharacterModel character = model.GetComponentInChildren<CharacterModel>();
+			character = model.GetComponentInChildren<CharacterModel>();
+			Shape();
 			Animator animator = character != null ? character.GetComponent<Animator>() : model.GetComponentInChildren<Animator>();
 			skeletonRoot = animator != null ? animator.transform : model.transform;
-			gender = character != null ? character.Gender : CharacterGender.Unspecified;
+			Head = HumanoidBones.Find(animator, skeletonRoot, HumanBodyBones.Head);
 			if (animator != null && character != null)
 			{
 				animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
@@ -249,7 +278,7 @@ namespace FishMMO.Client
 				{
 					continue;   // nobody stands here with a torch lit
 				}
-				AssetReference mesh = template.GetEquipmentMesh(gender, 0) ?? template.MeshReference;
+				AssetReference mesh = template.GetEquipmentMesh(0) ?? template.MeshReference;
 				if (mesh == null || !mesh.RuntimeKeyIsValid())
 				{
 					continue;
@@ -394,6 +423,8 @@ namespace FishMMO.Client
 				Object.Destroy(Root.gameObject);
 			}
 			model = null;
+			character = null;
+			Head = null;
 			prefab = null;
 			skeletonRoot = null;
 			renderers = null;

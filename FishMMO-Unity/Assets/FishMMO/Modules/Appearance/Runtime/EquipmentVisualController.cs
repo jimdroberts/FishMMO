@@ -60,8 +60,6 @@ namespace FishMMO.Shared
 		private IBodyVisibilityManager bodyVisibilityManager;
 		private ICharacterAppearanceManager appearanceManager;
 		private Transform skeletonRoot;
-		/// <summary>Which body the model on now is, for the armour made for it.</summary>
-		private CharacterGender bodyGender;
 		private int slotCount;
 		private bool modelReady;
 		private CharacterAnimationController animationController;
@@ -233,7 +231,6 @@ namespace FishMMO.Shared
 				if (animator != null) skeletonRoot = animator.transform;
 			}
 			if (skeletonRoot == null) skeletonRoot = bodyVisibilityManager?.SkeletonRoot;
-			bodyGender = skeletonRoot != null && skeletonRoot.TryGetComponent(out CharacterModel model) ? model.Gender : CharacterGender.Unspecified;
 			if (previousRoot != null && previousRoot != skeletonRoot)
 			{
 				SkeletonBinder.ClearBoneCache(previousRoot);
@@ -322,7 +319,7 @@ namespace FishMMO.Shared
 			// Put away, a light is not on the body at all.
 			if (slot == ItemSlot.LightSource && (equipmentController == null || equipmentController.Light == LightHand.Away)) return;
 
-			AssetReference assetRef = SelectEquipmentMesh(template, item, bodyGender)
+			AssetReference assetRef = SelectEquipmentMesh(template, item)
 				?? template.MeshReference;
 
 			/* RuntimeKeyIsValid as well as null. A template that simply has no model assigned
@@ -413,19 +410,19 @@ namespace FishMMO.Shared
 			}
 		}
 
-		private static AssetReference SelectEquipmentMesh(EquippableItemTemplate template, Item item, CharacterGender gender)
+		private static AssetReference SelectEquipmentMesh(EquippableItemTemplate template, Item item)
 		{
 			if (template.EquipmentMeshes == null || template.EquipmentMeshes.Count == 0) return null;
-			if (template.EquipmentMeshes.Count == 1) return template.GetEquipmentMesh(gender, 0);
+			if (template.EquipmentMeshes.Count == 1) return template.GetEquipmentMesh(0);
 
 			if (template.ModelPools != null && template.ModelPools.Length > 0 && item.IsGenerated)
 			{
 				int pi = (int)(item.Generator.Seed % (uint)template.ModelPools.Length);
-				return template.GetEquipmentMesh(gender, template.ModelPools[pi] % template.EquipmentMeshes.Count);
+				return template.GetEquipmentMesh(template.ModelPools[pi] % template.EquipmentMeshes.Count);
 			}
 
 			int idx = item.IsGenerated ? (int)(item.Generator.Seed % (uint)template.EquipmentMeshes.Count) : 0;
-			return template.GetEquipmentMesh(gender, idx);
+			return template.GetEquipmentMesh(idx);
 		}
 
 		private void AttachArmorVisual(GameObject prefab, EquippableItemTemplate template, SlotRenderer renderer)

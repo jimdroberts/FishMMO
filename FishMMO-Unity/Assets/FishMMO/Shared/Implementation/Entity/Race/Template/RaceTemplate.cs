@@ -116,6 +116,66 @@ namespace FishMMO.Shared
 		public RaceProportions DefaultProportions = RaceProportions.Default;
 
 		/// <summary>
+		/// How tall one of this race stands, metres. The shared bodies are modelled <see cref="CharacterBody.CapsuleHeight"/>
+		/// tall and scaled to it, and so are their movement capsules and hitboxes.
+		/// </summary>
+		[Tooltip("How tall one of this race stands, metres.")]
+		public float BodyHeight = 1.8f;
+
+		/// <summary>
+		/// How short and how tall a player may make a character of this race, beside <see cref="BodyHeight"/>.
+		/// </summary>
+		[Tooltip("The shortest and the tallest a player may make a character of this race, beside its usual height (1).")]
+		public Vector2 HeightRange = new Vector2(0.92f, 1.08f);
+
+		/// <summary>
+		/// The skin colours a player may choose from, lightest first, as colours laid over the painted skin. An odd number
+		/// of them, the middle one white: the skin as it is painted. Empty for a race whose skin cannot be chosen.
+		/// </summary>
+		[Tooltip("Colours laid over the painted skin, lightest first; an odd number, the middle one white (as painted). Empty: no choice.")]
+		[ColorUsage(false, true)]
+		public Color[] SkinTones = Array.Empty<Color>();
+
+		/// <summary>How many times its model's own height one of this race stands, at a height step (<see cref="CharacterFeature.Height"/>).</summary>
+		public float Stature(int step)
+		{
+			float share = Mathf.Clamp(step, -CharacterFeatures.Most, CharacterFeatures.Most) / (float)CharacterFeatures.Most;
+			float chosen = share < 0f ? Mathf.Lerp(1f, HeightRange.x, -share) : Mathf.Lerp(1f, HeightRange.y, share);
+			return chosen * BodyHeight / CharacterBody.CapsuleHeight;
+		}
+
+		/// <summary>Whether the race has bodies of its own for <paramref name="gender"/>.</summary>
+		public bool HasModelsFor(CharacterGender gender)
+		{
+			foreach (GenderedRaceModelSet models in GenderedModels)
+			{
+				if (models != null && models.Gender == gender && models.ModelReferences != null && models.ModelReferences.Count > 0)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/// <summary>Whether a player of this race has a skin colour to choose.</summary>
+		public bool HasSkinTones => SkinTones != null && SkinTones.Length > 1;
+
+		/// <summary>A skin step (<see cref="CharacterFeature.Skin"/>) as the colour laid over the painted skin.</summary>
+		public Color SkinTone(int step)
+		{
+			if (step == 0 || !HasSkinTones)
+			{
+				return Color.white;
+			}
+			float at = (Mathf.Clamp(step, -CharacterFeatures.Most, CharacterFeatures.Most) / (float)CharacterFeatures.Most + 1f) * 0.5f * (SkinTones.Length - 1);
+			int from = Mathf.Min((int)at, SkinTones.Length - 2);
+			Color a = SkinTones[from], b = SkinTones[from + 1];
+			float t = at - from;
+			// By ratio, not by difference: equal steps look equal, dark or light.
+			return new Color(a.r * Mathf.Pow(b.r / a.r, t), a.g * Mathf.Pow(b.g / a.g, t), a.b * Mathf.Pow(b.b / a.b, t), 1f);
+		}
+
+		/// <summary>
 		/// Initial attribute database for the race.
 		/// </summary>
 		public CharacterAttributeTemplateDatabase InitialAttributes;

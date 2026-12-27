@@ -43,6 +43,14 @@ MonoBehaviour:
     TorsoLength: 1
     ShoulderWidth: 1
     HeadScale: 1
+  BodyHeight: 1.8
+  HeightRange: {x: 0.92, y: 1.08}
+  SkinTones:
+  - {r: 1.2, g: 1.25, b: 1.3, a: 1}
+  - {r: 1.13, g: 1.17, b: 1.2, a: 1}
+  - {r: 1, g: 1, b: 1, a: 1}
+  - {r: 0.72, g: 0.65, b: 0.6, a: 1}
+  - {r: 0.43, g: 0.37, b: 0.34, a: 1}
   InitialAttributes: {fileID: 11400000, guid: 8fe93c66f5bc53c45a7b0f8334be9016, type: 2}
   StartingAbilities: []
   StartingInventoryItems: []

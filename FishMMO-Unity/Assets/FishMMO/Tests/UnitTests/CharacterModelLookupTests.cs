@@ -45,7 +45,7 @@ namespace FishMMO.UnitTests
 			string source = ProjectFiles.ReadAllText(System.IO.Path.Combine(
 				Application.dataPath, "FishMMO/Shared/Implementation/Entity/NPC/NPC.cs"));
 
-			Assert.That(System.Text.RegularExpressions.Regex.IsMatch(source, @"else\s*\{\s*//[^\n]*\n\s*NotifyModelReady\(\);"),
+			Assert.That(System.Text.RegularExpressions.Regex.IsMatch(source, @"else\s*\{\s*//[^\n]*\n[^{}]*(\{[^{}]*\}\s*)?NotifyModelReady\(\);"),
 				"the branch with no race model must announce the prefab's own model");
 		}
 

@@ -104,7 +104,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		private const string RestTake = "0Rest";
 
-		public override uint GetVersion() => 10;
+		public override uint GetVersion() => 13;
 
 		private void OnPreprocessModel()
 		{
@@ -120,7 +120,9 @@ namespace FishMMO.Shared
 			importer.materialImportMode = ModelImporterMaterialImportMode.None;
 			importer.importCameras = false;
 			importer.importLights = false;
-			importer.importBlendShapes = false;
+			// The builds and the face (BodyShapes), lit as they are shaped: a heavy chin lit as the thin one it was made
+			// from mirrors the sky.
+			WornModelImport.ShapesWithNormals(importer);
 			// What armour covers is left out of a copy of the mesh, made from its triangles while the game runs.
 			importer.isReadable = true;
 			importer.globalScale = Height / ExportedHeight;
@@ -129,16 +131,89 @@ namespace FishMMO.Shared
 		private void OnPostprocessModel(GameObject root)
 		{
 			HumanoidModel model = HumanoidModel.AtPath(assetPath);
-			if (model == null)
+			if (model == null && !IsRaceHead(assetPath))
 			{
 				return;
 			}
 			foreach (SkinnedMeshRenderer skin in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
 			{
+				KeepEdgesLit(skin.sharedMesh);
+				if (model == null)
+				{
+					continue;
+				}
 				if (skin.name == model.BodyName)
 				{
 					SortRegions(skin);
 				}
+			}
+		}
+
+		private static bool IsRaceHead(string path) => path.StartsWith("Assets/Prefabs/Client/Models/Races/") && path.EndsWith("_Head.fbx");
+
+		/// <summary>
+		/// Leaves the light alone, whatever the shape, at a mesh's open edges: head and body meet at theirs, and each would
+		/// work out from its own side alone how a shape turns the skin there, which shows as a line round the neck.
+		/// </summary>
+		private static void KeepEdgesLit(Mesh mesh)
+		{
+			if (mesh == null || mesh.blendShapeCount == 0)
+			{
+				return;
+			}
+			// One number for each place: a vertex is there once for every normal and picture point that meet in it.
+			Vector3[] at = mesh.vertices;
+			var places = new Dictionary<Vector3Int, int>();
+			var place = new int[at.Length];
+			for (int i = 0; i < at.Length; i++)
+			{
+				Vector3Int key = Vector3Int.RoundToInt(at[i] * 20000f);
+				if (!places.TryGetValue(key, out place[i]))
+				{
+					places.Add(key, place[i] = places.Count);
+				}
+			}
+			var sides = new Dictionary<(int, int), int>();
+			int[] triangles = mesh.triangles;
+			for (int i = 0; i < triangles.Length; i++)
+			{
+				int a = place[triangles[i]], b = place[triangles[i % 3 == 2 ? i - 2 : i + 1]];
+				(int, int) side = a < b ? (a, b) : (b, a);
+				sides.TryGetValue(side, out int faces);
+				sides[side] = faces + 1;
+			}
+			var open = new HashSet<int>();
+			foreach (KeyValuePair<(int, int), int> side in sides)
+			{
+				if (side.Value == 1)
+				{
+					open.Add(side.Key.Item1);
+					open.Add(side.Key.Item2);
+				}
+			}
+
+			var shapes = new List<(string Name, float Weight, Vector3[] Moves, Vector3[] Turns)>();
+			for (int shape = 0; shape < mesh.blendShapeCount; shape++)
+			{
+				for (int frame = 0; frame < mesh.GetBlendShapeFrameCount(shape); frame++)
+				{
+					var moves = new Vector3[at.Length];
+					var turns = new Vector3[at.Length];
+					mesh.GetBlendShapeFrameVertices(shape, frame, moves, turns, null);
+					for (int i = 0; i < at.Length; i++)
+					{
+						if (open.Contains(place[i]))
+						{
+							turns[i] = Vector3.zero;
+						}
+					}
+					shapes.Add((mesh.GetBlendShapeName(shape), mesh.GetBlendShapeFrameWeight(shape, frame), moves, turns));
+				}
+			}
+			mesh.ClearBlendShapes();
+			foreach ((string name, float weight, Vector3[] moves, Vector3[] turns) in shapes)
+			{
+				mesh.AddBlendShapeFrame(name, weight, moves, turns, null);
 			}
 		}
 

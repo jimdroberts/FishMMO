@@ -443,6 +443,7 @@ namespace FishMMO.Bot
 				RaceTemplateID = choice.RaceTemplateID,
 				Gender = choice.Gender,
 				ModelIndex = choice.ModelIndex,
+				Features = choice.Features,
 				SceneName = choice.Spawn.SceneName,
 				SpawnerName = choice.Spawn.SpawnerName,
 			}, Channel.Reliable);

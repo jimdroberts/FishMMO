@@ -92,6 +92,39 @@ namespace FishMMO.Shared
 		};
 
 		/// <summary>
+		/// How thick the shared female body is round the bone a hitbox starts at, beside the male one the radii above are
+		/// for. Measured on the two models, which stand equally tall.
+		/// </summary>
+		private static float FemaleGirth(HumanBodyBones from)
+		{
+			switch (from)
+			{
+				case HumanBodyBones.Head:
+				case HumanBodyBones.LeftLowerLeg:
+				case HumanBodyBones.RightLowerLeg:
+					return 0.88f;
+				case HumanBodyBones.Hips:
+					return 0.87f;
+				case HumanBodyBones.Spine:
+					return 0.83f;
+				case HumanBodyBones.LeftUpperArm:
+				case HumanBodyBones.RightUpperArm:
+					return 0.73f;
+				case HumanBodyBones.LeftLowerArm:
+				case HumanBodyBones.RightLowerArm:
+					return 0.76f;
+				case HumanBodyBones.LeftUpperLeg:
+				case HumanBodyBones.RightUpperLeg:
+					return 0.93f;
+				case HumanBodyBones.LeftFoot:
+				case HumanBodyBones.RightFoot:
+					return 0.8f;
+				default:
+					return 1f;
+			}
+		}
+
+		/// <summary>
 		/// The bones a hitbox skeleton keeps, parents before children: the spine and head, each arm from its shoulder to its
 		/// hand, each leg from its thigh to its toes. A bone a model does not map is left out and its children hang from the
 		/// nearest one kept.
@@ -169,6 +202,7 @@ namespace FishMMO.Shared
 		{
 			Transform model = animator.transform;
 			float restHeight = CharacterBody.RestExtent(model, out float bottom, out float top) ? top - bottom : CharacterBody.CapsuleHeight;
+			bool female = animator.avatar != null && animator.avatar.name == HitboxTrackLibrary.FemaleBody;
 			var definitions = new List<HitboxDefinition>();
 			var from = new List<Transform>();
 			var to = new List<Transform>();
@@ -201,7 +235,7 @@ namespace FishMMO.Shared
 					To = end != null ? toBone : HumanBodyBones.LastBone,
 					Back = recipe.Back,
 					Extension = extension * restHeight,
-					Radius = recipe.Radius * restHeight,
+					Radius = recipe.Radius * restHeight * (female ? FemaleGirth(recipe.From) : 1f),
 					Arm = recipe.Arm,
 				});
 				from.Add(start);

@@ -20,8 +20,9 @@ namespace FishMMO.Shared
 		/// Imports a piece at the body's own scale, bound to bones of the body's names, with its shapes. Kept in the model's
 		/// .meta, not set by an AssetPostprocessor: changing one makes Unity import every model in the project again.
 		/// </summary>
+		/// <param name="head">A head, whose shapes turn its surface (a chin, a nose) and are lit so.</param>
 		/// <returns>False when there is no model there.</returns>
-		public static bool Configure(string path)
+		public static bool Configure(string path, bool head = false)
 		{
 			if (!(AssetImporter.GetAtPath(path) is ModelImporter importer))
 			{
@@ -37,6 +38,10 @@ namespace FishMMO.Shared
 			importer.importLights = false;
 			importer.importBlendShapes = true;
 			importer.importBlendShapeNormals = ModelImporterNormals.None;
+			if (head)
+			{
+				ShapesWithNormals(importer);
+			}
 			importer.isReadable = false;
 			importer.optimizeGameObjects = false;
 			importer.globalScale = HumanoidModelImport.Height / HumanoidModelImport.ExportedHeight;
@@ -47,13 +52,22 @@ namespace FishMMO.Shared
 			return true;
 		}
 
+		/// <summary>Imports a model's shapes with how each turns its surface, worked out smoothly: skin has no edges.</summary>
+		public static void ShapesWithNormals(ModelImporter importer)
+		{
+			importer.importBlendShapes = true;
+			importer.importBlendShapeNormals = ModelImporterNormals.Calculate;
+			importer.normalSmoothingAngle = 180f;
+		}
+
 		/// <summary>
 		/// The material at <paramref name="path"/> drawing <paramref name="picture"/>, made when missing as a copy of the
 		/// bodies' own so all draw with one set of pipelines. One that exists keeps what was set on it by hand.
 		/// </summary>
 		/// <param name="open">A shell seen from inside too, as a hood or a skirt is: without its back faces drawn, the
 		/// world behind shows through it.</param>
-		public static Material Material(string path, Texture2D picture, float smoothness, bool open = false)
+		/// <param name="skin">A body or a head, whose colour is its skin's alone (<see cref="SkinPictureImporter"/>).</param>
+		public static Material Material(string path, Texture2D picture, float smoothness, bool open = false, bool skin = false)
 		{
 			Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
 			if (material == null)
@@ -70,6 +84,12 @@ namespace FishMMO.Shared
 					material.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
 				}
 				AssetDatabase.CreateAsset(material, path);
+			}
+			float tinted = skin ? 1f : 0f;
+			if (material.GetFloat("_FishSkin") != tinted)
+			{
+				material.SetFloat("_FishSkin", tinted);
+				EditorUtility.SetDirty(material);
 			}
 			if (material.GetTexture("_BaseMap") != picture)
 			{

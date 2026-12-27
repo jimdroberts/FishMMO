@@ -52,9 +52,17 @@ namespace FishMMO.Client
 		private Mesh mesh;
 		private Material material;
 		private readonly HitboxCapsule[] capsules = new HitboxCapsule[HitboxPoseEvaluator.MaxCapsules];
+		private readonly float[] girths = new float[HitboxTrackSet.MaxHitboxes];
 		private readonly List<Vector3> vertices = new List<Vector3>(4096);
 		private readonly List<Color32> colors = new List<Color32>(4096);
 		private readonly List<int> indices = new List<int>(8192);
+
+		/// <summary>How thick the player made each part of its body, as the server's own hitboxes have it.</summary>
+		private float[] Girths(PlayerCharacter player, HitboxTrackSet set)
+		{
+			player.Build.Girths(set, girths);
+			return girths;
+		}
 
 		/// <inheritdoc />
 		public void Initialize(CoreManager manager)
@@ -95,7 +103,7 @@ namespace FishMMO.Client
 				{
 					continue;
 				}
-				HitboxPoseEvaluator.ToWorld(capsules, count, model.localToWorldMatrix, Mathf.Abs(model.lossyScale.y));
+				HitboxPoseEvaluator.ToWorld(capsules, count, model.localToWorldMatrix, Mathf.Abs(model.lossyScale.y), character is PlayerCharacter player ? Girths(player, set) : null);
 				bool armsLaid = key.Arms != HitPoseClip.None && key.ArmsWeight > 0.01f;
 				for (int i = 0; i < count; i++)
 				{

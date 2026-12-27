@@ -6,7 +6,7 @@ namespace FishMMO.Shared
 {
 	/// <summary>
 	/// Manages character visual appearance: bone scaling for body proportions,
-	/// blend shape synchronization, and appearance data serialization.
+	/// and the shapes a worn item gives the body.
 	///
 	/// Bone scaling is separated into a global Height pass and individual body-part
 	/// adjustments. Height scales all height-affecting bones uniformly. Individual
@@ -34,11 +34,6 @@ namespace FishMMO.Shared
 		/// Equipment SkinnedMeshRenderers registered by EquipmentVisualController.
 		/// </summary>
 		private readonly List<SkinnedMeshRenderer> equipmentRenderers = new List<SkinnedMeshRenderer>();
-
-		/// <summary>
-		/// Current appearance data snapshot.
-		/// </summary>
-		private CharacterAppearanceData currentAppearance;
 
 		/// <summary>
 		/// Cached skeleton root for bone scaling.
@@ -69,9 +64,8 @@ namespace FishMMO.Shared
 	/// <para>
 	/// <see cref="OnModelReady"/> clears the body renderers and the skeleton on its way to
 	/// re-discovering them, but it only runs once the NEXT model has finished loading, and the
-	/// three things it does not touch have no other writer at all: the blend shape values, the
-	/// equipment renderers registered by <c>EquipmentVisualController</c>, and
-	/// <see cref="currentAppearance"/> itself.
+	/// two things it does not touch have no other writer at all: the blend shape values and the
+	/// equipment renderers registered by <c>EquipmentVisualController</c>.
 	/// </para>
 	/// <para>
 	/// Left in place, the blend shapes are re-applied wholesale to the next occupant's model —
@@ -92,7 +86,6 @@ namespace FishMMO.Shared
 		bodyRenderers.Clear();
 		equipmentRenderers.Clear();
 		blendShapeValues.Clear();
-		currentAppearance = default;
 		skeletonRoot = null;
 #endif
 	}
@@ -230,14 +223,6 @@ namespace FishMMO.Shared
 
 			// Shoulder width
 			ApplyBoneScaleX(SkeletonBones.ShoulderBones, proportions.ShoulderWidth);
-
-			// Store in current appearance
-			currentAppearance.Height = proportions.Height;
-			currentAppearance.ArmLength = proportions.ArmLength;
-			currentAppearance.LegLength = proportions.LegLength;
-			currentAppearance.TorsoLength = proportions.TorsoLength;
-			currentAppearance.ShoulderWidth = proportions.ShoulderWidth;
-			currentAppearance.HeadScale = proportions.HeadScale;
 #endif
 		}
 
@@ -276,64 +261,6 @@ namespace FishMMO.Shared
 					equipmentRenderer.SetBlendShapeWeight(index, clampedValue);
 				}
 			}
-#endif
-		}
-
-		/// <inheritdoc />
-		public CharacterAppearanceData GetAppearanceData()
-		{
-#if !UNITY_SERVER
-			// Update equipped item IDs from the equipment controller
-			if (Character != null && Character.TryGet(out IEquipmentController equipment))
-			{
-				int sc = System.Enum.GetNames(typeof(ItemSlot)).Length;
-				if (currentAppearance.EquippedItemIds == null ||
-					currentAppearance.EquippedItemIds.Length != sc)
-				{
-					currentAppearance.EquippedItemIds = new long[sc];
-				}
-
-				for (int i = 0; i < sc; i++)
-				{
-					if (equipment.TryGetItem(i, out Item item) && item != null)
-					{
-						currentAppearance.EquippedItemIds[i] = item.ID;
-					}
-					else
-					{
-						currentAppearance.EquippedItemIds[i] = -1;
-					}
-				}
-			}
-#endif
-			return currentAppearance;
-		}
-
-		/// <inheritdoc />
-		public void ApplyAppearanceData(CharacterAppearanceData data)
-		{
-			currentAppearance = data;
-
-#if !UNITY_SERVER
-			if (Character == null)
-			{
-				return;
-			}
-
-			// Apply proportions
-			ApplyRaceProportions(new RaceProportions
-			{
-				Height = data.Height,
-				ArmLength = data.ArmLength,
-				LegLength = data.LegLength,
-				TorsoLength = data.TorsoLength,
-				ShoulderWidth = data.ShoulderWidth,
-				HeadScale = data.HeadScale,
-			});
-
-			// Apply blend shapes
-			SetBlendShape("Weight", data.Weight);
-			SetBlendShape("MuscleMass", data.MuscleMass);
 #endif
 		}
 

@@ -68,6 +68,10 @@ namespace FishMMO.Database.Npgsql.Entities
 		public int ModelIndex { get; set; }
 		/// <summary>Character gender: 1 male, 2 female. Picks the race's set of models.</summary>
 		public byte Gender { get; set; }
+		/// <summary>The body and face chosen at creation, a byte a feature, features 0 to 7.</summary>
+		public long FeaturesLow { get; set; }
+		/// <summary>The rest of <see cref="FeaturesLow"/>'s.</summary>
+		public long FeaturesHigh { get; set; }
 		/// <summary>
 		/// Current world position X.
 		/// Uses <c>float</c> for direct compatibility with Unity's <c>Vector3</c>.

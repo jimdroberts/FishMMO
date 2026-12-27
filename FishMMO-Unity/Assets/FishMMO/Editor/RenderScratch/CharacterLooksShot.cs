@@ -117,6 +117,15 @@ namespace FishMMO.RenderScratch
 			stand.Frame(Camera.main, 100f);
 			yield return Take("alone");
 
+			if (Environment.GetEnvironmentVariable("FISHMMO_SHOT_BUILDS") == "1")
+			{
+				yield return Builds(stand);
+				stand.ShowStandIn(Who(races[1], CharacterGender.Female, races[1].StartingOutfit()), false);
+				stand.CoveredRight = 0.4f;
+				yield return CreationScreen();
+				EditorApplication.Exit(0);
+				yield break;
+			}
 			foreach (RaceTemplate race in Environment.GetEnvironmentVariable("FISHMMO_SHOT_CREATION_ONLY") == "1" ? new List<RaceTemplate>() : races)
 			{
 				foreach (CharacterGender gender in genders)
@@ -155,6 +164,73 @@ namespace FishMMO.RenderScratch
 			yield return CreationScreen();
 			WorldDayNightCycle.PreviewLocalTime01 = null;
 			EditorAutomation.Finish(0);
+		}
+
+		/// <summary>Each race and gender in several builds side by side, bare and dressed, front and back, and faces: "builds_*", "faces_*".</summary>
+		private IEnumerator Builds(CharacterSelectPreview stand)
+		{
+			var builds = new[]
+			{
+				new CharacterFeatures(),
+				new CharacterFeatures { [CharacterFeature.Weight] = -100, [CharacterFeature.Height] = 100, [CharacterFeature.Skin] = -100 },
+				new CharacterFeatures { [CharacterFeature.Weight] = 100, [CharacterFeature.Height] = -100, [CharacterFeature.Skin] = 50 },
+				new CharacterFeatures { [CharacterFeature.Muscle] = 100, [CharacterFeature.Skin] = 100 },
+				new CharacterFeatures { [CharacterFeature.Weight] = 80, [CharacterFeature.Muscle] = 100, [CharacterFeature.Height] = 100, [CharacterFeature.Skin] = -50 },
+			};
+			foreach (RaceTemplate race in races)
+			{
+				foreach (CharacterGender gender in new[] { CharacterGender.Male, CharacterGender.Female })
+				{
+					foreach (bool dressed in new[] { false, true })
+					{
+						var row = new List<CharacterDetails>();
+						foreach (CharacterFeatures build in builds)
+						{
+							CharacterDetails who = Who(race, gender, dressed ? race.StartingOutfit().Where(e => e.Slot != ItemSlot.Head).ToList() : new List<EquippedItemEntry>());
+							who.CharacterName += row.Count;
+							who.Features = build;
+							row.Add(who);
+						}
+						stand.Show(row);
+						stand.Select(null);
+						yield return Settle(stand);
+						stand.Frame(Camera.main, 100f);
+						yield return Take($"builds_{race.name}{gender}_{(dressed ? "dressed" : "bare")}_front");
+						stand.Turn(180f);
+						yield return Take($"builds_{race.name}{gender}_{(dressed ? "dressed" : "bare")}_back");
+						stand.Turn(180f);
+					}
+					// The join of head and body, near, on the builds and skins that would part them.
+					foreach (int build in new[] { 1, 4 })
+					{
+						CharacterDetails who = Who(race, gender, new List<EquippedItemEntry>());
+						who.CharacterName += "neck" + build;
+						who.Features = builds[build];
+						stand.ShowStandIn(who, false);
+						yield return Settle(stand);
+						stand.TryGetFigure(who, out Vector3 feet, out Vector3 head);
+						Vector3 neck = Vector3.Lerp(feet, head, 0.94f);
+						foreach (int angle in new[] { 0, 90, 180 })
+						{
+							Transform view = Camera.main.transform;
+							view.position = neck + Quaternion.Euler(0f, angle + 25f, 0f) * stand.transform.forward * 0.85f + Vector3.up * 0.12f;
+							view.LookAt(neck);
+							yield return Take($"neck_{race.name}{gender}_{build}_{angle}");
+						}
+					}
+					var random = new System.Random(3);
+					for (int face = 0; face < 4; face++)
+					{
+						CharacterDetails who = Who(race, gender, new List<EquippedItemEntry>());
+						who.Features = face == 0 ? default : CharacterFeatures.Random(random.NextDouble);
+						stand.ShowStandIn(who, false);
+						stand.CloseUp = true;
+						yield return Settle(stand);
+						stand.Frame(Camera.main, 100f);
+						yield return Take($"faces_{race.name}{gender}_{face}");
+					}
+				}
+			}
 		}
 
 		/// <summary>The login scene's own creation screen over the scene, as each choice is made: "screen_*" and its "_ui" layer.</summary>
@@ -234,6 +310,15 @@ namespace FishMMO.RenderScratch
 				open?.RemoveFromHierarchy();
 				yield return null;
 			}
+			typeof(UITKCharacterCreate).GetMethod("SetPageFeatures", Hidden).Invoke(screen, new object[] { default(CharacterFeatures) });
+			foreach (int tab in new[] { 1, 2 })
+			{
+				typeof(UITKCharacterCreate).GetMethod("ShowPage", Hidden).Invoke(screen, new object[] { tab });
+				typeof(UITKCharacterCreate).GetMethod("SetPageFeatures", Hidden).Invoke(screen, new object[] { CharacterFeatures.Random(new System.Random(tab).NextDouble) });
+				for (int f = 0; f < 60; f++) { yield return null; }
+				yield return Both($"screen_tab_{tab}");
+			}
+			typeof(UITKCharacterCreate).GetMethod("ShowPage", Hidden).Invoke(screen, new object[] { 0 });
 			for (int i = 0; race != null && i < race.choices.Count; i++)
 			{
 				race.index = i;

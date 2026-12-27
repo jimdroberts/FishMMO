@@ -17,13 +17,13 @@ namespace FishMMO.Shared
 	/// <code>
 	/// &lt;Set&gt;/&lt;Set&gt;_BaseColor.jpg           the picture every piece is drawn with
 	/// &lt;Set&gt;/&lt;Set&gt;_&lt;Slot&gt;.png              each item's icon (optional)
-	/// &lt;Set&gt;/Male/&lt;Set&gt;_&lt;Slot&gt;_Male.fbx     each piece fitted to the male body
-	/// &lt;Set&gt;/Female/&lt;Set&gt;_&lt;Slot&gt;_Female.fbx   and to the female one
+	/// &lt;Set&gt;/&lt;Set&gt;_&lt;Slot&gt;.fbx              each piece, fitted to the male body
 	/// </code>
 	/// <para>
 	/// with Head, Chest, Shoulders, Hands, Legs and Feet for the slots; a set may leave some out. Every piece is one skinned
-	/// mesh on the bodies' skeleton (<see cref="SkeletonBones"/>), exported as tall as they are. Then run this from the
-	/// dashboard. The first run writes the set's own <see cref="ArmorSet"/> beside the models: change an item's name or what a
+	/// mesh on the male body's skeleton (<see cref="SkeletonBones"/>), exported as tall as it is, with shape keys for the
+	/// bodies it is worn on: Female, Thin, Heavy and Muscular (<see cref="EquipmentVisualAttach.FitArmor"/>). Then run this
+	/// from the dashboard. The first run writes the set's own <see cref="ArmorSet"/> beside the models: change an item's name or what a
 	/// piece hides there, and run it again.
 	/// </para>
 	/// <para>Safe to run again: what exists is updated in place. An item keeps its price, attributes and everything else.</para>
@@ -99,9 +99,8 @@ namespace FishMMO.Shared
 			}
 			foreach (ArmorSet.Piece piece in set.Pieces)
 			{
-				string male = BuildPiece(folder, name, piece.Slot, HumanoidModel.Male, material);
-				string female = BuildPiece(folder, name, piece.Slot, HumanoidModel.Female, material);
-				if (male == null && female == null)
+				string model = BuildPiece(folder, name, piece.Slot, material);
+				if (model == null)
 				{
 					Log($"{name}: no {piece.Slot} piece.");
 					continue;
@@ -111,9 +110,7 @@ namespace FishMMO.Shared
 				{
 					continue;
 				}
-				// One shape alone is worn by both.
-				item.EquipmentMeshes = new List<AssetReference> { new AssetReference(male ?? female) };
-				item.FemaleEquipmentMeshes = female != null && male != null ? new List<AssetReference> { new AssetReference(female) } : new List<AssetReference>();
+				item.EquipmentMeshes = new List<AssetReference> { new AssetReference(model) };
 				item.HiddenRegions = piece.HiddenRegions.ToArray();
 				item.WornShapes = new BlendShapeProfile { Entries = piece.WornShapes.Entries.ToArray() };
 				string icon = WornModelImport.Icon($"{folder}/{name}_{piece.Slot}.png", $"ItemIcon_{name}_{piece.Slot}");
@@ -126,11 +123,12 @@ namespace FishMMO.Shared
 			}
 		}
 
-		/// <summary>Makes a piece's prefab for one body. Its GUID, or null when the set has no such piece.</summary>
-		private static string BuildPiece(string folder, string name, ItemSlot slot, HumanoidModel body, Material material)
+		/// <summary>Makes a piece's prefab. Its GUID, or null when the set has no such piece.</summary>
+		private static string BuildPiece(string folder, string name, ItemSlot slot, Material material)
 		{
-			string file = $"{name}_{slot}_{body.Gender}";
-			string modelPath = $"{folder}/{body.Gender}/{file}.fbx";
+			HumanoidModel body = HumanoidModel.Male;
+			string file = $"{name}_{slot}";
+			string modelPath = $"{folder}/{file}.fbx";
 			if (!WornModelImport.Configure(modelPath))
 			{
 				return null;
@@ -156,11 +154,19 @@ namespace FishMMO.Shared
 				Error($"{modelPath}: {problem ?? $"stands {off * 100f:F1} cm off {body.Name}; export it on that skeleton, as tall as the body"}.");
 				return null;
 			}
-			string prefabPath = $"{folder}/{body.Gender}/{file}.prefab";
+			foreach (string shape in EquipmentVisualAttach.FittedShapes)
+			{
+				if (skins[0].sharedMesh.GetBlendShapeIndex(shape) < 0)
+				{
+					Log($"{modelPath} has no shape key '{shape}': on such a body it is worn as it was made.");
+				}
+			}
+			string prefabPath = $"{folder}/{file}.prefab";
 			bool exists = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath) != null;
 			GameObject root = exists ? PrefabUtility.LoadPrefabContents(prefabPath) : (GameObject)PrefabUtility.InstantiatePrefab(model);
 			try
 			{
+				root.name = file;
 				foreach (SkinnedMeshRenderer renderer in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
 				{
 					renderer.sharedMaterial = material;

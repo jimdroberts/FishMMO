@@ -169,13 +169,14 @@ namespace FishMMO.Shared
 
 		/// <summary>Moves <paramref name="count"/> model-space capsules into the world through <paramref name="modelToWorld"/>.</summary>
 		/// <param name="radiusScale">The model's uniform scale in the world, which the radii take.</param>
-		public static void ToWorld(HitboxCapsule[] capsules, int count, in Matrix4x4 modelToWorld, float radiusScale)
+		/// <param name="girths">How thick each hitbox is beside the baked one (<see cref="CharacterBuild.Girths"/>), or null for as baked.</param>
+		public static void ToWorld(HitboxCapsule[] capsules, int count, in Matrix4x4 modelToWorld, float radiusScale, float[] girths = null)
 		{
 			for (int i = 0; i < count; i++)
 			{
 				HitboxCapsule c = capsules[i];
 				capsules[i] = new HitboxCapsule(modelToWorld.MultiplyPoint3x4(c.A), modelToWorld.MultiplyPoint3x4(c.B),
-					c.Radius * radiusScale, c.Hitbox);
+					c.Radius * (girths != null ? radiusScale * girths[c.Hitbox] : radiusScale), c.Hitbox);
 			}
 		}
 

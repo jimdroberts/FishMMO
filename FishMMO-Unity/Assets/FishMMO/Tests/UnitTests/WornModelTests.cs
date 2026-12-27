@@ -136,11 +136,13 @@ namespace FishMMO.UnitTests
 			}
 			foreach (ArmorTemplate item in worn)
 			{
-				var piece = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(item.GetEquipmentMesh(gender, 0)?.AssetGUID));
-				Assert.That(piece, Is.Not.Null, $"{item.name} has a model for a {gender} body");
-				Assert.That(piece.name, Does.EndWith(gender.ToString()));
+				var piece = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(item.GetEquipmentMesh(0)?.AssetGUID));
+				Assert.That(piece, Is.Not.Null, $"{item.name} has a model");
 				SkinnedMeshRenderer source = piece.GetComponentInChildren<SkinnedMeshRenderer>();
-				Assert.That(WornModelImport.BindsLike(source, body, out float off, out string problem), Is.True, $"{piece.name}: {problem}, {off * 100f:F1} cm off");
+				if (gender == CharacterGender.Male)
+				{
+					Assert.That(WornModelImport.BindsLike(source, body, out float off, out string problem), Is.True, $"{piece.name}: {problem}, {off * 100f:F1} cm off");
+				}
 				var target = new GameObject(item.name).AddComponent<SkinnedMeshRenderer>();
 				target.transform.SetParent(root.transform, false);
 				Assert.That(EquipmentVisualAttach.AttachArmor(piece, target, root.transform), Is.True, item.name);
@@ -148,6 +150,111 @@ namespace FishMMO.UnitTests
 				Assert.That(target.sharedMaterial.GetTexture("_BaseMap"), Is.Not.Null, $"{item.name} has its picture");
 				Assert.That(target.sharedMaterial.GetFloat("_Cull"), Is.EqualTo((float)UnityEngine.Rendering.CullMode.Off), $"{item.name} is open cloth: seen from inside as well");
 			}
+		}
+
+		private GameObject Dressed(string race, CharacterGender gender, CharacterFeatures features, out CharacterModel model, out List<SkinnedMeshRenderer> worn)
+		{
+			var template = AssetDatabase.LoadAssetAtPath<RaceTemplate>($"Assets/FishMMO/Templates/Entity/Races/Humanoid/{race}.asset");
+			GameObject root = Object.Instantiate(Body(race, gender));
+			made.Add(root);
+			model = root.GetComponent<CharacterModel>();
+			model.Shape(features, template);
+			worn = new List<SkinnedMeshRenderer>();
+			foreach (ArmorTemplate item in template.StartingEquipment.OfType<ArmorTemplate>().Where(item => item.Slot <= ItemSlot.Feet))
+			{
+				var piece = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(item.GetEquipmentMesh(0).AssetGUID));
+				var target = new GameObject(item.name).AddComponent<SkinnedMeshRenderer>();
+				target.transform.SetParent(root.transform, false);
+				Assert.That(EquipmentVisualAttach.AttachArmor(piece, target, root.transform), Is.True, item.name);
+				worn.Add(target);
+			}
+			return root;
+		}
+
+		private static float Weight(SkinnedMeshRenderer part, string shape)
+		{
+			int at = part.sharedMesh.GetBlendShapeIndex(shape);
+			Assert.That(at, Is.GreaterThanOrEqualTo(0), $"{part.name} ({part.sharedMesh.name}) has the shape {shape}");
+			return part.GetBlendShapeWeight(at);
+		}
+
+		[TestCaseSource(nameof(Bodies))]
+		public void OnePieceFitsEveryBody_ByItsShapes(string race, CharacterGender gender)
+		{
+			var features = new CharacterFeatures { [CharacterFeature.Weight] = 100, [CharacterFeature.Muscle] = 50, [CharacterFeature.Height] = 100 };
+			Dressed(race, gender, features, out CharacterModel model, out List<SkinnedMeshRenderer> worn);
+			SkinnedMeshRenderer body = model.GetComponentInChildren<BodyRegionMesh>().Skin;
+			Assert.That(Weight(body, CharacterModel.Heavy), Is.EqualTo(100f));
+			Assert.That(Weight(body, CharacterModel.Thin), Is.Zero);
+			Assert.That(Weight(body, CharacterModel.Muscular), Is.EqualTo(50f));
+			bool female = gender == CharacterGender.Female;
+			foreach (SkinnedMeshRenderer piece in worn)
+			{
+				Assert.That(Weight(piece, EquipmentVisualAttach.FemaleShape), Is.EqualTo(female ? 100f : 0f), piece.name);
+				Assert.That(Weight(piece, CharacterModel.Heavy), female ? Is.InRange(50f, 99f) : Is.EqualTo(100f), piece.name);
+				Assert.That(Weight(piece, CharacterModel.Thin), Is.Zero, piece.name);
+				Assert.That(Weight(piece, CharacterModel.Muscular), female ? Is.InRange(25f, 49f) : Is.EqualTo(50f), piece.name);
+			}
+		}
+
+		// A material keeps its colours in another space: they come back a rounding off.
+		private static void AssertColor(Color actual, Color expected, string what)
+		{
+			for (int i = 0; i < 4; i++)
+			{
+				Assert.That(actual[i], Is.EqualTo(expected[i]).Within(1e-3f), what);
+			}
+		}
+
+		[TestCaseSource(nameof(Bodies))]
+		public void AFaceAndASkinAreGiven_AndGivenBack(string race, CharacterGender gender)
+		{
+			var template = AssetDatabase.LoadAssetAtPath<RaceTemplate>($"Assets/FishMMO/Templates/Entity/Races/Humanoid/{race}.asset");
+			GameObject root = Object.Instantiate(Body(race, gender));
+			made.Add(root);
+			var model = root.GetComponent<CharacterModel>();
+			SkinnedMeshRenderer body = model.GetComponentInChildren<BodyRegionMesh>().Skin, head = root.transform.Find(SkeletonBones.BodyHead).GetComponent<SkinnedMeshRenderer>();
+			Material bodySkin = body.sharedMaterial, headSkin = head.sharedMaterial;
+			Vector3 size = root.transform.localScale;
+			Color own = bodySkin.GetColor("_BaseColor");
+			foreach (Material skin in new[] { bodySkin, headSkin })
+			{
+				Assert.That(skin.GetFloat("_FishSkin"), Is.EqualTo(1f), $"{skin.name} is skin");
+				var picture = (Texture2D)skin.GetTexture("_BaseMap");
+				Assert.That(UnityEngine.Experimental.Rendering.GraphicsFormatUtility.HasAlphaChannel(picture.graphicsFormat), Is.True, $"{picture.name} says where its skin is");
+			}
+
+			var features = new CharacterFeatures();
+			foreach (CharacterFeature feature in System.Enum.GetValues(typeof(CharacterFeature)))
+			{
+				features[feature] = 100;
+			}
+			model.Shape(features, template);
+			Assert.That(root.transform.localScale.y, Is.EqualTo(size.y * template.Stature(100)).Within(1e-4f));
+			foreach (string shape in CharacterModel.FaceShapes)
+			{
+				Assert.That(Weight(head, shape), Is.InRange(50f, 100f), shape);
+			}
+			Assert.That(body.sharedMaterial, Is.Not.SameAs(bodySkin));
+			AssertColor(body.sharedMaterial.GetColor("_BaseColor"), own * template.SkinTones.Last(), "the body, still matched to the head");
+			foreach (string build in new[] { CharacterModel.Thin, CharacterModel.Heavy, CharacterModel.Muscular })
+			{
+				Assert.That(Weight(head, build), Is.EqualTo(Weight(body, build)), "the neck is as thick on both sides of the join: " + build);
+			}
+			AssertColor(head.sharedMaterial.GetColor("_BaseColor"), template.SkinTones.Last(), "the face and the body are one colour");
+
+			GameObject other = Object.Instantiate(Body(race, gender));
+			made.Add(other);
+			other.GetComponent<CharacterModel>().Shape(features, template);
+			Assert.That(other.GetComponentInChildren<BodyRegionMesh>().Skin.sharedMaterial, Is.SameAs(body.sharedMaterial), "two of one colour share it");
+
+			// A model kept in the pool for somebody else.
+			model.Shape(default, template);
+			Assert.That(root.transform.localScale.y, Is.EqualTo(size.y * template.Stature(0)).Within(1e-4f), "its race's own height");
+			Assert.That(CharacterModel.FaceShapes.All(shape => Weight(head, shape) == 0f), Is.True);
+			Assert.That(body.sharedMaterial, Is.SameAs(bodySkin));
+			Assert.That(head.sharedMaterial, Is.SameAs(headSkin));
+			Assert.That(bodySkin.GetColor("_BaseColor"), Is.EqualTo(own), "the material on disk is not touched");
 		}
 	}
 }

@@ -29,6 +29,7 @@ MonoBehaviour:
     TorsoLength: 1
     ShoulderWidth: 1
     HeadScale: 1
+  BodyHeight: 4.2
   InitialAttributes: {fileID: 0}
   InitialFaction: {fileID: 0}
   StartingAbilities: []

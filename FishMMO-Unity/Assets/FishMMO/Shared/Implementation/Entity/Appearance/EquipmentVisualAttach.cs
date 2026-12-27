@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace FishMMO.Shared
@@ -45,8 +46,63 @@ namespace FishMMO.Shared
 				target.rootBone = root;
 				target.localBounds = src.localBounds;
 			}
+			FitArmor(target, skeletonRoot);
 			target.enabled = true;
 			return true;
+		}
+
+		/// <summary>The shape an armour piece has for the female body.</summary>
+		public const string FemaleShape = "Female";
+
+		/// <summary>
+		/// The builds a body and its armour both have a shape for, and how much of the armour's fills the female body's: one
+		/// piece is made for both, on the male, whose builds are the larger.
+		/// </summary>
+		private static readonly (string Name, float OnFemale)[] Builds = { (CharacterModel.Thin, 0.80f), (CharacterModel.Heavy, 0.83f), (CharacterModel.Muscular, 0.68f) };
+
+		/// <summary>The shapes a piece is asked for (<see cref="FitArmor"/>).</summary>
+		public static IEnumerable<string> FittedShapes
+		{
+			get
+			{
+				yield return FemaleShape;
+				foreach ((string name, float _) in Builds)
+				{
+					yield return name;
+				}
+			}
+		}
+
+		/// <summary>
+		/// Gives a worn piece the shape of the body under <paramref name="skeletonRoot"/>: male or female, and as thin, heavy
+		/// and muscular as the body is drawn now. A piece without such shapes is worn as it was made.
+		/// </summary>
+		public static void FitArmor(SkinnedMeshRenderer piece, Transform skeletonRoot)
+		{
+			Mesh mesh = piece != null ? piece.sharedMesh : null;
+			if (mesh == null || mesh.blendShapeCount == 0 || skeletonRoot == null)
+			{
+				return;
+			}
+			CharacterModel model = skeletonRoot.GetComponentInChildren<CharacterModel>();
+			bool female = model != null && model.Gender == CharacterGender.Female;
+			Set(piece, mesh, FemaleShape, female ? 100f : 0f);
+			BodyRegionMesh region = skeletonRoot.GetComponentInChildren<BodyRegionMesh>(true);
+			SkinnedMeshRenderer body = region != null ? region.Skin : null;
+			foreach ((string name, float onFemale) in Builds)
+			{
+				int at = body != null && body.sharedMesh != null ? body.sharedMesh.GetBlendShapeIndex(name) : -1;
+				Set(piece, mesh, name, at >= 0 ? body.GetBlendShapeWeight(at) * (female ? onFemale : 1f) : 0f);
+			}
+		}
+
+		private static void Set(SkinnedMeshRenderer renderer, Mesh mesh, string shape, float weight)
+		{
+			int at = mesh.GetBlendShapeIndex(shape);
+			if (at >= 0)
+			{
+				renderer.SetBlendShapeWeight(at, weight);
+			}
 		}
 
 		/// <summary>Whether an item is held in a hand rather than worn on the body: a weapon, a shield, a light.</summary>

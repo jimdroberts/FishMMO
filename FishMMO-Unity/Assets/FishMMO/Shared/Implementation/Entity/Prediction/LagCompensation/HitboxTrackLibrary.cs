@@ -74,6 +74,9 @@ namespace FishMMO.Shared
 			return !string.IsNullOrEmpty(modelKey) && byModel.TryGetValue(modelKey, out set) && set != null;
 		}
 
+		/// <summary>The shared male and female bodies' avatars: a prefab is bound to the male one, whoever wears it.</summary>
+		public const string MaleBody = "HumanoidMaleAvatar", FemaleBody = "HumanoidFemaleAvatar";
+
 		/// <summary>The set for <paramref name="modelKey"/>, else the default humanoid's, else null.</summary>
 		public static HitboxTrackSet Resolve(string modelKey)
 		{

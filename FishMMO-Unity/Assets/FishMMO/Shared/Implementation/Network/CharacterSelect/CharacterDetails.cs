@@ -25,6 +25,8 @@ namespace FishMMO.Shared
 		/// this character's body rather than the race's first.
 		/// </summary>
 		public int ModelIndex;
+		/// <summary>The body and face the character chose at creation.</summary>
+		public CharacterFeatures Features;
 		/// <summary>
 		/// True when this character's body is still in the world because its owner disconnected
 		/// during combat. Selecting it resumes that body rather than starting a fresh session.

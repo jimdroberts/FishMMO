@@ -9,6 +9,14 @@
                 <ui:Label text="CREATE A CHARACTER" class="fish-panel__title" />
             </ui:VisualElement>
             <ui:VisualElement name="create-body" class="create-body">
+                <ui:VisualElement name="create-tabs" class="create-tabs">
+                    <ui:Button name="create-tab-character" text="CHARACTER" class="fish-tab fish-tab--active create-tab" />
+                    <ui:Button name="create-tab-body" text="BODY" class="fish-tab create-tab" />
+                    <ui:Button name="create-tab-face" text="FACE" class="fish-tab create-tab" />
+                </ui:VisualElement>
+                <!-- One page is shown at a time; the box keeps the height of the tallest, so nothing under it moves. -->
+                <ui:VisualElement name="create-pages" class="create-pages">
+                <ui:VisualElement name="create-page-character">
                 <ui:Label text="Character Name" class="fish-label fish-label--caption create-field-label" />
                 <ui:TextField name="create-name" class="fish-input create-input" />
                 <ui:Label text="Race" class="fish-label fish-label--caption create-field-label" />
@@ -19,6 +27,15 @@
                 <ui:DropdownField name="create-model" class="fish-dropdown create-dropdown" />
                 <ui:Label text="Starting Location" class="fish-label fish-label--caption create-field-label" />
                 <ui:DropdownField name="create-location" class="fish-dropdown create-dropdown" />
+                </ui:VisualElement>
+                <!-- A slider for each feature. Built in C#. -->
+                <ui:VisualElement name="create-page-body" class="create-page--hidden" />
+                <ui:VisualElement name="create-page-face" class="create-page--hidden" />
+                </ui:VisualElement>
+                <ui:VisualElement name="create-looks-buttons" class="create-looks-buttons create-page--hidden">
+                    <ui:Button name="create-random-btn" text="Randomize" class="fish-button create-looks-btn" />
+                    <ui:Button name="create-reset-btn" text="Reset" class="fish-button create-looks-btn" />
+                </ui:VisualElement>
                 <ui:Label name="create-pieces-label" text="Show" class="fish-label fish-label--caption create-field-label" />
                 <!-- A switch for each piece the race starts in, so the face and body under it can be seen. Built in C#. -->
                 <ui:VisualElement name="create-pieces" class="create-pieces" />

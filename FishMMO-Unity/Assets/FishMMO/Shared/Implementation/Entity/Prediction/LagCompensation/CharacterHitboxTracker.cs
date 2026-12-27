@@ -63,6 +63,8 @@ namespace FishMMO.Shared
 		private Vector3 modelPosition;
 		private Quaternion modelRotation = Quaternion.identity;
 		private float modelScale = 1f;
+		/// <summary>How thick a player made each part of its body; null for everybody else, who are as baked.</summary>
+		private float[] girths;
 
 		private ICharacter character;
 		private KCCController movement;
@@ -117,6 +119,15 @@ namespace FishMMO.Shared
 			modelScale = scale > 0f ? scale : 1f;
 			character = owner;
 			isPlayer = owner is IPlayerCharacter;
+			if (owner is BaseCharacter body && set != null && set.IsUsable)
+			{
+				girths ??= new float[HitboxTrackSet.MaxHitboxes];
+				body.Build.Girths(set, girths);
+			}
+			else
+			{
+				girths = null;
+			}
 			movement = root != null ? root.GetComponent<KCCController>() : null;
 			hasMovement = movement != null;
 			mount = null;
@@ -136,7 +147,7 @@ namespace FishMMO.Shared
 				slot = HitPoseRows.Rent();
 				poses.Attach(slot);
 			}
-			bool configured = HitPoseRows.Configure(slot, set);
+			bool configured = HitPoseRows.Configure(slot, set, modelScale);
 			poses.Allocate(capacity);
 			ready = set != null && configured;
 			Reset();
@@ -279,7 +290,7 @@ namespace FishMMO.Shared
 				return 0;
 			}
 			float still = SurfaceWater.TryGetSurfaceAt(feet.x, feet.z, out float level) ? level : float.NaN;
-			seenSwimming = ObservedMotion.Swimming(seenSwimming, still, feet.y, CharacterBody.CapsuleHeight);
+			seenSwimming = ObservedMotion.Swimming(seenSwimming, still, feet.y, CharacterBody.CapsuleHeight * modelScale);
 			return seenSwimming ? HitPoseStepInput.Swimming : HitPoseStepInput.Grounded;
 		}
 
@@ -302,7 +313,7 @@ namespace FishMMO.Shared
 				return false;
 			}
 			Matrix4x4 modelToWorld = meshRoot.localToWorldMatrix * Matrix4x4.TRS(modelPosition, modelRotation, new Vector3(modelScale, modelScale, modelScale));
-			HitboxPoseEvaluator.ToWorld(into, count, modelToWorld, modelScale * meshRoot.lossyScale.y);
+			HitboxPoseEvaluator.ToWorld(into, count, modelToWorld, modelScale * meshRoot.lossyScale.y, girths);
 			return true;
 		}
 	}

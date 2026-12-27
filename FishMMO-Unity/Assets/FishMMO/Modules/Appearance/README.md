@@ -16,8 +16,8 @@ the equipment drawn on the body.
 
 ```
 Assets/FishMMO/Modules/Appearance/
-├── Runtime/   FishMMO.Appearance        AppearanceModule; CharacterAppearanceManager (+ ICharacterAppearanceManager,
-│                                        CharacterAppearanceData), BodyVisibilityManager (+ IBodyVisibilityManager),
+├── Runtime/   FishMMO.Appearance        AppearanceModule; CharacterAppearanceManager (+ ICharacterAppearanceManager),
+│                                        BodyVisibilityManager (+ IBodyVisibilityManager),
 │                                        EquipmentVisualController (+ IEquipmentVisualController)
 ├── Tests/     FishMMO.Appearance.Tests  Body region discovery, equipment visual lifetime
 └── README.md
@@ -35,14 +35,15 @@ Assets/FishMMO/Modules/Appearance/
 
 ## What stays in the core
 
-Loading the race model and the model-ready signal (`BaseCharacter`, `IModelReadyHandler`), the data item templates carry
+Loading the race model and the model-ready signal (`BaseCharacter`, `IModelReadyHandler`), the height, build, skin color
+and face a player chose (`CharacterFeatures`, put on the model by `CharacterModel.Shape`), the data item templates carry
 (`BodyRegion`, `BlendShapeProfile`), the mesh-binding helpers (`EquipmentVisualAttach`, `SkeletonBinder`,
 `SkeletonBones`; the character select preview dresses its model with them), and the carried light (torch and lantern).
 
 ## Removing it
 
 Delete `Assets/FishMMO/Modules/Appearance` (to check it, follow [the gate](../../README.md#removing-a-module-the-gate)).
-Players are then drawn as their race model is authored: no race proportions or blend shapes, no body regions hidden, and
+Players are then drawn as their race model is authored: no race proportions, no body regions hidden, and
 no equipment on the body (equipping still works; it is not drawn). The character select preview still dresses its model.
 
 ## License

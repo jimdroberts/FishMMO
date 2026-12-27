@@ -99,6 +99,8 @@ half _FishStructure;
 half _FishMoss;
 // FishMMO edit: metres toward the sun this surface's shadow is looked up from (0, the default, is the surface itself).
 half _FishShadowLift;
+// FishMMO edit: 1 on a character's skin: the colour tints only what the picture's alpha marks as skin (0, the default: all of it).
+half _FishSkin;
 // FishMMO edit: cave rock (keyword _FISH_CAVE_ROCK, FishCaveRock.hlsl; set by the cave shaper's CaveRockMaterials): the floor
 // grounds' tiling (1/m: silt, gravel, litter, worn way), the walls' stain (a its strength) and crust, the glow crust's colour
 // (HDR), the guano's, and x moss in the twilight, y wet gloss, z 1 when the grounds' textures are bound. In every variant so the
@@ -452,7 +454,8 @@ inline void InitializeStandardLitSurfaceData(float2 uv, out SurfaceData outSurfa
 
     half4 specGloss = SampleMetallicSpecGloss(uv, albedoAlpha.a);
 
-    outSurfaceData.albedo = albedoAlpha.rgb * GetBaseColor().rgb;
+    // FishMMO edit: a character's colour is its skin's (_FishSkin).
+    outSurfaceData.albedo = albedoAlpha.rgb * lerp(half3(1.0, 1.0, 1.0), GetBaseColor().rgb, lerp(half(1.0), albedoAlpha.a, _FishSkin));
     if (UseAlphaModulate())
         outSurfaceData.albedo = ApplyAlphaModulate(outSurfaceData.albedo, outSurfaceData.alpha);
 

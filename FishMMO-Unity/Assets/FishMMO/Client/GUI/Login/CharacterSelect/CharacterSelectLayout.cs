@@ -27,6 +27,12 @@ namespace FishMMO.Client
 		/// <summary>The nearest it comes to one shown alone, to be looked at while it is made.</summary>
 		public const float ClosestAlone = 2.7f;
 
+		/// <summary>From the camera to a face it looks at closely.</summary>
+		public const float FaceDistance = 0.85f;
+
+		/// <summary>The middle of a face over the head's joint, for a figure of a metre: how far up, and how far ahead.</summary>
+		public const float FaceUp = 0.045f, FaceAhead = 0.04f;
+
 		/// <summary>The camera's height over the stand.</summary>
 		public const float EyeHeight = 1.65f;
 

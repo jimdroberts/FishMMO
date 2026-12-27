@@ -29,13 +29,6 @@ MonoBehaviour:
     - Client_Dynamic
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: 00e1e089057e33f209e6a5685099d53f
-    m_Address: Armor_Cloth_T1_Legs_Female.prefab
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Client_Dynamic
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
   - m_GUID: 010eed14dc4b4f6b80430b662fddb423
     m_Address: UIStaffConsole
     m_ReadOnly: 0
@@ -118,13 +111,6 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - ClientWorldGUI_Panels
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
-  - m_GUID: 0b456e91e41bfe2668ee1840a4ad040c
-    m_Address: Armor_Cloth_T1_Shoulders_Female.prefab
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Client_Dynamic
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 0b52380d721af12c082d0d4cf7c756bd
@@ -513,7 +499,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 2f3f2fbe6004f4c41adae85032c644be
-    m_Address: Armor_Cloth_T1_Shoulders_Male.prefab
+    m_Address: Armor_Cloth_T1_Shoulders.prefab
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Dynamic
@@ -530,13 +516,6 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - ClientWorldGUI_Panels
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
-  - m_GUID: 331ca182cabda4bbfb2729705d4792da
-    m_Address: Armor_Cloth_T1_Head_Female.prefab
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Client_Dynamic
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 3344904052fc58949cb4aebfa3a684cc
@@ -731,7 +710,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 4a455ee023fa56446b7422516f142a1c
-    m_Address: Armor_Cloth_T1_Hands_Male.prefab
+    m_Address: Armor_Cloth_T1_Hands.prefab
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Dynamic
@@ -1410,13 +1389,6 @@ MonoBehaviour:
     - Client_Dynamic
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: 9d0bae7f390f696c7b508f9224987655
-    m_Address: Armor_Cloth_T1_Chest_Female.prefab
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Client_Dynamic
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
   - m_GUID: 9d346313723dc7d369e82aa57e01af69
     m_Address: Provoke Burst
     m_ReadOnly: 0
@@ -1481,14 +1453,14 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: a3f09c4d0a8ab5529b13cfa200debdbf
-    m_Address: Armor_Cloth_T1_Legs_Male.prefab
+    m_Address: Armor_Cloth_T1_Legs.prefab
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Dynamic
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: a3f42fae48970e91d888b7800c61bf2b
-    m_Address: Armor_Cloth_T1_Head_Male.prefab
+    m_Address: Armor_Cloth_T1_Head.prefab
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Dynamic
@@ -1526,13 +1498,6 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - ClientWorldGUI_Panels
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
-  - m_GUID: a78bd1ea4ea751ed3905af41901ca267
-    m_Address: Armor_Cloth_T1_Hands_Female.prefab
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Client_Dynamic
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: a825e8eb181e4a8c9abae7331fa4863b
@@ -1580,7 +1545,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: ac80ee9691e1b756c9de0bb23c4bd12f
-    m_Address: Armor_Cloth_T1_Feet_Male.prefab
+    m_Address: Armor_Cloth_T1_Feet.prefab
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Dynamic
@@ -2084,13 +2049,6 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: eaec41fbe8b27eeb5ab283791ac05a4e
-    m_Address: Armor_Cloth_T1_Feet_Female.prefab
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Client_Dynamic
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
   - m_GUID: eb045b6fa9c65214a39bf4c8596bdab3
     m_Address: World Sound/Rain On Mud Light
     m_ReadOnly: 0
@@ -2254,7 +2212,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: fcad9f2e2ca24c76c969354b9b40d8c1
-    m_Address: Armor_Cloth_T1_Chest_Male.prefab
+    m_Address: Armor_Cloth_T1_Chest.prefab
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Dynamic

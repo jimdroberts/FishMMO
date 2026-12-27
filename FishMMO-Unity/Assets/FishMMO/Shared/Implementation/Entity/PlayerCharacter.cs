@@ -166,6 +166,7 @@ namespace FishMMO.Shared
 			set
 			{
 				raceID = value;
+				SizeBody();
 				if (TryGetServerComponent(out CharacterComponent component))
 				{
 					component.RaceID.Value = value;
@@ -220,6 +221,46 @@ namespace FishMMO.Shared
 			}
 		}
 		private CharacterGender gender;
+		/// <summary>
+		/// The character's body and face, as its player chose them at creation. Setting them sizes its body
+		/// (<see cref="Build"/>), as setting its race does.
+		/// </summary>
+		/// <remarks>Spawn state: set on the server, it is written to <see cref="CharacterComponent.FeaturesLow"/> and <see cref="CharacterComponent.FeaturesHigh"/>.</remarks>
+		public CharacterFeatures Features
+		{
+			get { return features; }
+			set
+			{
+				features = value;
+				SizeBody();
+				if (TryGetServerComponent(out CharacterComponent component))
+				{
+					component.FeaturesLow.Value = value.Low;
+					component.FeaturesHigh.Value = value.High;
+				}
+			}
+		}
+		private CharacterFeatures features;
+
+		/// <summary>How much room the body takes: its movement capsule and its hitboxes are sized by it on every peer.</summary>
+		public override CharacterBuild Build => new CharacterBuild(features, RaceTemplate);
+
+		/// <inheritdoc />
+		public override bool HasFemaleBody => Gender == CharacterGender.Female && RaceTemplate != null && RaceTemplate.HasModelsFor(Gender);
+
+		/// <inheritdoc />
+		public override float BodyScale => Build.Height;
+
+		private void SizeBody()
+		{
+			if (CharacterController == null)
+			{
+				return;
+			}
+			CharacterBuild build = Build;
+			CharacterController.SetBodySize(build.Height, build.Width);
+			HangAt(build.Height);
+		}
 		/// <summary>
 		/// The name of the bind scene for respawn.
 		/// </summary>
@@ -336,6 +377,7 @@ namespace FishMMO.Shared
 			RaceID = component.RaceID.Value;
 			ModelIndex = component.ModelIndex.Value;
 			Gender = (CharacterGender)component.Gender.Value;
+			Features = new CharacterFeatures(component.FeaturesLow.Value, component.FeaturesHigh.Value);
 
 			/* Only the OWNER is told where it is standing and what it may do (the component's owner layer); an observer
 			 * needs neither and used to receive both. */
@@ -403,6 +445,8 @@ namespace FishMMO.Shared
 			component.RaceID.Value = RaceID;
 			component.ModelIndex.Value = ModelIndex;
 			component.Gender.Value = (byte)Gender;
+			component.FeaturesLow.Value = Features.Low;
+			component.FeaturesHigh.Value = Features.High;
 
 			component.SceneName.Value = SceneName;
 			component.InstanceSceneName.Value = InstanceSceneName ?? string.Empty;
@@ -410,6 +454,9 @@ namespace FishMMO.Shared
 		}
 
 #if !UNITY_SERVER
+
+		/// <inheritdoc />
+		protected override void ShapeModel(CharacterModel model) => model.Shape(Features, RaceTemplate);
 
 		/// <summary>True once local client initialization has completed (idempotent).</summary>
 		private bool localClientInitialized;
@@ -471,6 +518,10 @@ namespace FishMMO.Shared
 			 * database key written fresh by the load path on every spawn, and the base has
 			 * already used it to prune the client character dictionary. */
 			ID = 0;
+
+			// The next to wear this pooled body starts from the race's own size.
+			features = default;
+			SizeBody();
 
 #if !UNITY_SERVER
 			/* Unlatch local-client initialization.

@@ -796,22 +796,57 @@ namespace FishMMO.Shared
 		/// crouch flag and the collider can never disagree.
 		/// </remarks>
 		/// <param name="crouched">True for the crouched capsule, false for the full one.</param>
-		private void ApplyCapsuleDimensions(bool crouched)
+		private void ApplyCapsuleDimensions(bool crouched) => SizeCapsule(crouched, Motor.CapsuleQueryRadius);
+
+		private void SizeCapsule(bool crouched, float radius)
 		{
 			if (crouched)
 			{
-				Motor.SetCapsuleDimensions(Motor.CapsuleQueryRadius, CrouchedCapsuleHeight,
+				Motor.SetCapsuleDimensions(radius, CrouchedCapsuleHeight,
 					CapsuleBaseOffset / (FullCapsuleHeight / CrouchedCapsuleHeight));
 			}
 			else
 			{
-				Motor.SetCapsuleDimensions(Motor.CapsuleQueryRadius, FullCapsuleHeight, CapsuleBaseOffset);
+				Motor.SetCapsuleDimensions(radius, FullCapsuleHeight, CapsuleBaseOffset);
 			}
 			// A plain reference and a number: this runs inside the motor step, which may be on a worker thread.
 			if (PositionHistory is not null)
 			{
 				PositionHistory.ForgetBodyReach();
 			}
+		}
+
+		// The prefab's own sizes, read before the first change: a pooled character is sized from these each time.
+		private bool sizesKnown;
+		private float ownStanding, ownCrouched, ownOffset, ownRadius;
+
+		/// <summary>
+		/// Makes the body <paramref name="height"/> times as tall and <paramref name="width"/> times as wide as its prefab,
+		/// standing and crouched, whatever size it had before. The server and every client must ask for the same.
+		/// </summary>
+		public void SetBodySize(float height, float width)
+		{
+			if (Motor == null)
+			{
+				return;
+			}
+			if (!sizesKnown)
+			{
+				sizesKnown = true;
+				ownStanding = FullCapsuleHeight;
+				ownCrouched = CrouchedCapsuleHeight;
+				ownOffset = CapsuleBaseOffset;
+				ownRadius = Motor.CapsuleQueryRadius;
+			}
+			float radius = ownRadius * width;
+			if (FullCapsuleHeight == ownStanding * height && Motor.CapsuleQueryRadius == radius)
+			{
+				return;
+			}
+			FullCapsuleHeight = ownStanding * height;
+			CrouchedCapsuleHeight = ownCrouched * height;
+			CapsuleBaseOffset = ownOffset * height;
+			SizeCapsule(isCrouching, radius);
 		}
 
 		/// <summary>The server's position history of this body, told when the body changes size; null on a client. Set by the history as it starts.</summary>

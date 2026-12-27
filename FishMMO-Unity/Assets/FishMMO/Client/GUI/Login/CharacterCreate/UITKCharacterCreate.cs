@@ -86,6 +86,45 @@ namespace FishMMO.Client
 		/// </summary>
 		private const string TOGGLE_CLASS = "fish-toggle", PIECE_CLASS = "create-piece";
 
+		/// <summary>
+		/// The names of the tabs and of the page each shows, in the same order.
+		/// </summary>
+		private static readonly string[] TabNames = { "create-tab-character", "create-tab-body", "create-tab-face" },
+			PageNames = { "create-page-character", "create-page-body", "create-page-face" };
+		/// <summary>
+		/// The names of the buttons under the body's and the face's sliders, and of the element that holds them.
+		/// </summary>
+		private const string RANDOM_BUTTON_NAME = "create-random-btn", RESET_BUTTON_NAME = "create-reset-btn", LOOKS_BUTTONS_NAME = "create-looks-buttons";
+		/// <summary>
+		/// The classes of the tab shown, of a page not shown, and of a feature's slider.
+		/// </summary>
+		private const string TAB_ACTIVE_CLASS = "fish-tab--active", PAGE_HIDDEN_CLASS = "create-page--hidden", FEATURE_CLASS = "create-feature";
+
+		/// <summary>The page of each tab.</summary>
+		private const int CharacterPage = 0, BodyPage = 1, FacePage = 2;
+
+		/// <summary>The features on the body's page, and on the face's, with what a player reads beside each.</summary>
+		private static readonly (CharacterFeature Feature, string Label)[] BodyFeatures =
+		{
+			(CharacterFeature.Height, "Height"),
+			(CharacterFeature.Weight, "Weight"),
+			(CharacterFeature.Muscle, "Muscle"),
+			(CharacterFeature.Skin, "Skin color"),
+		}, FaceFeatures =
+		{
+			(CharacterFeature.FaceLength, "Face length"),
+			(CharacterFeature.Brow, "Brow"),
+			(CharacterFeature.Cheekbones, "Cheekbones"),
+			(CharacterFeature.Cheeks, "Cheeks"),
+			(CharacterFeature.NoseLength, "Nose length"),
+			(CharacterFeature.NoseWidth, "Nose width"),
+			(CharacterFeature.NoseBridge, "Nose bridge"),
+			(CharacterFeature.Lips, "Lips"),
+			(CharacterFeature.Jaw, "Jaw"),
+			(CharacterFeature.Chin, "Chin"),
+			(CharacterFeature.Ears, "Ears"),
+		};
+
 		/// <summary>How far the character turns for each point the pointer is dragged across it, degrees.</summary>
 		private const float TurnPerPoint = 0.5f;
 
@@ -116,6 +155,11 @@ namespace FishMMO.Client
 		/// The selected model index, within the selected race's models for the selected gender.
 		/// </summary>
 		public int ModelIndex = -1;
+
+		/// <summary>
+		/// The body and face chosen. Kept when the race or gender changes.
+		/// </summary>
+		public CharacterFeatures Features;
 
 		/// <summary>
 		/// List of available race names for the dropdown.
@@ -165,6 +209,12 @@ namespace FishMMO.Client
 		private VisualElement piecesPanel;
 		private Label piecesLabel;
 		private bool turning;
+		private readonly Button[] tabs = new Button[TabNames.Length];
+		private readonly VisualElement[] pages = new VisualElement[PageNames.Length];
+		private VisualElement looksButtons;
+		private readonly Dictionary<CharacterFeature, SliderInt> featureSliders = new Dictionary<CharacterFeature, SliderInt>();
+		private int page = CharacterPage;
+		private readonly System.Random random = new System.Random();
 
 		/// <summary>The slots whose switch is there now, in their order.</summary>
 		private readonly List<ItemSlot> pieceSlots = new List<ItemSlot>();
@@ -194,6 +244,7 @@ namespace FishMMO.Client
 			piecesPanel = Root.Q<VisualElement>(PIECES_NAME);
 			piecesLabel = Root.Q<Label>(PIECES_LABEL_NAME);
 			pieceSlots.Clear();
+			BuildLooks();
 
 			if (stage != null)
 			{
@@ -264,6 +315,86 @@ namespace FishMMO.Client
 			// Enter observes the same lock as the Create button it mirrors; see LoginKeys.Attach.
 			LoginKeys.Attach(this, Root, OnClick_CreateCharacter, OnClick_Back, () => !replyGuard.IsPending);
 			LoginKeys.SetTabOrder(Root, nameField, raceDropdown, genderDropdown, modelDropdown, locationDropdown, createButton, quitToLoginButton, quitButton);
+		}
+
+		/// <summary>Wires the tabs and makes the body's and the face's sliders.</summary>
+		private void BuildLooks()
+		{
+			for (int i = 0; i < TabNames.Length; i++)
+			{
+				int at = i;
+				pages[i] = Root.Q<VisualElement>(PageNames[i]);
+				tabs[i] = Root.Q<Button>(TabNames[i]);
+				if (tabs[i] != null)
+				{
+					tabs[i].clicked += () => ShowPage(at);
+				}
+			}
+			looksButtons = Root.Q<VisualElement>(LOOKS_BUTTONS_NAME);
+			featureSliders.Clear();
+			AddSliders(pages[BodyPage], BodyFeatures);
+			AddSliders(pages[FacePage], FaceFeatures);
+			Button randomize = Root.Q<Button>(RANDOM_BUTTON_NAME);
+			if (randomize != null)
+			{
+				randomize.clicked += () => SetPageFeatures(CharacterFeatures.Random(random.NextDouble));
+			}
+			Button reset = Root.Q<Button>(RESET_BUTTON_NAME);
+			if (reset != null)
+			{
+				reset.clicked += () => SetPageFeatures(default);
+			}
+			ShowPage(page);
+		}
+
+		private void AddSliders(VisualElement holder, (CharacterFeature Feature, string Label)[] features)
+		{
+			if (holder == null)
+			{
+				return;
+			}
+			holder.Clear();
+			foreach ((CharacterFeature feature, string label) in features)
+			{
+				var slider = new SliderInt(label, CharacterFeatures.Least(feature), CharacterFeatures.Most) { name = $"create-feature-{feature}" };
+				slider.AddToClassList("fish-slider");
+				slider.AddToClassList(FEATURE_CLASS);
+				slider.SetValueWithoutNotify(Features[feature]);
+				slider.RegisterValueChangedCallback(evt =>
+				{
+					Features[feature] = evt.newValue;
+					UpdateModel();
+				});
+				holder.Add(slider);
+				featureSliders[feature] = slider;
+			}
+		}
+
+		/// <summary>Shows one tab's page. The face's brings the camera to the face, with the head bare.</summary>
+		private void ShowPage(int shown)
+		{
+			page = shown;
+			for (int i = 0; i < pages.Length; i++)
+			{
+				pages[i]?.EnableInClassList(PAGE_HIDDEN_CLASS, i != shown);
+				tabs[i]?.EnableInClassList(TAB_ACTIVE_CLASS, i == shown);
+			}
+			looksButtons?.EnableInClassList(PAGE_HIDDEN_CLASS, shown == CharacterPage);
+			HidePieces();
+		}
+
+		/// <summary>Takes the features on the page shown from <paramref name="from"/>, and leaves the other page's.</summary>
+		private void SetPageFeatures(CharacterFeatures from)
+		{
+			foreach ((CharacterFeature feature, string _) in page == FacePage ? FaceFeatures : BodyFeatures)
+			{
+				Features[feature] = from[feature];
+				if (featureSliders.TryGetValue(feature, out SliderInt slider))
+				{
+					slider.SetValueWithoutNotify(Features[feature]);
+				}
+			}
+			UpdateModel();
 		}
 
 		/// <summary>
@@ -719,15 +850,20 @@ namespace FishMMO.Client
 			}
 			List<EquippedItemEntry> outfit = race.StartingOutfit();
 			BuildPieceToggles(outfit);
+			if (featureSliders.TryGetValue(CharacterFeature.Skin, out SliderInt skin))
+			{
+				skin.style.display = race.HasSkinTones ? DisplayStyle.Flex : DisplayStyle.None;
+			}
 			preview.ShowStandIn(new CharacterDetails
 			{
 				CharacterName = "New character",
 				RaceTemplateID = raceTemplateID,
 				Gender = Gender,
 				ModelIndex = ModelIndex,
+				Features = Features,
 				EquippedItems = outfit,
 			}, outlined: false);
-			preview.HidePieces(hiddenPieces);
+			HidePieces();
 		}
 
 		/// <summary>
@@ -785,10 +921,24 @@ namespace FishMMO.Client
 			{
 				hiddenPieces.Add(slot);
 			}
-			if (CharacterSelectPreview.Current != null && CharacterSelectPreview.Current.HasStandIn)
+			HidePieces();
+		}
+
+		/// <summary>Leaves out the pieces switched off, and on the face's page whatever is on the head.</summary>
+		private void HidePieces()
+		{
+			CharacterSelectPreview preview = CharacterSelectPreview.Current;
+			if (!Visible || preview == null || !preview.HasStandIn)
 			{
-				CharacterSelectPreview.Current.HidePieces(hiddenPieces);
+				return;
 			}
+			preview.CloseUp = page == FacePage;
+			var hidden = new HashSet<ItemSlot>(hiddenPieces);
+			if (preview.CloseUp)
+			{
+				hidden.Add(ItemSlot.Head);
+			}
+			preview.HidePieces(hidden);
 		}
 
 		/// <summary>What a slot is called on its switch.</summary>
@@ -1008,6 +1158,7 @@ namespace FishMMO.Client
 					RaceTemplateID = raceTemplateID,
 					Gender = Gender,
 					ModelIndex = ModelIndex,
+					Features = Features,
 					SceneName = spawnPosition.SceneName,
 					SpawnerName = spawnPosition.SpawnerName,
 				}, Channel.Reliable);

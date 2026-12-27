@@ -243,7 +243,8 @@ namespace FishMMO.Server.Implementation.LoginServer
 			RaceTemplate raceTemplate = RaceTemplate.Get<RaceTemplate>(msg.RaceTemplateID);
 			if (raceTemplate == null ||
 				raceTemplate.Prefab == null ||
-				!raceTemplate.IsSelectableModel(msg.Gender, msg.ModelIndex))
+				!raceTemplate.IsSelectableModel(msg.Gender, msg.ModelIndex) ||
+				!msg.Features.IsValid)
 			{
 				conn.Kick();
 				return;
@@ -537,7 +538,9 @@ namespace FishMMO.Server.Implementation.LoginServer
 					flags: 0,
 					version: 0,
 					timeCreated: DateTime.UtcNow,
-					lastSaved: DateTime.UtcNow
+					lastSaved: DateTime.UtcNow,
+					featuresLow: msg.Features.Low,
+					featuresHigh: msg.Features.High
 				);
 
 				// Precomputed payloads were extracted on the main thread before dispatch.

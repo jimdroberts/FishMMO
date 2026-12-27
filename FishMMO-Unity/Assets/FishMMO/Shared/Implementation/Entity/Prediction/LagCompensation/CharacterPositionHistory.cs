@@ -572,7 +572,8 @@ namespace FishMMO.Shared
 
 			if (!string.IsNullOrEmpty(hitboxModelKey))
 			{
-				set = HitboxTrackLibrary.Resolve(hitboxModelKey);
+				bool female = hitboxModelKey == HitboxTrackLibrary.MaleBody && character is BaseCharacter wearer && wearer.HasFemaleBody;
+				set = HitboxTrackLibrary.Resolve(female ? HitboxTrackLibrary.FemaleBody : hitboxModelKey);
 				position = hitboxModelPosition;
 				rotation = hitboxModelRotation;
 				scale = hitboxModelScale;
@@ -588,7 +589,8 @@ namespace FishMMO.Shared
 					position = meshRoot.InverseTransformPoint(model.position);
 					rotation = Quaternion.Inverse(meshRoot.rotation) * model.rotation;
 					float parent = Mathf.Abs(meshRoot.lossyScale.y);
-					scale = parent > 1e-6f ? Mathf.Abs(model.lossyScale.y) / parent : 1f;
+					// Its own height; the one its player chose is put back below, as where there is no model.
+					scale = parent > 1e-6f ? Mathf.Abs(model.lossyScale.y) / (parent * live.Stature) : 1f;
 				}
 				else if (character is IPlayerCharacter && character.TryGet(out ICharacterAnimationController _))
 				{
@@ -600,6 +602,10 @@ namespace FishMMO.Shared
 			if (set == null || !set.IsUsable)
 			{
 				return false;
+			}
+			if (character is BaseCharacter sized)
+			{
+				scale *= sized.BodyScale;
 			}
 			hitboxes ??= new CharacterHitboxTracker();
 			hitboxes.Bind(set, transform, meshRoot, position, rotation, scale, character, Capacity);
@@ -619,6 +625,9 @@ namespace FishMMO.Shared
 
 		/// <summary>The serialized binding's model key, for the wiring tool and tests.</summary>
 		internal string HitboxModelKey => hitboxModelKey;
+
+		/// <summary>The serialized binding's model scale: the size the prefab's own model was authored at.</summary>
+		internal float HitboxModelScale => hitboxModelScale;
 
 		/// <summary>Writes one snapshot into the ring.</summary>
 		/// <remarks>
