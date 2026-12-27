@@ -185,6 +185,7 @@ namespace FishMMO.UnitTests
 			Assert.That(1.6f * race.Stature(100), Is.EqualTo(race.BodyHeight * race.HeightRange.y).Within(1e-5f));
 			Assert.That(race.BodyHeight * race.HeightRange.y, Is.LessThan(2.25f), "everybody fits a house's door");
 			Assert.That(race.HasSkinTones, Is.True);
+			Assert.That(race.SkinTones.Length, Is.GreaterThanOrEqualTo(13), "a wide choice");
 			Assert.That(race.SkinTones.Length % 2, Is.EqualTo(1), "the painted skin is in the middle");
 			Assert.That(race.SkinTones[race.SkinTones.Length / 2], Is.EqualTo(Color.white));
 			Assert.That(race.SkinTone(0), Is.EqualTo(Color.white));

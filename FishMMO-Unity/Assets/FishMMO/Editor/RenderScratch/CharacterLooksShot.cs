@@ -117,6 +117,12 @@ namespace FishMMO.RenderScratch
 			stand.Frame(Camera.main, 100f);
 			yield return Take("alone");
 
+			if (Environment.GetEnvironmentVariable("FISHMMO_SHOT_SKINS") == "1")
+			{
+				yield return Skins(stand);
+				EditorApplication.Exit(0);
+				yield break;
+			}
 			if (Environment.GetEnvironmentVariable("FISHMMO_SHOT_BUILDS") == "1")
 			{
 				yield return Builds(stand);
@@ -164,6 +170,30 @@ namespace FishMMO.RenderScratch
 			yield return CreationScreen();
 			WorldDayNightCycle.PreviewLocalTime01 = null;
 			EditorAutomation.Finish(0);
+		}
+
+		/// <summary>Each race in all its skin colours, lightest first, five to a picture, men and women by turns: "skins_*".</summary>
+		private IEnumerator Skins(CharacterSelectPreview stand)
+		{
+			foreach (RaceTemplate race in races)
+			{
+				for (int from = 0; from < race.SkinTones.Length; from += 5)
+				{
+					var row = new List<CharacterDetails>();
+					for (int tone = from; tone < Mathf.Min(from + 5, race.SkinTones.Length); tone++)
+					{
+						CharacterDetails who = Who(race, tone % 2 == 0 ? CharacterGender.Male : CharacterGender.Female, new List<EquippedItemEntry>());
+						who.CharacterName += tone;
+						who.Features = new CharacterFeatures { [CharacterFeature.Skin] = Mathf.RoundToInt(200f * tone / (race.SkinTones.Length - 1)) - 100 };
+						row.Add(who);
+					}
+					stand.Show(row);
+					stand.Select(null);
+					yield return Settle(stand);
+					stand.Frame(Camera.main, 100f);
+					yield return Take($"skins_{race.name}_{from / 5}");
+				}
+			}
 		}
 
 		/// <summary>Each race and gender in several builds side by side, bare and dressed, front and back, and faces: "builds_*", "faces_*".</summary>
