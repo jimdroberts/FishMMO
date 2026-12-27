@@ -54,6 +54,16 @@ namespace FishMMO.UnitTests.AI
 		}
 
 		[Test]
+		public void APetLeftBehind_IsPastTheHardLeash_UnlessItWasToldToStay()
+		{
+			Assert.IsTrue(PetIdleStateLogic.IsLeftBehind(PetMovementOrder.Follow, 41f * 41f, 40f));
+			Assert.IsFalse(PetIdleStateLogic.IsLeftBehind(PetMovementOrder.Follow, 40f * 40f, 40f), "the leash's edge still walks");
+			Assert.IsFalse(PetIdleStateLogic.IsLeftBehind(PetMovementOrder.Follow, 0f, 40f));
+			Assert.IsFalse(PetIdleStateLogic.IsLeftBehind(PetMovementOrder.Stay, 500f * 500f, 40f), "it holds its spot");
+			Assert.IsFalse(PetIdleStateLogic.IsLeftBehind(PetMovementOrder.Follow, 500f * 500f, 0f), "no hard leash");
+		}
+
+		[Test]
 		public void TheFollowDistances_NeverShrinkBelowTheAgent()
 		{
 			Assert.AreEqual(4f, PetIdleStateLogic.FollowDistanceFor(1f, 2f), "a big pet follows at its own width");

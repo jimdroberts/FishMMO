@@ -89,6 +89,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			}
 			PetSupport.EndSupportAim(controller);
 
+			/* Left behind: back to its owner before anything else it might do out here. Each step below can end the update, and
+			 * a healer's did on every one: its owner was missing a buff, so it set off on foot to cast it, from any distance,
+			 * and never came to the teleport. */
+			if (TryRejoinOwner(controller, settings, pet))
+			{
+				return;
+			}
+
 			// An explicit attack order (or a stance-driven engage from a previous tick) left a live target behind; go fight it.
 			if (TryEngageExistingTarget(controller))
 			{
@@ -101,7 +109,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			}
 
 			// Out of a fight, the pet still looks after its owner, then itself and its friends.
-			if (abilityController != null && TrySupport(controller, settings, abilityController, pet))
+			if (abilityController != null && TrySupport(controller, settings, abilityController, pet, deltaTime))
 			{
 				return;
 			}
@@ -123,7 +131,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// already in reach; it does not walk off its spot to do it.
 		/// </summary>
 		/// <returns>True when the pet is casting or walking for a friend this update.</returns>
-		private static bool TrySupport(AIController controller, PetIdleState settings, IAbilityKnowledgeController abilityController, IAICompanion pet)
+		private static bool TrySupport(AIController controller, PetIdleState settings, IAbilityKnowledgeController abilityController, IAICompanion pet, float deltaTime)
 		{
 			bool mayMove = pet.MovementOrder != PetMovementOrder.Stay;
 			switch (PetSupport.Plan(controller, settings.EnemyLayers, mayMove, out PetSupport.Choice choice))
@@ -138,6 +146,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 					return false;
 
 				case PetSupport.Step.Moving:
+					// Walking to a friend can wedge it as walking to heel can, and ends the same way: beside its owner.
+					WatchForWedge(controller, settings, pet, false, FollowDistanceFor(settings.FollowDistance, controller.Navigator.Radius), deltaTime);
 					return true;
 
 				default:
@@ -197,7 +207,39 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			return true;
 		}
 
-		/// <summary>Keeps the pet within its follow band of its owner, recovering when it gets wedged.</summary>
+		/// <summary>The hard leash: a pet too far from its owner to be worth walking back is put beside them, unless it was told to stay.</summary>
+		/// <returns>True when the pet was past the leash and this update is spent on it.</returns>
+		private static bool TryRejoinOwner(AIController controller, PetIdleState settings, IAICompanion pet)
+		{
+			if (pet.PetOwner == null || pet.PetOwner.Transform == null)
+			{
+				return false;
+			}
+
+			Vector3 ownerPosition = pet.PetOwner.Transform.position;
+			float sqrDistance = (ownerPosition - controller.Character.Transform.position).sqrMagnitude;
+			if (!IsLeftBehind(pet.MovementOrder, sqrDistance, settings.TeleportDistance))
+			{
+				return false;
+			}
+
+			TeleportToOwner(controller, settings, ownerPosition);
+			return true;
+		}
+
+		/// <summary>Whether a pet under <paramref name="order"/> is past the hard leash. One told to stay never is.</summary>
+		/// <param name="order">The pet's movement order.</param>
+		/// <param name="sqrDistance">Squared metres from pet to owner.</param>
+		/// <param name="teleportDistance">The asset's <see cref="PetIdleState.TeleportDistance"/>; 0 or below disables it.</param>
+		public static bool IsLeftBehind(PetMovementOrder order, float sqrDistance, float teleportDistance)
+		{
+			return order != PetMovementOrder.Stay && Decide(sqrDistance, teleportDistance, 0f) == FollowStep.Teleport;
+		}
+
+		/// <summary>
+		/// Keeps the pet within its follow band of its owner, recovering when it gets wedged. The hard leash has been checked
+		/// (<see cref="TryRejoinOwner"/>).
+		/// </summary>
 		private static void FollowOwner(AIController controller, PetIdleState settings, IAICompanion pet, float deltaTime)
 		{
 			if (pet.PetOwner == null || pet.PetOwner.Transform == null)
@@ -214,18 +256,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			float radius = controller.Navigator.Radius;
 			float followDistance = FollowDistanceFor(settings.FollowDistance, radius);
 
-			switch (Decide(sqrDistance, settings.TeleportDistance, followDistance))
+			if (Decide(sqrDistance, settings.TeleportDistance, followDistance) == FollowStep.Hold)
 			{
-				case FollowStep.Teleport:
-					// Hard leash: too far away to be worth walking back.
-					TeleportToOwner(controller, settings, ownerPosition);
-					return;
-
-				case FollowStep.Hold:
-					controller.ClearPath();
-					controller.Stop();
-					controller.PetStuckTimer = 0f;
-					return;
+				controller.ClearPath();
+				controller.Stop();
+				controller.PetStuckTimer = 0f;
+				return;
 			}
 
 			controller.Resume();
@@ -237,11 +273,32 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			Vector3 heel = Vector3Extensions.GetNearestPositionOnSphere(petPosition, ownerPosition, standoff);
 
 			AIMovementResult result = controller.TryMoveTo(heel);
-			AIMovementProgress progress = result == AIMovementResult.Failed
-				? AIMovementProgress.Idle
-				: controller.GetMovementProgress(deltaTime, followDistance);
+			WatchForWedge(controller, settings, pet, result == AIMovementResult.Failed, followDistance, deltaTime);
+		}
 
-			controller.PetStuckTimer = AdvanceStuck(controller.PetStuckTimer, result == AIMovementResult.Failed, progress,
+		/// <summary>
+		/// Follows up one step of walking, to its owner or to a friend it means to cast on: counts the time it is wedged,
+		/// tries to walk it out, and puts it beside its owner when that does not help.
+		/// </summary>
+		/// <param name="controller">The pet's brain.</param>
+		/// <param name="settings">The follow settings.</param>
+		/// <param name="pet">The pet.</param>
+		/// <param name="requestFailed">True when the move request failed outright.</param>
+		/// <param name="tolerance">How near its destination counts as there.</param>
+		/// <param name="deltaTime">Seconds the update covers.</param>
+		private static void WatchForWedge(AIController controller, PetIdleState settings, IAICompanion pet, bool requestFailed, float tolerance, float deltaTime)
+		{
+			if (pet.PetOwner == null || pet.PetOwner.Transform == null)
+			{
+				return;
+			}
+
+			Vector3 ownerPosition = pet.PetOwner.Transform.position;
+			AIMovementProgress progress = requestFailed
+				? AIMovementProgress.Idle
+				: controller.GetMovementProgress(deltaTime, tolerance);
+
+			controller.PetStuckTimer = AdvanceStuck(controller.PetStuckTimer, requestFailed, progress,
 				controller.LastPathWasPartial, deltaTime, out bool tryRecover);
 			if (tryRecover)
 			{

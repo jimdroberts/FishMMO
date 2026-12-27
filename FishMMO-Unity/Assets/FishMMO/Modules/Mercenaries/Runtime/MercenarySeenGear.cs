@@ -8,14 +8,21 @@ using Nucleus.Systems;
 
 namespace FishMMO.Shared
 {
+	/// <summary>The gear a mercenary is seen in, as the mercenary looks it up: behaviours are found by interface.</summary>
+	public interface IMercenarySeenGear : ICharacterBehaviour
+	{
+		/// <summary>Server: what the slot holds now; null for nothing.</summary>
+		void Write(ItemSlot slot, Item item);
+	}
+
 	/// <summary>
 	/// What everyone who sees a mercenary is told of the gear it wears: per slot, the template and seed that choose a model.
 	/// The server writes it as the mercenary wears and takes off; a client hands it to the mercenary, whose visuals draw it
 	/// (<see cref="IWearsGear"/>).
 	/// </summary>
-	public class MercenarySeenGear : CharacterPart<MercenarySeenGearComponent>
+	public class MercenarySeenGear : CharacterPart<MercenarySeenGearComponent>, IMercenarySeenGear
 	{
-		/// <summary>Server: what the slot holds now; null for nothing.</summary>
+		/// <inheritdoc />
 		public void Write(ItemSlot slot, Item item)
 		{
 			if (base.Component == null || !base.IsStarted(NetworkRole.Server))

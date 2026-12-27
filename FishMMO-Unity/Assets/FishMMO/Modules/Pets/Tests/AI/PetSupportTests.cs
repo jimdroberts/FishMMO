@@ -167,9 +167,17 @@ namespace FishMMO.UnitTests.AI
 
 			string idle = ProjectFiles.ReadAllText(Path.Combine(Scripts, "Server/Implementation/World/SceneServer/AI/PetIdleStateLogic.cs"));
 			int idleUpdate = idle.IndexOf("public static void Update(AIController controller, PetIdleState settings, float deltaTime)", System.StringComparison.Ordinal);
-			int idleSupport = idle.IndexOf("TrySupport(controller, settings, abilityController, pet)", idleUpdate, System.StringComparison.Ordinal);
+			int idleSupport = idle.IndexOf("TrySupport(controller, settings, abilityController, pet, deltaTime)", idleUpdate, System.StringComparison.Ordinal);
 			int idleFollow = idle.IndexOf("FollowOwner(controller, settings, pet, deltaTime);", idleUpdate, System.StringComparison.Ordinal);
 			Assert.IsTrue(idleUpdate > 0 && idleSupport > idleUpdate && idleSupport < idleFollow, "and out of a fight too, before it heels");
+
+			/* But only once it is with its owner: a healer whose owner was missing a buff walked to them from any distance and
+			 * never teleported. Nothing that can end the update may come before the leash. */
+			int idleLeash = idle.IndexOf("if (TryRejoinOwner(controller, settings, pet))", idleUpdate, System.StringComparison.Ordinal);
+			int idleTarget = idle.IndexOf("if (TryEngageExistingTarget(controller))", idleUpdate, System.StringComparison.Ordinal);
+			int idleStance = idle.IndexOf("if (TryStanceEngagement(controller, settings, deltaTime))", idleUpdate, System.StringComparison.Ordinal);
+			Assert.IsTrue(idleLeash > idleUpdate && idleLeash < idleTarget && idleLeash < idleStance && idleLeash < idleSupport,
+				"a pet left behind rejoins its owner before it fights, hunts or heals");
 		}
 
 		[Test]

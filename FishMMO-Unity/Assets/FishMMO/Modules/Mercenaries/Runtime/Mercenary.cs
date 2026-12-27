@@ -277,7 +277,7 @@ namespace FishMMO.Shared
 		/// <summary>Server: tells everyone who sees it what a slot holds now.</summary>
 		private void WriteSeenGear(ItemSlot slot, Item item)
 		{
-			if (this.TryGet(out MercenarySeenGear seen))
+			if (this.TryGet(out IMercenarySeenGear seen))
 			{
 				seen.Write(slot, item);
 			}

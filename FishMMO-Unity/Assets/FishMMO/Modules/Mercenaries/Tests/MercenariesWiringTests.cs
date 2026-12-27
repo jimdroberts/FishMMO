@@ -3,7 +3,9 @@ using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using Nucleus.Integrations.Unity.Systems;
 using FishMMO.Client;
+using FishMMO.Server.Implementation.World.SceneServer.AI;
 using FishMMO.Server.Implementation.World.SceneServer;
 using FishMMO.Shared;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
@@ -20,6 +22,7 @@ namespace FishMMO.UnitTests
 	{
 		private const string SharedGroup = "Assets/AddressableAssetsData/AssetGroups/Shared_Static_Permanent.asset";
 		private const string ServerGroup = "Assets/AddressableAssetsData/AssetGroups/Server_Static_Permanent.asset";
+		private const string BrainCatalogue = "Assets/Prefabs/Server/SceneServer/AIBrainCatalogue.asset";
 		private const string ClientGroup = "Assets/AddressableAssetsData/AssetGroups/Client_Dynamic.asset";
 
 		private static string Read(string path) => ProjectFiles.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(), path)).Replace("\r\n", "\n");
@@ -65,6 +68,61 @@ namespace FishMMO.UnitTests
 				int namer = System.Array.FindIndex(components, c => c is SceneObjectNamer);
 				int npc = System.Array.FindIndex(components, c => c is NPC);
 				LogAssert.IsTrue(namer >= 0 && npc >= 0 && namer < npc, $"{spec.Key}: the namer's payload is read before the NPC's");
+			}
+		}
+
+		/// <summary>A mercenary left behind comes back to its owner's side, as a pet does: the same follow state, with its hard leash on.</summary>
+		[Test]
+		public void EveryKit_FollowsByThePetRules_AndTeleportsToItsOwnerWhenLeftBehind()
+		{
+			AIBrainCatalogue catalogue = AssetDatabase.LoadAssetAtPath<AIBrainCatalogue>(ProjectFiles.Path(BrainCatalogue));
+			LogAssert.IsNotNull(catalogue, "the brain catalogue exists");
+			foreach (MercenaryBuilder.KitSpec spec in MercenaryBuilder.Kits)
+			{
+				MercenaryKitTemplate kit = AssetDatabase.LoadAssetAtPath<MercenaryKitTemplate>(ProjectFiles.Path(MercenaryBuilder.KitPath(spec)));
+				AIArchetypeTemplate archetype = catalogue.FindByReference(kit.Prefab)?.Archetype;
+				LogAssert.IsNotNull(archetype, $"{spec.Key}: the hired NPC has a brain");
+				LogAssert.IsNotNull(archetype.IdleState, $"{spec.Key}: a state to follow in");
+				LogAssert.AreEqual(archetype.IdleState, archetype.InitialState, $"{spec.Key}: it follows from the start");
+				SerializedProperty leash = new SerializedObject(archetype.IdleState).FindProperty("TeleportDistance");
+				LogAssert.IsNotNull(leash, $"{spec.Key}: it follows by the pet state");
+				LogAssert.IsTrue(leash.floatValue > 0f, $"{spec.Key}: and is brought to its owner past a distance");
+			}
+		}
+
+		/// <summary>
+		/// The server keeps a mercenary in its owner's view at any distance and in any crowd, as it does a pet: the rule reads
+		/// the companion's owner, so a mercenary has to answer with the one who hired it.
+		/// </summary>
+		[Test]
+		public void EveryKit_IsItsOwnersCompanion_ToTheVisibilityRule()
+		{
+			UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+			GameObject parent = new GameObject("inactive");
+			parent.SetActive(false);
+			try
+			{
+				foreach (MercenaryBuilder.KitSpec spec in MercenaryBuilder.Kits)
+				{
+					GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectFiles.Path(MercenaryBuilder.MercenaryPath(spec)));
+					Mercenary mercenary = Object.Instantiate(prefab, parent.transform).GetComponent<Mercenary>();
+					NPC hirer = Object.Instantiate(prefab, parent.transform).GetComponent<NPC>();
+					NetworkSystemObject body = mercenary.GetComponent<NetworkSystemObject>();
+					CompanionVisibility visibility = new CompanionVisibility(mercenary);
+
+					LogAssert.IsTrue(visibility.MayHaveOwner(body), $"{spec.Key}: asked about its owner before it has one");
+					LogAssert.IsFalse(visibility.HasOwner(body), $"{spec.Key}: nobody's yet");
+					mercenary.MercenaryOwner = hirer;
+					LogAssert.IsTrue(visibility.HasOwner(body), $"{spec.Key}: its owner is found, so distance skips nobody for it");
+					LogAssert.IsTrue(ReferenceEquals(hirer, mercenary.CompanionOwner), $"{spec.Key}: and is the one who hired it");
+					mercenary.MercenaryOwner = null;
+					LogAssert.IsFalse(visibility.HasOwner(body), $"{spec.Key}: back in the pool it is nobody's");
+				}
+			}
+			finally
+			{
+				Object.DestroyImmediate(parent);
+				UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
 			}
 		}
 
