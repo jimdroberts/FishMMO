@@ -306,6 +306,107 @@ namespace FishMMO.UnitTests
 			}
 		}
 
+		private static long Casting(Caster caster) => Get<AbilityActivation>(caster.Controller, "activation").AbilityId;
+
+		/// <summary>
+		/// The Cancel key, through every way of losing its inputs: the server ends the cast on the first that comes, and the ones
+		/// after it leave alone what is cast by then.
+		/// </summary>
+		[Test]
+		public void ARepeatedCancel_EndsTheCastOnce()
+		{
+			for (int lost = 0; lost < 63; ++lost)
+			{
+				Caster caster = MakeCaster();
+				AbilityActivation cast = Get<AbilityActivation>(caster.Controller, "activation");
+				int interrupts = 0;
+				caster.Controller.OnInterrupt += () => interrupts++;
+				AbilityPressOffer offer = default;
+				bool cancelled = false;
+				for (int i = 0; i < 8; ++i)
+				{
+					uint tick = 101u + (uint)i;
+					CharacterReplicateData input = Input(tick, interrupts: i == 0);
+					AbilityController.OfferPress(ref offer, 0, tick, ref input.QueuedAbilityID, ref input.ActivationFlags);
+					if ((lost & (1 << i)) != 0)
+					{
+						continue;
+					}
+					if (cancelled)
+					{
+						// The decision alone: a whole step of a cast in progress needs a network clock, which this caster has not.
+						var asked = new AbilityActivationReplicateData(input.ActivationFlags, input.QueuedAbilityID);
+						bool ended = (bool)typeof(AbilityController).GetMethod("ProcessInterrupt", Any)
+							.Invoke(caster.Controller, new object[] { asked, ReplicateState.Ticked | ReplicateState.Created });
+						LogAssert.IsFalse(ended, $"lost {lost}: input {i} ends nothing");
+					}
+					else
+					{
+						caster.Controller.OnReplicate(ref input, ReplicateState.Ticked | ReplicateState.Created);
+						LogAssert.AreEqual(AbilityActivation.None, Casting(caster), $"lost {lost}: ended by the first input that came");
+						cancelled = true;
+						// Something else is being cast from here on.
+						AbilityActivation other = Get<AbilityActivation>(caster.Controller, "activation");
+						LogAssert.AreEqual((byte)1, other.PressTaken, "the state says the cancel was taken");
+						other.AbilityId = cast.AbilityId;
+						other.RemainingTicks = cast.RemainingTicks;
+						Set(caster.Controller, "activation", other);
+					}
+				}
+				LogAssert.AreEqual(1, interrupts, $"lost {lost}: one cancel");
+				LogAssert.AreEqual(cast.AbilityId, Casting(caster), $"lost {lost}: the next cast goes on");
+			}
+		}
+
+		/// <summary>Cancel, then a press at once, and the server hears only the press: it ends the old cast and takes the press.</summary>
+		[Test]
+		public void APressThatReplacedAnUnheardCancel_EndsTheOldCast_AndIsActedOnOnce()
+		{
+			Caster caster = MakeCaster();
+			caster.Controller.KnownAbilities[7L] = caster.Ability;
+			var counter = new PressCounter { Of = caster.Body };
+			AbilityPressOverrides.Register(counter);
+			try
+			{
+				AbilityPressOffer offer = default;
+				for (uint tick = 101u; tick < 110u; ++tick)
+				{
+					CharacterReplicateData input = Input(tick, interrupts: tick == 101u);
+					if (tick == 102u)
+					{
+						input.QueuedAbilityID = 7L;
+					}
+					AbilityController.OfferPress(ref offer, tick == 101u ? (byte)0 : (byte)1, tick, ref input.QueuedAbilityID, ref input.ActivationFlags);
+					if (tick < 104u)
+					{
+						continue;
+					}
+					caster.Controller.OnReplicate(ref input, ReplicateState.Ticked | ReplicateState.Created);
+					LogAssert.AreEqual(AbilityActivation.None, Casting(caster), "the old cast has ended");
+					LogAssert.AreEqual(1, counter.Presses, "and the press was acted on, once");
+				}
+			}
+			finally
+			{
+				AbilityPressOverrides.Unregister(counter);
+			}
+		}
+
+		/// <summary>What the server cancels for itself, or a brain does for its creature, has no number: each is its own.</summary>
+		[Test]
+		public void AnInterruptWithoutANumber_EndsEveryCast()
+		{
+			Caster caster = MakeCaster();
+			AbilityActivation cast = Get<AbilityActivation>(caster.Controller, "activation");
+			for (uint tick = 101u; tick < 104u; ++tick)
+			{
+				CharacterReplicateData input = Input(tick, interrupts: true);
+				caster.Controller.OnReplicate(ref input, ReplicateState.Ticked | ReplicateState.Created);
+				LogAssert.AreEqual(AbilityActivation.None, Casting(caster), $"tick {tick}");
+				Set(caster.Controller, "activation", cast);
+			}
+		}
+
 		[Test]
 		public void AnInterrupt_IsTheWholeSteps()
 		{

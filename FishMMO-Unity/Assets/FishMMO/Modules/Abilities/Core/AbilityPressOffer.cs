@@ -7,15 +7,15 @@ namespace FishMMO.Abilities
 		None = 0,
 		/// <summary>The server has not had it yet, and a later input still carries it.</summary>
 		Waiting = 1,
-		/// <summary>The server has had it, and started or refused it.</summary>
+		/// <summary>The server has had it, and acted on it or refused it.</summary>
 		Taken = 2,
 		/// <summary>None of the inputs that carried it was run by the server.</summary>
 		Lost = 3,
 	}
 
 	/// <summary>
-	/// The owner's side of a press: the ability or item it asked for, and the inputs that carry it. A press is put on
-	/// <see cref="TicksOffered"/> inputs in a row under one number, and every peer acts on a number once.
+	/// The owner's side of a press: the ability or item it asked for, or the cancel, and the inputs that carry it. A press is put
+	/// on <see cref="TicksOffered"/> inputs in a row under one number, and every peer acts on a number once.
 	/// </summary>
 	/// <remarks>
 	/// An input the server does not have when its tick comes is never run, and an owner whose frames are long (a slow machine, a
@@ -30,11 +30,17 @@ namespace FishMMO.Abilities
 		/// </summary>
 		public const int TicksOffered = 6;
 
-		/// <summary>The ability's instance id, or the item's template id.</summary>
+		/// <summary>The ability's instance id, or the item's template id; <see cref="AbilityActivation.None"/> for a cancel.</summary>
 		public long Id;
 
 		/// <summary><see cref="Id"/> is an item's.</summary>
 		public bool IsConsumable;
+
+		/// <summary>
+		/// It ends the cast in progress first. A cancel does nothing else; a press does it when it replaced a cancel the server
+		/// may not have had yet, which would otherwise go on with the cancelled cast and refuse the press.
+		/// </summary>
+		public bool Interrupts;
 
 		/// <summary>The press's number; 0 for no press.</summary>
 		public byte Number;
@@ -71,8 +77,8 @@ namespace FishMMO.Abilities
 			return true;
 		}
 
-		/// <summary>No further input carries it (the player cancelled).</summary>
-		public void Withdraw() => TicksLeft = 0;
+		/// <summary>A cancel that further inputs were still to carry.</summary>
+		public readonly bool IsCancelUnderWay => Interrupts && Id == AbilityActivation.None && TicksLeft > 0;
 
 		/// <summary>
 		/// What the server's state after <paramref name="tick"/> says of this press, <paramref name="taken"/> being the number of

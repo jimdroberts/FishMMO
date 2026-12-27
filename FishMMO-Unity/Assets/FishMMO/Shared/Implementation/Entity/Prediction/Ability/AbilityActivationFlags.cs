@@ -73,7 +73,7 @@
 	}
 
 	/// <summary>
-	/// The number of an ability or item press, in the four highest of the sixteen activation bits: in an input, the press it
+	/// The number of an ability or item press, or of a cancel, in the four highest of the sixteen activation bits: in an input, the press it
 	/// carries; in a reconcile, the last press the server acted on. The owner puts a press on several inputs in a row, and its
 	/// number is what tells a repeat from a second press (<c>AbilityPressOffer</c>).
 	/// </summary>

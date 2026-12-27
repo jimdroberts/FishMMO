@@ -247,7 +247,8 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// For an equip, the index in the named container the item is coming from. Ignored for an
 		/// unequip, whose destination slot is chosen deterministically by the container on both
-		/// peers.
+		/// peers. The request's number is in its high bits (<c>EquipmentReplicateInput.PackIndex</c>):
+		/// the owner puts a request on several inputs in a row, and both peers act on a number once.
 		/// </summary>
 		public short EquipmentIndex;
 

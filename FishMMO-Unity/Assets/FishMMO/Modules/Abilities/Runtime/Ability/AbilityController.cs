@@ -75,10 +75,10 @@ namespace FishMMO.Shared
 		/// </summary>
 		private ref bool wasDenied => ref activation.WasDenied;
 
-		/// <summary>The number of the last press acted on; reconciled, so the owner's replay repeats no press the server has had.</summary>
+		/// <summary>The number of the last press or cancel acted on; reconciled, so the owner's replay repeats no press the server has had.</summary>
 		private ref byte pressTaken => ref activation.PressTaken;
 
-		/// <summary>Owner: the last press, and the inputs that carry it.</summary>
+		/// <summary>Owner: the last press or cancel, and the inputs that carry it.</summary>
 		private FishMMO.Abilities.AbilityPressOffer pressOffer;
 
 		/// <summary>Server: a Denied or NoSpawn report that still rides the reconciles of ticks without input.</summary>
@@ -1163,7 +1163,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Owner: numbers a press on its first input and puts it on the next ones too (<see cref="FishMMO.Abilities.AbilityPressOffer"/>),
+		/// Owner: numbers a press or a cancel on its first input and puts it on the next ones too (<see cref="FishMMO.Abilities.AbilityPressOffer"/>),
 		/// so that it reaches the server when its own input comes too late. Only where input travels: what the server drives
 		/// itself is never lost, and goes unnumbered.
 		/// </summary>
@@ -1179,16 +1179,24 @@ namespace FishMMO.Shared
 		/// <summary>The body of <see cref="OfferPress(ref long, ref int)"/>, on plain values.</summary>
 		internal static void OfferPress(ref FishMMO.Abilities.AbilityPressOffer offer, byte lastTaken, uint tick, ref long pressedID, ref int activationFlags)
 		{
-			if (activationFlags.IsFlagged(AbilityActivationFlags.Interrupt))
+			bool cancels = activationFlags.IsFlagged(AbilityActivationFlags.Interrupt);
+			if (cancels || pressedID != NO_ABILITY)
 			{
-				// A cancel takes back a press the server may not have had yet.
-				offer.Withdraw();
-				return;
-			}
-			if (pressedID != NO_ABILITY)
-			{
+				if (cancels)
+				{
+					// It takes back a press of the same tick, as it does (by replacing it) one the server may not have had yet.
+					pressedID = NO_ABILITY;
+				}
+				byte number = AbilityPressNumber.Next(lastTaken);
+				if (number == offer.Number)
+				{
+					// The one being replaced, set back by a reconcile and still on its way: the server must not take this for it.
+					number = AbilityPressNumber.Next(number);
+				}
+				bool interrupts = cancels || offer.IsCancelUnderWay;
 				offer = FishMMO.Abilities.AbilityPressOffer.Begin(pressedID,
-					activationFlags.IsFlagged(AbilityActivationFlags.IsConsumable), AbilityPressNumber.Next(lastTaken), tick);
+					!cancels && activationFlags.IsFlagged(AbilityActivationFlags.IsConsumable), number, tick);
+				offer.Interrupts = interrupts;
 			}
 			else if (offer.TryRepeat(tick))
 			{
@@ -1201,6 +1209,10 @@ namespace FishMMO.Shared
 			else
 			{
 				return;
+			}
+			if (offer.Interrupts)
+			{
+				activationFlags.EnableBit(AbilityActivationFlags.Interrupt);
 			}
 			activationFlags = AbilityPressNumber.Write(activationFlags, offer.Number);
 		}

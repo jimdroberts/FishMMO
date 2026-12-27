@@ -171,23 +171,47 @@ namespace FishMMO.Shared
 		/// OnCancel is suppressed during interrupt because <see cref="OnInterrupt"/> already
 		/// fires — UI subscribers that handle both events would otherwise flicker or double-reset.
 		/// </summary>
+		/// <remarks>
+		/// A numbered interrupt is acted on once, as a press is (<see cref="FishMMO.Abilities.AbilityPressOffer"/>): the inputs
+		/// after the first repeat it for a server that did not get the first. One that comes with a press is a cancel the press
+		/// replaced: it ends whatever this peer is still casting, and the press, whose number it is, is then started by the caller.
+		/// </remarks>
 		private bool ProcessInterrupt(AbilityActivationReplicateData activationData, ReplicateState state)
 		{
 			if (activationData.ActivationFlags.IsFlagged(AbilityActivationFlags.Interrupt))
 			{
-				Log.Debug("AbilityController", "Interrupting");
-				// Only fire UI/audio events on the first execution, not during reconcile replay.
-				if (state.IsTickedCreated())
+				byte number = AbilityPressNumber.Read(activationData.ActivationFlags);
+				if (FishMMO.Abilities.AbilityStepRules.IsPressTaken(in activation, number))
 				{
-					OnInterrupt?.Invoke();
+					return false;
 				}
-				Cancel(state, true);
+				bool pressFollows = number != 0 && activationData.QueuedAbilityID != NO_ABILITY;
+				/* A peer that had the cancel has nothing left to end, and must not run Cancel: on the owner that would let go
+				 * of the key the press is held with. */
+				if (!pressFollows || IsActivating)
+				{
+					Log.Debug("AbilityController", "Interrupting");
+					// Only fire UI/audio events on the first execution, not during reconcile replay.
+					if (state.IsTickedCreated())
+					{
+						OnInterrupt?.Invoke();
+					}
+					Cancel(state, true);
+				}
 				/* The Cancel key also stops a charge already under way (a rush, KCCController.BeginMotion): cancelling during
 				 * the run-up used to leave the character sliding on to the end of it. Here, inside the replicate, on both
 				 * peers and again on every replay (the flag is in the input), so the stop needs no remembering. */
 				if (PlayerCharacter != null && PlayerCharacter.CharacterController != null)
 				{
 					PlayerCharacter.CharacterController.EndMotion();
+				}
+				if (pressFollows)
+				{
+					return false;
+				}
+				if (number != 0)
+				{
+					pressTaken = number;
 				}
 				return true;
 			}
@@ -2756,7 +2780,8 @@ namespace FishMMO.Shared
 		/// <see cref="InterruptDisposition.Queued"/>: the flag is read on the very next tick and
 		/// the cancel then happens inside the deterministic replicate, which is strictly better.</item>
 		/// <item><b>Owning client</b> — a player interrupting its own cast.
-		/// <see cref="InterruptDisposition.Queued"/>, same reason.</item>
+		/// <see cref="InterruptDisposition.Queued"/>, same reason. The bit is raised once here, and
+		/// <c>OfferPress</c> puts it on the inputs after that one too, under a number.</item>
 		/// <item><b>Observer</b> — no authority over anything and no input stream.
 		/// <see cref="InterruptDisposition.Ignored"/>; it is told what happened.</item>
 		/// </list>

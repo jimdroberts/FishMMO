@@ -60,12 +60,75 @@ namespace FishMMO.UnitTests
 			flags = Data;
 			AbilityController.OfferPress(ref offer, 1, 102u, ref pressed, ref flags);
 			LogAssert.AreEqual(AbilityController.NO_ABILITY, pressed, "a cancelled press is not asked for again");
+			LogAssert.IsTrue(flags.IsFlagged(AbilityActivationFlags.Interrupt) && AbilityPressNumber.Read(flags) == 2, "the cancel is, under its own number");
 
 			offer = AbilityPressOffer.Begin(Mount, false, 1, 100u);
 			pressed = 9L;
 			flags = Data;
 			AbilityController.OfferPress(ref offer, 1, 101u, ref pressed, ref flags);
 			LogAssert.IsTrue(offer.Id == 9L && offer.Number == 2 && offer.FirstTick == 101u, "the new press");
+			LogAssert.IsFalse(flags.IsFlagged(AbilityActivationFlags.Interrupt), "a press after a press cancels nothing");
+		}
+
+		[Test]
+		public void ACancel_IsOnSixInputsUnderOneNumber()
+		{
+			AbilityPressOffer offer = default;
+			for (uint tick = 100u; tick < 110u; ++tick)
+			{
+				// Pressed and cancelled within one tick: the cancel stands.
+				long pressed = tick == 100u ? Mount : AbilityController.NO_ABILITY;
+				int flags = Data;
+				if (tick == 100u)
+				{
+					flags.EnableBit(AbilityActivationFlags.Interrupt);
+				}
+				AbilityController.OfferPress(ref offer, 3, tick, ref pressed, ref flags);
+				bool carries = tick < 100u + AbilityPressOffer.TicksOffered;
+				LogAssert.AreEqual(carries, flags.IsFlagged(AbilityActivationFlags.Interrupt), $"tick {tick}");
+				LogAssert.AreEqual(carries ? (byte)4 : (byte)0, AbilityPressNumber.Read(flags), $"tick {tick}: its number");
+				LogAssert.AreEqual(AbilityController.NO_ABILITY, pressed, $"tick {tick}: it asks for nothing");
+			}
+		}
+
+		[Test]
+		public void APressSoonAfterACancel_CancelsAsWell_AndALaterOneDoesNot([Values(1, 5, 6)] int after)
+		{
+			AbilityPressOffer offer = default;
+			long pressed = AbilityController.NO_ABILITY;
+			int flags = Data;
+			flags.EnableBit(AbilityActivationFlags.Interrupt);
+			AbilityController.OfferPress(ref offer, 3, 100u, ref pressed, ref flags);
+			for (uint i = 1; i < after; ++i)
+			{
+				pressed = AbilityController.NO_ABILITY;
+				flags = Data;
+				AbilityController.OfferPress(ref offer, 4, 100u + i, ref pressed, ref flags);
+			}
+			bool soon = after < AbilityPressOffer.TicksOffered;
+			for (uint i = 0; i < 3; ++i)
+			{
+				pressed = i == 0 ? Mount : AbilityController.NO_ABILITY;
+				flags = Data;
+				AbilityController.OfferPress(ref offer, i == 0 ? (byte)4 : (byte)5, 100u + (uint)after + i, ref pressed, ref flags);
+				LogAssert.IsTrue(pressed == Mount && AbilityPressNumber.Read(flags) == 5, "the press");
+				LogAssert.AreEqual(soon, flags.IsFlagged(AbilityActivationFlags.Interrupt), "the cancel may still be unheard while its inputs run");
+			}
+			pressed = 9L;
+			flags = Data;
+			AbilityController.OfferPress(ref offer, 5, 120u, ref pressed, ref flags);
+			LogAssert.IsFalse(flags.IsFlagged(AbilityActivationFlags.Interrupt), "the press after that one cancels nothing");
+		}
+
+		[Test]
+		public void APress_DoesNotTakeTheNumberOfTheOneItReplaces()
+		{
+			AbilityPressOffer offer = AbilityPressOffer.Begin(Mount, false, 5, 100u);
+			long pressed = 9L;
+			int flags = Data;
+			// A reconcile from before the first press has just set the owner back to 4.
+			AbilityController.OfferPress(ref offer, 4, 101u, ref pressed, ref flags);
+			LogAssert.AreEqual((byte)6, AbilityPressNumber.Read(flags), "the server may yet take 5 for the first");
 		}
 
 		[Test]

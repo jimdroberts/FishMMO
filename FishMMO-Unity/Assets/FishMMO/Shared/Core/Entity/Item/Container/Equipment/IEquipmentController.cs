@@ -116,9 +116,10 @@ namespace FishMMO.Shared.Core
 		/// <remarks>
 		/// Owner only. Validates what can be validated locally — the item is where the request says,
 		/// it fits the socket, it has a database identity, neither slot is locked — and refuses
-		/// without queueing when it cannot. One request is held at a time; a second call before the
-		/// first has ridden a replicate replaces it, and the displaced request is reported through
-		/// <see cref="OnRequestResolved"/> as not applied.
+		/// without queueing when it cannot. One request is held for each socket; a second call for the
+		/// same socket before the first has ridden a replicate replaces it, and the displaced request
+		/// is reported through <see cref="OnRequestResolved"/> as not applied. A request made a few
+		/// ticks after another waits until that one has been on enough inputs to reach the server.
 		/// </remarks>
 		/// <param name="item">The item to equip, as the caller currently sees it.</param>
 		/// <param name="sourceIndex">Its index in <paramref name="fromContainer"/>.</param>

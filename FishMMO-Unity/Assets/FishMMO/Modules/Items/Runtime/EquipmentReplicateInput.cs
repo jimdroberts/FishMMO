@@ -74,5 +74,42 @@ namespace FishMMO.Shared
 			}
 			return System.Enum.IsDefined(typeof(ItemSlot), socket);
 		}
+
+		/* The request's number is in the source index: containers have a hundred slots or so, and the index is a signed short.
+		 * Twelve bits of index, three of number, and the sign left alone, so that an index without a number (what the server
+		 * writes for itself, and -1 for an unequip) reads as it always did. */
+		private const int INDEX_BITS = 12;
+		private const int INDEX_MASK = (1 << INDEX_BITS) - 1;
+
+		/// <summary>The highest request number, and the bits it takes.</summary>
+		public const int MaxNumber = 7;
+
+		/// <summary>The number after <paramref name="number"/>: 1 to <see cref="MaxNumber"/> and round again, never 0.</summary>
+		public static byte NextNumber(byte number) => (byte)(number >= MaxNumber ? 1 : number + 1);
+
+		/// <summary>
+		/// The index a request carries with its number, which tells an input that repeats a request from one with a second request
+		/// (<see cref="EquipmentRequestOffer"/>).
+		/// </summary>
+		/// <param name="index">The source index of an equip; negative for an unequip.</param>
+		/// <param name="number">1 to <see cref="MaxNumber"/>, or 0 for none.</param>
+		public static short PackIndex(int index, byte number) => number == 0
+			? (short)index
+			: (short)((number << INDEX_BITS) | (index < 0 ? INDEX_MASK : index & INDEX_MASK));
+
+		/// <summary>Reads what <see cref="PackIndex"/> wrote; an unequip's index is -1.</summary>
+		public static void UnpackIndex(short packed, out int index, out byte number)
+		{
+			number = packed < 0 ? (byte)0 : (byte)(packed >> INDEX_BITS);
+			index = packed;
+			if (number != 0)
+			{
+				index &= INDEX_MASK;
+				if (index == INDEX_MASK)
+				{
+					index = -1;
+				}
+			}
+		}
 	}
 }

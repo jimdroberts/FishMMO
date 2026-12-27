@@ -138,16 +138,31 @@ namespace FishMMO.Shared
 
 		// ── Owner request queue ─────────────────────────────────────────
 
-		/// <summary>A request waiting for the next replicate tick.</summary>
+		/// <summary>A request waiting for a replicate tick.</summary>
 		private struct QueuedRequest
 		{
 			public EquipmentRequestKind Kind;
 			public InventoryType Container;
 			public ItemSlot Socket;
 			public int Index;
+			/// <summary>The item it was made for: what is in its place by the time its turn comes must still be this one.</summary>
+			public long ItemID;
 		}
 
-		private QueuedRequest? queuedRequest;
+		/// <summary>The requests waiting for an input, oldest first; one for a socket at most.</summary>
+		private readonly List<QueuedRequest> queuedRequests = new List<QueuedRequest>();
+
+		/// <summary>Owner: the request on its way to the server, and the inputs that carry it.</summary>
+		private EquipmentRequestOffer requestOffer;
+
+		/// <summary>The number of the last request acted on; reconciled, so the owner's replay repeats none the server has had.</summary>
+		private byte requestTaken;
+
+		/// <summary>The number of the last request whose outcome was told (<see cref="OnRequestResolved"/>) and whose triggers ran.</summary>
+		private byte requestAnnounced;
+
+		/// <summary>Server: the <see cref="requestTaken"/> last recorded.</summary>
+		private byte recordedTaken;
 
 		/// <summary>
 		/// What the owner's prediction did to one socket, so a reconcile that does not yet include
@@ -190,24 +205,54 @@ namespace FishMMO.Shared
 			{
 				base.Component.LightInput.Value = (byte)Light;
 			}
-			if (!queuedRequest.HasValue)
+			PutRequest(ref input, SendsInput);
+		}
+
+		/// <summary>True on the owning client, whose input travels to the server and may be lost on the way.</summary>
+		private bool SendsInput => SendsInputForTests || (base.NetworkObject != null && base.IsOwner && !base.IsServerStarted);
+
+		/// <summary>Puts the oldest request that waits on <paramref name="input"/>, or the one already on its way once more.</summary>
+		/// <param name="input">The input being written.</param>
+		/// <param name="travels">
+		/// The input may be lost: the request is numbered and put on the next inputs too (<see cref="EquipmentRequestOffer"/>),
+		/// and one that follows closely waits until this one has been on enough of them.
+		/// </param>
+		private void PutRequest(ref CharacterReplicateData input, bool travels)
+		{
+			while (queuedRequests.Count > 0 && !(travels && requestOffer.HoldsTheNext))
 			{
-				return;
+				QueuedRequest request = queuedRequests[0];
+				queuedRequests.RemoveAt(0);
+
+				// RequestEquip/RequestUnequip validated the fields, so the packing cannot fail; it is refused rather than
+				// sent malformed, and the panel hears the refusal.
+				if (!StillStands(in request) ||
+					!EquipmentReplicateInput.TryPack(request.Kind, request.Container, request.Socket, out byte packed))
+				{
+					OnRequestResolved?.Invoke(request.Kind, request.Socket, request.Container, request.Index, false);
+					continue;
+				}
+				if (!travels)
+				{
+					input.EquipmentRequest = packed;
+					input.EquipmentIndex = (short)request.Index;
+					return;
+				}
+				requestOffer.Begin(packed, request.Index, requestTaken);
+				break;
 			}
-
-			QueuedRequest request = queuedRequest.Value;
-			queuedRequest = null;
-
-			if (!EquipmentReplicateInput.TryPack(request.Kind, request.Container, request.Socket, out byte packed))
+			if (travels)
 			{
-				// RequestEquip/RequestUnequip validated the fields, so this cannot happen; it is
-				// refused rather than sent malformed, and the panel hears the refusal.
-				OnRequestResolved?.Invoke(request.Kind, request.Socket, request.Container, request.Index, false);
-				return;
+				requestOffer.TryPut(ref input);
 			}
+		}
 
-			input.EquipmentRequest = packed;
-			input.EquipmentIndex = (short)request.Index;
+		/// <summary>Whether the item a request was made for is still where it was: the request before it may have moved it.</summary>
+		private bool StillStands(in QueuedRequest request)
+		{
+			IItemContainer source = request.Kind == EquipmentRequestKind.Equip ? ResolveContainer(request.Container) : this;
+			int index = request.Kind == EquipmentRequestKind.Equip ? request.Index : (int)request.Socket;
+			return source != null && source.TryGetItem(index, out Item item) && item != null && item.ID == request.ItemID;
 		}
 
 		/// <inheritdoc />
@@ -254,14 +299,30 @@ namespace FishMMO.Shared
 			}
 
 			uint tick = input.GetTick();
-			int index = input.EquipmentIndex;
+			EquipmentReplicateInput.UnpackIndex(input.EquipmentIndex, out int index, out byte number);
+			bool first = !replayed;
+			if (number != 0)
+			{
+				/* A numbered request is acted on once, refused or not: the inputs after the first repeat it for a server that did
+				 * not get the first. Run twice, an equip would take the item it replaced and put that back on. */
+				if (number == requestTaken)
+				{
+					return false;
+				}
+				requestTaken = number;
+				first = first && number != requestAnnounced;
+				if (first)
+				{
+					requestAnnounced = number;
+				}
+			}
 			bool applied = kind == EquipmentRequestKind.Equip
-				? ApplyPredictedEquip(containerType, index, socket, tick, authoritative, owner, replayed)
-				: ApplyPredictedUnequip(containerType, socket, tick, authoritative, owner, replayed);
+				? ApplyPredictedEquip(containerType, index, socket, tick, authoritative, owner, replayed: !first)
+				: ApplyPredictedUnequip(containerType, socket, tick, authoritative, owner, replayed: !first);
 
 			/* The panel that marked its slots as waiting hears the outcome once, on the first run.
 			 * A replay re-applies a request the panel already heard about. */
-			if (owner && !replayed)
+			if (owner && first)
 			{
 				OnRequestResolved?.Invoke(kind, socket, containerType, kind == EquipmentRequestKind.Equip ? index : -1, applied);
 			}
@@ -401,7 +462,8 @@ namespace FishMMO.Shared
 				BuildEquipmentSnapshot();
 			}
 			EquipmentControllerComponent component = base.Component;
-			if (component is not null && ReferenceEquals(component, recordedOn) && ReferenceEquals(cachedEquipmentSnapshot, recordedSnapshot))
+			if (component is not null && ReferenceEquals(component, recordedOn) && ReferenceEquals(cachedEquipmentSnapshot, recordedSnapshot) &&
+				requestTaken == recordedTaken)
 			{
 				return;
 			}
@@ -413,17 +475,26 @@ namespace FishMMO.Shared
 			if (component != null)
 			{
 				// A client records every tick (a replay's ticks each hold their own); the server records only a change.
-				if (!base.IsServerStarted || component.EquipmentChecksum.Value != equipmentChecksum)
+				uint check = WriteTaken(equipmentChecksum, requestTaken);
+				if (!base.IsServerStarted || component.EquipmentChecksum.Value != check)
 				{
-					component.EquipmentChecksum.Value = equipmentChecksum;
+					component.EquipmentChecksum.Value = check;
 				}
 				if (base.IsServerStarted)
 				{
 					recordedOn = component;
 					recordedSnapshot = cachedEquipmentSnapshot;
+					recordedTaken = requestTaken;
 				}
 			}
 		}
+
+		/// <summary>The checksum with the number of the last request acted on in its three lowest bits.</summary>
+		internal static uint WriteTaken(uint checksum, byte taken) =>
+			(checksum & ~(uint)EquipmentReplicateInput.MaxNumber) | (taken & (uint)EquipmentReplicateInput.MaxNumber);
+
+		/// <summary>The number <see cref="WriteTaken"/> put in <paramref name="check"/>.</summary>
+		internal static byte ReadTaken(uint check) => (byte)(check & EquipmentReplicateInput.MaxNumber);
 
 		/// <summary>The equipment snapshot no longer matches the slots: built again on the next reconcile.</summary>
 		private void MarkEquipmentSnapshotDirty()
@@ -458,6 +529,8 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
+			// Before the replay: it runs the request again on a later input that carries it, if the server had not had it yet.
+			requestTaken = ReadTaken(component.EquipmentChecksum.Value);
 			RestoreFromReconcile(ReadServerSockets(component), data.GetTick());
 		}
 
@@ -574,6 +647,11 @@ namespace FishMMO.Shared
 		/// request will look for it: the recorded origin of a predicted equip, the recorded landing
 		/// slot of a predicted unequip. A snapshot at or past T is the verdict; its records are
 		/// dropped once it has been applied, whether it confirmed the move or refused it.
+		/// </para>
+		/// <para>
+		/// A server that did not get the input of tick T is neither: a later input brings the request again
+		/// (<see cref="EquipmentRequestOffer"/>). It is restored like a refusal, the item back at its origin, and the replay of
+		/// that later input makes the move, and its record, anew.
 		/// </para>
 		/// <para>
 		/// An item that cannot be found anywhere on this client is still materialised from the
@@ -1061,24 +1139,25 @@ namespace FishMMO.Shared
 		// ── Owner request API ───────────────────────────────────────────
 
 		/// <summary>
-		/// Drops a request that is still waiting for a tick, telling its panel it will not run.
+		/// Queues a request, dropping one for the same socket that is still waiting and telling its panel it will not run.
 		/// </summary>
 		/// <remarks>
-		/// A queued request lives for at most one tick on an owner that is producing input, so a
-		/// second request in the same tick is the only way to reach this — but a request queued on
-		/// a controller whose owner is NOT producing input would otherwise sit there forever and
-		/// refuse every request after it. Last writer wins; the displaced one is reported as not
-		/// applied so its slots unlock.
+		/// A request waits for a tick, or for a few when one was made just before it
+		/// (<see cref="EquipmentRequestOffer.LeastInputs"/>). For one socket the last writer wins, which also bounds what can
+		/// gather on a controller whose owner is not producing input.
 		/// </remarks>
-		private void DiscardQueuedRequest()
+		private void QueueRequest(QueuedRequest request)
 		{
-			if (!queuedRequest.HasValue)
+			for (int i = queuedRequests.Count - 1; i >= 0; i--)
 			{
-				return;
+				QueuedRequest stale = queuedRequests[i];
+				if (stale.Socket == request.Socket)
+				{
+					queuedRequests.RemoveAt(i);
+					OnRequestResolved?.Invoke(stale.Kind, stale.Socket, stale.Container, stale.Index, false);
+				}
 			}
-			QueuedRequest stale = queuedRequest.Value;
-			queuedRequest = null;
-			OnRequestResolved?.Invoke(stale.Kind, stale.Socket, stale.Container, stale.Index, false);
+			queuedRequests.Add(request);
 		}
 
 		/// <inheritdoc />
@@ -1107,14 +1186,14 @@ namespace FishMMO.Shared
 				return false;
 			}
 
-			DiscardQueuedRequest();
-			queuedRequest = new QueuedRequest
+			QueueRequest(new QueuedRequest
 			{
 				Kind = EquipmentRequestKind.Equip,
 				Container = fromContainer,
 				Socket = socket,
 				Index = sourceIndex,
-			};
+				ItemID = item.ID,
+			});
 			return true;
 		}
 
@@ -1138,19 +1217,19 @@ namespace FishMMO.Shared
 				return false;
 			}
 
-			DiscardQueuedRequest();
-			queuedRequest = new QueuedRequest
+			QueueRequest(new QueuedRequest
 			{
 				Kind = EquipmentRequestKind.Unequip,
 				Container = toContainer,
 				Socket = socket,
 				Index = -1,
-			};
+				ItemID = item.ID,
+			});
 			return true;
 		}
 
 		/// <summary>True while a request is waiting for the next replicate. Test seam.</summary>
-		internal bool HasQueuedRequest => queuedRequest.HasValue;
+		internal bool HasQueuedRequest => queuedRequests.Count > 0;
 
 		/// <summary>True while the owner has a predicted move on this socket that no reconcile has ruled on. Test seam.</summary>
 		internal bool HasPredictedMove(byte socket)
@@ -1180,6 +1259,9 @@ namespace FishMMO.Shared
 		/// Forces the server role for a controller that has no spawned NetworkObject. Tests only.
 		/// </summary>
 		internal bool ServerAuthorityForTests;
+
+		/// <summary>Makes a controller with no spawned NetworkObject write its requests as the owning client does. Tests only.</summary>
+		internal bool SendsInputForTests;
 
 		/// <summary>True on the server. The one place the role is read for authority decisions.</summary>
 		private bool IsServerPeer => ServerAuthorityForTests || (base.NetworkObject != null && base.IsServerStarted);
@@ -1233,7 +1315,11 @@ namespace FishMMO.Shared
 			Clear();
 			Light = LightHand.Away;
 			WakeFromStage();
-			queuedRequest = null;
+			queuedRequests.Clear();
+			requestOffer = default;
+			requestTaken = 0;
+			requestAnnounced = 0;
+			recordedTaken = 0;
 			predictedEquips.Clear();
 			predictedUnequips.Clear();
 			OnRequestResolved = null;
@@ -1356,6 +1442,8 @@ namespace FishMMO.Shared
 		private void ReadOwnedSlots(EquipmentControllerComponent component)
 		{
 			ownedSlotsRead = true;
+			// The first request must not have the number the server last acted on.
+			requestTaken = ReadTaken(component.EquipmentChecksum.Value);
 			WakeFromStage();
 
 			for (int i = 0; i < Items.Count; ++i)
@@ -1845,7 +1933,10 @@ namespace FishMMO.Shared
 	[Audience(ComponentAudience.ControllerOnly)]
 	public partial class EquipmentControllerOwnerComponent : ItemContainerComponent, IMemberWriteValidator<uint>, IMemberWriteValidator<byte>
 	{
-		/// <summary><see cref="EquipmentReconcileEntry.Checksum"/> of the tick's sockets.</summary>
+		/// <summary>
+		/// <see cref="EquipmentReconcileEntry.Checksum"/> of the tick's sockets, with the number of the last equipment request
+		/// acted on in its three lowest bits (<see cref="EquipmentController.WriteTaken"/>).
+		/// </summary>
 		public readonly NetworkMember<uint> EquipmentChecksum = new(role: PredictionRole.Validate);
 
 		/// <summary>
