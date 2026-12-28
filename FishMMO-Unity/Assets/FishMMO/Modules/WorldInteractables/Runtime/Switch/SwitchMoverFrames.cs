@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Nucleus.Integrations.Unity;
+using Nucleus.Managers.Core;
 using UnityEngine;
 
 namespace FishMMO.Shared
@@ -24,6 +26,28 @@ namespace FishMMO.Shared
 	{
 		private static readonly List<SwitchTargetMover> awake = new List<SwitchTargetMover>();
 		private static Driver driver;
+
+		/// <summary>The server tick this frame draws the movers at.</summary>
+		private static DrawnTickClock clock;
+
+		/// <summary>The server tick this frame draws the movers at; false without a running network.</summary>
+		internal static bool TryGetDrawnTick(out double tick)
+		{
+			tick = clock.Tick;
+			return clock.IsRunning;
+		}
+
+		/// <summary>Moves the clock on to this frame.</summary>
+		private static void AdvanceClock()
+		{
+			CoreManager coreManager = NetworkLanes.Primary(NucleusUnity.CoreManager);
+			if (coreManager == null || !coreManager.TryGetDrawnServerTick(out double shared))
+			{
+				clock = default;
+				return;
+			}
+			clock.Advance(shared, Time.unscaledDeltaTime / coreManager.NetworkLoopManager.TickDelta());
+		}
 
 		/// <summary>How many movers the next frame steps.</summary>
 		public static int AwakeCount => awake.Count;
@@ -94,6 +118,7 @@ namespace FishMMO.Shared
 		private static void ResetStatics()
 		{
 			awake.Clear();
+			clock = default;
 			driver = null;
 		}
 
@@ -104,6 +129,7 @@ namespace FishMMO.Shared
 			{
 				// The network may start, or be replaced, while every mover rests: each mover's Update used to look.
 				TickPoser.Ensure();
+				AdvanceClock();
 				StepAll();
 			}
 		}

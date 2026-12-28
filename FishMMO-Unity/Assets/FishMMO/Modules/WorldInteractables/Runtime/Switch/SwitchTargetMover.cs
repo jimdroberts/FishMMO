@@ -400,7 +400,7 @@ namespace FishMMO.Shared
 			bool isNetworked = TryGetSharedTick(out CoreManager coreManager, out uint tick, out double tickDelta);
 			if (isNetworked)
 			{
-				next = TravelAt(tick + (double)coreManager.NetworkLoopManager.SubtickPercentage, tickDelta);
+				next = TravelAt(SwitchMoverFrames.TryGetDrawnTick(out double drawnTick) ? drawnTick : tick, tickDelta);
 				// Solid again only from a whole tick it is at rest in a solid pose (the motion is timed by the shared tick;
 				// the frame's fraction is presentation), and only from the tick the server found that pose clear of
 				// characters: shut on someone in the doorway, a door stays passable until they have stepped out of it,
@@ -421,7 +421,8 @@ namespace FishMMO.Shared
 				/* The solid state is NOT applied here any more: a frame's idea of the tick is not the tick a character is
 				 * simulated at (an owner predicts ahead of it, and replays earlier ones). TickPoser applies it before every
 				 * live and replayed tick, at the server tick that tick runs at, as the ships are posed. */
-				atRest = IsAtRest(IsActivated, settled, solidWhenOpenToo, solidTick);
+				// And drawn there: the drawn tick can be a little behind the shared one.
+				atRest = next == target && IsAtRest(IsActivated, settled, solidWhenOpenToo, solidTick);
 			}
 			else if (travelSeconds <= 0.0f)
 			{

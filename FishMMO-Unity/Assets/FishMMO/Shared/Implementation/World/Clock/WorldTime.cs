@@ -19,9 +19,9 @@ namespace FishMMO.Shared.Celestial
 		public static double CurrentHours(CoreManager networkManager)
 		{
 			WorldClock clock = WorldClock.Shared;
-			if (clock.HasAnchor && networkManager != null && networkManager.TryGetServerTick(out uint tick))
+			if (clock.HasAnchor && networkManager != null && networkManager.TryGetDrawnServerTick(out double tick))
 			{
-				return clock.WorldHoursAt(tick + (double)networkManager.NetworkLoopManager.SubtickPercentage);
+				return clock.WorldHoursAt(tick);
 			}
 			// Offline (the editor's World Sim bed): its own tick, driving the same clock.
 			LocalWorldClock local = LocalWorldClock.Active;

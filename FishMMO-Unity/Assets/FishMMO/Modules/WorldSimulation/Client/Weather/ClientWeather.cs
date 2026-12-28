@@ -248,7 +248,14 @@ namespace FishMMO.Client
 			}
 		}
 
-		private double PreciseTick() => networkManager != null ? CurrentTick() + (double)networkManager.NetworkLoopManager.SubtickPercentage : 0.0;
+		private double PreciseTick()
+		{
+			if (networkManager == null)
+			{
+				return 0.0;
+			}
+			return networkManager.TryGetDrawnServerTick(out double tick) ? tick : networkManager.NetworkLoopManager.DrawnTick();
+		}
 
 		/// <summary>The server's tick as this client estimates it, or the local tick before there is an estimate (the login backdrop).</summary>
 		private uint CurrentTick()
@@ -347,7 +354,7 @@ namespace FishMMO.Client
 			uint tick = CurrentTick();
 			Vector3 viewer = ViewerPosition();
 			WeatherSample sample = WeatherField.Sample(timeline, settings, scene, viewer, tick);
-			double preciseTick = tick + (double)networkManager.NetworkLoopManager.SubtickPercentage;
+			double preciseTick = PreciseTick();
 			// The sky's own clock: the server's when anchored, else this machine's (the login backdrop, between servers).
 			double hours = WorldClock.Shared.HasAnchor ? WorldClock.Shared.WorldHoursAt(preciseTick) : WorldTime.UnanchoredHours();
 			var context = new WeatherContext

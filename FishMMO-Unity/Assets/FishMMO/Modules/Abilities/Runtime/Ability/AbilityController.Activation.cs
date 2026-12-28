@@ -993,16 +993,11 @@ namespace FishMMO.Shared
 		internal static double ObservedPlaybackTick(CoreManager coreManager)
 		{
 			if (coreManager == null || coreManager.TransportManager.IsServerStarted ||
-				!coreManager.TryGetServerTick(out uint serverTick))
+				!coreManager.TryGetDrawnServerTick(out double drawnTick))
 			{
 				return 0d;
 			}
-			uint interpolation = ObservedInterpolationTicks(coreManager);
-			if (serverTick <= interpolation)
-			{
-				return 0d;
-			}
-			return (serverTick - interpolation) + (double)coreManager.NetworkLoopManager.SubtickPercentage;
+			return Math.Max(0d, drawnTick - ObservedInterpolationTicks(coreManager));
 		}
 
 		/// <summary>True once this client has registered the shared activation handler.</summary>

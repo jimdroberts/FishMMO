@@ -93,9 +93,19 @@ namespace FishMMO.Shared
 		/// </summary>
 		/// <param name="index">The source index of an equip; negative for an unequip.</param>
 		/// <param name="number">1 to <see cref="MaxNumber"/>, or 0 for none.</param>
-		public static short PackIndex(int index, byte number) => number == 0
-			? (short)index
-			: (short)((number << INDEX_BITS) | (index < 0 ? INDEX_MASK : index & INDEX_MASK));
+		public static short PackIndex(int index, byte number)
+		{
+			if (number == 0)
+			{
+				return (short)index;
+			}
+
+			/* The slot is worked out on its own line on purpose. With the choice inside the last expression, IL2CPP keeps the
+			 * shifted number over the branch in a variable of the number's own type, a byte, and all of its bits are lost: a built
+			 * client then sends every request without a number, and the server runs each repeat of it. The editor does not. */
+			int slot = index < 0 ? INDEX_MASK : index & INDEX_MASK;
+			return (short)((number << INDEX_BITS) | slot);
+		}
 
 		/// <summary>Reads what <see cref="PackIndex"/> wrote; an unequip's index is -1.</summary>
 		public static void UnpackIndex(short packed, out int index, out byte number)

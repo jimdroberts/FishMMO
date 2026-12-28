@@ -293,8 +293,7 @@ namespace FishMMO.Shared
 			WorldClock clock = FishMMO.Shared.Celestial.WorldClock.Shared;
 			if (clock.HasAnchor && networkLoopManager != null)
 			{
-				uint tick = networkManager.TryGetServerTick(out uint serverTick) ? serverTick : networkLoopManager.Tick;
-				return clock.WorldHoursAt(tick + (double)networkLoopManager.SubtickPercentage);
+				return clock.WorldHoursAt(networkManager.TryGetDrawnServerTick(out double tick) ? tick : networkLoopManager.DrawnTick());
 			}
 			LocalWorldClock local = LocalWorldClock.Active;
 			if (local != null && clock.HasAnchor)
