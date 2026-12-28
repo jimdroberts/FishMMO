@@ -4070,6 +4070,27 @@ MonoBehaviour:
       Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: desert
+    Weight: 1
+  - Style: mountain
+    Weight: 0.5
+  - Style: steppe
+    Weight: 0.4
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/High Desert - Built
+    Weight: 1
+    Share: 0.51
+    Where: 0
+  - Kit: Dungeons/Kit/High Desert - Cave
+    Weight: 0.66
+    Share: 0.35
+    Where: 1
+  - Kit: Dungeons/Kit/High Desert - Open
+    Weight: 0.33
+    Share: 0.75
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Sandstone
@@ -4857,3 +4878,19 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/desert
+    Fingerprint: "desert\xD71"
+  - Field: buildingStyles/mountain
+    Fingerprint: "mountain\xD70.5"
+  - Field: buildingStyles/steppe
+    Fingerprint: "steppe\xD70.4"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/High Desert - Built
+    Fingerprint: "Dungeons/Kit/High Desert - Built\xD71\xD7Anywhere\xD70.51"
+  - Field: dungeonKits/Dungeons/Kit/High Desert - Cave
+    Fingerprint: "Dungeons/Kit/High Desert - Cave\xD70.66\xD7Start\xD70.35"
+  - Field: dungeonKits/Dungeons/Kit/High Desert - Open
+    Fingerprint: "Dungeons/Kit/High Desert - Open\xD70.33\xD7Anywhere\xD70.75"
+  - Field: dungeonKits
+    Fingerprint: <entries>

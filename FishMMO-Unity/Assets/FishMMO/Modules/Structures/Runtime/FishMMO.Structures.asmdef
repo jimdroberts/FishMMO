@@ -1,0 +1,19 @@
+{
+    "name": "FishMMO.Structures",
+    "rootNamespace": "FishMMO.Shared.Structures",
+    "references": [
+        "FishMMO.Core",
+        "FishMMO.Modular",
+        "FishMMO.Shared",
+        "FishMMO.WorldSimulation"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

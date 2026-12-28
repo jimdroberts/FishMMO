@@ -9129,6 +9129,27 @@ MonoBehaviour:
       Tint: {r: 0.16470589, g: 0.22745098, b: 0.41568628, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: jungle
+    Weight: 1
+  - Style: coastal
+    Weight: 0.5
+  - Style: swamp
+    Weight: 0.4
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Mangrove - Built
+    Weight: 0.33
+    Share: 0.75
+    Where: 0
+  - Kit: Dungeons/Kit/Mangrove - Cave
+    Weight: 1
+    Share: 0.6
+    Where: 0
+  - Kit: Dungeons/Kit/Mangrove - Open
+    Weight: 0.33
+    Share: 0.45
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: CoralRag
@@ -9962,3 +9983,19 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/coastal
+    Fingerprint: "coastal\xD70.5"
+  - Field: buildingStyles/jungle
+    Fingerprint: "jungle\xD71"
+  - Field: buildingStyles/swamp
+    Fingerprint: "swamp\xD70.4"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Mangrove - Built
+    Fingerprint: "Dungeons/Kit/Mangrove - Built\xD70.33\xD7Anywhere\xD70.75"
+  - Field: dungeonKits/Dungeons/Kit/Mangrove - Cave
+    Fingerprint: "Dungeons/Kit/Mangrove - Cave\xD71\xD7Anywhere\xD70.6"
+  - Field: dungeonKits/Dungeons/Kit/Mangrove - Open
+    Fingerprint: "Dungeons/Kit/Mangrove - Open\xD70.33\xD7Anywhere\xD70.45"
+  - Field: dungeonKits
+    Fingerprint: <entries>

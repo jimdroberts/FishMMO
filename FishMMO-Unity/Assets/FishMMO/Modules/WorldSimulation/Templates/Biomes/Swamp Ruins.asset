@@ -3608,6 +3608,25 @@ MonoBehaviour:
       Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: swamp
+    Weight: 1
+  - Style: blight
+    Weight: 0.3
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Swamp Ruins - Built
+    Weight: 1
+    Share: 0.53
+    Where: 0
+  - Kit: Dungeons/Kit/Swamp Ruins - Cave
+    Weight: 0.33
+    Share: 0.25
+    Where: 3
+  - Kit: Dungeons/Kit/Swamp Ruins - Open
+    Weight: 0.66
+    Share: 0.57
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Granite
@@ -4313,3 +4332,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/blight
+    Fingerprint: "blight\xD70.3"
+  - Field: buildingStyles/swamp
+    Fingerprint: "swamp\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Swamp Ruins - Built
+    Fingerprint: "Dungeons/Kit/Swamp Ruins - Built\xD71\xD7Anywhere\xD70.53"
+  - Field: dungeonKits/Dungeons/Kit/Swamp Ruins - Cave
+    Fingerprint: "Dungeons/Kit/Swamp Ruins - Cave\xD70.33\xD7End\xD70.25"
+  - Field: dungeonKits/Dungeons/Kit/Swamp Ruins - Open
+    Fingerprint: "Dungeons/Kit/Swamp Ruins - Open\xD70.66\xD7Anywhere\xD70.57"
+  - Field: dungeonKits
+    Fingerprint: <entries>

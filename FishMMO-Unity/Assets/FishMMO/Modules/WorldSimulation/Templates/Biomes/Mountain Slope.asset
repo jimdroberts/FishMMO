@@ -9630,6 +9630,27 @@ MonoBehaviour:
       Tint: {r: 0.16470589, g: 0.22745098, b: 0.47843137, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: mountain
+    Weight: 1
+  - Style: temperate
+    Weight: 0.3
+  - Style: steppe
+    Weight: 0.3
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Mountain Slope - Built
+    Weight: 1
+    Share: 0.41
+    Where: 0
+  - Kit: Dungeons/Kit/Mountain Slope - Cave
+    Weight: 0.66
+    Share: 0.45
+    Where: 0
+  - Kit: Dungeons/Kit/Mountain Slope - Open
+    Weight: 0.66
+    Share: 0.42
+    Where: 1
   authoredMarks:
   - Field: ownRock
     Fingerprint: Phonolite
@@ -10587,3 +10608,19 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/mountain
+    Fingerprint: "mountain\xD71"
+  - Field: buildingStyles/steppe
+    Fingerprint: "steppe\xD70.3"
+  - Field: buildingStyles/temperate
+    Fingerprint: "temperate\xD70.3"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Mountain Slope - Built
+    Fingerprint: "Dungeons/Kit/Mountain Slope - Built\xD71\xD7Anywhere\xD70.41"
+  - Field: dungeonKits/Dungeons/Kit/Mountain Slope - Cave
+    Fingerprint: "Dungeons/Kit/Mountain Slope - Cave\xD70.66\xD7Anywhere\xD70.45"
+  - Field: dungeonKits/Dungeons/Kit/Mountain Slope - Open
+    Fingerprint: "Dungeons/Kit/Mountain Slope - Open\xD70.66\xD7Start\xD70.42"
+  - Field: dungeonKits
+    Fingerprint: <entries>

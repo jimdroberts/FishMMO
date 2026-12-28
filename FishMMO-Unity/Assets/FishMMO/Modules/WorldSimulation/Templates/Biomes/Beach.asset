@@ -9195,6 +9195,25 @@ MonoBehaviour:
       Tint: {r: 0.84705883, g: 0.5411765, b: 0.1254902, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: coastal
+    Weight: 1
+  - Style: mediterranean
+    Weight: 0.4
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Beach - Built
+    Weight: 0.66
+    Share: 0.57
+    Where: 0
+  - Kit: Dungeons/Kit/Beach - Cave
+    Weight: 0.66
+    Share: 0.42
+    Where: 1
+  - Kit: Dungeons/Kit/Beach - Open
+    Weight: 0.66
+    Share: 0.5
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Beachrock
@@ -9994,3 +10013,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/coastal
+    Fingerprint: "coastal\xD71"
+  - Field: buildingStyles/mediterranean
+    Fingerprint: "mediterranean\xD70.4"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Beach - Built
+    Fingerprint: "Dungeons/Kit/Beach - Built\xD70.66\xD7Anywhere\xD70.57"
+  - Field: dungeonKits/Dungeons/Kit/Beach - Cave
+    Fingerprint: "Dungeons/Kit/Beach - Cave\xD70.66\xD7Start\xD70.42"
+  - Field: dungeonKits/Dungeons/Kit/Beach - Open
+    Fingerprint: "Dungeons/Kit/Beach - Open\xD70.66\xD7Anywhere\xD70.5"
+  - Field: dungeonKits
+    Fingerprint: <entries>

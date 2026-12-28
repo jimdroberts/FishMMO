@@ -69,6 +69,31 @@ namespace FishMMO.Shared.WorldDesign
 		bool TryMeasure(in PointOfInterestPieceRequest request, out PointOfInterestPieceMetrics metrics);
 	}
 
+	/// <summary>What a site takes from a laid piece besides its shape, all in the piece's own frame.</summary>
+	public sealed class StructureFittings
+	{
+		/// <summary>The kit piece it is, or is laid in the place of: the doors are made in its style.</summary>
+		public string Building;
+		public IReadOnlyList<StructureDoor> Doors = System.Array.Empty<StructureDoor>();
+		public IReadOnlyList<StructureRoom> Rooms = System.Array.Empty<StructureRoom>();
+		/// <summary>Its rooms have their furniture and lamps already.</summary>
+		public bool Furnished;
+		public IReadOnlyList<(Vector3 at, SceneEmitterKind kind)> Emitters = System.Array.Empty<(Vector3, SceneEmitterKind)>();
+		/// <summary>The colour of its cold glow; null takes its crystal's, or the usual one.</summary>
+		public SceneGlowHue? Glow;
+		/// <summary>How its pyre burns: from dusk only, and blue.</summary>
+		public bool PyreAtDusk, PyreBlue;
+		/// <summary>Where the biome's crystal is laid in it, and how large; null for none.</summary>
+		public (Vector3 at, float scale)? Crystal;
+	}
+
+	/// <summary>A piece source that can say what its prefabs bring along (<see cref="StructureFittings"/>).</summary>
+	public interface IStructureFittingsSource
+	{
+		/// <summary>False for a prefab that is none of its own.</summary>
+		bool TryFittings(GameObject prefab, out StructureFittings fittings);
+	}
+
 	/// <summary>
 	/// Resolves and measures pieces through <see cref="PointOfInterestPieces"/>' sources in priority order, giving the
 	/// richer request to the sources that take one.
@@ -94,6 +119,26 @@ namespace FishMMO.Shared.WorldDesign
 				}
 			}
 			return null;
+		}
+
+		/// <summary>
+		/// The doors, rooms, lights and crystal of a laid prefab, by the first source that knows it; the kit's own prefabs, and
+		/// hand-made ones that go by a kit piece's name, are read from the kit's table. Null for what is no piece.
+		/// </summary>
+		public static StructureFittings FittingsOf(GameObject prefab)
+		{
+			if (prefab == null)
+			{
+				return null;
+			}
+			foreach (IStructurePieceSource source in PointOfInterestPieces.Sources)
+			{
+				if (source is IStructureFittingsSource own && own.TryFittings(prefab, out StructureFittings fittings))
+				{
+					return fittings;
+				}
+			}
+			return StructureKitPieceSource.FittingsOf(prefab.name);
 		}
 
 		/// <summary>
@@ -222,6 +267,30 @@ namespace FishMMO.Shared.WorldDesign
 				Sweep = piece.Sweep,
 			};
 			return true;
+		}
+
+		/// <summary>What a kit prefab brings along, by its name (<see cref="StructurePieces.TryParsePrefab(string, out StructurePiece, out int)"/>); null for any other name.</summary>
+		public static StructureFittings FittingsOf(string prefabName)
+		{
+			if (!StructurePieces.TryParsePrefab(prefabName, out StructurePiece piece, out int variant, out _, out StructureRoofPitch? roof))
+			{
+				return null;
+			}
+			var fittings = new StructureFittings
+			{
+				Building = piece.Id,
+				Doors = StructurePieces.DoorsOf(piece, variant),
+				Rooms = StructurePieces.RoomsOf(piece, variant),
+				// A roof variant's chimney stands clear of its own roof (a flat roof's lower than a thatched one's).
+				Emitters = StructurePieces.EmittersOf(piece, variant, roof),
+				Glow = StructurePieces.GlowHueOf(piece.Id),
+			};
+			StructurePieces.PyreLookOf(piece.Id, out fittings.PyreAtDusk, out fittings.PyreBlue);
+			if (StructurePieces.TryCrystalSocket(piece, variant, out Vector3 socket, out float scale))
+			{
+				fittings.Crystal = (socket, scale);
+			}
+			return fittings;
 		}
 
 		// ── Queries ──────────────────────────────────────────────────

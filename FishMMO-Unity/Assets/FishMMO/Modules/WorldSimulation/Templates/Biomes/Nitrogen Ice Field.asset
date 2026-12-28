@@ -2822,6 +2822,25 @@ MonoBehaviour:
       Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: ice
+    Weight: 1
+  - Style: mountain
+    Weight: 0.3
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Nitrogen Ice Field - Built
+    Weight: 0.66
+    Share: 0.65
+    Where: 0
+  - Kit: Dungeons/Kit/Nitrogen Ice Field - Cave
+    Weight: 0.33
+    Share: 0.85
+    Where: 0
+  - Kit: Dungeons/Kit/Nitrogen Ice Field - Open
+    Weight: 0.66
+    Share: 0.42
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Ice
@@ -3397,3 +3416,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/ice
+    Fingerprint: "ice\xD71"
+  - Field: buildingStyles/mountain
+    Fingerprint: "mountain\xD70.3"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Nitrogen Ice Field - Built
+    Fingerprint: "Dungeons/Kit/Nitrogen Ice Field - Built\xD70.66\xD7Anywhere\xD70.65"
+  - Field: dungeonKits/Dungeons/Kit/Nitrogen Ice Field - Cave
+    Fingerprint: "Dungeons/Kit/Nitrogen Ice Field - Cave\xD70.33\xD7Anywhere\xD70.85"
+  - Field: dungeonKits/Dungeons/Kit/Nitrogen Ice Field - Open
+    Fingerprint: "Dungeons/Kit/Nitrogen Ice Field - Open\xD70.66\xD7Anywhere\xD70.42"
+  - Field: dungeonKits
+    Fingerprint: <entries>

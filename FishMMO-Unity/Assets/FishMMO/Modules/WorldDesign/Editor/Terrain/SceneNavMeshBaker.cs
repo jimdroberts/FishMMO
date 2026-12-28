@@ -60,8 +60,18 @@ namespace FishMMO.Shared.WorldDesign
 		/// negative infinity on dry ground) and <paramref name="groundAt"/>, water deeper than <see cref="WadeMetres"/> is
 		/// baked as <see cref="DeepWaterArea"/>: the sea floor and lake beds keep their NavMesh, for swimmers only.
 		/// </summary>
+		/// <param name="area">The box to bake, world space, instead of the ground under the scene's terrains; needed by a scene with none.</param>
+		/// <param name="throughDoors">
+		/// Leaves the leaves of doors out, so the ground runs on through a shut door. A shut door otherwise cuts the NavMesh for
+		/// good: it is baked once and every running copy of the scene shares it, so it can't be opened with one copy's door.
+		/// </param>
+		/// <param name="walker">
+		/// The largest body the ground has to be wide and high enough for, its radius and height in metres; the agent stays the
+		/// default one, which every NPC asks for. It only ever makes the agent's own larger. Null for the agent's own.
+		/// </param>
 		public static bool Bake(Scene scene, List<string> notes, bool? heightMesh = null, float? voxelMetres = null,
-			Func<float, float, float> surfaceAt = null, Func<float, float, float> groundAt = null, float lavaLevel = float.NegativeInfinity)
+			Func<float, float, float> surfaceAt = null, Func<float, float, float> groundAt = null, float lavaLevel = float.NegativeInfinity,
+			Bounds? area = null, bool throughDoors = false, (float radius, float height)? walker = null)
 		{
 			var clock = System.Diagnostics.Stopwatch.StartNew();
 			NavMeshSurface surface = EnsureSurface(scene);
@@ -98,18 +108,26 @@ namespace FishMMO.Shared.WorldDesign
 					}
 				}
 			}
-			if (!any)
+			if (area.HasValue)
+			{
+				bounds = area.Value;
+			}
+			else if (!any)
 			{
 				notes?.Add("NavMesh: not baked, the scene has no terrain.");
 				return false;
 			}
-			bounds.Expand(new Vector3(0f, 200f, 0f));
+			else
+			{
+				bounds.Expand(new Vector3(0f, 200f, 0f));
+			}
 			var collected = new List<NavMeshBuildSource>();
 			NavMeshBuilder.CollectSources(bounds, surface.layerMask, NavMeshCollectGeometry.PhysicsColliders, surface.defaultArea, new List<NavMeshBuildMarkup>(), collected);
 			var sources = new List<NavMeshBuildSource>(collected.Count);
 			foreach (NavMeshBuildSource source in collected)
 			{
-				if (source.component != null && source.component.gameObject.scene == scene && !UnderWay(source.component.transform))
+				if (source.component != null && source.component.gameObject.scene == scene && !UnderWay(source.component.transform)
+					&& (!throughDoors || !IsDoorLeaf(source.component as Collider)))
 				{
 					sources.Add(source);
 				}
@@ -171,6 +189,11 @@ namespace FishMMO.Shared.WorldDesign
 			}
 
 			NavMeshBuildSettings settings = surface.GetBuildSettings();
+			if (walker.HasValue)
+			{
+				settings.agentRadius = Mathf.Max(settings.agentRadius, walker.Value.radius);
+				settings.agentHeight = Mathf.Max(settings.agentHeight, walker.Value.height);
+			}
 			NavMeshData data = NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
 			if (data == null)
 			{
@@ -230,7 +253,7 @@ namespace FishMMO.Shared.WorldDesign
 			{
 				SceneNavMeshCatalogueEditor.Sync(scene);
 			}
-			notes?.Add($"NavMesh: baked from {fromScene:N0} scene source(s) and {props:N0} prop(s), water deeper than {WadeMetres:0.#} m marked {DeepWaterArea} in {waterBoxes:N0} box(es), inland lava marked {LavaArea} in {lavaBoxes:N0} box(es), height mesh {(settings.buildHeightMesh ? "on" : "off")}, {settings.voxelSize:0.###} m voxels, in {clock.Elapsed.TotalSeconds:0.0} s.");
+			notes?.Add($"NavMesh: baked from {fromScene:N0} scene source(s) and {props:N0} prop(s), water deeper than {WadeMetres:0.#} m marked {DeepWaterArea} in {waterBoxes:N0} box(es), inland lava marked {LavaArea} in {lavaBoxes:N0} box(es), height mesh {(settings.buildHeightMesh ? "on" : "off")}, {settings.voxelSize:0.###} m voxels, for bodies {settings.agentRadius * 2f:0.##} m wide and {settings.agentHeight:0.##} m high, in {clock.Elapsed.TotalSeconds:0.0} s.");
 			return true;
 		}
 
@@ -244,6 +267,30 @@ namespace FishMMO.Shared.WorldDesign
 		{
 			FloatingBoats boats = t != null ? t.GetComponentInParent<FloatingBoats>(true) : null;
 			return boats != null && boats.IsUnderWay(t);
+		}
+
+		/// <summary>True for a collider that blocks only while its door is shut (<see cref="SwitchTargetMover"/>): not a drawbridge, which is ground when it is down.</summary>
+		public static bool IsDoorLeaf(Collider collider)
+		{
+			SwitchTargetMover mover = collider != null ? collider.GetComponentInParent<SwitchTargetMover>(true) : null;
+			if (mover == null)
+			{
+				return false;
+			}
+			var serialized = new SerializedObject(mover);
+			if (serialized.FindProperty("solidWhenOpenToo").boolValue)
+			{
+				return false;
+			}
+			SerializedProperty solid = serialized.FindProperty("solidWhenClosed");
+			for (int i = 0; i < solid.arraySize; i++)
+			{
+				if (solid.GetArrayElementAtIndex(i).objectReferenceValue == collider)
+				{
+					return true;
+				}
+			}
+			return false;
 		}
 
 		/// <summary>

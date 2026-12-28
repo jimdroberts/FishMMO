@@ -1,0 +1,187 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Glacier
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Glacier
+  About: 'Moraine, crevasse and temple: a river of ice that carries mountains down in crumbs.'
+  Kits:
+  - Kit: Dungeons/Kit/Glacier - Built
+    Name: Greenstone Temple
+    Form: 0
+    Weight: 0.66
+    Share: 0.4
+    Where: 0
+  - Kit: Dungeons/Kit/Glacier - Cave
+    Name: Meltwater Pipes
+    Form: 1
+    Weight: 0.66
+    Share: 0.72
+    Where: 0
+  - Kit: Dungeons/Kit/Glacier - Open
+    Name: Moraine Bowl
+    Form: 2
+    Weight: 0.66
+    Share: 0.37
+    Where: 1
+  Presets:
+  - Name: Temple of the Slow River
+    About: Stairs up beside the icefall, shrine by shrine.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 5
+      Floors: 5
+      Direction: 1
+      LockedDoors: 2
+      SecretRooms: 1
+      Loops: 1
+      Shortcuts: 3
+      Holes: 2
+      MiniBosses: 2
+      Vistas: 14
+      Traps: 0.1
+      RoomScale: 0.95
+      Ruin: 0.4
+      Fits: 0
+      FitsWide: 0
+      BossFits: 5.7
+      ShortWays: 0
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Glacier - Built
+          Share: 0.6
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Glacier - Open
+          Share: 0.4
+          Where: 3
+          Forms: 02y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Library
+    Races:
+    - frostkin
+    - goatfolk
+    Boss: frost giant
+    Uses:
+    - Chapel
+    - Library
+  - Name: Crevasse Country
+    About: Where one bridge fails the next begins, lower down.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 13
+      SideRooms: 3
+      Floors: 5
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 0
+      Loops: 1
+      Shortcuts: 2
+      Holes: 8
+      MiniBosses: 2
+      Vistas: 10
+      Traps: 0.1
+      RoomScale: 1.1
+      Ruin: 0.75
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Glacier - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Glacier - Open
+          Share: 0.35
+          Where: 1
+          Forms: 02y
+        Changes: 4
+      Uses: []
+    Races:
+    - frost wolf
+    - frostling
+    Boss: lindworm
+    Uses: []
+  - Name: The Swallow Hole
+    About: The meltwater goes in here. Follow it.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 6
+      Floors: 6
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 3
+      Loops: 5
+      Shortcuts: 1
+      Holes: 7
+      MiniBosses: 1
+      Vistas: 2
+      Traps: 0.05
+      RoomScale: 1.4
+      Ruin: 0.7
+      Fits: 2.9
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Glacier - Cave
+          Share: 0.8
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Glacier - Built
+          Share: 0.2
+          Where: 3
+          Forms: 00y
+        Changes: 2
+      Uses: []
+    Races:
+    - ice elemental
+    - eelfolk
+    Boss: giant eel
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: 'Moraine, crevasse and temple: a river of ice that carries mountains down in crumbs.'
+  - Entry: kits/Dungeons/Kit/Glacier - Built
+    Print: "Dungeons/Kit/Glacier - Built\xB7Greenstone Temple\xB7Built\xB70.66\xB70.4\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Glacier - Cave
+    Print: "Dungeons/Kit/Glacier - Cave\xB7Meltwater Pipes\xB7Cave\xB70.66\xB70.72\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Glacier - Open
+    Print: "Dungeons/Kit/Glacier - Open\xB7Moraine Bowl\xB7Open\xB70.66\xB70.37\xB7Start"
+  - Entry: presets/Crevasse Country
+    Print: "Crevasse Country\xB7Where one bridge fails the next begins, lower down.\xB7Normal\xB71\xB7lindworm\xB7frost wolf,frostling\xB7\xB713\xB73\xB75\xB7Down\xB71\xB70\xB71\xB72\xB78\xB72\xB710\xB70.1\xB71.1\xB70\xB70.75\xB70\xB70\xB70\xB74|style Rift|Dungeons/Kit/Glacier - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Glacier - Open\xB70.35\xB7Start\xB7Open"
+  - Entry: presets/Temple of the Slow River
+    Print: "Temple of the Slow River\xB7Stairs up beside the icefall, shrine by shrine.\xB7Normal\xB71\xB7frost giant\xB7frostkin,goatfolk\xB7Chapel,Library\xB712\xB75\xB75\xB7Up\xB72\xB71\xB71\xB73\xB72\xB72\xB714\xB70.1\xB70.95\xB70\xB70.4\xB70\xB70\xB75.7\xB73|style Monument|Dungeons/Kit/Glacier - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Glacier - Open\xB70.4\xB7End\xB7Open"
+  - Entry: presets/The Swallow Hole
+    Print: "The Swallow Hole\xB7The meltwater goes in here. Follow it.\xB7Normal\xB71\xB7giant eel\xB7ice elemental,eelfolk\xB7\xB79\xB76\xB76\xB7Down\xB70\xB73\xB75\xB71\xB77\xB71\xB72\xB70.05\xB71.4\xB70\xB70.7\xB72.9\xB70\xB70\xB72|style Cavern|Dungeons/Kit/Glacier - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Glacier - Built\xB70.2\xB7End\xB7Built"

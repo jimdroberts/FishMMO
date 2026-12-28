@@ -9277,6 +9277,25 @@ MonoBehaviour:
       Tint: {r: 0.16470589, g: 0.30588236, b: 0.14901961, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: temperate
+    Weight: 1
+  - Style: elven
+    Weight: 0.3
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Forest - Built
+    Weight: 0.66
+    Share: 0.45
+    Where: 0
+  - Kit: Dungeons/Kit/Forest - Cave
+    Weight: 0.66
+    Share: 0.55
+    Where: 0
+  - Kit: Dungeons/Kit/Forest - Open
+    Weight: 1
+    Share: 0.33
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Sandstone
@@ -10170,3 +10189,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/elven
+    Fingerprint: "elven\xD70.3"
+  - Field: buildingStyles/temperate
+    Fingerprint: "temperate\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Forest - Built
+    Fingerprint: "Dungeons/Kit/Forest - Built\xD70.66\xD7Anywhere\xD70.45"
+  - Field: dungeonKits/Dungeons/Kit/Forest - Cave
+    Fingerprint: "Dungeons/Kit/Forest - Cave\xD70.66\xD7Anywhere\xD70.55"
+  - Field: dungeonKits/Dungeons/Kit/Forest - Open
+    Fingerprint: "Dungeons/Kit/Forest - Open\xD71\xD7Anywhere\xD70.33"
+  - Field: dungeonKits
+    Fingerprint: <entries>

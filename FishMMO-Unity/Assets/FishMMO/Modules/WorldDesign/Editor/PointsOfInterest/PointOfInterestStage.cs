@@ -298,6 +298,12 @@ namespace FishMMO.Shared.WorldDesign
 			{
 				return;
 			}
+			if (Request.SceneryOnly)
+			{
+				// Ground only looked at: no sites, no ways.
+				Plan = new PointOfInterestPlan();
+				return;
+			}
 			if (water != null && !water.Any)
 			{
 				water = null;

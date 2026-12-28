@@ -13,6 +13,9 @@ namespace FishMMO.Shared.WorldDesign
 	/// <summary>Compacts generated prop surfaces to the slices used by one cut, without changing shared art.</summary>
 	public static class SceneLookArrayBaker
 	{
+		/// <summary>What the file names of a scene's compacted arrays start with.</summary>
+		public const string CompactPrefix = "PropLook ";
+
 		private sealed class ArrayUse
 		{
 			public Texture2DArray Source;
@@ -52,7 +55,8 @@ namespace FishMMO.Shared.WorldDesign
 				foreach (Renderer renderer in prefab.GetComponentsInChildren<Renderer>(true))
 					foreach (Material m in renderer.sharedMaterials) if (m != null) materials.Add(m);
 
-			materials.RemoveWhere(m => !m.IsKeywordEnabled(ProceduralArtLookArrays.Keyword));
+			// Neither has a material cut down by an earlier bake (kept with a scene's hand-laid pieces) anything left to cut.
+			materials.RemoveWhere(m => !m.IsKeywordEnabled(ProceduralArtLookArrays.Keyword) || IsCompact(m));
 			var arrays = new Dictionary<Texture2DArray, ArrayUse>();
 			foreach (Material m in materials)
 			{
@@ -177,11 +181,46 @@ namespace FishMMO.Shared.WorldDesign
 			AssetDatabase.SaveAssets();
 		}
 
+		/// <summary>Whether a material's look arrays are already a scene's own.</summary>
+		private static bool IsCompact(Material material)
+		{
+			bool any = false;
+			foreach (var kind in ProceduralArtLookArrays.Kinds)
+			{
+				Texture array = material.GetTexture(ProceduralArtLookArrays.ArrayProperty(kind));
+				if (array == null) continue;
+				if (!Path.GetFileName(AssetDatabase.GetAssetPath(array)).StartsWith(CompactPrefix, StringComparison.Ordinal)) return false;
+				any = true;
+			}
+			return any;
+		}
+
 		private static void Replace(Renderer renderer, Dictionary<Material, Material> remap)
 		{
 			var materials = renderer.sharedMaterials;
 			for (int i = 0; i < materials.Length; i++) if (materials[i] != null && remap.TryGetValue(materials[i], out Material copy)) materials[i] = copy;
 			renderer.sharedMaterials = materials;
+		}
+
+		/// <summary>Imports a flipbook of <paramref name="columns"/> by <paramref name="rows"/> slices as another array is imported.</summary>
+		public static Texture2DArray Import(string path, TextureImporter like, int columns, int rows)
+		{
+			var settings = new TextureImporterSettings();
+			like.ReadTextureSettings(settings);
+			AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+			var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+			settings.flipbookColumns = columns;
+			settings.flipbookRows = rows;
+			importer.SetTextureSettings(settings);
+			importer.textureCompression = like.textureCompression;
+			importer.compressionQuality = like.compressionQuality;
+			importer.maxTextureSize = ProceduralArtLookArrays.MaxSourceSide;
+			importer.npotScale = TextureImporterNPOTScale.None;
+			importer.isReadable = false;
+			// Preserve platform formats, especially browser normal-map packing.
+			foreach (string platform in new[] { "Standalone", "WebGL", "Android", "iPhone" }) importer.SetPlatformTextureSettings(like.GetPlatformTextureSettings(platform));
+			importer.SaveAndReimport();
+			return AssetDatabase.LoadAssetAtPath<Texture2DArray>(path);
 		}
 
 		private static void WriteArray(ArrayUse use, string folder, List<string> wrote)
@@ -211,22 +250,9 @@ namespace FishMMO.Shared.WorldDesign
 					packed.SetPixels(next % columns * size, packed.height - (next / columns + 1) * size, size, size, source.GetPixels(x, y, size, size));
 					use.Remap.Add(slice, next++);
 				}
-				string path = folder + "/PropLook " + Path.GetFileName(sourcePath);
+				string path = folder + "/" + CompactPrefix + Path.GetFileName(sourcePath);
 				File.WriteAllBytes(path, packed.EncodeToPNG());
-				AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
-				var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-				settings.flipbookColumns = columns;
-				settings.flipbookRows = rows;
-				importer.SetTextureSettings(settings);
-				importer.textureCompression = sourceImporter.textureCompression;
-				importer.compressionQuality = sourceImporter.compressionQuality;
-				importer.maxTextureSize = ProceduralArtLookArrays.MaxSourceSide;
-				importer.npotScale = TextureImporterNPOTScale.None;
-				importer.isReadable = false;
-				// Preserve platform formats, especially browser normal-map packing.
-				foreach (string platform in new[] { "Standalone", "WebGL", "Android", "iPhone" }) importer.SetPlatformTextureSettings(sourceImporter.GetPlatformTextureSettings(platform));
-				importer.SaveAndReimport();
-				use.Compact = AssetDatabase.LoadAssetAtPath<Texture2DArray>(path);
+				use.Compact = Import(path, sourceImporter, columns, rows);
 				if (use.Compact == null) throw new InvalidOperationException("Could not import scene look array " + path);
 				wrote.Add(path);
 			}

@@ -2101,6 +2101,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				return;
 			}
+			if (SceneOpeningHolds.IsHeld(opening.Scene))
+			{
+				// Still being built (a dungeon made as it is entered). To the back, so it keeps no other scene waiting.
+				openingScenes.Enqueue(openingScenes.Dequeue());
+				return;
+			}
 			TickPhaseClock.Stamp started = TickPhaseClock.Now();
 			bool ready;
 			try

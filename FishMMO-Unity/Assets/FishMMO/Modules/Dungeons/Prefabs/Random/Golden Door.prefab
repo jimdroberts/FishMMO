@@ -1,0 +1,365 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &4808628142590518323
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4240022149431334168}
+  - component: {fileID: 4030265336155940426}
+  m_Layer: 0
+  m_Name: Leaf
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4240022149431334168
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4808628142590518323}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 2194557661672558690}
+  - {fileID: 2014132168518042183}
+  m_Father: {fileID: 7354453790462997682}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4030265336155940426
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4808628142590518323}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2bd035bf5aa2413eacb0670e90f88770, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FishMMO.WorldInteractables::FishMMO.Shared.SwitchTargetMover
+  movedTransform: {fileID: 4240022149431334168}
+  openPositionOffset: {x: 0, y: 0, z: 0}
+  openRotationOffset: {x: 0, y: -86, z: 0}
+  travelSeconds: 1.4
+  startActivated: 0
+  solidWhenClosed:
+  - {fileID: 8953321123018718444}
+  solidWhenOpenToo: 0
+  authoredOpen: 0
+--- !u!1 &5968223263405056151
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2014132168518042183}
+  m_Layer: 0
+  m_Name: Look
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2014132168518042183
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5968223263405056151}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 1.17, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4240022149431334168}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &6222201195761098883
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2194557661672558690}
+  - component: {fileID: 8953321123018718444}
+  m_Layer: 7
+  m_Name: Panel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2194557661672558690
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6222201195761098883}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 1.17, y: 1.5, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4240022149431334168}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &8953321123018718444
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6222201195761098883}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.34, y: 3, z: 0.16}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &8763498378140047940
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7354453790462997682}
+  - component: {fileID: 5304848021098796454}
+  - component: {fileID: 6437166188793475319}
+  - component: {fileID: 3911998021002705971}
+  - component: {fileID: 4685603935929449515}
+  - component: {fileID: 2934422022339628104}
+  - component: {fileID: 4868365167368817261}
+  - component: {fileID: 1510358375548469610}
+  - component: {fileID: 462721816152014216}
+  - component: {fileID: 8333955177280251418}
+  m_Layer: 0
+  m_Name: Golden Door
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7354453790462997682
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8763498378140047940}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 4240022149431334168}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5304848021098796454
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8763498378140047940}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b9ab50a8315df2942902375218017f5e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Nucleus.Integrations.Unity::Nucleus.Integrations.Unity.Systems.NetworkSystemObject
+  _prefabId: 0
+  _prefabBundleId: 0
+  _sceneObjectId: 0
+  _requiredBundleOverrideEnabled: 0
+  _requiredBundleId: 0
+  _controllerRetentionOverrideEnabled: 0
+  _controllerRetentionPolicy: 1
+  _predictedSpawnPolicy: 0
+  _observerPredictionEnabled: 0
+  _globalEnabled: 0
+  _excludeWorldConditionsEnabled: 1
+  _spawnPayloadTypeName: 
+  _spawnPayloadAutomaticTransformEnabled: 0
+--- !u!114 &6437166188793475319
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8763498378140047940}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f41074cc0f2e4b11ac376e8443c9388b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _conditions:
+  - rid: 2083855787638287390
+  - rid: 2538075759161565100
+  _despawnWhenAllSystemsStoppedEnabled: 1
+  references:
+    version: 2
+    RefIds:
+    - rid: 2083855787638287390
+      type: {class: AuthoredClassifiedDistanceCondition, ns: FishMMO.Shared, asm: FishMMO.Shared}
+      data:
+        condition: {fileID: 11400000, guid: fd1b280444649d6b4962cd57b0298cb3, type: 2}
+    - rid: 2538075759161565100
+      type: {class: AuthoredObserverBudgetCondition, ns: FishMMO.Shared, asm: FishMMO.Shared}
+      data: 
+--- !u!65 &3911998021002705971
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8763498378140047940}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.34, y: 3, z: 0.26}
+  m_Center: {x: 1.17, y: 1.5, z: 0}
+--- !u!114 &4685603935929449515
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8763498378140047940}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de9db9544bda22b99b8c180d7c7883c1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.RandomDungeonDoor
+  leaf: {fileID: 4030265336155940426}
+  reach: {fileID: 3911998021002705971}
+--- !u!114 &2934422022339628104
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8763498378140047940}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac0b7f0978a339c718161d81a2bbcee5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.RandomDungeonPart
+  Role: 93
+  Variant: 3
+  Look: {fileID: 2014132168518042183}
+--- !u!114 &4868365167368817261
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8763498378140047940}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6be311277d84226318f008d04c0cf578, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonDoorLight
+--- !u!114 &1510358375548469610
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8763498378140047940}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 062bf3d012d45c24daab9ccf68ee2be6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FishMMO.Shared::FishMMO.Shared.SceneObjectNamer
+  _systemLink: 0
+  _systemSource: {fileID: 0}
+  _simulationOrder: 0
+  settings:
+    Mode: 5
+    RaceOverrideID: 0
+    Culture: 
+    ModifierID: 0
+    GenderPolicy: 0
+    NameFormat: 1
+    TitlePolicy: 0
+    Register: 1
+    Profession: 
+    MaxTitleLength: 32
+    AllowCompoundTitle: 0
+    BiomeID: 0
+    CityType: 0
+    POIType: 0
+    ItemType: 0
+    RegionSeed: 
+    ObjectSeed: 
+--- !u!114 &462721816152014216
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8763498378140047940}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2d2dbc61a21e4c2bb82b503d2f0fed6d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FishMMO.WorldInteractables::FishMMO.Shared.SwitchState
+  _systemLink: 0
+  _systemSource: {fileID: 0}
+  _simulationOrder: 0
+--- !u!114 &8333955177280251418
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8763498378140047940}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 16bebf4ed07f58e4db4bbaa205a23905, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FishMMO.WorldInteractables::FishMMO.Shared.Switch
+  _systemLink: 0
+  _systemSource: {fileID: 0}
+  _simulationOrder: 0
+  InteractionRange: 3
+  onInteractTriggers: []
+  GizmoColor: {r: 0, g: 1, b: 0, a: 1}
+  target: {fileID: 8763498378140047940}
+  IsToggle: 0
+  AchievementTemplate: {fileID: 0}
+  title: Golden door (sealed)

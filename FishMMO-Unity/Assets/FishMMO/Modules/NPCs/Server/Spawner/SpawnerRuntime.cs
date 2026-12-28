@@ -1419,7 +1419,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 							npcSettings != null ? npcSettings.ArchetypeOverride : null,
 							PatrolWaypoints,
 							Definition.Ward,
-							PatrolFormation);
+							PatrolFormation,
+							npcSettings != null && npcSettings.StaysIn.size != Vector3.zero ? npcSettings.StaysIn : (Bounds?)null);
 						if (brain != null && npcSettings != null)
 						{
 							brain.RideMount = npcSettings.Mount;

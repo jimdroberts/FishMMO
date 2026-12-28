@@ -434,13 +434,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <param name="archetypeOverride">A spawner's archetype for this placement, or null for the prefab's.</param>
 		/// <param name="waypoints">Optional patrol route (a perimeter patrol's loop: <c>SpawnerDefinition.PatrolRoute</c>).</param>
 		/// <param name="ward">The settlement this NPC belongs to and its duty there, or null (<c>SpawnerDefinition.Ward</c>).</param>
+		/// <param name="staysIn">The box it may not leave (<see cref="AIController.StaysIn"/>), or null.</param>
 		/// <returns>The brain, or null when <paramref name="npc"/> is null.</returns>
 		/// <remarks>
 		/// The mount is not a parameter: a buff template in this signature would make every caller's assembly reference the
 		/// Buffs module just to call it. The spawner sets <see cref="AIController.RideMount"/> after this, before the spawn.
 		/// </remarks>
 		public AIController Prepare(NPC npc, Vector3 home, AIArchetypeTemplate archetypeOverride = null, Vector3[] waypoints = null,
-			NPCWardSettings ward = null, PatrolFormation formation = null)
+			NPCWardSettings ward = null, PatrolFormation formation = null, Bounds? staysIn = null)
 		{
 			if (npc == null)
 			{
@@ -500,6 +501,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			/* Riding (AIController.Mount): cleared every life, so a pooled body never keeps a mount its new entry does not
 			 * name; the spawner sets this life's after this call. */
 			brain.RideMount = null;
+			// Before Initialize, whose first state may set off at once.
+			brain.StaysIn = staysIn;
 
 			brain.Prepared = true;
 			brain.enabled = true;

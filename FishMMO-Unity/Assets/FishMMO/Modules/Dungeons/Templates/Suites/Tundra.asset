@@ -1,0 +1,192 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Tundra
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Tundra
+  About: Barrows of whale rib and turf on ground that never thaws below the knee.
+  Kits:
+  - Kit: Dungeons/Kit/Tundra - Built
+    Name: Whalebone Barrow
+    Form: 0
+    Weight: 0.66
+    Share: 0.6
+    Where: 0
+  - Kit: Dungeons/Kit/Tundra - Cave
+    Name: Frost Cellars
+    Form: 1
+    Weight: 0.66
+    Share: 0.42
+    Where: 0
+  - Kit: Dungeons/Kit/Tundra - Open
+    Name: Ring Ground
+    Form: 2
+    Weight: 0.66
+    Share: 0.47
+    Where: 0
+  Presets:
+  - Name: Rib House
+    About: A barrow with more than one door, and none of them used from outside.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 6
+      Floors: 2
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 3
+      Loops: 2
+      Shortcuts: 1
+      Holes: 1
+      MiniBosses: 0
+      Vistas: 0
+      Traps: 0.4
+      RoomScale: 0.85
+      Ruin: 0.45
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 1
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Tundra - Built
+          Share: 0.85
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Tundra - Cave
+          Share: 0.15
+          Where: 6
+          Forms: 01y
+        Changes: 1
+      Uses:
+      - Tomb
+      - Ossuary
+      - Ossuary
+    Races:
+    - wight
+    Boss: revenant
+    Uses:
+    - Tomb
+    - Ossuary
+    - Ossuary
+  - Name: Thaw Pits
+    About: The ground gives under foot, and under that there is another floor.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 6
+      Floors: 4
+      Direction: 2
+      LockedDoors: 0
+      SecretRooms: 3
+      Loops: 7
+      Shortcuts: 1
+      Holes: 7
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.2
+      RoomScale: 0.75
+      Ruin: 0.5
+      Fits: 0
+      FitsWide: 0
+      BossFits: 2.9
+      ShortWays: 0
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Tundra - Cave
+          Share: 0.7
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Tundra - Open
+          Share: 0.3
+          Where: 1
+          Forms: 02y
+        Changes: 3
+      Uses: []
+    Races:
+    - frostkin
+    - giant rat
+    Boss: bog troll
+    Uses: []
+  - Name: Hunters' Circle
+    About: Follow the herd stones out to where the hunters still wait.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 3
+      Floors: 1
+      Direction: 2
+      LockedDoors: 1
+      SecretRooms: 1
+      Loops: 4
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 3
+      Vistas: 7
+      Traps: 0.1
+      RoomScale: 1.35
+      Ruin: 0.6
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Tundra - Open
+          Share: 0.65
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Tundra - Built
+          Share: 0.35
+          Where: 3
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Tomb
+      - Den
+    Races:
+    - wight
+    - frost wolf
+    Boss: great elk
+    Uses:
+    - Tomb
+    - Den
+  marks:
+  - Entry: texts/about
+    Print: Barrows of whale rib and turf on ground that never thaws below the knee.
+  - Entry: kits/Dungeons/Kit/Tundra - Built
+    Print: "Dungeons/Kit/Tundra - Built\xB7Whalebone Barrow\xB7Built\xB70.66\xB70.6\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Tundra - Cave
+    Print: "Dungeons/Kit/Tundra - Cave\xB7Frost Cellars\xB7Cave\xB70.66\xB70.42\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Tundra - Open
+    Print: "Dungeons/Kit/Tundra - Open\xB7Ring Ground\xB7Open\xB70.66\xB70.47\xB7Anywhere"
+  - Entry: presets/Hunters' Circle
+    Print: "Hunters' Circle\xB7Follow the herd stones out to where the hunters still wait.\xB7Normal\xB71\xB7great elk\xB7wight,frost wolf\xB7Tomb,Den\xB711\xB73\xB71\xB7Wander\xB71\xB71\xB74\xB71\xB70\xB73\xB77\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB73|style Monument|Dungeons/Kit/Tundra - Open\xB70.65\xB7Anywhere\xB7Open|Dungeons/Kit/Tundra - Built\xB70.35\xB7End\xB7Built"
+  - Entry: presets/Rib House
+    Print: "Rib House\xB7A barrow with more than one door, and none of them used from outside.\xB7Normal\xB71\xB7revenant\xB7wight\xB7Tomb,Ossuary,Ossuary\xB79\xB76\xB72\xB7Down\xB72\xB73\xB72\xB71\xB71\xB70\xB70\xB70.4\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Tundra - Built\xB70.85\xB7Anywhere\xB7Built|Dungeons/Kit/Tundra - Cave\xB70.15\xB7Secret\xB7Cave"
+  - Entry: presets/Thaw Pits
+    Print: "Thaw Pits\xB7The ground gives under foot, and under that there is another floor.\xB7Normal\xB71\xB7bog troll\xB7frostkin,giant rat\xB7\xB78\xB76\xB74\xB7Wander\xB70\xB73\xB77\xB71\xB77\xB71\xB70\xB70.2\xB70.75\xB70\xB70.5\xB70\xB70\xB72.9\xB73|style Cavern|Dungeons/Kit/Tundra - Cave\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Tundra - Open\xB70.3\xB7Start\xB7Open"

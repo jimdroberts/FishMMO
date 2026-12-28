@@ -1,0 +1,197 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Crater
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Crater
+  About: A ring of broken hills round something that arrived.
+  Kits:
+  - Kit: Dungeons/Kit/Crater - Built
+    Name: Impact Vaults
+    Form: 0
+    Weight: 1
+    Share: 0.36
+    Where: 0
+  - Kit: Dungeons/Kit/Crater - Cave
+    Name: Shattered Ground
+    Form: 1
+    Weight: 0.66
+    Share: 0.55
+    Where: 0
+  - Kit: Dungeons/Kit/Crater - Open
+    Name: Crater Bowl
+    Form: 2
+    Weight: 0.66
+    Share: 0.4
+    Where: 1
+  Presets:
+  - Name: What Fell
+    About: Rim, slope, dig, and the hole it made on the way in.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 5
+      Floors: 3
+      Direction: 0
+      LockedDoors: 3
+      SecretRooms: 2
+      Loops: 1
+      Shortcuts: 3
+      Holes: 2
+      MiniBosses: 3
+      Vistas: 6
+      Traps: 0.2
+      RoomScale: 0.95
+      Ruin: 0.5
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Crater - Open
+          Share: 0.4
+          Where: 1
+          Forms: 02y
+        - Kit: Dungeons/Kit/Crater - Built
+          Share: 0.35
+          Where: 2
+          Forms: 00y
+        - Kit: Dungeons/Kit/Crater - Cave
+          Share: 0.25
+          Where: 3
+          Forms: 01y
+        Changes: 3
+      Uses:
+      - Study
+      - Mine
+    Races:
+    - riftspawn
+    - human
+    Boss: void spawn
+    Uses:
+    - Study
+    - Mine
+  - Name: Shock Lines
+    About: Every crack runs away from the middle. Every crack comes back.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 11
+      Floors: 3
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 3
+      Loops: 8
+      Shortcuts: 0
+      Holes: 4
+      MiniBosses: 1
+      Vistas: 1
+      Traps: 0.05
+      RoomScale: 0.8
+      Ruin: 0.3
+      Fits: 3.1
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Crater - Cave
+          Share: 0.85
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Crater - Built
+          Share: 0.15
+          Where: 1
+          Forms: 00y
+        Changes: 1
+      Uses: []
+    Races:
+    - stone golem
+    - cragborn
+    Boss: earth elemental
+    Uses: []
+  - Name: The Rim Watch
+    About: They built a wall facing inward.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 6
+      SideRooms: 8
+      Floors: 2
+      Direction: 1
+      LockedDoors: 1
+      SecretRooms: 1
+      Loops: 2
+      Shortcuts: 3
+      Holes: 2
+      MiniBosses: 3
+      Vistas: 14
+      Traps: 0.2
+      RoomScale: 0.95
+      Ruin: 0.4
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.3
+      ShortWays: 0
+      Style: 7
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Crater - Built
+          Share: 0.6
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Crater - Open
+          Share: 0.4
+          Where: 2
+          Forms: 02y
+        Changes: 4
+      Uses:
+      - Barracks
+      - Store
+      - Study
+    Races:
+    - human
+    - animated armor
+    Boss: rune guardian
+    Uses:
+    - Barracks
+    - Store
+    - Study
+  marks:
+  - Entry: texts/about
+    Print: A ring of broken hills round something that arrived.
+  - Entry: kits/Dungeons/Kit/Crater - Built
+    Print: "Dungeons/Kit/Crater - Built\xB7Impact Vaults\xB7Built\xB71\xB70.36\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Crater - Cave
+    Print: "Dungeons/Kit/Crater - Cave\xB7Shattered Ground\xB7Cave\xB70.66\xB70.55\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Crater - Open
+    Print: "Dungeons/Kit/Crater - Open\xB7Crater Bowl\xB7Open\xB70.66\xB70.4\xB7Start"
+  - Entry: presets/Shock Lines
+    Print: "Shock Lines\xB7Every crack runs away from the middle. Every crack comes back.\xB7Normal\xB71\xB7earth elemental\xB7stone golem,cragborn\xB7\xB710\xB711\xB73\xB7Wander\xB72\xB73\xB78\xB70\xB74\xB71\xB71\xB70.05\xB70.8\xB70\xB70.3\xB73.1\xB70\xB70\xB71|style Rift|Dungeons/Kit/Crater - Cave\xB70.85\xB7Anywhere\xB7Cave|Dungeons/Kit/Crater - Built\xB70.15\xB7Start\xB7Built"
+  - Entry: presets/The Rim Watch
+    Print: "The Rim Watch\xB7They built a wall facing inward.\xB7Normal\xB71\xB7rune guardian\xB7human,animated armor\xB7Barracks,Store,Study\xB76\xB78\xB72\xB7Up\xB71\xB71\xB72\xB73\xB72\xB73\xB714\xB70.2\xB70.95\xB70\xB70.4\xB70\xB70\xB73.3\xB74|style Fortress|Dungeons/Kit/Crater - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Crater - Open\xB70.4\xB7Middle\xB7Open"
+  - Entry: presets/What Fell
+    Print: "What Fell\xB7Rim, slope, dig, and the hole it made on the way in.\xB7Normal\xB71\xB7void spawn\xB7riftspawn,human\xB7Study,Mine\xB712\xB75\xB73\xB7Down\xB73\xB72\xB71\xB73\xB72\xB73\xB76\xB70.2\xB70.95\xB70\xB70.5\xB70\xB70\xB70\xB73|style Shaft|Dungeons/Kit/Crater - Open\xB70.4\xB7Start\xB7Open|Dungeons/Kit/Crater - Built\xB70.35\xB7Middle\xB7Built|Dungeons/Kit/Crater - Cave\xB70.25\xB7End\xB7Cave"

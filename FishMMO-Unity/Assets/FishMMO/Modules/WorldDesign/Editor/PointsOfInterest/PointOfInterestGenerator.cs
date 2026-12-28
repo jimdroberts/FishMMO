@@ -119,9 +119,11 @@ namespace FishMMO.Shared.WorldDesign
 				PointOfInterestFieldCarve.Restore(scene, terrains, notes);
 				// The old plan's cave mouths closed first: the new plan opens its own (and a moved or dropped cave leaves none).
 				int refilled = CaveShaper.RefillMouths(terrains, plan, PointOfInterestProbe.Asset(scene));
+				// And the pits its dungeon entrances went down by.
+				refilled += DungeonEntranceShaper.RefillPits(terrains, plan, PointOfInterestProbe.Asset(scene));
 				if (refilled > 0)
 				{
-					notes.Add($"Closed {refilled} terrain hole texel(s) round the old plan's cave mouths before planning again.");
+					notes.Add($"Closed {refilled} terrain hole texel(s) round the old plan's cave mouths and pits before planning again.");
 				}
 				SceneWater water = SceneGenerator.LoadWater(request, plan, terrains, notes);
 				SolarSystemProfile system = SolarSystemProfile.Resolve(request.Body);

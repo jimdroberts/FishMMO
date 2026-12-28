@@ -1,0 +1,183 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Geyser Basin
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Geyser Basin
+  About: Turf houses on painted ground, and boiling water under the floor.
+  Kits:
+  - Kit: Dungeons/Kit/Geyser Basin - Built
+    Name: Turf Bathhouse
+    Form: 0
+    Weight: 0.33
+    Share: 0.65
+    Where: 0
+  - Kit: Dungeons/Kit/Geyser Basin - Cave
+    Name: Boiling Pipes
+    Form: 1
+    Weight: 0.66
+    Share: 0.8
+    Where: 0
+  - Kit: Dungeons/Kit/Geyser Basin - Open
+    Name: Painted Terraces
+    Form: 2
+    Weight: 0.66
+    Share: 0.37
+    Where: 1
+  Presets:
+  - Name: Every Eleven Minutes
+    About: Count, cross, count.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 7
+      Floors: 2
+      Direction: 2
+      LockedDoors: 3
+      SecretRooms: 1
+      Loops: 1
+      Shortcuts: 2
+      Holes: 2
+      MiniBosses: 1
+      Vistas: 3
+      Traps: 0.95
+      RoomScale: 0.95
+      Ruin: 0.35
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Geyser Basin - Open
+          Share: 0.4
+          Where: 1
+          Forms: 02y
+        - Kit: Dungeons/Kit/Geyser Basin - Cave
+          Share: 0.6
+          Where: 0
+          Forms: 01y
+        Changes: 4
+      Uses: []
+    Races:
+    - steam elemental
+    - giant toad
+    Boss: water elemental
+    Uses: []
+  - Name: The Troll's Bath
+    About: The water is just right. It is occupied.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 7
+      SideRooms: 6
+      Floors: 2
+      Direction: 1
+      LockedDoors: 2
+      SecretRooms: 2
+      Loops: 2
+      Shortcuts: 2
+      Holes: 1
+      MiniBosses: 2
+      Vistas: 3
+      Traps: 0.1
+      RoomScale: 1.35
+      Ruin: 0.3
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3
+      ShortWays: 0
+      Style: 6
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Geyser Basin - Built
+          Share: 0.65
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Geyser Basin - Open
+          Share: 0.35
+          Where: 2
+          Forms: 02y
+        Changes: 3
+      Uses:
+      - Barracks
+      - Store
+    Races:
+    - troll
+    - frogfolk
+    Boss: snow troll
+    Uses:
+    - Barracks
+    - Store
+  - Name: Sinter Stair
+    About: White steps grown, not cut, going down in clouds.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 8
+      Floors: 6
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 4
+      Loops: 5
+      Shortcuts: 1
+      Holes: 3
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.05
+      RoomScale: 1.1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Geyser Basin - Cave
+          Share: 1
+          Where: 0
+          Forms: 01y
+        Changes: 0
+      Uses: []
+    Races:
+    - frogfolk
+    - steam elemental
+    Boss: giant eel
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: Turf houses on painted ground, and boiling water under the floor.
+  - Entry: kits/Dungeons/Kit/Geyser Basin - Built
+    Print: "Dungeons/Kit/Geyser Basin - Built\xB7Turf Bathhouse\xB7Built\xB70.33\xB70.65\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Geyser Basin - Cave
+    Print: "Dungeons/Kit/Geyser Basin - Cave\xB7Boiling Pipes\xB7Cave\xB70.66\xB70.8\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Geyser Basin - Open
+    Print: "Dungeons/Kit/Geyser Basin - Open\xB7Painted Terraces\xB7Open\xB70.66\xB70.37\xB7Start"
+  - Entry: presets/Every Eleven Minutes
+    Print: "Every Eleven Minutes\xB7Count, cross, count.\xB7Normal\xB71\xB7water elemental\xB7steam elemental,giant toad\xB7\xB79\xB77\xB72\xB7Wander\xB73\xB71\xB71\xB72\xB72\xB71\xB73\xB70.95\xB70.95\xB70\xB70.35\xB70\xB70\xB70\xB74|style Rift|Dungeons/Kit/Geyser Basin - Open\xB70.4\xB7Start\xB7Open|Dungeons/Kit/Geyser Basin - Cave\xB70.6\xB7Anywhere\xB7Cave"
+  - Entry: presets/Sinter Stair
+    Print: "Sinter Stair\xB7White steps grown, not cut, going down in clouds.\xB7Normal\xB71\xB7giant eel\xB7frogfolk,steam elemental\xB7\xB710\xB78\xB76\xB7Down\xB70\xB74\xB75\xB71\xB73\xB71\xB70\xB70.05\xB71.1\xB70\xB70.7\xB70\xB70\xB70\xB70|style Cavern|Dungeons/Kit/Geyser Basin - Cave\xB71\xB7Anywhere\xB7Cave"
+  - Entry: presets/The Troll's Bath
+    Print: "The Troll's Bath\xB7The water is just right. It is occupied.\xB7Normal\xB71\xB7snow troll\xB7troll,frogfolk\xB7Barracks,Store\xB77\xB76\xB72\xB7Up\xB72\xB72\xB72\xB72\xB71\xB72\xB73\xB70.1\xB71.35\xB70\xB70.3\xB70\xB70\xB73\xB73|style Drowned|Dungeons/Kit/Geyser Basin - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Geyser Basin - Open\xB70.35\xB7Middle\xB7Open"

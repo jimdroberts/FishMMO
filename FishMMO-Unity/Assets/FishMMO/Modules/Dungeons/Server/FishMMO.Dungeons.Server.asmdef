@@ -1,0 +1,32 @@
+{
+    "name": "FishMMO.Dungeons.Server",
+    "rootNamespace": "FishMMO.Server",
+    "references": [
+        "FishMMO.Core",
+        "FishMMO.Shared",
+        "FishMMO.Server",
+        "FishMMO.Modular",
+        "FishMMO.Dungeons",
+        "FishMMO.Dungeons.Generation",
+        "FishMMO.WorldInteractables",
+        "FishMMO.NPCs",
+        "FishMMO.NPCs.Server",
+        "KinematicCharacterController",
+        "Nucleus.Integrations.Unity"
+    ],
+    "includePlatforms": [
+        "Editor",
+        "LinuxStandalone64Server",
+        "CloudRendering",
+        "WindowsStandalone32Server",
+        "WindowsStandalone64Server"
+    ],
+    "excludePlatforms": [],
+    "defineConstraints": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,1585 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cecbb1c384cf30b64a58dcad8b7b6b73, type: 3}
+  m_Name: Lights Kit
+  m_EditorClassIdentifier: FishMMO.Structures::FishMMO.Shared.Structures.StructureKit
+  Base: {fileID: 11400000, guid: 9cd980841b9077ab1a8f1045b406e1a6, type: 2}
+  Slots:
+  - Role: 1000
+    Pieces:
+    - Prefab: {fileID: 6175433445637052473, guid: 8037608f78499afe93a247df53582d86, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5336702189033191223, guid: ab3b51626afcccb33acda25e155fc3c6, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7522892220669501677, guid: 91869bbab9958d52f55cc16348114511, type: 3}
+      Facing: 3
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 4723472826063993489, guid: 09a5b42dd00b745bb4467eb9fbc98fe2, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7305959841310430489, guid: 031baba0e12dc9d8bbec845ea3531d5d, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5683263499207313229, guid: fa003ba9656a22ce1cb514f666a1b70a, type: 3}
+      Facing: 9
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5459932134979970309, guid: d9e9945259964fce62ac667435a6ee0b, type: 3}
+      Facing: 14
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6046547955573553574, guid: 797c86394a4ab0d1153037a29a76058f, type: 3}
+      Facing: 8
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6953929799912667476, guid: 88a94da0350fc0f052e0b60b19a147d1, type: 3}
+      Facing: 12
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5429567467100082131, guid: d2a0bfbf643b432b4e40801c955c1d01, type: 3}
+      Facing: 7
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7866341290418093104, guid: 8941d2b17ff578d588bd1e6d8c338af6, type: 3}
+      Facing: 10
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6173164518077839778, guid: a19f35102099727f8619a281710905e7, type: 3}
+      Facing: 11
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1001
+    Pieces:
+    - Prefab: {fileID: 7127901474590741915, guid: bd2f28d9a832434df608fa9fd593511e, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6778334486817426106, guid: 9ca880a8cdb147300d7247daa8829624, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5820899505714511458, guid: 41cb5d69003d81c18a3b82c8fff7199d, type: 3}
+      Facing: 8
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8491197574417874635, guid: fdb67a1354c63dd69bc8fcb713fdf038, type: 3}
+      Facing: 12
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7743910225159424467, guid: 4904f64d3a0d2f969a75684b5adc5e45, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8424609177785213682, guid: 44276c145cf9de71698a70dc7aede006, type: 3}
+      Facing: 3
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5386502109617724085, guid: 0e636194d5c96c64908106c512827cf5, type: 3}
+      Facing: 5
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 9080453902756909426, guid: 817fb92c5d1b05a775894e44479e7812, type: 3}
+      Facing: 11
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8119372170847772897, guid: b0f9fe62edb4e201fe8f8a598711bb41, type: 3}
+      Facing: 14
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5928145723057487349, guid: aa4bc3ea6dc10469761c359d9b0fb54c, type: 3}
+      Facing: 17
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1002
+    Pieces:
+    - Prefab: {fileID: 6143516471393806854, guid: ad1a73a63c0ec1011b77046d2df83f2d, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5652247726271073652, guid: f3d327b1054c54630d7d730697d5b3ea, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6950632844787960869, guid: e3305f6ec4a6d75274f6a58e0c1f056c, type: 3}
+      Facing: 9
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5074475331508832101, guid: 028417b0b742e36502efccf348a24fc9, type: 3}
+      Facing: 3
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6138897595864096916, guid: ed368064a84940575d31aee7ddba7271, type: 3}
+      Facing: 14
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6932392131066849977, guid: 1a406d79c7f9d0b9a9fb8b8a5f042e91, type: 3}
+      Facing: 12
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1003
+    Pieces:
+    - Prefab: {fileID: 6250803979371273434, guid: 58fa772ffe5e19d60c84de84fe8a1685, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 9053425330706067329, guid: 354dcf8e0f3027812e2daa582ba26dfd, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8461101074543869685, guid: f4961551f9ca43efcc7418aa3b755f75, type: 3}
+      Facing: 9
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5053974205958352001, guid: 8db65024537b1f7e05b66911ae7a65b3, type: 3}
+      Facing: 3
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 9125980687452470493, guid: 143fe7bc9a8ce0b7b0dc50c1198e9892, type: 3}
+      Facing: 14
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8596176917120759533, guid: 83086a28cdf8769f114d879074bef892, type: 3}
+      Facing: 12
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1004
+    Pieces:
+    - Prefab: {fileID: 8979595479815430556, guid: d6a6213fca09f0bd0100fde4b046ed8e, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5983431557709263140, guid: 6d0f2fefd6b9c17610416d0c4e33bba1, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5685265345762427183, guid: 6f2413dcfa9bdc253f53b89f8c81e93b, type: 3}
+      Facing: 3
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7880610627259582062, guid: 533c614e5bb5b98de3de32899f2a1614, type: 3}
+      Facing: 9
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1005
+    Pieces:
+    - Prefab: {fileID: 8557512325879989145, guid: 0cb2fb732bc6810ff17032c874e93739, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6150720962908736388, guid: 14a0c3e4ff9b32ce52698f3d313ac0b3, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1006
+    Pieces:
+    - Prefab: {fileID: 7678814557059564151, guid: 556e83de62f0625b955267e6437d11b5, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5582963239533080031, guid: a15945c4d2885389c96bd6c9e4c69387, type: 3}
+      Facing: 15
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1007
+    Pieces:
+    - Prefab: {fileID: 7000862221851689575, guid: 4567f9875ad21f31a1e332cd842fc37b, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 9068922225626855712, guid: 968dac3f0ebf9ff50e4ab258fbcb62f2, type: 3}
+      Facing: 8
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6943111723099325125, guid: 48932b45c535cb1be4af917d8c90529b, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7563119219427134304, guid: cb17168bd4cccbf5f14c8181da17c9f3, type: 3}
+      Facing: 12
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1008
+    Pieces:
+    - Prefab: {fileID: 5208597584719327141, guid: b7dc1faa71d4ed6cc0f08725b9022705, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8596750883460007831, guid: 903e16043a394fe13770800f883a4296, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 4884292389200266529, guid: e53c46650a1222e3a06af6a672acb7d6, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1009
+    Pieces:
+    - Prefab: {fileID: 6238582459740886328, guid: 4c3293fc357604d41395fc6487a5d2c6, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1010
+    Pieces:
+    - Prefab: {fileID: 9055668640773660822, guid: 62b4ef6aa54f0fb362e57c37f79dde45, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7354653197946897483, guid: c5eaef487df6b3e4423d617534ec3718, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5195958974824168507, guid: a57937cea652f2c1716b390656fa7ded, type: 3}
+      Facing: 13
+      Weight: 0.6
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5422374672100535247, guid: 92cd3646e46f543039a02686e2d030a0, type: 3}
+      Facing: 14
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7623094803704681130, guid: f3edfdfe52eedebd021e4b3a401e0edf, type: 3}
+      Facing: 9
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5581561158487848159, guid: ddb57bb4e9e49b170cbb9799ab3dcbd8, type: 3}
+      Facing: 9
+      Weight: 0.8
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 4720822836845038757, guid: 732088ca2748ebec686f0fd53d35c4f2, type: 3}
+      Facing: 9
+      Weight: 0.6
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5232799015459035470, guid: f825d0e91f1dadc8271a47131dd9f74d, type: 3}
+      Facing: 15
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5843361825122522366, guid: 528272250c9731c832301e1b97e3f388, type: 3}
+      Facing: 8
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8117334082877936591, guid: 2faba33ec3b8ae7e871dbcf37721de93, type: 3}
+      Facing: 7
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8722961589031447114, guid: b7b2a98fafe7770060793c3ce7e84f68, type: 3}
+      Facing: 7
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5003142382411091466, guid: 555fef127fa5153028f4b56b011f1ae1, type: 3}
+      Facing: 16
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6250134133627918578, guid: 6b7f627b71a1fb09c4f136d05377fcc9, type: 3}
+      Facing: 12
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5731311613287061221, guid: 0387597c2b07c0565148a1c55266303e, type: 3}
+      Facing: 17
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1011
+    Pieces:
+    - Prefab: {fileID: 8242042368596428237, guid: 4cbc26b50b6319cc3840010d78aa8840, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1012
+    Pieces:
+    - Prefab: {fileID: 7538337730467732837, guid: 41d7c52484ebb01f2442fb527c4585af, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1013
+    Pieces:
+    - Prefab: {fileID: 7801629672676088490, guid: e5ce6ae90eba16ab0b737be2ce6b2f00, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1014
+    Pieces:
+    - Prefab: {fileID: 5138886406006925953, guid: 03666b5880bf4a5c11c8ff07b0a7d064, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1015
+    Pieces:
+    - Prefab: {fileID: 6801805422501628235, guid: 1f0809be7c67e1b02f42097370ace07d, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1016
+    Pieces:
+    - Prefab: {fileID: 8130994075094523474, guid: 94686d104d76e76ad4799f80631747c6, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1017
+    Pieces:
+    - Prefab: {fileID: 7624308847807797075, guid: 38fe7c35f223c67c4be6aeefb5899f22, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1018
+    Pieces:
+    - Prefab: {fileID: 6342366043676611595, guid: f5bd92b4011303be2363ae7dd705cbdc, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1019
+    Pieces:
+    - Prefab: {fileID: 5913590210045020259, guid: 0fd8e2adcf6b78fc72f3670c70a20d0e, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1020
+    Pieces:
+    - Prefab: {fileID: 6381737199240394891, guid: 72bd86679fbff46fcde54c4d89c1c21d, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1021
+    Pieces:
+    - Prefab: {fileID: 7005540923546575989, guid: c8a893857589a54eb14649d7e5ceb8e4, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1022
+    Pieces:
+    - Prefab: {fileID: 9068161783373845420, guid: 09cb71d00868fc9b9e98d553d024924f, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7828940003640097581, guid: c6943a395e7662209b00e8d11681316f, type: 3}
+      Facing: 3
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1025
+    Pieces:
+    - Prefab: {fileID: 5687898531785240593, guid: f3bb93a37b22440197d00a61d6cfe7b1, type: 3}
+      Facing: 8
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6386077291102838289, guid: 7ecaac275dc17898ffbc19d3a70ad067, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 4724637238185209084, guid: 3f283501cff94a3927752ab3103a8717, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8764968406609821007, guid: ae0bffce3e022f2843bbdc7ff3809646, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5020844175523442893, guid: 79a03cfca51b4553a756a6947901852e, type: 3}
+      Facing: 17
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6517201823848086547, guid: b893264008eebd7130f9b609e4b300d3, type: 3}
+      Facing: 16
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6380132033357168036, guid: d73713c896ad6ea73c7139577a4395cb, type: 3}
+      Facing: 12
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8783407432830114813, guid: 8257bbafc6cd0b2dfd24204c1e9bb2d2, type: 3}
+      Facing: 14
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8163074306107121796, guid: 71ed18c50e2eebc40f70798e570b9e2e, type: 3}
+      Facing: 5
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1026
+    Pieces:
+    - Prefab: {fileID: 7056576850814718918, guid: d89e29742a546b79df5c00364ca4d7c5, type: 3}
+      Facing: 8
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8749466277699910293, guid: e8721e5dfd5449439bf05845d71af87f, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1027
+    Pieces:
+    - Prefab: {fileID: 8387568349660857994, guid: 7fa7e9da2717a539090cd663a71fd5d1, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7200182423490484435, guid: 8fb94c7988cb2382aada9c0737771ec9, type: 3}
+      Facing: 8
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5483886283485064607, guid: f13b3c6c538e73c45ca37b939a050f83, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7247191762457013431, guid: 3ee8e64f4fdec16e13a014a09b975c5f, type: 3}
+      Facing: 11
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7161639764421985109, guid: 237b8b56648ba881df6f53f7c28c8749, type: 3}
+      Facing: 10
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5225470157720345997, guid: 56f2a06f95e5440ca13a7be84c3066ac, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8274974819077582488, guid: 04f727380b1964ce788334bbd3ceb758, type: 3}
+      Facing: 12
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5772231060989951524, guid: 7da894e6e3fa8a46965372bf5489cba0, type: 3}
+      Facing: 9
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1028
+    Pieces:
+    - Prefab: {fileID: 9180441640854794695, guid: 24cfc84f6b1b7ea4dc86d55b0e368bdf, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1029
+    Pieces:
+    - Prefab: {fileID: 4954258047088080321, guid: d8934660292e31b0f98190eb4db023c1, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1030
+    Pieces:
+    - Prefab: {fileID: 7455763375918484700, guid: 613a8ce8d4cb7e0899d429ecba84632b, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5407897167660704551, guid: 4cd9afcccdd71fbfbf30d048ffab83d8, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1032
+    Pieces:
+    - Prefab: {fileID: 8376603482869011874, guid: b91099520d6b9801bbe09a0c20d7c262, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8420867228687761820, guid: 6ecbcbe9533b0b3ca1bc939b86c850bb, type: 3}
+      Facing: 9
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6879748416426606830, guid: 68275a4d5b14a952edfcaa974000ada7, type: 3}
+      Facing: 10
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6932923281881449842, guid: 84ed4b87c89fd3858a1431f3e3debb60, type: 3}
+      Facing: 7
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5432363125013633431, guid: 53e4c2f9445f26fd66432fb3983fe118, type: 3}
+      Facing: 3
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8955887406358680165, guid: f3b0c6629a7bd5575ae5667abaec0ab3, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7293742718354296473, guid: e0958c7d6e0a1d0346de41d02b0b004d, type: 3}
+      Facing: 14
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1033
+    Pieces:
+    - Prefab: {fileID: 6859242581213983021, guid: 0c1445e6fc68ff2d174b8f71aea3a417, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8824184657133252204, guid: 3881f7dd4508ef4f8b2aee190377c8b2, type: 3}
+      Facing: 3
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6861224003128913173, guid: 257a114aa7258cb82a33d9928016460f, type: 3}
+      Facing: 12
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1034
+    Pieces:
+    - Prefab: {fileID: 5336899069608911766, guid: e4000ef76710298bc6b4ef9e179962a9, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7023016474347816192, guid: cca95933097f07559dce5679ff0cd9db, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5974017888961756604, guid: 155398187a0878940ffa91b3b027cbbf, type: 3}
+      Facing: 8
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 4789003899274259254, guid: 5c60c582a07f642fee2c4bf9aea71aea, type: 3}
+      Facing: 12
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8665148892253102386, guid: a62b985c513445532a4db271490d6057, type: 3}
+      Facing: 14
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1035
+    Pieces:
+    - Prefab: {fileID: 6340941229563855998, guid: dfcd5ee7671b8b8bacdf113f494e7a55, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1036
+    Pieces:
+    - Prefab: {fileID: 6603948523576562720, guid: 034a399344fd278b676d1dd902f99beb, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6988056594040213153, guid: c2f4280fbc3f4d1710bffa152508a7b7, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8688783552871868336, guid: e71afe5bfc81e55a017c36af51c8abbc, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5131506723936088567, guid: 2ae3b2f82d4ad6dc785bc5015f1e629a, type: 3}
+      Facing: 7
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1037
+    Pieces:
+    - Prefab: {fileID: 6270644440773405615, guid: 2f080ed956d053a101dff3108a67c63b, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1038
+    Pieces:
+    - Prefab: {fileID: 6723263590576323126, guid: 9e8287fb765f7200e095b07e99a369a5, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6906850610471587443, guid: b0d220a66858a17e6470e8ed0e8f434b, type: 3}
+      Facing: 8
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1039
+    Pieces:
+    - Prefab: {fileID: 5307790452892109503, guid: f1c1fe17a01ec5fcabe50c67a1358c4d, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1040
+    Pieces:
+    - Prefab: {fileID: 4648577312220959862, guid: df25f79bd7c935fc02817afa337f86a3, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1041
+    Pieces:
+    - Prefab: {fileID: 7990267244211804349, guid: 6eff64be91d4effbe2121c55ccf3bebc, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1042
+    Pieces:
+    - Prefab: {fileID: 4846989798496160349, guid: 0976abcf90998a3fdf6d60d2cf714247, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5031824707604723121, guid: e0f7f3609da14f11714d5bbafc266105, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7945012647358357209, guid: 44a8f931a306264ed2f90aac2aaac0b3, type: 3}
+      Facing: 14
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1043
+    Pieces:
+    - Prefab: {fileID: 7782317654663504842, guid: 11560896cbbe2fc7066ee7f7e52f69eb, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5710763584042692060, guid: e83a1bff71be11c46fada9e6eed4f7e1, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1044
+    Pieces:
+    - Prefab: {fileID: 6676765452813154656, guid: 9ba96ce6e79a648145ae8d9b3d4e2231, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8599552169346239928, guid: 269feb072acc3cceaa4523552290f41f, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5447725294864042906, guid: bfb30ea9ae7b68ec72428a602d39bbbe, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6808516502572117767, guid: cbd55bf3e9fa195c759b9ab3bca3f861, type: 3}
+      Facing: 16
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1045
+    Pieces:
+    - Prefab: {fileID: 8894762280977170895, guid: 503d2fcaf05ca7a816ed7e3369e5db26, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8810969008257669003, guid: 4b50ebf91b630a3ac5040611396fcaa2, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1046
+    Pieces:
+    - Prefab: {fileID: 6162302068787065425, guid: 43716d3e15fca8e46b5faa26b14871e6, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8036779047083916775, guid: 552654524bbdd6b9361181c07ab0632e, type: 3}
+      Facing: 12
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6628722386309196632, guid: 65998fb1d18b10ec7835ec7de8bd89ad, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1047
+    Pieces:
+    - Prefab: {fileID: 6449103906670992896, guid: c97f6ad96d707bfeee8f2497dd9a710b, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8113622790569067488, guid: b7e8f124455dca65e9d78e1fdefed621, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6740197692057353166, guid: 46bb83b37d7c2839414ce8b98370792e, type: 3}
+      Facing: 14
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 4775620303595251994, guid: 7226c31707d809d71898cd0d82b18482, type: 3}
+      Facing: 12
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8115526446723129703, guid: da7175beae4fd5762ec0ada5a1250616, type: 3}
+      Facing: 16
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1049
+    Pieces:
+    - Prefab: {fileID: 5240712501666248002, guid: 963edbe7362f9cb11db3ee776d6e72fa, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6813837315876245099, guid: 3375281e9c29146aa52f8523b4a29930, type: 3}
+      Facing: 3
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8554318210207828638, guid: dec7df651472389537fd8ec0798a8723, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1050
+    Pieces:
+    - Prefab: {fileID: 7299913988060166451, guid: 6f40b7338dfcaedec9c4e2cfc72378b4, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5157159157401778787, guid: fa0eba1023e29a46551ab5623d372d95, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1051
+    Pieces:
+    - Prefab: {fileID: 7237011143024660826, guid: e7d04e8b3fd950be7043e38361af9071, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1052
+    Pieces:
+    - Prefab: {fileID: 7072687718961402944, guid: 18571c72371565c21be17f32d0a37401, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8825533711633077211, guid: a1f7e1de780eadbdd6d7d6f4ad5676ee, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8005865604785938366, guid: 99e5bc55edc3fa017294dae4643f7efe, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1053
+    Pieces:
+    - Prefab: {fileID: 7212558617204161619, guid: 30808354b506e16850e8b9730e5ff7b1, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7072812206672581739, guid: 5e2ce3f884049321363b3e1ab0915aa5, type: 3}
+      Facing: 16
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1054
+    Pieces:
+    - Prefab: {fileID: 5208047187709394336, guid: 10c00fade8f3b5d64262473d7ec987ef, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1056
+    Pieces:
+    - Prefab: {fileID: 8091974489895847535, guid: 8f996e10b52b3406fd60dbd760193e55, type: 3}
+      Facing: 9
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5417317157225100599, guid: e998430b9dca517f98b1bd7cf98bd6de, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1057
+    Pieces:
+    - Prefab: {fileID: 5443854849827054560, guid: 978b3bbf74cefe05a266dce9be675ff2, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1058
+    Pieces:
+    - Prefab: {fileID: 8370871654787766895, guid: 092a7f10e93c4cb87df8b39293868af9, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 1059
+    Pieces:
+    - Prefab: {fileID: 6793026998829359693, guid: cab56464651f788b8966c28ab0949238, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9192
+    Pieces:
+    - Prefab: {fileID: 6561506297518668343, guid: 0f6b16f67012d608920dcc5b524a6cfb, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5879508369425240021, guid: bf37a31f51482db850e408083d236529, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7781009983162601012, guid: da2b7d7b7da3241a4982639bcbfbb9be, type: 3}
+      Facing: 3
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8217132175900658451, guid: 64d0278b834025f10789b4574b18e807, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6516361375770280493, guid: b68a8e94ec65ad969a44f8eb432a455f, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5598789078418060863, guid: f3551af79c04a236a225cd40e19c7a86, type: 3}
+      Facing: 9
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7976240874460515590, guid: bccf5468435d4316d7da5880d69e96ad, type: 3}
+      Facing: 14
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 4926688342406769393, guid: 334c55dc1bc202107b282d4d6d392ce0, type: 3}
+      Facing: 8
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5144148605324503879, guid: 50fbdb90c5609e5eb6675a53aa7892a9, type: 3}
+      Facing: 12
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6475391364185925711, guid: 359f0d118242e043d5379fe0198b6aef, type: 3}
+      Facing: 7
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7214332428068738679, guid: c3ba87dd89f60ae5ef68b2a3eb9bc42a, type: 3}
+      Facing: 10
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5574724953236026623, guid: 6c44bcc96c02e3d9c10628a38f75ea4e, type: 3}
+      Facing: 11
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9193
+    Pieces:
+    - Prefab: {fileID: 5135418322949543521, guid: 481edb70ce518c00052067f394963d8a, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7186224996038626093, guid: 2abb3fd97dd22fb3c824c093682085c2, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6312584317365727059, guid: 0d13b833f467d8f4ca8d86f6a7708610, type: 3}
+      Facing: 8
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5284807844650105105, guid: f71efa4f1ec70f9cb490aab5a07bc84c, type: 3}
+      Facing: 12
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6649938950466704825, guid: 06a0dfd355d8df7b65a6f6ec9c6acac6, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8107934946902077888, guid: 5248727fd1b05eb69441989f4e67cbf5, type: 3}
+      Facing: 3
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6644948913173939344, guid: 7ea0e5d3a5df7339643f04d71cbc9c29, type: 3}
+      Facing: 5
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6144060031995874637, guid: eda8d01c300a2e97b867fad3a1094520, type: 3}
+      Facing: 11
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 9058811703872506646, guid: 71175ce3c7b626ce93a7b4cab2309df7, type: 3}
+      Facing: 14
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8390586452534123184, guid: 27a601ec098f2e7effc4e4947ffac123, type: 3}
+      Facing: 17
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9196
+    Pieces:
+    - Prefab: {fileID: 6092156282458329142, guid: d910ef0e7d6f81b5e3ec3194c1d9103e, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8969479557825684215, guid: d360cd40ed8c3489dab237b27352d2e2, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5491728161753068649, guid: 1889f6f6e7dcb0943ca2f7a1d75f7722, type: 3}
+      Facing: 3
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8366884944560434154, guid: 0c4b0a72efb59240cfdf5b2baa24ca7c, type: 3}
+      Facing: 9
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9197
+    Pieces:
+    - Prefab: {fileID: 7931451690185483890, guid: c4264a3fd03c4b0847c3199352a4f2f1, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8246934802674372933, guid: 1e8f08bc201f09079b9b1f62dd120031, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9199
+    Pieces:
+    - Prefab: {fileID: 7024107881047492251, guid: d17522437d0222b2c577871f948dcbc2, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7173077427871125043, guid: 3a0f5be30d8979e773260e1b5c591890, type: 3}
+      Facing: 8
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5357159289483188994, guid: ff75a049a64e5bff0842887f79fd9f44, type: 3}
+      Facing: 12
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9201
+    Pieces:
+    - Prefab: {fileID: 4945684499373818497, guid: bfe136a9460e1b2b52b78af89202e957, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9219
+    Pieces:
+    - Prefab: {fileID: 6127399636153874839, guid: c726b853f50af8cc8bae79decee06efe, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 4705995839606667996, guid: ccf341c17387a6f5378046c0d003fb2e, type: 3}
+      Facing: 8
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8320443759569913698, guid: 45875790d04f1e6ac299507eb943a1bf, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5060681148028170016, guid: 4901f0da9d78be13c311d00b2f1a1abd, type: 3}
+      Facing: 9
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9221
+    Pieces:
+    - Prefab: {fileID: 8594176168438651061, guid: 3a430c156d239a05b3cff26a6d3c030e, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9222
+    Pieces:
+    - Prefab: {fileID: 7208357632825772354, guid: 27498d86dc31124b589dcc761eedb4d4, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9224
+    Pieces:
+    - Prefab: {fileID: 6906155094939404650, guid: 154497448348205b74d5a9bfc25da20f, type: 3}
+      Facing: 1
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6229617501489362197, guid: 5e51a38bd720f16121f29aab7e6dcfca, type: 3}
+      Facing: 10
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8266982005922672764, guid: bc6cb0bd6e55bb4f8155121e2f79f731, type: 3}
+      Facing: 7
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7170361512657583778, guid: 1ca0049111e82d823a391fe1a33c3eb0, type: 3}
+      Facing: 3
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6308990937280149159, guid: 666ca32a63b3787227a01000164412ce, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7925215967614672656, guid: 9d6f5704488211df3a5ab1a6e01af1ea, type: 3}
+      Facing: 14
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9225
+    Pieces:
+    - Prefab: {fileID: 7787369343684538622, guid: 3f4c6be33a54d1cfa6cfbda1108711ce, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9226
+    Pieces:
+    - Prefab: {fileID: 8906211082265937913, guid: 85ca8ac9452ad895a7efdc6e0d0352ac, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6434830279089438216, guid: 19b333c9e5d55b40ab0d0ca2e5cf7750, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 4742475191079789951, guid: a59e6881a2e3b2ef63744e7e17f45acd, type: 3}
+      Facing: 8
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 9054245142754445545, guid: 3741ed33a03cdf873ceb28718830092b, type: 3}
+      Facing: 12
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6579260650338272153, guid: 16fd6c0d878210663b336cdab373dce0, type: 3}
+      Facing: 14
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9227
+    Pieces:
+    - Prefab: {fileID: 4796614823400779473, guid: 24a952486ae0adc6d324b26304b71f15, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9228
+    Pieces:
+    - Prefab: {fileID: 6916356086142306737, guid: bc81d2dcd9aba935d0a958269af799e7, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 4658738390218737499, guid: e8ee0e483044fc65fc8f39a1f6375705, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6283327115635394812, guid: 249c052e2ffd32e7a800b0053bcb1bac, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6411568524489091302, guid: 89dfcd0aba830dc2711c61ac489d9711, type: 3}
+      Facing: 7
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9229
+    Pieces:
+    - Prefab: {fileID: 6684019858645403725, guid: cde450f0ed6759cd3a86a6ac18b23c3a, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9230
+    Pieces:
+    - Prefab: {fileID: 6447753682436230271, guid: 2f3e358d3ce9afeeefc5100eb5096aa1, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 6953285856396520274, guid: e48e89e1d5e63635d2b2374077d23cc7, type: 3}
+      Facing: 8
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9231
+    Pieces:
+    - Prefab: {fileID: 7348806752863337171, guid: a6e8e372f1b62199449e86e18b076daa, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9232
+    Pieces:
+    - Prefab: {fileID: 6531803309455009969, guid: 6b7ef8331cc531edae90f92bb3cf13d5, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9233
+    Pieces:
+    - Prefab: {fileID: 5676346657630147983, guid: bf64255491cc8b9ba6f86244e735626a, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9235
+    Pieces:
+    - Prefab: {fileID: 8233284978605771875, guid: ea6e5a31afb7e92c8fbc8fcb6dd7d467, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 5018401234827627578, guid: 95e08ea3219e0aa54789dd0d83114999, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9237
+    Pieces:
+    - Prefab: {fileID: 8883184630095960398, guid: 941e9b0bf28be69b449066e79042a02f, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 7254587339515807867, guid: a6fc2cfcac9f2c63ee0895fc7df2a52d, type: 3}
+      Facing: 13
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9241
+    Pieces:
+    - Prefab: {fileID: 8157691316631738782, guid: 22103d91379462218774948bd2e8180d, type: 3}
+      Facing: 3
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9242
+    Pieces:
+    - Prefab: {fileID: 6551631638874266458, guid: 702fda2b03e3e2f4653b6c4a9ee7419b, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+    - Prefab: {fileID: 8755958861631914838, guid: e31febeeff47a04e9e25c712b5575060, type: 3}
+      Facing: 2
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9243
+    Pieces:
+    - Prefab: {fileID: 8152553144269856249, guid: 85487827e64b507d62e8de064f765efe, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9245
+    Pieces:
+    - Prefab: {fileID: 4901734431361160658, guid: d88cf5e236e1f6947e2ce18c8242e05a, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9246
+    Pieces:
+    - Prefab: {fileID: 7309964454877527092, guid: 1f385e2fa889e81ef37ab00184bebf85, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  - Role: 9249
+    Pieces:
+    - Prefab: {fileID: 9004262164389100088, guid: a8f4577cb221142883ecb98a71603bde, type: 3}
+      Facing: 0
+      Weight: 1
+      LowestStorey: 0
+      HighestStorey: 0
+      NotTwiceInARow: 0
+  Surfaces: []

@@ -309,9 +309,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 
 		/// <summary>
 		/// Creates the spawners of <paramref name="table"/> for a scene instance and queues their
-		/// starts, exactly as a load seen through <c>NetworkScenes.SceneOpened</c> does. Internal for tests.
+		/// starts, exactly as a load seen through <c>NetworkScenes.SceneOpened</c> does. For a scene whose
+		/// spawners are only known once it is loaded, a dungeon made as it is entered.
 		/// </summary>
-		internal void QueueScene(Scene scene, SceneSpawnTable table)
+		public void QueueScene(Scene scene, SceneSpawnTable table)
 		{
 			List<SpawnerRuntime> spawners = CreateSpawners(scene, table);
 			if (spawners == null)

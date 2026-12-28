@@ -1,0 +1,71 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace FishMMO.Shared.Modular
+{
+	/// <summary>
+	/// A building as the game stores it: the kits it is built from and a short list of pieces. Everything seen and walked on is
+	/// put together from the kits' prefabs when it is loaded, once for every copy of the building.
+	/// </summary>
+	public abstract class ModularDesign : ScriptableObject
+	{
+		[SerializeField, HideInInspector] private byte[] packed = Array.Empty<byte>();
+
+		/// <summary>The kits <see cref="ModularPiece.Kit"/> counts.</summary>
+		public abstract IReadOnlyList<ModularKit> Kits { get; }
+
+		/// <summary>How many bytes the list takes.</summary>
+		public int PackedSize => packed != null ? packed.Length : 0;
+
+		/// <summary>The pieces, unpacked afresh.</summary>
+		public List<ModularPiece> Unpack() => ModularPacking.Read(packed);
+
+		public void Pack(IReadOnlyList<ModularPiece> pieces) => packed = ModularPacking.Write(pieces);
+
+		/// <summary>The kit a piece is from, or null.</summary>
+		public ModularKit KitOf(in ModularPiece piece) => Kits != null && piece.Kit >= 0 && piece.Kit < Kits.Count ? Kits[piece.Kit] : null;
+
+		/// <summary>The prefab of a piece, or null when its kit has none.</summary>
+		public GameObject PrefabOf(in ModularPiece piece)
+		{
+			ModularKit kit = KitOf(piece);
+			return kit != null ? kit.Prefab(piece.Slot, piece.Variant) : null;
+		}
+
+		/// <summary>What a prefab's material is drawn with in this building.</summary>
+		public virtual Material Dress(ModularKit kit, Material material) => kit.Wear(material);
+
+		/// <summary>
+		/// Lets surfaces of different materials be drawn as one: returns true with what the vertices carry of this material and
+		/// the one material that reads it. False draws the material by itself.
+		/// </summary>
+		public virtual bool TryInk(Material material, out ModularInk ink, out Material shared)
+		{
+			ink = default;
+			shared = null;
+			return false;
+		}
+
+		/// <summary>True to keep a mesh per group (rooms that are hidden and lit apart); false joins the whole building.</summary>
+		public virtual bool SplitGroups => false;
+
+		/// <summary>The least part of the screen's height each level of detail is drawn at, nearest first.</summary>
+		public virtual float[] LevelHeights => new[] { 0.45f, 0.14f, 0.012f };
+
+		/// <summary>What it has besides its pieces, afresh; null for nothing. Main thread only.</summary>
+		public virtual ModularGrowth Growth() => null;
+
+		/// <summary>Whether a group's meshes cast shadows.</summary>
+		public virtual bool CastsShadow(int group) => true;
+	}
+
+	/// <summary>What a joined mesh's vertices carry of their material, so that many materials draw as one.</summary>
+	public struct ModularInk
+	{
+		public Color32 Colour;
+		/// <summary>Four small numbers, 0 to 255: the layers of the kit's texture arrays (colour, normal, mask, glow).</summary>
+		public Color32 Layers;
+		public Vector4 Settings;
+	}
+}

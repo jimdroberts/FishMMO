@@ -1,0 +1,53 @@
+{
+    "name": "FishMMO.Dungeons.Tests",
+    "rootNamespace": "FishMMO.UnitTests",
+    "references": [
+        "FishMMO.Modular",
+        "FishMMO.Structures",
+        "FishMMO.Dungeons",
+        "FishMMO.Core",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "FishMMO.Shared",
+        "FishMMO.Shared.Tools.Editor",
+        "FishMMO.Dungeons.Generation",
+        "FishMMO.Dungeons.Editor",
+        "FishMMO.WorldDesign.Editor",
+        "FishMMO.WorldSimulation",
+        "FishMMO.WorldSimulation.Editor",
+        "FishMMO.WorldInteractables",
+        "FishMMO.Matchmaking",
+        "FishMMO.NPCs",
+        "Unity.Mathematics",
+        "Unity.AI.Navigation",
+        "Nucleus.Integrations.Unity",
+        "KinematicCharacterController",
+        "FishMMO.Collision",
+        "Unity.Physics",
+        "Unity.Collections",
+        "Unity.Entities",
+        "FishMMO.Dungeons.Server",
+        "FishMMO.Dungeons.Random.Client",
+        "FishMMO.Client",
+        "FishMMO.Server",
+        "FishMMO.NPCs.Server"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "Nucleus.dll",
+        "CodeBoost.dll",
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS",
+        "!UNITY_SERVER"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

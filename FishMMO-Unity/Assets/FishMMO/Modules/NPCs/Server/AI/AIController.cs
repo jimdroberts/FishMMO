@@ -539,7 +539,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				if (value != null)
 				{
 					// If a target is set, update the agent's destination to the target's position.
-					Navigator.SetDestination(value.position);
+					Vector3 towards = value.position;
+					KeepIn(ref towards);
+					Navigator.SetDestination(towards);
 				}
 				else
 				{
@@ -3232,6 +3234,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			if (!AgentIsUsable())
 				return false;
 
+			KeepIn(ref position);
 			Navigator.SetDestination(position);
 			Timers.RepathCooldown = RepathInterval;
 			return true;

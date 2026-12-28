@@ -6302,6 +6302,25 @@ MonoBehaviour:
       Tint: {r: 0.22745098, g: 0.41568628, b: 0.5411765, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: temperate
+    Weight: 1
+  - Style: coastal
+    Weight: 0.6
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Lake - Built
+    Weight: 0.66
+    Share: 0.62
+    Where: 0
+  - Kit: Dungeons/Kit/Lake - Cave
+    Weight: 0.66
+    Share: 0.57
+    Where: 0
+  - Kit: Dungeons/Kit/Lake - Open
+    Weight: 0.66
+    Share: 0.3
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Molasse
@@ -6907,3 +6926,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/coastal
+    Fingerprint: "coastal\xD70.6"
+  - Field: buildingStyles/temperate
+    Fingerprint: "temperate\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Lake - Built
+    Fingerprint: "Dungeons/Kit/Lake - Built\xD70.66\xD7Anywhere\xD70.62"
+  - Field: dungeonKits/Dungeons/Kit/Lake - Cave
+    Fingerprint: "Dungeons/Kit/Lake - Cave\xD70.66\xD7Anywhere\xD70.57"
+  - Field: dungeonKits/Dungeons/Kit/Lake - Open
+    Fingerprint: "Dungeons/Kit/Lake - Open\xD70.66\xD7Anywhere\xD70.3"
+  - Field: dungeonKits
+    Fingerprint: <entries>

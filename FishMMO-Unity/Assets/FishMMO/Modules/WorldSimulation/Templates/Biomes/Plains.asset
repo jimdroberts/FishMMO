@@ -11080,6 +11080,25 @@ MonoBehaviour:
       Tint: {r: 0.5411765, g: 0.16470589, b: 0.101960786, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: temperate
+    Weight: 1
+  - Style: steppe
+    Weight: 0.6
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Plains - Built
+    Weight: 0.33
+    Share: 0.8
+    Where: 0
+  - Kit: Dungeons/Kit/Plains - Cave
+    Weight: 0.66
+    Share: 0.67
+    Where: 0
+  - Kit: Dungeons/Kit/Plains - Open
+    Weight: 0.66
+    Share: 0.42
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Redbed
@@ -12031,3 +12050,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/variant/scorched/main
     Fingerprint: 1000
+  - Field: buildingStyles/steppe
+    Fingerprint: "steppe\xD70.6"
+  - Field: buildingStyles/temperate
+    Fingerprint: "temperate\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Plains - Built
+    Fingerprint: "Dungeons/Kit/Plains - Built\xD70.33\xD7Anywhere\xD70.8"
+  - Field: dungeonKits/Dungeons/Kit/Plains - Cave
+    Fingerprint: "Dungeons/Kit/Plains - Cave\xD70.66\xD7Anywhere\xD70.67"
+  - Field: dungeonKits/Dungeons/Kit/Plains - Open
+    Fingerprint: "Dungeons/Kit/Plains - Open\xD70.66\xD7Anywhere\xD70.42"
+  - Field: dungeonKits
+    Fingerprint: <entries>

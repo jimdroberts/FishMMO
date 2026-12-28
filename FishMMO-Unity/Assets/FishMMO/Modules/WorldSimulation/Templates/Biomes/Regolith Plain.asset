@@ -2938,6 +2938,23 @@ MonoBehaviour:
       Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: mountain
+    Weight: 1
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Regolith Plain - Built
+    Weight: 0.66
+    Share: 0.82
+    Where: 0
+  - Kit: Dungeons/Kit/Regolith Plain - Cave
+    Weight: 0.66
+    Share: 0.4
+    Where: 0
+  - Kit: Dungeons/Kit/Regolith Plain - Open
+    Weight: 0.66
+    Share: 0.27
+    Where: 1
   authoredMarks:
   - Field: ownRock
     Fingerprint: Granite
@@ -3471,3 +3488,15 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/mountain
+    Fingerprint: "mountain\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Regolith Plain - Built
+    Fingerprint: "Dungeons/Kit/Regolith Plain - Built\xD70.66\xD7Anywhere\xD70.82"
+  - Field: dungeonKits/Dungeons/Kit/Regolith Plain - Cave
+    Fingerprint: "Dungeons/Kit/Regolith Plain - Cave\xD70.66\xD7Anywhere\xD70.4"
+  - Field: dungeonKits/Dungeons/Kit/Regolith Plain - Open
+    Fingerprint: "Dungeons/Kit/Regolith Plain - Open\xD70.66\xD7Start\xD70.27"
+  - Field: dungeonKits
+    Fingerprint: <entries>

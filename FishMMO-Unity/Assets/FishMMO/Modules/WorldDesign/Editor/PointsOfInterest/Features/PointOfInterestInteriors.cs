@@ -37,6 +37,10 @@ namespace FishMMO.Shared.WorldDesign
 			{
 				PointOfInterestSiteContext.PlacedRoom placed = context.Rooms[i];
 				AddRoomBox(context, placed);
+				if (placed.Furnished)
+				{
+					continue;
+				}
 				int seed = (int)PointOfInterestPlanner.Hash(context.Record != null ? context.Record.Id : 0, i, (int)placed.Room.Kind, 0x1A7E);
 				// A shop let to a trade is furnished as that trade's, its plain shelves its trade's stocked ones.
 				StructureRoom room = placed.Room;
@@ -80,7 +84,7 @@ namespace FishMMO.Shared.WorldDesign
 					AddRoomLight(context, placed, seed);
 				}
 			}
-			if (items == 0 && context.Rooms.Count > 0)
+			if (items == 0 && context.Rooms.Exists(room => !room.Furnished))
 			{
 				PointOfInterestFeatureKit.Note(context, "rooms left bare: the furniture pieces are not generated yet (Biome Tools → Generate biome art, then regenerate).");
 			}

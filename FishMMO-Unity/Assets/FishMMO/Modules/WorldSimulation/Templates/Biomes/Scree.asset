@@ -8408,6 +8408,27 @@ MonoBehaviour:
       Tint: {r: 0.16470589, g: 0.22745098, b: 0.41568628, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: mountain
+    Weight: 1
+  - Style: steppe
+    Weight: 0.2
+  - Style: northern
+    Weight: 0.3
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Scree - Built
+    Weight: 0.66
+    Share: 0.45
+    Where: 3
+  - Kit: Dungeons/Kit/Scree - Cave
+    Weight: 0.66
+    Share: 0.65
+    Where: 0
+  - Kit: Dungeons/Kit/Scree - Open
+    Weight: 0.66
+    Share: 0.4
+    Where: 1
   authoredMarks:
   - Field: ownRock
     Fingerprint: Granodiorite
@@ -9287,3 +9308,19 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/mountain
+    Fingerprint: "mountain\xD71"
+  - Field: buildingStyles/northern
+    Fingerprint: "northern\xD70.3"
+  - Field: buildingStyles/steppe
+    Fingerprint: "steppe\xD70.2"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Scree - Built
+    Fingerprint: "Dungeons/Kit/Scree - Built\xD70.66\xD7End\xD70.45"
+  - Field: dungeonKits/Dungeons/Kit/Scree - Cave
+    Fingerprint: "Dungeons/Kit/Scree - Cave\xD70.66\xD7Anywhere\xD70.65"
+  - Field: dungeonKits/Dungeons/Kit/Scree - Open
+    Fingerprint: "Dungeons/Kit/Scree - Open\xD70.66\xD7Start\xD70.4"
+  - Field: dungeonKits
+    Fingerprint: <entries>

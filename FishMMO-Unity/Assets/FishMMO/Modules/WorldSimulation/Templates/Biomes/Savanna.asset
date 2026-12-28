@@ -8832,6 +8832,27 @@ MonoBehaviour:
       Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: desert
+    Weight: 0.8
+  - Style: jungle
+    Weight: 0.8
+  - Style: steppe
+    Weight: 0.4
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Savanna - Built
+    Weight: 0.66
+    Share: 0.65
+    Where: 0
+  - Kit: Dungeons/Kit/Savanna - Cave
+    Weight: 0.66
+    Share: 0.55
+    Where: 0
+  - Kit: Dungeons/Kit/Savanna - Open
+    Weight: 0.33
+    Share: 0.6
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Granite
@@ -9715,3 +9736,19 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/desert
+    Fingerprint: "desert\xD70.8"
+  - Field: buildingStyles/jungle
+    Fingerprint: "jungle\xD70.8"
+  - Field: buildingStyles/steppe
+    Fingerprint: "steppe\xD70.4"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Savanna - Built
+    Fingerprint: "Dungeons/Kit/Savanna - Built\xD70.66\xD7Anywhere\xD70.65"
+  - Field: dungeonKits/Dungeons/Kit/Savanna - Cave
+    Fingerprint: "Dungeons/Kit/Savanna - Cave\xD70.66\xD7Anywhere\xD70.55"
+  - Field: dungeonKits/Dungeons/Kit/Savanna - Open
+    Fingerprint: "Dungeons/Kit/Savanna - Open\xD70.33\xD7Anywhere\xD70.6"
+  - Field: dungeonKits
+    Fingerprint: <entries>

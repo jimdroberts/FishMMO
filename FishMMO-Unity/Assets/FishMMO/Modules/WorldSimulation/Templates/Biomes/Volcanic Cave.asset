@@ -3151,6 +3151,27 @@ MonoBehaviour:
       Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: volcanic
+    Weight: 1
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Volcanic Cave - Built
+    Weight: 0.33
+    Share: 0.3
+    Where: 1
+  - Kit: Dungeons/Kit/Volcanic Cave - Cave
+    Weight: 0.66
+    Share: 0.57
+    Where: 0
+  - Kit: Dungeons/Kit/Volcanic Cave - Glass
+    Weight: 0.66
+    Share: 0.47
+    Where: 0
+  - Kit: Dungeons/Kit/Volcanic Cave - Open
+    Weight: 0.66
+    Share: 0.3
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Basalt
@@ -3740,3 +3761,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/volcanic
+    Fingerprint: "volcanic\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Volcanic Cave - Built
+    Fingerprint: "Dungeons/Kit/Volcanic Cave - Built\xD70.33\xD7Start\xD70.3"
+  - Field: dungeonKits/Dungeons/Kit/Volcanic Cave - Cave
+    Fingerprint: "Dungeons/Kit/Volcanic Cave - Cave\xD70.66\xD7Anywhere\xD70.57"
+  - Field: dungeonKits/Dungeons/Kit/Volcanic Cave - Glass
+    Fingerprint: "Dungeons/Kit/Volcanic Cave - Glass\xD70.66\xD7Anywhere\xD70.47"
+  - Field: dungeonKits/Dungeons/Kit/Volcanic Cave - Open
+    Fingerprint: "Dungeons/Kit/Volcanic Cave - Open\xD70.66\xD7Anywhere\xD70.3"
+  - Field: dungeonKits
+    Fingerprint: <entries>

@@ -7021,6 +7021,25 @@ MonoBehaviour:
       Tint: {r: 0.5411765, g: 0.2901961, b: 0.16470589, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: northern
+    Weight: 1
+  - Style: mountain
+    Weight: 0.5
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Geyser Basin - Built
+    Weight: 0.33
+    Share: 0.65
+    Where: 0
+  - Kit: Dungeons/Kit/Geyser Basin - Cave
+    Weight: 0.66
+    Share: 0.8
+    Where: 0
+  - Kit: Dungeons/Kit/Geyser Basin - Open
+    Weight: 0.66
+    Share: 0.37
+    Where: 1
   authoredMarks:
   - Field: ownRock
     Fingerprint: Rhyolite
@@ -7854,3 +7873,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/mountain
+    Fingerprint: "mountain\xD70.5"
+  - Field: buildingStyles/northern
+    Fingerprint: "northern\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Geyser Basin - Built
+    Fingerprint: "Dungeons/Kit/Geyser Basin - Built\xD70.33\xD7Anywhere\xD70.65"
+  - Field: dungeonKits/Dungeons/Kit/Geyser Basin - Cave
+    Fingerprint: "Dungeons/Kit/Geyser Basin - Cave\xD70.66\xD7Anywhere\xD70.8"
+  - Field: dungeonKits/Dungeons/Kit/Geyser Basin - Open
+    Fingerprint: "Dungeons/Kit/Geyser Basin - Open\xD70.66\xD7Start\xD70.37"
+  - Field: dungeonKits
+    Fingerprint: <entries>

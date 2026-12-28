@@ -1,0 +1,201 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Jungle Ruins
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Jungle Ruins
+  About: A capital with trees in its throne room.
+  Kits:
+  - Kit: Dungeons/Kit/Jungle Ruins - Built
+    Name: Strangled Halls
+    Form: 0
+    Weight: 1
+    Share: 0.33
+    Where: 3
+  - Kit: Dungeons/Kit/Jungle Ruins - Cave
+    Name: Swallowed Street
+    Form: 1
+    Weight: 0.66
+    Share: 0.52
+    Where: 0
+  - Kit: Dungeons/Kit/Jungle Ruins - Open
+    Name: Tree-Broken Plaza
+    Form: 2
+    Weight: 0.66
+    Share: 0.47
+    Where: 0
+  Presets:
+  - Name: The Green Capital
+    About: Palace, plaza, archive; and the trees have a say in all of it.
+    Size: 2
+    Weight: 1
+    Settings:
+      MainRooms: 16
+      SideRooms: 10
+      Floors: 4
+      Direction: 2
+      LockedDoors: 1
+      SecretRooms: 2
+      Loops: 5
+      Shortcuts: 1
+      Holes: 6
+      MiniBosses: 3
+      Vistas: 13
+      Traps: 0.15
+      RoomScale: 1.15
+      Ruin: 0.9
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.5
+      ShortWays: 0
+      Style: 8
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Jungle Ruins - Built
+          Share: 0.5
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Jungle Ruins - Open
+          Share: 0.3
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Jungle Ruins - Cave
+          Share: 0.2
+          Where: 4
+          Forms: 01y
+        Changes: 9
+      Uses:
+      - Library
+      - Library
+      - Chapel
+    Races:
+    - serpentfolk
+    - giant spider
+    Boss: hydra
+    Uses:
+    - Library
+    - Library
+    - Chapel
+  - Name: Ball Court
+    About: The rules are carved on the wall. So are the losers.
+    Size: 0
+    Weight: 1
+    Settings:
+      MainRooms: 5
+      SideRooms: 4
+      Floors: 2
+      Direction: 1
+      LockedDoors: 1
+      SecretRooms: 1
+      Loops: 2
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 6
+      Traps: 0.1
+      RoomScale: 1.5
+      Ruin: 0.6
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Jungle Ruins - Open
+          Share: 0.65
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Jungle Ruins - Built
+          Share: 0.35
+          Where: 3
+          Forms: 00y
+        Changes: 2
+      Uses:
+      - Armoury
+      - Chapel
+    Races:
+    - skeleton
+    - catfolk
+    Boss: minotaur
+    Uses:
+    - Armoury
+    - Chapel
+  - Name: Numbered Doors
+    About: Every house in the lane is somebody's nest now.
+    Size: 2
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 12
+      Floors: 1
+      Direction: 2
+      LockedDoors: 0
+      SecretRooms: 3
+      Loops: 6
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.35
+      RoomScale: 0.75
+      Ruin: 0.5
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 1
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Jungle Ruins - Cave
+          Share: 0.85
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Jungle Ruins - Built
+          Share: 0.15
+          Where: 3
+          Forms: 00y
+        Changes: 1
+      Uses:
+      - Store
+      - Study
+    Races:
+    - giant spider
+    - spiderkin
+    Boss: spider queen
+    Uses:
+    - Store
+    - Study
+  marks:
+  - Entry: texts/about
+    Print: A capital with trees in its throne room.
+  - Entry: kits/Dungeons/Kit/Jungle Ruins - Built
+    Print: "Dungeons/Kit/Jungle Ruins - Built\xB7Strangled Halls\xB7Built\xB71\xB70.33\xB7End"
+  - Entry: kits/Dungeons/Kit/Jungle Ruins - Cave
+    Print: "Dungeons/Kit/Jungle Ruins - Cave\xB7Swallowed Street\xB7Cave\xB70.66\xB70.52\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Jungle Ruins - Open
+    Print: "Dungeons/Kit/Jungle Ruins - Open\xB7Tree-Broken Plaza\xB7Open\xB70.66\xB70.47\xB7Anywhere"
+  - Entry: presets/Ball Court
+    Print: "Ball Court\xB7The rules are carved on the wall. So are the losers.\xB7Small\xB71\xB7minotaur\xB7skeleton,catfolk\xB7Armoury,Chapel\xB75\xB74\xB72\xB7Up\xB71\xB71\xB72\xB71\xB70\xB72\xB76\xB70.1\xB71.5\xB70\xB70.6\xB70\xB70\xB70\xB72|style Monument|Dungeons/Kit/Jungle Ruins - Open\xB70.65\xB7Anywhere\xB7Open|Dungeons/Kit/Jungle Ruins - Built\xB70.35\xB7End\xB7Built"
+  - Entry: presets/Numbered Doors
+    Print: "Numbered Doors\xB7Every house in the lane is somebody's nest now.\xB7Large\xB71\xB7spider queen\xB7giant spider,spiderkin\xB7Store,Study\xB710\xB712\xB71\xB7Wander\xB70\xB73\xB76\xB71\xB70\xB71\xB70\xB70.35\xB70.75\xB70\xB70.5\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Jungle Ruins - Cave\xB70.85\xB7Anywhere\xB7Cave|Dungeons/Kit/Jungle Ruins - Built\xB70.15\xB7End\xB7Built"
+  - Entry: presets/The Green Capital
+    Print: "The Green Capital\xB7Palace, plaza, archive; and the trees have a say in all of it.\xB7Large\xB71\xB7hydra\xB7serpentfolk,giant spider\xB7Library,Library,Chapel\xB716\xB710\xB74\xB7Wander\xB71\xB72\xB75\xB71\xB76\xB73\xB713\xB70.15\xB71.15\xB70\xB70.9\xB70\xB70\xB73.5\xB79|style Court|Dungeons/Kit/Jungle Ruins - Built\xB70.5\xB7Anywhere\xB7Built|Dungeons/Kit/Jungle Ruins - Open\xB70.3\xB7Anywhere\xB7Open|Dungeons/Kit/Jungle Ruins - Cave\xB70.2\xB7Deep\xB7Cave"

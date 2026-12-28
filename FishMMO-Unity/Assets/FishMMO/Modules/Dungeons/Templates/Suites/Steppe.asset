@@ -1,0 +1,191 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Steppe
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Steppe
+  About: Kurgans and tile-fronted tombs in an ocean of feather grass.
+  Kits:
+  - Kit: Dungeons/Kit/Steppe - Built
+    Name: Horde Tomb
+    Form: 0
+    Weight: 1
+    Share: 0.41
+    Where: 0
+  - Kit: Dungeons/Kit/Steppe - Cave
+    Name: Log Chambers
+    Form: 1
+    Weight: 0.66
+    Share: 0.57
+    Where: 0
+  - Kit: Dungeons/Kit/Steppe - Open
+    Name: Stone Riders
+    Form: 2
+    Weight: 0.33
+    Share: 0.6
+    Where: 0
+  Presets:
+  - Name: The Khan's Sleep
+    About: He went down with forty guards. They were not told how long.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 13
+      SideRooms: 5
+      Floors: 5
+      Direction: 0
+      LockedDoors: 4
+      SecretRooms: 4
+      Loops: 1
+      Shortcuts: 2
+      Holes: 0
+      MiniBosses: 4
+      Vistas: 0
+      Traps: 0.6
+      RoomScale: 1.05
+      Ruin: 0.15
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Steppe - Built
+          Share: 0.65
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Steppe - Cave
+          Share: 0.35
+          Where: 3
+          Forms: 01y
+        Changes: 2
+      Uses:
+      - Tomb
+      - Armoury
+    Races:
+    - skeleton
+    - ghost knight
+    Boss: death knight
+    Uses:
+    - Tomb
+    - Armoury
+  - Name: Four Winds
+    About: A tomb in the middle, a rider at each side, and one has to ask them all.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 6
+      Floors: 2
+      Direction: 2
+      LockedDoors: 4
+      SecretRooms: 1
+      Loops: 5
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 6
+      Traps: 0.1
+      RoomScale: 1.35
+      Ruin: 0.6
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 10
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Steppe - Open
+          Share: 0.6
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Steppe - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
+        Changes: 5
+      Uses: []
+    Races:
+    - centaur
+    - wight
+    Boss: headless rider
+    Uses: []
+  - Name: Wolf Kurgan
+    About: The wolves dug in from the side and found company.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 7
+      SideRooms: 9
+      Floors: 2
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 2
+      Loops: 4
+      Shortcuts: 1
+      Holes: 1
+      MiniBosses: 0
+      Vistas: 0
+      Traps: 0.4
+      RoomScale: 0.85
+      Ruin: 0.65
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 1
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Steppe - Cave
+          Share: 0.8
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Steppe - Built
+          Share: 0.2
+          Where: 3
+          Forms: 00y
+        Changes: 1
+      Uses:
+      - Tomb
+      - Den
+    Races:
+    - wolffolk
+    - dire wolf
+    Boss: werewolf
+    Uses:
+    - Tomb
+    - Den
+  marks:
+  - Entry: texts/about
+    Print: Kurgans and tile-fronted tombs in an ocean of feather grass.
+  - Entry: kits/Dungeons/Kit/Steppe - Built
+    Print: "Dungeons/Kit/Steppe - Built\xB7Horde Tomb\xB7Built\xB71\xB70.41\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Steppe - Cave
+    Print: "Dungeons/Kit/Steppe - Cave\xB7Log Chambers\xB7Cave\xB70.66\xB70.57\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Steppe - Open
+    Print: "Dungeons/Kit/Steppe - Open\xB7Stone Riders\xB7Open\xB70.33\xB70.6\xB7Anywhere"
+  - Entry: presets/Four Winds
+    Print: "Four Winds\xB7A tomb in the middle, a rider at each side, and one has to ask them all.\xB7Normal\xB71\xB7headless rider\xB7centaur,wight\xB7\xB710\xB76\xB72\xB7Wander\xB74\xB71\xB75\xB71\xB70\xB72\xB76\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB75|style Vault|Dungeons/Kit/Steppe - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Steppe - Built\xB70.4\xB7End\xB7Built"
+  - Entry: presets/The Khan's Sleep
+    Print: "The Khan's Sleep\xB7He went down with forty guards. They were not told how long.\xB7Normal\xB71\xB7death knight\xB7skeleton,ghost knight\xB7Tomb,Armoury\xB713\xB75\xB75\xB7Down\xB74\xB74\xB71\xB72\xB70\xB74\xB70\xB70.6\xB71.05\xB70\xB70.15\xB70\xB70\xB70\xB72|style Monument|Dungeons/Kit/Steppe - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Steppe - Cave\xB70.35\xB7End\xB7Cave"
+  - Entry: presets/Wolf Kurgan
+    Print: "Wolf Kurgan\xB7The wolves dug in from the side and found company.\xB7Normal\xB71\xB7werewolf\xB7wolffolk,dire wolf\xB7Tomb,Den\xB77\xB79\xB72\xB7Down\xB71\xB72\xB74\xB71\xB71\xB70\xB70\xB70.4\xB70.85\xB70\xB70.65\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Steppe - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Steppe - Built\xB70.2\xB7End\xB7Built"

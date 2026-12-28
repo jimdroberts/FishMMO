@@ -2709,6 +2709,25 @@ MonoBehaviour:
       Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: volcanic
+    Weight: 1
+  - Style: mountain
+    Weight: 0.4
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Built
+    Weight: 1
+    Share: 0.5
+    Where: 0
+  - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Cave
+    Weight: 0.33
+    Share: 0.7
+    Where: 4
+  - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Open
+    Weight: 0.66
+    Share: 0.4
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Basalt
@@ -3236,3 +3255,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/mountain
+    Fingerprint: "mountain\xD70.4"
+  - Field: buildingStyles/volcanic
+    Fingerprint: "volcanic\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Sulphuric Cloud Deck - Built
+    Fingerprint: "Dungeons/Kit/Sulphuric Cloud Deck - Built\xD71\xD7Anywhere\xD70.5"
+  - Field: dungeonKits/Dungeons/Kit/Sulphuric Cloud Deck - Cave
+    Fingerprint: "Dungeons/Kit/Sulphuric Cloud Deck - Cave\xD70.33\xD7Deep\xD70.7"
+  - Field: dungeonKits/Dungeons/Kit/Sulphuric Cloud Deck - Open
+    Fingerprint: "Dungeons/Kit/Sulphuric Cloud Deck - Open\xD70.66\xD7Anywhere\xD70.4"
+  - Field: dungeonKits
+    Fingerprint: <entries>

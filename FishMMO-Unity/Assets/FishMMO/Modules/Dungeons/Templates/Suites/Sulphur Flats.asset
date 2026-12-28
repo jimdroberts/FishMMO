@@ -1,0 +1,189 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Sulphur Flats
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Sulphur Flats
+  About: Yellow ground, bad air, and people who mine it all the same.
+  Kits:
+  - Kit: Dungeons/Kit/Sulphur Flats - Built
+    Name: Brimstone Works
+    Form: 0
+    Weight: 0.33
+    Share: 0.8
+    Where: 0
+  - Kit: Dungeons/Kit/Sulphur Flats - Cave
+    Name: Yellow Throats
+    Form: 1
+    Weight: 1
+    Share: 0.43
+    Where: 0
+  - Kit: Dungeons/Kit/Sulphur Flats - Open
+    Name: Fumarole Field
+    Form: 2
+    Weight: 0.66
+    Share: 0.45
+    Where: 0
+  Presets:
+  - Name: The Blue Fires
+    About: At night the ground burns, quite quietly.
+    Size: 0
+    Weight: 1
+    Settings:
+      MainRooms: 6
+      SideRooms: 5
+      Floors: 2
+      Direction: 2
+      LockedDoors: 1
+      SecretRooms: 1
+      Loops: 4
+      Shortcuts: 1
+      Holes: 3
+      MiniBosses: 3
+      Vistas: 2
+      Traps: 0.55
+      RoomScale: 1.35
+      Ruin: 0.6
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Sulphur Flats - Open
+          Share: 0.75
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Sulphur Flats - Cave
+          Share: 0.25
+          Where: 3
+          Forms: 01y
+        Changes: 2
+      Uses: []
+    Races:
+    - imp
+    - salamander
+    Boss: hellborn
+    Uses: []
+  - Name: Mask Row
+    About: One mask is missing from its hook.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 9
+      Floors: 3
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 5
+      Loops: 2
+      Shortcuts: 2
+      Holes: 1
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.5
+      RoomScale: 1.1
+      Ruin: 0.6
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 9
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Sulphur Flats - Built
+          Share: 0.8
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Sulphur Flats - Cave
+          Share: 0.2
+          Where: 4
+          Forms: 01y
+        Changes: 1
+      Uses:
+      - Forge
+      - Store
+      - Mine
+    Races:
+    - plague walker
+    - zombie
+    Boss: flesh golem
+    Uses:
+    - Forge
+    - Store
+    - Mine
+  - Name: Breath of the Pit
+    About: It breathes in for longer than it breathes out.
+    Size: 0
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 3
+      Floors: 6
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 2
+      Loops: 1
+      Shortcuts: 3
+      Holes: 5
+      MiniBosses: 2
+      Vistas: 1
+      Traps: 0.15
+      RoomScale: 1.2
+      Ruin: 0.5
+      Fits: 0
+      FitsWide: 0
+      BossFits: 2.9
+      ShortWays: 0
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Sulphur Flats - Cave
+          Share: 0.85
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Sulphur Flats - Open
+          Share: 0.15
+          Where: 1
+          Forms: 02y
+        Changes: 1
+      Uses: []
+    Races:
+    - imp
+    - giant bat
+    Boss: demon
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: Yellow ground, bad air, and people who mine it all the same.
+  - Entry: kits/Dungeons/Kit/Sulphur Flats - Built
+    Print: "Dungeons/Kit/Sulphur Flats - Built\xB7Brimstone Works\xB7Built\xB70.33\xB70.8\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Sulphur Flats - Cave
+    Print: "Dungeons/Kit/Sulphur Flats - Cave\xB7Yellow Throats\xB7Cave\xB71\xB70.43\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Sulphur Flats - Open
+    Print: "Dungeons/Kit/Sulphur Flats - Open\xB7Fumarole Field\xB7Open\xB70.66\xB70.45\xB7Anywhere"
+  - Entry: presets/Breath of the Pit
+    Print: "Breath of the Pit\xB7It breathes in for longer than it breathes out.\xB7Small\xB71\xB7demon\xB7imp,giant bat\xB7\xB78\xB73\xB76\xB7Down\xB72\xB72\xB71\xB73\xB75\xB72\xB71\xB70.15\xB71.2\xB70\xB70.5\xB70\xB70\xB72.9\xB71|style Shaft|Dungeons/Kit/Sulphur Flats - Cave\xB70.85\xB7Anywhere\xB7Cave|Dungeons/Kit/Sulphur Flats - Open\xB70.15\xB7Start\xB7Open"
+  - Entry: presets/Mask Row
+    Print: "Mask Row\xB7One mask is missing from its hook.\xB7Normal\xB71\xB7flesh golem\xB7plague walker,zombie\xB7Forge,Store,Mine\xB711\xB79\xB73\xB7Down\xB72\xB75\xB72\xB72\xB71\xB71\xB70\xB70.5\xB71.1\xB70\xB70.6\xB70\xB70\xB70\xB71|style Works|Dungeons/Kit/Sulphur Flats - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Sulphur Flats - Cave\xB70.2\xB7Deep\xB7Cave"
+  - Entry: presets/The Blue Fires
+    Print: "The Blue Fires\xB7At night the ground burns, quite quietly.\xB7Small\xB71\xB7hellborn\xB7imp,salamander\xB7\xB76\xB75\xB72\xB7Wander\xB71\xB71\xB74\xB71\xB73\xB73\xB72\xB70.55\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB72|style Cavern|Dungeons/Kit/Sulphur Flats - Open\xB70.75\xB7Anywhere\xB7Open|Dungeons/Kit/Sulphur Flats - Cave\xB70.25\xB7End\xB7Cave"

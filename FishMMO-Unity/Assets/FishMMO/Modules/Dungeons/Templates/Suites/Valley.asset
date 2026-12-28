@@ -1,0 +1,189 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Valley
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Valley
+  About: Mills, vaults and river terraces between two walls of conglomerate.
+  Kits:
+  - Kit: Dungeons/Kit/Valley - Built
+    Name: Mill Vaults
+    Form: 0
+    Weight: 0.66
+    Share: 0.67
+    Where: 0
+  - Kit: Dungeons/Kit/Valley - Cave
+    Name: Pudding Caves
+    Form: 1
+    Weight: 0.66
+    Share: 0.57
+    Where: 0
+  - Kit: Dungeons/Kit/Valley - Open
+    Name: Water Meadow
+    Form: 2
+    Weight: 0.66
+    Share: 0.25
+    Where: 1
+  Presets:
+  - Name: The Miller's Second Floor
+    About: Down. The second floor is down.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 5
+      Floors: 3
+      Direction: 0
+      LockedDoors: 3
+      SecretRooms: 5
+      Loops: 1
+      Shortcuts: 2
+      Holes: 0
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.45
+      RoomScale: 0.9
+      Ruin: 0.3
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 9
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Valley - Built
+          Share: 1
+          Where: 0
+          Forms: 00y
+        Changes: 0
+      Uses:
+      - Store
+      - Forge
+      - Study
+    Races:
+    - human
+    - gremlin
+    Boss: clockwork soldier
+    Uses:
+    - Store
+    - Forge
+    - Study
+  - Name: Between the Weirs
+    About: Meadow, millrace, cave behind the fall.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 9
+      Floors: 2
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 2
+      Loops: 4
+      Shortcuts: 2
+      Holes: 1
+      MiniBosses: 1
+      Vistas: 3
+      Traps: 0.15
+      RoomScale: 1.1
+      Ruin: 0.3
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Valley - Open
+          Share: 0.4
+          Where: 1
+          Forms: 02y
+        - Kit: Dungeons/Kit/Valley - Built
+          Share: 0.35
+          Where: 2
+          Forms: 00y
+        - Kit: Dungeons/Kit/Valley - Cave
+          Share: 0.25
+          Where: 3
+          Forms: 01y
+        Changes: 4
+      Uses: []
+    Races:
+    - otterfolk
+    - foxfolk
+    Boss: undine
+    Uses: []
+  - Name: Plumstone Deep
+    About: A cave that drops its walls on people, a pebble at a time.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 5
+      Floors: 5
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 1
+      Loops: 5
+      Shortcuts: 1
+      Holes: 4
+      MiniBosses: 1
+      Vistas: 2
+      Traps: 0.05
+      RoomScale: 1.4
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Valley - Cave
+          Share: 0.9
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Valley - Open
+          Share: 0.1
+          Where: 1
+          Forms: 02y
+        Changes: 1
+      Uses: []
+    Races:
+    - giant toad
+    - giant bat
+    Boss: cave bear
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: Mills, vaults and river terraces between two walls of conglomerate.
+  - Entry: kits/Dungeons/Kit/Valley - Built
+    Print: "Dungeons/Kit/Valley - Built\xB7Mill Vaults\xB7Built\xB70.66\xB70.67\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Valley - Cave
+    Print: "Dungeons/Kit/Valley - Cave\xB7Pudding Caves\xB7Cave\xB70.66\xB70.57\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Valley - Open
+    Print: "Dungeons/Kit/Valley - Open\xB7Water Meadow\xB7Open\xB70.66\xB70.25\xB7Start"
+  - Entry: presets/Between the Weirs
+    Print: "Between the Weirs\xB7Meadow, millrace, cave behind the fall.\xB7Normal\xB71\xB7undine\xB7otterfolk,foxfolk\xB7\xB79\xB79\xB72\xB7Wander\xB72\xB72\xB74\xB72\xB71\xB71\xB73\xB70.15\xB71.1\xB70\xB70.3\xB70\xB70\xB70\xB74|style Rift|Dungeons/Kit/Valley - Open\xB70.4\xB7Start\xB7Open|Dungeons/Kit/Valley - Built\xB70.35\xB7Middle\xB7Built|Dungeons/Kit/Valley - Cave\xB70.25\xB7End\xB7Cave"
+  - Entry: presets/Plumstone Deep
+    Print: "Plumstone Deep\xB7A cave that drops its walls on people, a pebble at a time.\xB7Normal\xB71\xB7cave bear\xB7giant toad,giant bat\xB7\xB712\xB75\xB75\xB7Down\xB70\xB71\xB75\xB71\xB74\xB71\xB72\xB70.05\xB71.4\xB70\xB70.7\xB70\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Valley - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Valley - Open\xB70.1\xB7Start\xB7Open"
+  - Entry: presets/The Miller's Second Floor
+    Print: "The Miller's Second Floor\xB7Down. The second floor is down.\xB7Normal\xB71\xB7clockwork soldier\xB7human,gremlin\xB7Store,Forge,Study\xB79\xB75\xB73\xB7Down\xB73\xB75\xB71\xB72\xB70\xB71\xB70\xB70.45\xB70.9\xB70\xB70.3\xB70\xB70\xB70\xB70|style Works|Dungeons/Kit/Valley - Built\xB71\xB7Anywhere\xB7Built"

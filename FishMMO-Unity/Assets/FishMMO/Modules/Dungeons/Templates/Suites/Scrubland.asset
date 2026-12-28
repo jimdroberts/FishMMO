@@ -1,0 +1,185 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Scrubland
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Scrubland
+  About: Missions, caliche cellars and arroyos full of thorns.
+  Kits:
+  - Kit: Dungeons/Kit/Scrubland - Built
+    Name: Silent Mission
+    Form: 0
+    Weight: 0.33
+    Share: 0.8
+    Where: 0
+  - Kit: Dungeons/Kit/Scrubland - Cave
+    Name: Caliche Crusts
+    Form: 1
+    Weight: 0.66
+    Share: 0.67
+    Where: 0
+  - Kit: Dungeons/Kit/Scrubland - Open
+    Name: Arroyo
+    Form: 2
+    Weight: 0.66
+    Share: 0.42
+    Where: 0
+  Presets:
+  - Name: The Bell Wall
+    About: Three bells hung here. One is still rung.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 5
+      Floors: 2
+      Direction: 1
+      LockedDoors: 2
+      SecretRooms: 2
+      Loops: 2
+      Shortcuts: 2
+      Holes: 1
+      MiniBosses: 2
+      Vistas: 7
+      Traps: 0.25
+      RoomScale: 1.1
+      Ruin: 0.55
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 8
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Scrubland - Open
+          Share: 0.2
+          Where: 1
+          Forms: 02y
+        - Kit: Dungeons/Kit/Scrubland - Built
+          Share: 0.8
+          Where: 0
+          Forms: 00y
+        Changes: 1
+      Uses:
+      - Chapel
+      - Library
+      - Tomb
+    Races:
+    - skeleton
+    - specter
+    Boss: hollow priest
+    Uses:
+    - Chapel
+    - Library
+    - Tomb
+  - Name: Flash Flood
+    About: It was dry this morning, says everyone who ever drowned here.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 15
+      SideRooms: 2
+      Floors: 2
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 0
+      Loops: 1
+      Shortcuts: 2
+      Holes: 2
+      MiniBosses: 3
+      Vistas: 1
+      Traps: 0.1
+      RoomScale: 1.1
+      Ruin: 0.75
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.3
+      ShortWays: 0
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Scrubland - Open
+          Share: 0.65
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Scrubland - Cave
+          Share: 0.35
+          Where: 2
+          Forms: 01y
+        Changes: 5
+      Uses: []
+    Races:
+    - gnoll
+    - giant toad
+    Boss: sand worm
+    Uses: []
+  - Name: Nest under the Hardpan
+    About: The crust holds a horse. Usually.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 11
+      Floors: 3
+      Direction: 2
+      LockedDoors: 0
+      SecretRooms: 3
+      Loops: 7
+      Shortcuts: 1
+      Holes: 8
+      MiniBosses: 2
+      Vistas: 0
+      Traps: 0.1
+      RoomScale: 0.9
+      Ruin: 0.5
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 1
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Scrubland - Cave
+          Share: 1
+          Where: 0
+          Forms: 01y
+        Changes: 0
+      Uses: []
+    Races:
+    - scorpion
+    - giant beetle
+    Boss: scorpion
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: Missions, caliche cellars and arroyos full of thorns.
+  - Entry: kits/Dungeons/Kit/Scrubland - Built
+    Print: "Dungeons/Kit/Scrubland - Built\xB7Silent Mission\xB7Built\xB70.33\xB70.8\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Scrubland - Cave
+    Print: "Dungeons/Kit/Scrubland - Cave\xB7Caliche Crusts\xB7Cave\xB70.66\xB70.67\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Scrubland - Open
+    Print: "Dungeons/Kit/Scrubland - Open\xB7Arroyo\xB7Open\xB70.66\xB70.42\xB7Anywhere"
+  - Entry: presets/Flash Flood
+    Print: "Flash Flood\xB7It was dry this morning, says everyone who ever drowned here.\xB7Normal\xB71\xB7sand worm\xB7gnoll,giant toad\xB7\xB715\xB72\xB72\xB7Down\xB71\xB70\xB71\xB72\xB72\xB73\xB71\xB70.1\xB71.1\xB70\xB70.75\xB70\xB70\xB73.3\xB75|style Rift|Dungeons/Kit/Scrubland - Open\xB70.65\xB7Anywhere\xB7Open|Dungeons/Kit/Scrubland - Cave\xB70.35\xB7Middle\xB7Cave"
+  - Entry: presets/Nest under the Hardpan
+    Print: "Nest under the Hardpan\xB7The crust holds a horse. Usually.\xB7Normal\xB71\xB7scorpion\xB7scorpion,giant beetle\xB7\xB79\xB711\xB73\xB7Wander\xB70\xB73\xB77\xB71\xB78\xB72\xB70\xB70.1\xB70.9\xB70\xB70.5\xB70\xB70\xB70\xB70|style Undercroft|Dungeons/Kit/Scrubland - Cave\xB71\xB7Anywhere\xB7Cave"
+  - Entry: presets/The Bell Wall
+    Print: "The Bell Wall\xB7Three bells hung here. One is still rung.\xB7Normal\xB71\xB7hollow priest\xB7skeleton,specter\xB7Chapel,Library,Tomb\xB78\xB75\xB72\xB7Up\xB72\xB72\xB72\xB72\xB71\xB72\xB77\xB70.25\xB71.1\xB70\xB70.55\xB70\xB70\xB70\xB71|style Court|Dungeons/Kit/Scrubland - Open\xB70.2\xB7Start\xB7Open|Dungeons/Kit/Scrubland - Built\xB70.8\xB7Anywhere\xB7Built"

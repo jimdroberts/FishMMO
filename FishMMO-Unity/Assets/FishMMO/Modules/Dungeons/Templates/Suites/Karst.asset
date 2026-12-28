@@ -1,0 +1,191 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Karst
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Karst
+  About: Limestone with more inside than outside.
+  Kits:
+  - Kit: Dungeons/Kit/Karst - Built
+    Name: Hermit Cells
+    Form: 0
+    Weight: 0.66
+    Share: 0.47
+    Where: 0
+  - Kit: Dungeons/Kit/Karst - Cave
+    Name: Dripstone Halls
+    Form: 1
+    Weight: 1
+    Share: 0.53
+    Where: 0
+  - Kit: Dungeons/Kit/Karst - Open
+    Name: Doline
+    Form: 2
+    Weight: 0.33
+    Share: 0.45
+    Where: 0
+  Presets:
+  - Name: Cathedral Under the Hill
+    About: No one built it. They only brought the candles.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 14
+      SideRooms: 6
+      Floors: 5
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 1
+      Loops: 5
+      Shortcuts: 1
+      Holes: 3
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.05
+      RoomScale: 1.5
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Karst - Cave
+          Share: 0.75
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Karst - Built
+          Share: 0.25
+          Where: 3
+          Forms: 00y
+        Changes: 2
+      Uses:
+      - Chapel
+    Races:
+    - blindkin
+    - batfolk
+    Boss: cave drake
+    Uses:
+    - Chapel
+  - Name: String of Sinkholes
+    About: From light to dark to light, down one hole and up the next.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 4
+      Floors: 4
+      Direction: 2
+      LockedDoors: 1
+      SecretRooms: 0
+      Loops: 3
+      Shortcuts: 2
+      Holes: 8
+      MiniBosses: 1
+      Vistas: 3
+      Traps: 0.1
+      RoomScale: 1.1
+      Ruin: 0.75
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Karst - Open
+          Share: 0.45
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Karst - Cave
+          Share: 0.55
+          Where: 0
+          Forms: 01y
+        Changes: 7
+      Uses: []
+    Races:
+    - troglodyte
+    - giant spider
+    Boss: spider queen
+    Uses: []
+  - Name: The Anchorites
+    About: Each cell has one door, walled up from inside.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 8
+      Floors: 3
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 8
+      Loops: 0
+      Shortcuts: 2
+      Holes: 1
+      MiniBosses: 0
+      Vistas: 0
+      Traps: 0.2
+      RoomScale: 0.85
+      Ruin: 0.45
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 1
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Karst - Built
+          Share: 0.7
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Karst - Cave
+          Share: 0.3
+          Where: 4
+          Forms: 01y
+        Changes: 3
+      Uses:
+      - Study
+      - Chapel
+      - Tomb
+    Races:
+    - specter
+    - skeleton
+    Boss: lich
+    Uses:
+    - Study
+    - Chapel
+    - Tomb
+  marks:
+  - Entry: texts/about
+    Print: Limestone with more inside than outside.
+  - Entry: kits/Dungeons/Kit/Karst - Built
+    Print: "Dungeons/Kit/Karst - Built\xB7Hermit Cells\xB7Built\xB70.66\xB70.47\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Karst - Cave
+    Print: "Dungeons/Kit/Karst - Cave\xB7Dripstone Halls\xB7Cave\xB71\xB70.53\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Karst - Open
+    Print: "Dungeons/Kit/Karst - Open\xB7Doline\xB7Open\xB70.33\xB70.45\xB7Anywhere"
+  - Entry: presets/Cathedral Under the Hill
+    Print: "Cathedral Under the Hill\xB7No one built it. They only brought the candles.\xB7Normal\xB71\xB7cave drake\xB7blindkin,batfolk\xB7Chapel\xB714\xB76\xB75\xB7Down\xB70\xB71\xB75\xB71\xB73\xB71\xB70\xB70.05\xB71.5\xB70\xB70.7\xB70\xB70\xB70\xB72|style Cavern|Dungeons/Kit/Karst - Cave\xB70.75\xB7Anywhere\xB7Cave|Dungeons/Kit/Karst - Built\xB70.25\xB7End\xB7Built"
+  - Entry: presets/String of Sinkholes
+    Print: "String of Sinkholes\xB7From light to dark to light, down one hole and up the next.\xB7Normal\xB71\xB7spider queen\xB7troglodyte,giant spider\xB7\xB710\xB74\xB74\xB7Wander\xB71\xB70\xB73\xB72\xB78\xB71\xB73\xB70.1\xB71.1\xB70\xB70.75\xB70\xB70\xB70\xB77|style Shaft|Dungeons/Kit/Karst - Open\xB70.45\xB7Anywhere\xB7Open|Dungeons/Kit/Karst - Cave\xB70.55\xB7Anywhere\xB7Cave"
+  - Entry: presets/The Anchorites
+    Print: "The Anchorites\xB7Each cell has one door, walled up from inside.\xB7Normal\xB71\xB7lich\xB7specter,skeleton\xB7Study,Chapel,Tomb\xB711\xB78\xB73\xB7Down\xB71\xB78\xB70\xB72\xB71\xB70\xB70\xB70.2\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB73|style Undercroft|Dungeons/Kit/Karst - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/Karst - Cave\xB70.3\xB7Deep\xB7Cave"

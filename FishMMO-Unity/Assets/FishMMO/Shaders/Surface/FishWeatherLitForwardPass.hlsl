@@ -58,6 +58,12 @@ float _FishFloraOn;
 #include "Assets/FishMMO/Shaders/Surface/FishGroundContactLit.hlsl"
 // ── FishMMO edit: the rooms round the camera, darker than the day outside them (FishIndoor). ──
 #include "Assets/FishMMO/Shaders/Surface/FishIndoor.hlsl"
+#if !defined(FISH_INDIRECT_TERRAIN) && !defined(_FISH_CAVE_ROCK)
+// ── FishMMO edit: the fires of the dungeon it stands in (FishDungeonField.hlsl): four textures and no keyword. Neither the
+// terrain's draws nor a cave's rock stand in one, and both are at WebGPU's 32 texture parameters. ──
+#define FISH_DUNGEON_ON
+#include "Assets/FishMMO/Shaders/Surface/FishDungeonField.hlsl"
+#endif
 // ── FishMMO edit: a cave's rock dressed by its habitat (FishCaveRock.hlsl): the plain shader's cave rock materials only (the
 // indirect twin never draws cave rock, and its contact and rock-origin interpolators take the same slots). ──
 #if defined(_FISH_CAVE_ROCK) && !defined(FISH_INDIRECT_TERRAIN)
@@ -549,6 +555,26 @@ void LitPassFragment(
     // All of it (it was 0.96): what the occlusion leaves includes the sky's reflection probe, a full-sky cubemap that
     // RenderSettings.reflectionIntensity does not dim, and four hundredths of it at a grazing Fresnel lit a cave's far floors
     // grey, fading as they were walked up to. The sky's ambient underground is the eye's (SkySystem), not the rock's.
+#if defined(FISH_DUNGEON_ON)
+    // ── FishMMO edit: in a dungeon a character, a door or a chest takes the light of the fires that light the wall beside it,
+    // by the same function and on the same beat (FishDungeonField.hlsl), and as much of the sky and the sun as reaches it. ──
+    half3 fishDungeonLight = half3(0.0h, 0.0h, 0.0h);
+    bool fishInDungeon = false;
+    UNITY_BRANCH
+    if (_FishDungeonSize.w > 0.75)
+    {
+        half3 fishDungeonShine;
+        half fishDungeonOpen;
+        fishInDungeon = FishDungeonLight(inputData.positionWS, (half3)inputData.normalWS, normalize((half3)input.normalWS), (half3)inputData.viewDirectionWS,
+            1.0h - surfaceData.smoothness, lerp(0.04h, 0.6h, surfaceData.metallic), fishDungeonLight, fishDungeonShine, fishDungeonOpen);
+        if (fishInDungeon)
+        {
+            fishUnderground = 1.0h - fishDungeonOpen;
+            fishDungeonLight = (fishDungeonLight * surfaceData.albedo * (1.0h - 0.6h * surfaceData.metallic)
+                + fishDungeonShine * lerp(half3(1.0h, 1.0h, 1.0h), surfaceData.albedo, surfaceData.metallic)) * surfaceData.occlusion;
+        }
+    }
+#endif
     surfaceData.occlusion *= 1.0h - fishUnderground;
     // Indoors the sky comes in only at the windows and the door: most of its ambient and reflection gone.
     surfaceData.occlusion *= 1.0h - FISH_INDOOR_DIM * FishIndoor(inputData.positionWS);
@@ -582,6 +608,14 @@ void LitPassFragment(
     }
 #endif
     color.rgb = lerp(MixFog(color.rgb, inputData.fogCoord), color.rgb, fishUnderground);
+#if defined(FISH_DUNGEON_ON)
+    // ── FishMMO edit: the dungeon's fires (above), and its haze over all. ──
+    UNITY_BRANCH
+    if (fishInDungeon)
+    {
+        color.rgb = FishDungeonHazed(color.rgb + fishDungeonLight, length(GetWorldSpaceViewDir(inputData.positionWS)));
+    }
+#endif
     color.a = OutputAlpha(color.a, IsSurfaceTypeTransparent(_Surface));
 
     outColor = color;

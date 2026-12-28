@@ -1,0 +1,48 @@
+{
+    "name": "FishMMO.Structures.Tests",
+    "rootNamespace": "FishMMO.UnitTests",
+    "references": [
+        "FishMMO.Core",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "FishMMO.Modular",
+        "FishMMO.Shared",
+        "Unity.Addressables",
+        "Unity.Addressables.Editor",
+        "FishMMO.UnitTests",
+        "KinematicCharacterController",
+        "FishMMO.Structures",
+        "FishMMO.WorldSimulation",
+        "FishMMO.WorldDesign.Editor",
+        "FishMMO.Shared.Structures.Editor",
+        "FishMMO.Shared.Tools.Editor",
+        "Nucleus.Integrations.Unity"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "Nucleus.dll",
+        "CodeBoost.dll",
+        "nunit.framework.dll",
+        "FishMMO-AuthShared.dll",
+        "FishMMO-ClientAuth.dll",
+        "FishMMO-ServerAuth.dll",
+        "FishMMO-Logger.dll",
+        "FishMMO-SharedUtility.dll",
+        "FishMMO-DB.dll",
+        "srp.dll",
+        "BouncyCastle.Cryptography.dll",
+        "Otp.NET.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS",
+        "!UNITY_SERVER"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

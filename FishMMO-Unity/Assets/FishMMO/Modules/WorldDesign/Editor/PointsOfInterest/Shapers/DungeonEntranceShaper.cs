@@ -33,15 +33,20 @@ namespace FishMMO.Shared.WorldDesign
 	/// darkness, the forecourt's braziers and guardians). A large cave's dungeon gate is placed against its great cavern's
 	/// back wall instead (<see cref="TryCavernGate"/>), with no cut.
 	/// </para>
+	/// <para>
+	/// <b>An entrance that brings its own architecture</b> (<see cref="DungeonEntranceArt"/>) says how much room it takes, which
+	/// differs from one to the next and with the size of the dungeon behind it. The ground is then cut to that room, which the
+	/// plan keeps (<see cref="Plan.Room"/>), and a site with no face takes one that stands on level ground or goes down a stair.
+	/// </para>
 	/// </remarks>
 	public sealed class DungeonEntranceShaper : IPointOfInterestShaper
 	{
 		public static readonly DungeonEntranceShaper Instance = new DungeonEntranceShaper();
 
 		public const string ShaperName = "DungeonEntrance";
-		/// <summary>Format 2 adds the door's scale; a format 1 plan reads as scale 1.</summary>
-		private const int Format = 2;
-		private const int ValueCount = 8;
+		/// <summary>Format 2 adds the door's scale (a format 1 plan reads as scale 1); format 3 adds the ground and the room of an entrance that brings its own architecture.</summary>
+		private const int Format = 2, RoomFormat = 3;
+		private const int ValueCount = 8, RoomValueCount = ValueCount + 1 + DungeonEntranceRoom.ValueCount;
 
 		/// <summary>
 		/// The scale a dwarven gate's door is laid at ("a great carved door"): its template lays the
@@ -73,6 +78,12 @@ namespace FishMMO.Shared.WorldDesign
 		public const float MaxTurn = 40f;
 		/// <summary>The most the forecourt may stand over the ground at its far corners, metres: beyond it the door is on a ledge.</summary>
 		public const float MaxFill = 6f;
+		/// <summary>The rise over the 8 m behind the foot from which a face is a cliff and not a hill, metres.</summary>
+		public const float CliffRise = 9f;
+		/// <summary>The most level ground may differ from an entrance's floor over the room it takes, metres.</summary>
+		public const float MaxUneven = 3f;
+		/// <summary>The coarsest terrain a pit may be cut into, metres between samples at the usual size: its rim hides the ragged edge of the hole.</summary>
+		public const float MaxPitSpacing = 1.6f;
 
 		/// <summary>What a planned entrance stores (its shape's values).</summary>
 		public struct Plan
@@ -87,13 +98,32 @@ namespace FishMMO.Shared.WorldDesign
 			public float Rise;
 			/// <summary>The scale of the door the cut is made for (<see cref="ScaleOf"/>); 0 reads as 1.</summary>
 			public float Scale;
+			/// <summary>What it stands against; only with a <see cref="Room"/>.</summary>
+			public DungeonEntranceGround Ground;
+			/// <summary>The room of an entrance that brings its own architecture; null for the structure kit's doors.</summary>
+			public DungeonEntranceRoom? Room;
+
+			/// <summary>How far out before the threshold the way to it ends.</summary>
+			public float Reach => Room.HasValue ? Room.Value.Front : StructurePieces.DungeonFrontReach;
+			/// <summary>How far out before the threshold the ground is levelled.</summary>
+			public float Levelled => Room.HasValue ? Room.Value.Front + 1.5f : PadDepth * Scaled;
 
 			public Vector3 Outward => new Vector3(Mathf.Sin(Yaw * Mathf.Deg2Rad), 0f, Mathf.Cos(Yaw * Mathf.Deg2Rad));
 
 			/// <summary>The door's scale, 1 for a plan that names none.</summary>
 			public float Scaled => Scale > 0f ? Scale : 1f;
 
-			public float[] ToValues() => new[] { Format, Threshold.x, Threshold.y, Threshold.z, Yaw, Floor, Rise, Scaled };
+			public float[] ToValues()
+			{
+				if (!Room.HasValue)
+				{
+					return new[] { Format, Threshold.x, Threshold.y, Threshold.z, Yaw, Floor, Rise, Scaled };
+				}
+				var values = new float[RoomValueCount];
+				new[] { RoomFormat, Threshold.x, Threshold.y, Threshold.z, Yaw, Floor, Rise, Scaled, (float)Ground }.CopyTo(values, 0);
+				Room.Value.Write(values, ValueCount + 1);
+				return values;
+			}
 
 			public static bool TryFrom(float[] v, out Plan plan)
 			{
@@ -103,11 +133,16 @@ namespace FishMMO.Shared.WorldDesign
 					return false;
 				}
 				int format = Mathf.RoundToInt(v[0]);
-				if (!(format == 1 && v.Length == 7) && !(format == Format && v.Length == ValueCount))
+				if (!(format == 1 && v.Length == 7) && !(format == Format && v.Length == ValueCount) && !(format == RoomFormat && v.Length == RoomValueCount))
 				{
 					return false;
 				}
 				plan = new Plan { Threshold = new Vector3(v[1], v[2], v[3]), Yaw = v[4], Floor = v[5], Rise = v[6], Scale = format == 1 ? 1f : v[7] };
+				if (format == RoomFormat)
+				{
+					plan.Ground = (DungeonEntranceGround)Mathf.RoundToInt(v[ValueCount]);
+					plan.Room = DungeonEntranceRoom.Read(v, ValueCount + 1);
+				}
 				return true;
 			}
 		}
@@ -226,6 +261,50 @@ namespace FishMMO.Shared.WorldDesign
 			return true;
 		}
 
+		/// <summary>
+		/// Where an entrance of a given room stands (pure). In a face its front, <see cref="DungeonEntranceRoom.Into"/> behind the
+		/// threshold, comes <see cref="Recess"/> into the rock from the foot that <see cref="FindFace(Func{float, float, float}, Vector3, float, out Plan, out string)"/>
+		/// found; on level ground (<paramref name="face"/> null) the threshold is the site itself and the floor the middle of the
+		/// ground it takes. False with a <paramref name="problem"/> where that ground is too uneven.
+		/// </summary>
+		public static bool Seat(Func<float, float, float> ground, Vector3 site, float yaw, Plan? face, DungeonEntranceGround against, in DungeonEntranceRoom room, out Plan plan, out string problem)
+		{
+			problem = null;
+			if (face.HasValue)
+			{
+				Plan found = face.Value;
+				Vector2 o = Dir(found.Yaw), foot = new Vector2(found.Threshold.x, found.Threshold.z) + o * (Recess * found.Scaled);
+				Vector2 threshold = foot + o * (room.Into - Recess * room.Scale);
+				float footHeight = ground(foot.x, foot.y), front = 0f;
+				int n = 0;
+				for (float u = 1f; u <= room.Front; u += 2f)
+				{
+					Vector2 q = threshold + o * u;
+					front += ground(q.x, q.y);
+					n++;
+				}
+				float level = Mathf.Clamp(0.5f * (footHeight + front / Mathf.Max(1, n)), footHeight - 2f, footHeight);
+				plan = new Plan { Threshold = new Vector3(threshold.x, level, threshold.y), Yaw = found.Yaw, Floor = level, Rise = found.Rise, Scale = room.Scale, Ground = against, Room = room };
+				return true;
+			}
+			plan = new Plan { Threshold = site, Yaw = Mathf.Repeat(yaw, 360f), Scale = room.Scale, Ground = DungeonEntranceGround.Level, Room = room };
+			float low = float.MaxValue, high = float.MinValue;
+			foreach (Vector2 q in PadSamples(plan))
+			{
+				float h = ground(q.x, q.y);
+				low = Mathf.Min(low, h);
+				high = Mathf.Max(high, h);
+			}
+			plan.Floor = 0.5f * (low + high);
+			plan.Threshold.y = plan.Floor;
+			if (high - low > 2f * MaxUneven)
+			{
+				problem = $"the ground round it falls {high - low:0.0} m";
+				return false;
+			}
+			return true;
+		}
+
 		// ── The cut (pure) ────────────────────────────────────────
 
 		/// <summary>
@@ -238,6 +317,10 @@ namespace FishMMO.Shared.WorldDesign
 			Vector2 o = Dir(plan.Yaw), side = new Vector2(o.y, -o.x);
 			var p = new Vector2(x - plan.Threshold.x, z - plan.Threshold.z);
 			float u = Vector2.Dot(p, o), v = Mathf.Abs(Vector2.Dot(p, side));
+			if (plan.Room.HasValue)
+			{
+				return CutHeight(plan, plan.Room.Value, u, v, height);
+			}
 			// Out of the forecourt and the notch: the nearer of the two rectangles (the frame at the door's scale).
 			float k = plan.Scaled;
 			float padU = Mathf.Max(0f, Mathf.Max(-u, u - PadDepth * k)), padV = Mathf.Max(0f, v - PadHalf * k);
@@ -255,10 +338,71 @@ namespace FishMMO.Shared.WorldDesign
 			return Mathf.Clamp(height, low, high);
 		}
 
+		/// <summary>
+		/// The same for an entrance with a room of its own. Its forecourt reaches back to its front, so that the hill does not
+		/// come down over what stands there; behind it only the way in is dug out, and the hill lies against the entrance's own
+		/// mass. On level ground all it takes is level.
+		/// </summary>
+		private static float CutHeight(in Plan plan, in DungeonEntranceRoom room, float u, float v, float height)
+		{
+			bool level = plan.Ground == DungeonEntranceGround.Level;
+			float back = level ? room.Rear + 0.5f : room.Into + 0.3f, half = room.Half + 0.5f;
+			float outU = Mathf.Max(0f, Mathf.Max(-u - back, u - plan.Levelled)), outV = Mathf.Max(0f, v - half);
+			float outPad = Mathf.Sqrt(outU * outU + outV * outV), away = outPad;
+			if (level)
+			{
+				return Mathf.Clamp(height, plan.Floor - outPad * FillGrade, plan.Floor + outPad * CutGrade);
+			}
+			// More than the way itself: the ground between two samples of the terrain may not show in it either.
+			float wayU = Mathf.Max(0f, Mathf.Max(-u - (room.Into + room.WayLong + 1.2f), u)), wayV = Mathf.Max(0f, v - (room.WayHalf + 1.2f));
+			away = Mathf.Min(away, Mathf.Sqrt(wayU * wayU + wayV * wayV));
+			float s = Mathf.Clamp01((u + back + 2f) / 4f);
+			float high = plan.Floor + away * Mathf.Lerp(CheekGrade, CutGrade, s * s * (3f - 2f * s));
+			return u < -back ? Mathf.Min(height, high) : Mathf.Clamp(height, plan.Floor - outPad * FillGrade, high);
+		}
+
+		/// <summary>
+		/// Whether the terrain has to be open at (x, z) for a plan's pit. Every sample the pit touches is, so the hole is ragged
+		/// and wider than the pit by at most a sample and a half: its rim covers that.
+		/// </summary>
+		public static bool InPit(in Plan plan, float x, float z, float spacing)
+		{
+			if (!plan.Room.HasValue || plan.Room.Value.PitDeep <= 0f)
+			{
+				return false;
+			}
+			DungeonEntranceRoom room = plan.Room.Value;
+			Vector2 o = Dir(plan.Yaw);
+			var p = new Vector2(x - plan.Threshold.x, z - plan.Threshold.z);
+			float u = Vector2.Dot(p, o), v = Mathf.Abs(p.x * o.y - p.y * o.x), grow = 0.71f * spacing;
+			return v <= room.PitHalf + grow && u <= grow && u >= -room.PitLong - grow;
+		}
+
+		/// <summary>Closes the holes of the pits an earlier plan dug: a new one digs its own. Returns the samples closed.</summary>
+		public static int RefillPits(Terrain[,] terrains, TerrainTilePlan tiles, ScenePointsOfInterest previous)
+		{
+			int filled = 0;
+			if (previous == null || previous.Shapes == null)
+			{
+				return filled;
+			}
+			float spacing = PointOfInterestTerrain.SampleSpacing(terrains);
+			foreach (PointOfInterestShape shape in previous.Shapes)
+			{
+				if (shape != null && shape.Shaper == ShaperName && Plan.TryFrom(shape.Values, out Plan plan) && plan.Room.HasValue && plan.Room.Value.PitDeep > 0f)
+				{
+					filled += PointOfInterestTerrain.FillHoles(terrains, tiles, CutArea(plan), (x, z) => InPit(plan, x, z, spacing));
+				}
+			}
+			return filled;
+		}
+
 		/// <summary>The area a plan's cut can change: the forecourt, the notch and the farthest bank either reaches.</summary>
 		public static Rect CutArea(in Plan plan)
 		{
-			float reach = (PadDepth + PadHalf) * plan.Scaled + MaxFill / FillGrade + 2f;
+			float reach = plan.Room.HasValue
+				? Mathf.Max(plan.Levelled, plan.Room.Value.Rear + 0.5f) + plan.Room.Value.Half + MaxFill / FillGrade + 2f
+				: (PadDepth + PadHalf) * plan.Scaled + MaxFill / FillGrade + 2f;
 			return new Rect(plan.Threshold.x - reach, plan.Threshold.z - reach, 2f * reach, 2f * reach);
 		}
 
@@ -266,12 +410,28 @@ namespace FishMMO.Shared.WorldDesign
 		private static IEnumerable<Vector2> PadSamples(Plan plan)
 		{
 			Vector2 o = Dir(plan.Yaw), side = new Vector2(o.y, -o.x), t = new Vector2(plan.Threshold.x, plan.Threshold.z);
-			float k = plan.Scaled;
+			float k = plan.Scaled, depth = PadDepth * k, half = PadHalf * k;
+			if (plan.Room.HasValue)
+			{
+				depth = plan.Levelled;
+				half = plan.Room.Value.Half + 0.5f;
+				if (plan.Ground == DungeonEntranceGround.Level)
+				{
+					// Behind the threshold too: all of it is levelled.
+					for (int i = 1; i <= 2; i++)
+					{
+						for (int j = -1; j <= 1; j++)
+						{
+							yield return t - o * (plan.Room.Value.Rear * i * 0.5f) + side * (half * j);
+						}
+					}
+				}
+			}
 			for (int i = 0; i <= 2; i++)
 			{
 				for (int j = -1; j <= 1; j++)
 				{
-					yield return t + o * (PadDepth * k * i * 0.5f) + side * (PadHalf * k * j);
+					yield return t + o * (depth * i * 0.5f) + side * (half * j);
 				}
 			}
 		}
@@ -280,7 +440,10 @@ namespace FishMMO.Shared.WorldDesign
 
 		void IPointOfInterestShaper.Plan(PointOfInterestPlanContext context, PointOfInterestRecord site)
 		{
-			if (!FindFace(context.GroundAt, site.Position, site.Yaw, ScaleOf(site.Kind), out Plan plan, out string problem))
+			bool faced = FindFace(context.GroundAt, site.Position, site.Yaw, ScaleOf(site.Kind), out Plan plan, out string problem);
+			// With an architecture of its own even a site without a face takes one: on level ground, or down a stair.
+			faced |= TrySeat(context, site, faced, ref plan, ref problem);
+			if (!faced)
 			{
 				context.Reject(site, problem);
 				return;
@@ -306,26 +469,75 @@ namespace FishMMO.Shared.WorldDesign
 			}
 			Plan cut = plan;
 			PointOfInterestTerrain.EditHeights(context.Terrains, context.Tiles, CutArea(plan), (x, z, h) => CutHeight(cut, x, z, h));
+			if (plan.Room.HasValue && plan.Room.Value.PitDeep > 0f)
+			{
+				float spacing = PointOfInterestTerrain.SampleSpacing(context.Terrains);
+				PointOfInterestTerrain.CutHoles(context.Terrains, context.Tiles, CutArea(plan), (x, z) => InPit(cut, x, z, spacing));
+			}
 			// The site is its door: the props lay the doorway's piece here, the way comes to it, the name toast is its.
 			site.Position = plan.Threshold;
 			site.Yaw = plan.Yaw;
 			// Nothing grows or tumbles onto the forecourt, the facade or the rock just over it.
 			Vector3 o = plan.Outward;
 			float k = plan.Scaled;
-			Vector3 court = plan.Threshold + o * (0.5f * PadDepth * k);
-			context.AddKeepOut(site, court.x, court.z, new Vector2(PadHalf, 0.5f * PadDepth).magnitude * k + 2f);
-			Vector3 face = plan.Threshold - o * (0.5f * StructurePieces.DungeonRearReach * k);
-			context.AddKeepOut(site, face.x, face.z, StructurePieces.DungeonHalfWidth * k + 4f);
+			float courtHalf = PadHalf * k, rear = StructurePieces.DungeonRearReach * k, faceHalf = StructurePieces.DungeonHalfWidth * k;
+			if (plan.Room.HasValue)
+			{
+				courtHalf = plan.Room.Value.Half + 0.5f;
+				rear = plan.Room.Value.Rear + plan.Room.Value.Bed;
+				faceHalf = Mathf.Max(plan.Room.Value.Half + plan.Room.Value.Bed, 0.5f * rear);
+			}
+			Vector3 court = plan.Threshold + o * (0.5f * plan.Levelled);
+			context.AddKeepOut(site, court.x, court.z, new Vector2(courtHalf, 0.5f * plan.Levelled).magnitude + 2f);
+			Vector3 face = plan.Threshold - o * (0.5f * rear);
+			context.AddKeepOut(site, face.x, face.z, faceHalf + 4f);
 			context.AddShape(new PointOfInterestShape
 			{
 				SiteId = site.Id,
 				Shaper = ShaperName,
 				Position = plan.Threshold,
 				Yaw = plan.Yaw,
-				Size = new Vector3(2f * PadHalf * k, plan.Rise, PadDepth * k),
+				Size = new Vector3(2f * courtHalf, plan.Rise, plan.Levelled),
 				Seed = site.SiteSeed,
 				Values = plan.ToValues(),
 			});
+		}
+
+		/// <summary>Seats the entrance whoever makes the dungeons has for a site (<see cref="DungeonEntranceArt.RoomFor"/>); false leaves the plan as it was.</summary>
+		private static bool TrySeat(PointOfInterestPlanContext context, PointOfInterestRecord site, bool faced, ref Plan plan, ref string problem)
+		{
+			if (DungeonEntranceArt.RoomFor == null || context.Request == null)
+			{
+				return false;
+			}
+			DungeonEntranceGround ground = !faced ? DungeonEntranceGround.Level : plan.Rise >= CliffRise ? DungeonEntranceGround.Cliff : DungeonEntranceGround.Hill;
+			DungeonEntranceAsk ask = AskFor(context.Request.SceneName, site, ground);
+			ask.Pits = PointOfInterestTerrain.SampleSpacing(context.Terrains) <= MaxPitSpacing;
+			DungeonEntranceRoom? room = DungeonEntranceArt.RoomFor(ask);
+			if (!room.HasValue)
+			{
+				return false;
+			}
+			if (!Seat(context.GroundAt, site.Position, site.Yaw, faced ? plan : (Plan?)null, ground, room.Value, out Plan seated, out string uneven))
+			{
+				problem = $"{problem}, and {uneven}";
+				return false;
+			}
+			plan = seated;
+			return true;
+		}
+
+		/// <summary>What to ask <see cref="DungeonEntranceArt"/> about a site, the same when its ground is cut and when its entrance is stood up.</summary>
+		public static DungeonEntranceAsk AskFor(string sceneName, PointOfInterestRecord site, DungeonEntranceGround ground)
+		{
+			return new DungeonEntranceAsk
+			{
+				SceneName = sceneName,
+				SiteId = site.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+				Kind = site.Kind,
+				Biome = FishMMO.Shared.Biomes.BiomeRegistry.TryGetByID(site.BiomeID, out FishMMO.Shared.Biomes.BiomeTemplate biome) && biome != null ? biome.name : string.Empty,
+				Ground = ground,
+			};
 		}
 
 		void IPointOfInterestShaper.Place(PointOfInterestPlaceContext context, PointOfInterestRecord site)
@@ -369,7 +581,7 @@ namespace FishMMO.Shared.WorldDesign
 		/// <summary>How far the gate's face stands proud of the wall at its middle, metres (the rock round it is rough).</summary>
 		private const float GateInset = 0.5f;
 		/// <summary>The gate's height at scale 1 the cavern's roof is measured against, metres.</summary>
-		private const float GateHeight = 9.5f;
+		internal const float GateHeight = 9.5f;
 
 		/// <summary>
 		/// The dungeon gate of a large cave's great cavern (pure, from the cave's own field): built against the cavern's wall

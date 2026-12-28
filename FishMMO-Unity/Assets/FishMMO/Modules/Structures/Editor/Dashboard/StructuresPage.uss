@@ -1,0 +1,27 @@
+.structures-page { flex-direction: row; flex-grow: 1; min-height: 520px; }
+.structures-left { width: 280px; flex-shrink: 0; padding: 8px; }
+.structures-middle { flex-grow: 1; min-width: 320px; padding: 8px 0; }
+.structures-right { width: 300px; flex-shrink: 0; padding: 8px; }
+.structures-scroll { flex-grow: 1; margin-bottom: 6px; }
+.structures-heading { -unity-font-style: bold; font-size: 14px; margin: 8px 0 4px 2px; }
+.structures-gallery { flex-direction: row; flex-wrap: wrap; margin-bottom: 6px; }
+.structures-preset { width: 47%; height: 30px; margin: 2px; }
+.structures-preset--on { background-color: rgb(46, 92, 128); color: rgb(255, 255, 255); -unity-font-style: bold; }
+.structures-search { width: auto; margin: 2px 2px 6px 2px; }
+.structures-families { margin-bottom: 6px; }
+.structures-row > .structures-big { flex-grow: 1; flex-basis: 40%; }
+.structures-big { height: 32px; font-size: 13px; margin: 3px 2px; }
+.structures-main { background-color: rgb(46, 92, 128); color: rgb(255, 255, 255); -unity-font-style: bold; }
+.structures-bake { background-color: rgb(52, 110, 66); color: rgb(255, 255, 255); -unity-font-style: bold; }
+.structures-status { white-space: normal; margin: 4px 2px; }
+.structures-preview { flex-grow: 1; min-height: 320px; border-radius: 4px; overflow: hidden; background-color: rgb(120, 146, 168); }
+.structures-bar { flex-direction: row; align-items: center; margin-top: 6px; }
+.structures-floors { flex-grow: 1; max-width: 420px; margin-right: 12px; }
+.structures-verdict { white-space: normal; font-size: 13px; margin: 6px 2px 0 2px; }
+.structures-verdict--good { color: rgb(110, 190, 120); }
+.structures-verdict--bad { color: rgb(230, 140, 80); }
+.structures-hint { margin: 4px 2px 0 2px; opacity: 0.6; }
+.structures-row { flex-direction: row; flex-wrap: wrap; }
+.structures-note { white-space: normal; margin: 2px 2px 6px 2px; }
+.structures-slot { margin: 4px 0; padding: 4px; border-width: 1px; border-color: rgba(128, 128, 128, 0.4); border-radius: 3px; }
+.structures-often { flex-grow: 1; min-width: 80px; }

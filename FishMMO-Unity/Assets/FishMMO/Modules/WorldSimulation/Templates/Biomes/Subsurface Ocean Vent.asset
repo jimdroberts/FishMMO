@@ -2986,6 +2986,25 @@ MonoBehaviour:
       Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: ice
+    Weight: 1
+  - Style: volcanic
+    Weight: 0.3
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Subsurface Ocean Vent - Built
+    Weight: 0.33
+    Share: 0.7
+    Where: 0
+  - Kit: Dungeons/Kit/Subsurface Ocean Vent - Cave
+    Weight: 1
+    Share: 0.46
+    Where: 0
+  - Kit: Dungeons/Kit/Subsurface Ocean Vent - Open
+    Weight: 0.66
+    Share: 0.45
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Basalt
@@ -3509,3 +3528,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/ice
+    Fingerprint: "ice\xD71"
+  - Field: buildingStyles/volcanic
+    Fingerprint: "volcanic\xD70.3"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Subsurface Ocean Vent - Built
+    Fingerprint: "Dungeons/Kit/Subsurface Ocean Vent - Built\xD70.33\xD7Anywhere\xD70.7"
+  - Field: dungeonKits/Dungeons/Kit/Subsurface Ocean Vent - Cave
+    Fingerprint: "Dungeons/Kit/Subsurface Ocean Vent - Cave\xD71\xD7Anywhere\xD70.46"
+  - Field: dungeonKits/Dungeons/Kit/Subsurface Ocean Vent - Open
+    Fingerprint: "Dungeons/Kit/Subsurface Ocean Vent - Open\xD70.66\xD7Anywhere\xD70.45"
+  - Field: dungeonKits
+    Fingerprint: <entries>

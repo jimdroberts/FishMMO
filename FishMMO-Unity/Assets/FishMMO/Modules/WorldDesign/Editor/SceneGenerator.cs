@@ -351,6 +351,11 @@ namespace FishMMO.Shared.WorldDesign
 			/* Before a re-cut clears the old terrain folder: the stage reads the old scene's sites (their unlock indices
 			 * carry over) and the settings asset's path, which a refresh or a Single-mode NewScene can leave fake-null. */
 			PointOfInterestStage poi = PointOfInterestStage.ForCut(request, terrainFolder);
+			poi.Reserved.AddRange(request.KeepClear);
+			if (request.SceneryOnly)
+			{
+				poi.Housing = null;
+			}
 			if (request.ReplaceExisting)
 			{
 				string refusal = ClearForRecut(scenePath, terrainFolder, request.SceneName, out result.BackupFolder);
@@ -412,6 +417,11 @@ namespace FishMMO.Shared.WorldDesign
 				else
 				{
 					ground = SceneGround.Shape(request, plan, SolarSystemProfile.Resolve(request.Body), result.Notes, out erosion, out water, out landforms);
+				}
+				if (request.Ceiling != null)
+				{
+					// What the rain, the landforms and the banks raised.
+					ground.Lower(request.Ceiling);
 				}
 				poi.Erosion = erosion;
 				poi.Field = ground;
@@ -555,6 +565,11 @@ namespace FishMMO.Shared.WorldDesign
 					}
 				}
 				CheckRivers("the paint, the cliffs and their talus", tileGround);
+				if (request.Ceiling != null)
+				{
+					// The cliffs' talus is raised with the paint.
+					LowerTiles(terrains, plan, request.Ceiling);
+				}
 				clock.Lap("Biomes: paint, scatter, cliffs and boulders");
 				// After the paint, so the boulders it placed are in it.
 				string hydrologyPath = SaveWater(request, terrainFolder, water, tileGround, result.Notes);
@@ -600,8 +615,10 @@ namespace FishMMO.Shared.WorldDesign
 				SceneBackdropResult backdrop = null;
 				if (!cloud)
 				{
-					BackdropWater backdropWater = BackdropWater.Build(request, water, ground.MetresAt, plan.WidthMetres * 0.5f, plan.DepthMetres * 0.5f,
-						SceneBackdropBuilder.ReachFor(request));
+					// Nor on reshaped ground that was cut without them: they would start at the scene's edge, on land that is not the planet's.
+					BackdropWater backdropWater = request.Reshape != null && !request.Rivers ? null
+						: BackdropWater.Build(request, water, ground.MetresAt, plan.WidthMetres * 0.5f, plan.DepthMetres * 0.5f,
+							SceneBackdropBuilder.ReachFor(request));
 					// Drawn with the scene's own texture arrays wherever its layers reach past the edge (FishMMO/Backdrop Ground).
 					backdrop = SceneBackdropBuilder.Build(scene, request, plan, lowest, relief, terrainFolder, groundColour, ground.MetresAt,
 						backdropWater, backdropWater != null && !backdropWater.Empty ? EnsureInlandWaterMaterial() : null,
@@ -622,18 +639,21 @@ namespace FishMMO.Shared.WorldDesign
 				{
 					AddWater(scene, plan, request, lowest, backdrop, result);
 				}
-				AddBoundary(scene, plan, lowest, relief, result.HasWater || result.HasLava ? result.SeaLevelY : (float?)null);
+				if (!request.SceneryOnly)
+				{
+					AddBoundary(scene, plan, lowest, relief, result.HasWater || result.HasLava ? result.SeaLevelY : (float?)null);
+				}
 				clock.Lap("Sea and boundary");
 				/* Every detail layer as the scatter and the sites left it: each painted plant on its own biome's ground, no tile past
 				 * Unity's 256 detail layers (TerrainDetailLayerCheck; an ERROR note and an error in the log for each). */
 				TerrainDetailLayerCheck.Check(terrains, result.BiomeMap, result.Notes);
 				// Once everything that stands is in place, and whether or not a biome painted the scene.
-				BakePropsAndNavMesh(scene, plan, terrains, water, result.Notes);
+				BakePropsAndNavMesh(scene, plan, terrains, water, result.Notes, !request.SceneryOnly);
 				CheckRivers("the props and the NavMesh", tileGround);
 				clock.Lap("Props, collision and NavMesh");
 				// From the collision just baked: what fires, and later characters, stay dry under.
 				string shelterPath = $"{terrainFolder}/{WorldEditorAssets.Sanitize(request.SceneName)} Shelter.asset";
-				result.Shelter = SceneShelterBaker.Bake(scene, (east, north) => GroundAltitude(terrains, plan, east, north),
+				result.Shelter = request.SceneryOnly ? null : SceneShelterBaker.Bake(scene, (east, north) => GroundAltitude(terrains, plan, east, north),
 					PointOfInterestTerrain.HoleQuery(terrains, plan), shelterPath, result.Notes);
 				if (result.Shelter != null)
 				{
@@ -664,15 +684,25 @@ namespace FishMMO.Shared.WorldDesign
 				// Wildlife spawners from the biome map and the sites just placed; the spawn-table bake takes them to the server.
 				try
 				{
-					WildlifeSpawnerCut.Place(scene, result.BiomeMap, result.HasWater ? result.SeaLevelY : (float?)null, result.Notes);
+					if (!request.SceneryOnly)
+					{
+						WildlifeSpawnerCut.Place(scene, result.BiomeMap, result.HasWater ? result.SeaLevelY : (float?)null, result.Notes);
+					}
 				}
 				catch (Exception ex)
 				{
 					Debug.LogError($"[Scene generator] Wildlife spawners for '{request.SceneName}' threw, the scene is still fine: {ex}");
 				}
 
-				SceneLookArrayBaker.Bake(scene, terrainFolder, result.Wrote);
 				clock.Lap("World systems and dressing");
+				if (request.Furnish != null)
+				{
+					request.Furnish(scene, result);
+					clock.Lap("Furnishing");
+				}
+				// Last: it cuts the look arrays down to what stands in the scene, whoever put it there.
+				SceneLookArrayBaker.Bake(scene, terrainFolder, result.Wrote);
+				clock.Lap("Look arrays");
 				// Saved through the editor's scene save, which stamps a SceneObjectId on every networked object the cut left unset.
 				if (!EditorSceneManager.SaveScene(scene, scenePath))
 				{
@@ -686,7 +716,10 @@ namespace FishMMO.Shared.WorldDesign
 				// scene): Assets/Generated/PortalViews, per machine like the world maps.
 				try
 				{
-					PortalViewBaker.ProcessScene(scene, result.Notes);
+					if (!request.SceneryOnly)
+					{
+						PortalViewBaker.ProcessScene(scene, result.Notes);
+					}
 				}
 				catch (Exception ex)
 				{
@@ -703,6 +736,16 @@ namespace FishMMO.Shared.WorldDesign
 				{
 					EditorSceneManager.CloseScene(scene, true);
 				}
+			}
+
+			if (request.SceneryOnly)
+			{
+				string took = clock.ToString();
+				result.Notes.Add(took);
+				Debug.Log($"[Scene generator] '{request.SceneName}' (scenery only) {took}");
+				result.ScenePath = scenePath;
+				result.Success = true;
+				return result;
 			}
 
 			result.Entry = EnsureEntry(request, result);
@@ -767,6 +810,42 @@ namespace FishMMO.Shared.WorldDesign
 					parts.Add($"{stage} {seconds:0.0}s");
 				}
 				return $"{what} in {total.Elapsed.TotalSeconds:0.0} s. Time by stage: {string.Join("; ", parts)}.";
+			}
+		}
+
+		/// <summary>Lowers the tiles' ground to <paramref name="highestAt"/> wherever it stands above it, asked at every heightmap sample.</summary>
+		private static void LowerTiles(Terrain[,] terrains, TerrainTilePlan plan, Func<float, float, float> highestAt)
+		{
+			foreach (Terrain terrain in terrains)
+			{
+				if (terrain == null || terrain.terrainData == null)
+				{
+					continue;
+				}
+				TerrainData data = terrain.terrainData;
+				int size = data.heightmapResolution;
+				float[,] heights = data.GetHeights(0, 0, size, size);
+				Vector3 origin = terrain.transform.position;
+				float relief = data.size.y;
+				bool changed = false;
+				for (int z = 0; z < size; z++)
+				{
+					float north = origin.z + z * plan.TileMetres / (size - 1);
+					for (int x = 0; x < size; x++)
+					{
+						// A 16-bit step under, so what is stored rounds to no more than the limit.
+						float limit = (highestAt(origin.x + x * plan.TileMetres / (size - 1), north) - origin.y) / relief - 1f / 32766f;
+						if (heights[z, x] > limit)
+						{
+							heights[z, x] = Mathf.Max(0f, limit);
+							changed = true;
+						}
+					}
+				}
+				if (changed)
+				{
+					data.SetHeights(0, 0, heights);
+				}
 			}
 		}
 
@@ -1000,7 +1079,7 @@ namespace FishMMO.Shared.WorldDesign
 		/// <summary>How far from a river's or a lake's water no cliff rock is sited, metres.</summary>
 		private const float RockClearMetres = 8f;
 
-		internal static void BakePropsAndNavMesh(Scene scene, TerrainTilePlan plan, Terrain[,] terrains, SceneWater water, List<string> notes)
+		internal static void BakePropsAndNavMesh(Scene scene, TerrainTilePlan plan, Terrain[,] terrains, SceneWater water, List<string> notes, bool navMesh = true)
 		{
 			var tiles = new List<Terrain>();
 			foreach (Terrain terrain in terrains)
@@ -1030,10 +1109,13 @@ namespace FishMMO.Shared.WorldDesign
 				float tide = root.TryGetComponent(out WaterEnvironment environment) ? environment.MaximumTideMetres : WaterEnvironment.DefaultMaximumTideMetres;
 				sea = Mathf.Max(sea, surface.transform.position.y + tide);
 			}
-			SceneNavMeshBaker.Bake(scene, notes,
-				surfaceAt: (east, north) => Mathf.Max(sea, water != null ? water.SurfaceAt(east, north) : float.NegativeInfinity),
-				groundAt: (east, north) => GroundAltitude(terrains, plan, east, north),
-				lavaLevel: lava);
+			if (navMesh)
+			{
+				SceneNavMeshBaker.Bake(scene, notes,
+					surfaceAt: (east, north) => Mathf.Max(sea, water != null ? water.SurfaceAt(east, north) : float.NegativeInfinity),
+					groundAt: (east, north) => GroundAltitude(terrains, plan, east, north),
+					lavaLevel: lava);
+			}
 			/* Every tile keeps only the terrain layers it paints (TerrainTileLayerSync): last, once everything that
 			 * paints the splat has, and before anything is baked from it, so the stored index maps and the detail bake name the
 			 * scene's layers through each tile's own map. Every weight byte stays as painted. */

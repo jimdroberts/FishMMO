@@ -1,0 +1,195 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Swamp
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Swamp
+  About: Black water, leaning walls, lights that are not lamps.
+  Kits:
+  - Kit: Dungeons/Kit/Swamp - Built
+    Name: Stilt Warren
+    Form: 0
+    Weight: 0.66
+    Share: 0.7
+    Where: 0
+  - Kit: Dungeons/Kit/Swamp - Cave
+    Name: Sucking Holes
+    Form: 1
+    Weight: 0.33
+    Share: 0.8
+    Where: 0
+  - Kit: Dungeons/Kit/Swamp - Open
+    Name: Black Pools
+    Form: 2
+    Weight: 1
+    Share: 0.26
+    Where: 1
+  Presets:
+  - Name: Hag's Larder
+    About: Jars on jars. Some of them knock back.
+    Size: 0
+    Weight: 1
+    Settings:
+      MainRooms: 5
+      SideRooms: 6
+      Floors: 1
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 4
+      Loops: 1
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 0
+      Vistas: 0
+      Traps: 0.5
+      RoomScale: 0.85
+      Ruin: 0.45
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 1
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Swamp - Open
+          Share: 0.3
+          Where: 1
+          Forms: 02y
+        - Kit: Dungeons/Kit/Swamp - Built
+          Share: 0.7
+          Where: 0
+          Forms: 00y
+        Changes: 1
+      Uses:
+      - Store
+      - Study
+      - Study
+    Races:
+    - hag
+    - boggart
+    Boss: hag
+    Uses:
+    - Store
+    - Study
+    - Study
+  - Name: Goblin Causeway
+    About: Three villages on one row of posts, all at war.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 8
+      Floors: 2
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 4
+      Loops: 5
+      Shortcuts: 4
+      Holes: 3
+      MiniBosses: 4
+      Vistas: 3
+      Traps: 0.45
+      RoomScale: 1.05
+      Ruin: 0.45
+      Fits: 0
+      FitsWide: 0
+      BossFits: 2.9
+      ShortWays: 0
+      Style: 9
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Swamp - Built
+          Share: 0.7
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Swamp - Open
+          Share: 0.3
+          Where: 0
+          Forms: 02y
+        Changes: 6
+      Uses:
+      - Barracks
+      - Barracks
+      - Den
+    Races:
+    - bog goblin
+    - frogfolk
+    Boss: bog troll
+    Uses:
+    - Barracks
+    - Barracks
+    - Den
+  - Name: What the Mud Keeps
+    About: It gives back a little at a time.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 7
+      SideRooms: 5
+      Floors: 3
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 3
+      Loops: 1
+      Shortcuts: 3
+      Holes: 8
+      MiniBosses: 2
+      Vistas: 1
+      Traps: 0.05
+      RoomScale: 0.95
+      Ruin: 0.5
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 6
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Swamp - Cave
+          Share: 0.8
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Swamp - Open
+          Share: 0.2
+          Where: 1
+          Forms: 02y
+        Changes: 1
+      Uses: []
+    Races:
+    - bog mummy
+    - marsh leech
+    Boss: mire shambler
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: Black water, leaning walls, lights that are not lamps.
+  - Entry: kits/Dungeons/Kit/Swamp - Built
+    Print: "Dungeons/Kit/Swamp - Built\xB7Stilt Warren\xB7Built\xB70.66\xB70.7\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Swamp - Cave
+    Print: "Dungeons/Kit/Swamp - Cave\xB7Sucking Holes\xB7Cave\xB70.33\xB70.8\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Swamp - Open
+    Print: "Dungeons/Kit/Swamp - Open\xB7Black Pools\xB7Open\xB71\xB70.26\xB7Start"
+  - Entry: presets/Goblin Causeway
+    Print: "Goblin Causeway\xB7Three villages on one row of posts, all at war.\xB7Normal\xB71\xB7bog troll\xB7bog goblin,frogfolk\xB7Barracks,Barracks,Den\xB712\xB78\xB72\xB7Wander\xB72\xB74\xB75\xB74\xB73\xB74\xB73\xB70.45\xB71.05\xB70\xB70.45\xB70\xB70\xB72.9\xB76|style Works|Dungeons/Kit/Swamp - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/Swamp - Open\xB70.3\xB7Anywhere\xB7Open"
+  - Entry: presets/Hag's Larder
+    Print: "Hag's Larder\xB7Jars on jars. Some of them knock back.\xB7Small\xB71\xB7hag\xB7hag,boggart\xB7Store,Study,Study\xB75\xB76\xB71\xB7Down\xB71\xB74\xB71\xB71\xB70\xB70\xB70\xB70.5\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Swamp - Open\xB70.3\xB7Start\xB7Open|Dungeons/Kit/Swamp - Built\xB70.7\xB7Anywhere\xB7Built"
+  - Entry: presets/What the Mud Keeps
+    Print: "What the Mud Keeps\xB7It gives back a little at a time.\xB7Normal\xB71\xB7mire shambler\xB7bog mummy,marsh leech\xB7\xB77\xB75\xB73\xB7Down\xB70\xB73\xB71\xB73\xB78\xB72\xB71\xB70.05\xB70.95\xB70\xB70.5\xB70\xB70\xB70\xB71|style Drowned|Dungeons/Kit/Swamp - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Swamp - Open\xB70.2\xB7Start\xB7Open"

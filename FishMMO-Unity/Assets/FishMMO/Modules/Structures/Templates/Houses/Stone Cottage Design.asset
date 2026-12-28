@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4111799d9884bb8f79e57563c2d2d676, type: 3}
+  m_Name: Stone Cottage Design
+  m_EditorClassIdentifier: FishMMO.Structures::FishMMO.Shared.Structures.StructureDesign
+  Data:
+    Name: Stone Cottage
+    Description: Thick rubble walls and a slate roof.
+    Spec:
+      Purpose: 0
+      Seed: 1
+      Lot: {x: 16, y: 16}
+      Width: 0
+      Depth: 0
+      Storeys: 0
+      Shape: 0
+      Roof: 0
+      Entry: 0
+      RoofPitch: 0.95
+      Windows: 0.6
+      GroundWalls: 2
+      UpperWalls: 2
+      RoofCover: 6
+      Chimney: 1
+      Balcony: 1
+      Dormers: 1
+      Furnished: 1
+      Cellar: 0
+      Yard: 0
+      Platform: 0
+      Type: 
+      Style: 
+      Decay: 0
+      Values: []
+    Palette:
+      Plaster: {r: 1, g: 1, b: 1, a: 1}
+      Timber: {r: 1, g: 1, b: 1, a: 1}
+      Stone: {r: 1, g: 1, b: 1, a: 1}
+      Rock: {r: 1, g: 1, b: 1, a: 1}
+      Trim: {r: 1, g: 1, b: 1, a: 1}
+      Roof: {r: 0.66, g: 0.76, b: 0.92, a: 1}
+      Paint: {r: 0.62, g: 0.27, b: 0.22, a: 1}
+      Board: {r: 1, g: 1, b: 1, a: 1}
+      Cloth: {r: 0.62, g: 0.2, b: 0.17, a: 1}
+      ClothTrim: {r: 0.88, g: 0.78, b: 0.55, a: 1}
+      Earth: {r: 1, g: 1, b: 1, a: 1}
+      Leaf: {r: 1, g: 1, b: 1, a: 1}
+      Glow: {r: 0.45, g: 0.8, b: 1, a: 1}
+    KeepsWalls: 1
+    OwnColours: 1
+  Kit: {fileID: 11400000, guid: 9cd980841b9077ab1a8f1045b406e1a6, type: 2}
+  Pieces: []
+  Moving: []
+  Edited: 0

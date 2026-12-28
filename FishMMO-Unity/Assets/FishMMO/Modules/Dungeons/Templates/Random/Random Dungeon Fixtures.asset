@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1167f78b5336390486fc27d95552ff0, type: 3}
+  m_Name: Random Dungeon Fixtures
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.RandomDungeonFixtures
+  LockedDoors:
+  - {fileID: 2513991565083303025, guid: ff587ca015e6a99f5ac2ac3a22229621, type: 3}
+  - {fileID: 4873104969143463311, guid: abc9794899a35c6b9ad69fb98080b52e, type: 3}
+  - {fileID: 8289111974065968537, guid: 3af79e76a3a3f119eb5bb7f4cd8ce6e8, type: 3}
+  - {fileID: 8763498378140047940, guid: c656e63c03992f5c19962b669b904ccd, type: 3}
+  Seals:
+  - {fileID: 3401512059591956383, guid: 3553c1bd23e81182794afba5df6098fa, type: 3}
+  - {fileID: 8178671753580250748, guid: 8e85c0f2686c443b5b0e20cb4610669f, type: 3}
+  - {fileID: 6872357155436421998, guid: 07eff1c8ee3c0f0f686ccec1daf766bd, type: 3}
+  - {fileID: 8842069467085192972, guid: 55cd7b5d566a5782f8e33d8dafda6d8f, type: 3}
+  BarredDoor: {fileID: 6843828892110606029, guid: 4b3abd676661df039ad90ed11c9624d2, type: 3}
+  SecretDoor: {fileID: 7471310489487004217, guid: 6f1a4eed68ca3b24d8a936af6aa42691, type: 3}
+  Lever: {fileID: 169092739699040487, guid: be2cdbaa685d7c4e0b7f87b38537ccc0, type: 3}
+  Traps:
+  - {fileID: 7650596922081817015, guid: f559643422b5c0badadc2e9c9e3bbc99, type: 3}
+  - {fileID: 4384775406526231582, guid: 4ff10c35f33a00ad9aef1655d6d5bf11, type: 3}
+  - {fileID: 2954686179204390653, guid: 425a1bbfcd8498d4e83701ac0c472d3d, type: 3}
+  - {fileID: 7836485357394578839, guid: e27a103fde44ad6c8b3b4881956d7c5d, type: 3}

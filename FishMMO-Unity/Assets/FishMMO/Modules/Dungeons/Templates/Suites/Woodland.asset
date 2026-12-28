@@ -1,0 +1,194 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Woodland
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Woodland
+  About: 'Chalk under bluebells: flint mines, hollow ways and barrows with good doors.'
+  Kits:
+  - Kit: Dungeons/Kit/Woodland - Built
+    Name: Flint and Oak
+    Form: 0
+    Weight: 0.66
+    Share: 0.57
+    Where: 0
+  - Kit: Dungeons/Kit/Woodland - Cave
+    Name: Flint Mine
+    Form: 1
+    Weight: 1
+    Share: 0.43
+    Where: 0
+  - Kit: Dungeons/Kit/Woodland - Open
+    Name: Bluebell Ride
+    Form: 2
+    Weight: 0.66
+    Share: 0.27
+    Where: 1
+  Presets:
+  - Name: Barrow of the Good Door
+    About: Someone still oils the hinges.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 6
+      SideRooms: 6
+      Floors: 2
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 6
+      Loops: 0
+      Shortcuts: 1
+      Holes: 1
+      MiniBosses: 0
+      Vistas: 0
+      Traps: 0.4
+      RoomScale: 0.85
+      Ruin: 0.2
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 1
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Woodland - Built
+          Share: 0.75
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Woodland - Cave
+          Share: 0.25
+          Where: 6
+          Forms: 01y
+        Changes: 1
+      Uses:
+      - Tomb
+      - Library
+      - Chapel
+    Races:
+    - wight
+    Boss: ghost knight
+    Uses:
+    - Tomb
+    - Library
+    - Chapel
+  - Name: White Galleries
+    About: A mine as wide as a parish and never more than one floor from the grass.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 8
+      Floors: 2
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 6
+      Loops: 8
+      Shortcuts: 0
+      Holes: 1
+      MiniBosses: 1
+      Vistas: 2
+      Traps: 0.3
+      RoomScale: 0.8
+      Ruin: 0.3
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0
+      Style: 9
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Woodland - Cave
+          Share: 0.8
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Woodland - Open
+          Share: 0.2
+          Where: 3
+          Forms: 02y
+        Changes: 2
+      Uses:
+      - Mine
+    Races:
+    - foxfolk
+    - kobold
+    Boss: earth elemental
+    Uses:
+    - Mine
+  - Name: The Hollow Way
+    About: Down the lane, through the gatehouse, under the hill.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 13
+      SideRooms: 3
+      Floors: 4
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 2
+      Loops: 1
+      Shortcuts: 2
+      Holes: 3
+      MiniBosses: 1
+      Vistas: 3
+      Traps: 0.25
+      RoomScale: 1.1
+      Ruin: 0.3
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Woodland - Open
+          Share: 0.35
+          Where: 1
+          Forms: 02y
+        - Kit: Dungeons/Kit/Woodland - Built
+          Share: 0.4
+          Where: 2
+          Forms: 00y
+        - Kit: Dungeons/Kit/Woodland - Cave
+          Share: 0.25
+          Where: 3
+          Forms: 01y
+        Changes: 2
+      Uses: []
+    Races:
+    - thistlekin
+    - brownie
+    Boss: headless rider
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: 'Chalk under bluebells: flint mines, hollow ways and barrows with good doors.'
+  - Entry: kits/Dungeons/Kit/Woodland - Built
+    Print: "Dungeons/Kit/Woodland - Built\xB7Flint and Oak\xB7Built\xB70.66\xB70.57\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Woodland - Cave
+    Print: "Dungeons/Kit/Woodland - Cave\xB7Flint Mine\xB7Cave\xB71\xB70.43\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Woodland - Open
+    Print: "Dungeons/Kit/Woodland - Open\xB7Bluebell Ride\xB7Open\xB70.66\xB70.27\xB7Start"
+  - Entry: presets/Barrow of the Good Door
+    Print: "Barrow of the Good Door\xB7Someone still oils the hinges.\xB7Normal\xB71\xB7ghost knight\xB7wight\xB7Tomb,Library,Chapel\xB76\xB76\xB72\xB7Down\xB72\xB76\xB70\xB71\xB71\xB70\xB70\xB70.4\xB70.85\xB70\xB70.2\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Woodland - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Woodland - Cave\xB70.25\xB7Secret\xB7Cave"
+  - Entry: presets/The Hollow Way
+    Print: "The Hollow Way\xB7Down the lane, through the gatehouse, under the hill.\xB7Normal\xB71\xB7headless rider\xB7thistlekin,brownie\xB7\xB713\xB73\xB74\xB7Wander\xB72\xB72\xB71\xB72\xB73\xB71\xB73\xB70.25\xB71.1\xB70\xB70.3\xB70\xB70\xB70\xB72|style Rift|Dungeons/Kit/Woodland - Open\xB70.35\xB7Start\xB7Open|Dungeons/Kit/Woodland - Built\xB70.4\xB7Middle\xB7Built|Dungeons/Kit/Woodland - Cave\xB70.25\xB7End\xB7Cave"
+  - Entry: presets/White Galleries
+    Print: "White Galleries\xB7A mine as wide as a parish and never more than one floor from the grass.\xB7Normal\xB71\xB7earth elemental\xB7foxfolk,kobold\xB7Mine\xB712\xB78\xB72\xB7Wander\xB72\xB76\xB78\xB70\xB71\xB71\xB72\xB70.3\xB70.8\xB70\xB70.3\xB70\xB70\xB73.1\xB72|style Works|Dungeons/Kit/Woodland - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Woodland - Open\xB70.2\xB7End\xB7Open"

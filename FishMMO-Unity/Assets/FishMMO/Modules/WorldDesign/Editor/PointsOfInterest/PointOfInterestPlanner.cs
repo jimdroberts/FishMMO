@@ -101,7 +101,7 @@ namespace FishMMO.Shared.WorldDesign
 			return h;
 		}
 
-		internal static uint Hash(int seed, int a, int b, int c)
+		public static uint Hash(int seed, int a, int b, int c)
 			=> Mix(unchecked((uint)seed ^ Mix((uint)a * 0x9E3779B1u ^ Mix((uint)b * 0x85EBCA6Bu ^ Mix((uint)c + 0x27D4EB2Fu)))));
 
 		internal static float Unit(uint h) => (h >> 8) * (1f / 16777216f);

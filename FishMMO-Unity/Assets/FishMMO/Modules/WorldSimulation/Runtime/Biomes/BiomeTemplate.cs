@@ -493,6 +493,19 @@ namespace FishMMO.Shared.Biomes
 		[Tooltip("What this biome's buildings make each part of (walls, upper walls, thatched and shingled roofs, plinth, trim, door, floor, fences, paving), per structure style, with a tint and a surface variant. Written by Author biome art (the structure kit's own materials); edits are kept. The art generator does not build per-biome palettes yet: a palette differing from the kit's is noted at the cut and built in the kit's materials until it does.")]
 		[SerializeField] private BiomeStructurePalette structurePalette = new BiomeStructurePalette();
 
+		/// <remarks>
+		/// What stands here (<see cref="BiomeBuildings"/>): the styles of its houses and structures, the types of structure it uses and
+		/// the kits its dungeons are built from. Ids, never references: every client loads every biome, and would load every kit
+		/// with it. A list left empty is answered by the kind of land the biome is.
+		/// </remarks>
+		[Header("Buildings")]
+		[Tooltip("The styles this biome's houses and structures are built in, each with how often. Empty: its land's usual ones. Written by Author biome art; edits are kept.")]
+		[SerializeField] private List<BiomeBuildingStyle> buildingStyles = new List<BiomeBuildingStyle>();
+		[Tooltip("The types of structure used for a role here (homes, towers, bridges, lights…), each with how often. A role with none uses every type whose lands suit this biome, which is how Author biome art leaves it.")]
+		[SerializeField] private List<BiomeStructureType> structureTypes = new List<BiomeStructureType>();
+		[Tooltip("The kits this biome's dungeons are built from: how often each is used, how much of the dungeon it takes and in which part. Empty: its suite's. Written by Author biome art; edits are kept.")]
+		[SerializeField] private List<BiomeDungeonKit> dungeonKits = new List<BiomeDungeonKit>();
+
 		/// <summary>
 		/// For each value the biome art authoring writes that is not a texture slot or a spawn rule (those carry their own
 		/// marks), a fingerprint of what it last wrote: while the value still matches, nobody has changed it and the authoring
@@ -539,6 +552,8 @@ namespace FishMMO.Shared.Biomes
 			public const string AbandonedTerraces = nameof(abandonedTerraces);
 			public const string ChannelMargin = nameof(channelMargin);
 			public const string StructurePalette = nameof(structurePalette);
+			public const string BuildingStyles = nameof(buildingStyles);
+			public const string DungeonKits = nameof(dungeonKits);
 			public const string MoatWater = nameof(moatWater);
 			public const string WaterLook = nameof(waterLook);
 			public const string SeaLook = nameof(seaLook);
@@ -946,6 +961,15 @@ namespace FishMMO.Shared.Biomes
 			set => structurePalette = value ?? new BiomeStructurePalette();
 		}
 
+		/// <summary>The styles this biome builds in; read through <see cref="BiomeBuildings.StylesOf"/>, which answers for an empty list too.</summary>
+		public List<BiomeBuildingStyle> BuildingStyles => buildingStyles ??= new List<BiomeBuildingStyle>();
+
+		/// <summary>The structure types this biome names for a role; read through <see cref="BiomeBuildings.TypesFor"/>.</summary>
+		public List<BiomeStructureType> StructureTypes => structureTypes ??= new List<BiomeStructureType>();
+
+		/// <summary>The kits of this biome's dungeons; read through <see cref="BiomeBuildings.DungeonKitsOf"/>.</summary>
+		public List<BiomeDungeonKit> DungeonKits => dungeonKits ??= new List<BiomeDungeonKit>();
+
 		/// <summary>The biome's look class (<see cref="BiomeLookClass.Unset"/> when not authored); read through <see cref="BiomeLooks.ClassOf(BiomeTemplate)"/>.</summary>
 		public BiomeLookClass LookClass
 		{
@@ -1338,6 +1362,9 @@ namespace FishMMO.Shared.Biomes
 			landforms ??= new List<BiomeLandform>();
 			structurePalette ??= new BiomeStructurePalette();
 			structurePalette.Surfaces ??= new List<BiomeStructureSurface>();
+			buildingStyles ??= new List<BiomeBuildingStyle>();
+			structureTypes ??= new List<BiomeStructureType>();
+			dungeonKits ??= new List<BiomeDungeonKit>();
 			grassTypes ??= new List<BiomeGrassType>();
 			authoredMarks ??= new List<AuthoredMark>();
 			if (MaxHeight < MinHeight) MaxHeight = MinHeight;

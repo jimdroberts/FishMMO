@@ -1,0 +1,191 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Oasis
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Oasis
+  About: 'Mud-brick, palm and cisterns: a garden with its roots in something older.'
+  Kits:
+  - Kit: Dungeons/Kit/Oasis - Built
+    Name: Cistern House
+    Form: 0
+    Weight: 1
+    Share: 0.5
+    Where: 0
+  - Kit: Dungeons/Kit/Oasis - Cave
+    Name: Spring Caves
+    Form: 1
+    Weight: 0.66
+    Share: 0.42
+    Where: 0
+  - Kit: Dungeons/Kit/Oasis - Open
+    Name: Date Garden
+    Form: 2
+    Weight: 0.33
+    Share: 0.65
+    Where: 0
+  Presets:
+  - Name: The Thousand Pillars
+    About: A lake with a roof, wide as a town, black as a well.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 5
+      Floors: 2
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 3
+      Loops: 8
+      Shortcuts: 0
+      Holes: 0
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.25
+      RoomScale: 1.4
+      Ruin: 0.3
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 6
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Oasis - Built
+          Share: 0.9
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Oasis - Cave
+          Share: 0.1
+          Where: 3
+          Forms: 01y
+        Changes: 1
+      Uses:
+      - Store
+      - Chapel
+    Races:
+    - naga
+    - eelfolk
+    Boss: water elemental
+    Uses:
+    - Store
+    - Chapel
+  - Name: Garden Tax
+    About: The gardeners take a finger for a fig.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 7
+      SideRooms: 6
+      Floors: 1
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 3
+      Loops: 4
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 1
+      Vistas: 4
+      Traps: 0.1
+      RoomScale: 1.35
+      Ruin: 0.6
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 8
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Oasis - Open
+          Share: 0.65
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Oasis - Built
+          Share: 0.35
+          Where: 3
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Store
+      - Den
+    Races:
+    - sandstrider
+    - serpentfolk
+    Boss: gorgon
+    Uses:
+    - Store
+    - Den
+  - Name: What Fills the Well
+    About: Follow the water back to where it has no business being.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 3
+      Floors: 4
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 1
+      Loops: 5
+      Shortcuts: 1
+      Holes: 2
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.15
+      RoomScale: 1.4
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.5
+      ShortWays: 0
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Oasis - Built
+          Share: 0.25
+          Where: 1
+          Forms: 00y
+        - Kit: Dungeons/Kit/Oasis - Cave
+          Share: 0.75
+          Where: 0
+          Forms: 01y
+        Changes: 1
+      Uses: []
+    Races:
+    - lizardfolk
+    - giant serpent
+    Boss: hydra
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: 'Mud-brick, palm and cisterns: a garden with its roots in something older.'
+  - Entry: kits/Dungeons/Kit/Oasis - Built
+    Print: "Dungeons/Kit/Oasis - Built\xB7Cistern House\xB7Built\xB71\xB70.5\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Oasis - Cave
+    Print: "Dungeons/Kit/Oasis - Cave\xB7Spring Caves\xB7Cave\xB70.66\xB70.42\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Oasis - Open
+    Print: "Dungeons/Kit/Oasis - Open\xB7Date Garden\xB7Open\xB70.33\xB70.65\xB7Anywhere"
+  - Entry: presets/Garden Tax
+    Print: "Garden Tax\xB7The gardeners take a finger for a fig.\xB7Normal\xB71\xB7gorgon\xB7sandstrider,serpentfolk\xB7Store,Den\xB77\xB76\xB71\xB7Wander\xB72\xB73\xB74\xB71\xB70\xB71\xB74\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB73|style Court|Dungeons/Kit/Oasis - Open\xB70.65\xB7Anywhere\xB7Open|Dungeons/Kit/Oasis - Built\xB70.35\xB7End\xB7Built"
+  - Entry: presets/The Thousand Pillars
+    Print: "The Thousand Pillars\xB7A lake with a roof, wide as a town, black as a well.\xB7Normal\xB71\xB7water elemental\xB7naga,eelfolk\xB7Store,Chapel\xB710\xB75\xB72\xB7Wander\xB72\xB73\xB78\xB70\xB70\xB71\xB70\xB70.25\xB71.4\xB70\xB70.3\xB70\xB70\xB70\xB71|style Drowned|Dungeons/Kit/Oasis - Built\xB70.9\xB7Anywhere\xB7Built|Dungeons/Kit/Oasis - Cave\xB70.1\xB7End\xB7Cave"
+  - Entry: presets/What Fills the Well
+    Print: "What Fills the Well\xB7Follow the water back to where it has no business being.\xB7Normal\xB71\xB7hydra\xB7lizardfolk,giant serpent\xB7\xB711\xB73\xB74\xB7Down\xB70\xB71\xB75\xB71\xB72\xB71\xB70\xB70.15\xB71.4\xB70\xB70.7\xB70\xB70\xB73.5\xB71|style Cavern|Dungeons/Kit/Oasis - Built\xB70.25\xB7Start\xB7Built|Dungeons/Kit/Oasis - Cave\xB70.75\xB7Anywhere\xB7Cave"

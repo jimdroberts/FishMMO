@@ -40,6 +40,7 @@ assembly is the boundary, and scenes, prefabs and assets keep resolving their sc
 | [Combat](Modules/Combat/README.md) | `combat` | Damage, healing, death and revive; the combat text and death dialog. | Abilities and everything that depends on it |
 | [Commerce](Modules/Commerce/README.md) | `commerce` | Merchants, mail, corpse loot and player trade. | |
 | [Duels](Modules/Duels/README.md) | `duels` | One-on-one open-world duels: challenge, duel ground, countdown, non-lethal finish, duel rating and boards. | |
+| [Dungeons](Modules/Dungeons/README.md) | `dungeons` | Dungeons of any biome and size, drawn from a seed, built from preset pieces, checked to be finishable, linked to their entrances; random dungeons at run time. | |
 | [Factions](Modules/Factions/README.md) | `factions` | A faction per race and outlaw banners, relations derived from affinity and lore, earned standings, the aggression toggle and their harm relation. | |
 | [Hotkeys](Modules/Hotkeys/README.md) | `hotkeys` | The hotkey bar: bindings, persistence, keys, stacked or paged bars. | |
 | [Housing](Modules/Housing/README.md) | `housing` | Plots, building, rent, guests and the house vault. | |
@@ -48,6 +49,7 @@ assembly is the boundary, and scenes, prefabs and assets keep resolving their sc
 | [Map](Modules/Map/README.md) | `map` | The world map and minimap, fog of war, map notes and marker filters. | World Design |
 | [Matchmaking](Modules/Matchmaking/README.md) | `matchmaking` | Group finder, dungeon finder and instances, arenas. | |
 | [Mercenaries](Modules/Mercenaries/README.md) | `mercenaries` | Mercenaries for hire: preset kits, a party seat, pet-style AI, gear kept for them, rest and return. | |
+| [Modular](Modules/Modular/README.md) | (none, a library) | Kits of preset pieces, layouts of a few bytes a piece, and the joining of pieces into few meshes and colliders. | Dungeons, Structures |
 | [Naming](Modules/Naming/README.md) | `naming` | The name generator and the names scene objects are given. | World Design, Settlements |
 | [Mounts](Modules/Mounts/README.md) | `mounts` | Saddles, the Mount ability (a mount is a buff), how each mount moves, the drawn mount, Dismount, the Stablemaster. | |
 | [NPCs & AI](Modules/NPCs/README.md) | `npcs` | The server's NPC brains, threat and spawners; the NPC designer. | Mercenaries, Pets, Wildlife, Staff, Settlements, World Design |
@@ -56,6 +58,7 @@ assembly is the boundary, and scenes, prefabs and assets keep resolving their sc
 | [Settlements](Modules/Settlements/README.md) | `settlements` | Which race holds each settlement: occupied or sacked towns, their names, service by standing. | |
 | [Social](Modules/Social/README.md) | `social` | Friends, party and guild. | Mercenaries (its tests) |
 | [Staff and Support](Modules/Staff/README.md) | `staff` | `/gm` and `/admin`, the staff console, reports and tickets. | |
+| [Structures](Modules/Structures/README.md) | `structures` | Houses, castles, ships, bridges, dungeon entrances and hundreds of other buildings, made from a type, a climate style and a seed. | Dungeons (its editor tools and tests) |
 | [Terrain](Modules/Terrain/README.md) | `terrain` | The client's GPU drawing of the ground: trees, props, grass, scatter. | World Test Bed, World Design, Naming |
 | [Travel](Modules/Travel/README.md) | `travel` | Waypoint discovery and fast travel; the travel spells (Portal to Bind, Mark, Recall, Recall to Home, Gate to Gate Stones or home, Call to Arms). | |
 | [Water](Modules/Water/README.md) | (none) | The sea, shores, rivers, lakes and lava. | All seven world modules |

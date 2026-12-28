@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -33,6 +34,7 @@ namespace FishMMO.Shared.Biomes.Editor
 	public sealed class BiomeTemplateInspector : UnityEditor.Editor
 	{
 		private const string ExpandedKey = "FishMMO.BiomeTemplateInspector.LocalArtExpanded";
+		private const string BuildingsKey = "FishMMO.BiomeTemplateInspector.BuildingsExpanded";
 
 		// One picker per inspector; the slot (or rule) it was opened for is remembered until it closes.
 		private int pickerControlId;
@@ -40,6 +42,11 @@ namespace FishMMO.Shared.Biomes.Editor
 		private string pickingSlot;
 		private string pickingRuleSlot;
 		private PrefabSpawnRule pickingRule;
+
+		// What each role is built with, worked out again only when the biome changed: it asks every type there is.
+		private static readonly List<(string Role, string Types)> standing = new List<(string, string)>();
+		private static BiomeTemplate standingOf;
+		private static int standingFor = -1;
 
 		private void OnEnable()
 		{
@@ -58,6 +65,9 @@ namespace FishMMO.Shared.Biomes.Editor
 			}
 
 			EditorGUILayout.Space(12f);
+			DrawBuildings(biome);
+
+			EditorGUILayout.Space(12f);
 			bool expanded = SessionState.GetBool(ExpandedKey, true);
 			expanded = EditorGUILayout.Foldout(expanded, "LOCAL art overrides (this machine only)", true, EditorStyles.foldoutHeader);
 			SessionState.SetBool(ExpandedKey, expanded);
@@ -67,6 +77,43 @@ namespace FishMMO.Shared.Biomes.Editor
 			}
 			DrawLocalArt(biome);
 			HandlePicker(biome);
+		}
+
+		/// <summary>What the Buildings lists above come to: an empty list is answered too, and this says with what.</summary>
+		private static void DrawBuildings(BiomeTemplate biome)
+		{
+			bool expanded = EditorGUILayout.Foldout(SessionState.GetBool(BuildingsKey, true), "What stands here", true, EditorStyles.foldoutHeader);
+			SessionState.SetBool(BuildingsKey, expanded);
+			if (!expanded)
+			{
+				return;
+			}
+			EditorGUILayout.LabelField("Kind of land", BiomeBuildings.LandOf(biome).Name);
+			EditorGUILayout.LabelField("Answers to", string.Join(", ", BiomeBuildings.WordsOf(biome)), EditorStyles.wordWrappedLabel);
+			EditorGUILayout.LabelField("Built in", string.Join(", ", new List<BiomeBuildingStyle>(BiomeBuildings.StylesOf(biome)).ConvertAll(s => s.Style))
+				+ (biome.BuildingStyles.Count == 0 ? " (its land's)" : string.Empty), EditorStyles.wordWrappedLabel);
+			EditorGUILayout.LabelField("Dungeons of", string.Join(", ", new List<BiomeDungeonKit>(BiomeBuildings.DungeonKitsOf(biome)).ConvertAll(k => k.Kit))
+				+ (biome.DungeonKits.Count == 0 ? " (its suite's or its land's)" : string.Empty), EditorStyles.wordWrappedLabel);
+			if (standing.Count == 0 || standingOf != biome || standingFor != EditorUtility.GetDirtyCount(biome))
+			{
+				standingOf = biome;
+				standingFor = EditorUtility.GetDirtyCount(biome);
+				standing.Clear();
+				foreach (BiomeBuildingRole role in System.Enum.GetValues(typeof(BiomeBuildingRole)))
+				{
+					List<BiomeStructureType> types = BiomeBuildings.TypesFor(biome, role);
+					string first = string.Join(", ", types.GetRange(0, Mathf.Min(4, types.Count)).ConvertAll(t => t.Type));
+					standing.Add((role.ToString(), types.Count == 0 ? "nothing" : types.Count <= 4 ? first : $"{types.Count} types: {first} …"));
+				}
+			}
+			foreach ((string role, string types) in standing)
+			{
+				EditorGUILayout.LabelField(role, types, EditorStyles.wordWrappedLabel);
+			}
+			for (long seed = 1; seed <= 4; seed++)
+			{
+				EditorGUILayout.LabelField($"Dungeon {seed} would be", BiomeBuildings.DungeonMixFor(biome, seed).ToString(), EditorStyles.wordWrappedLabel);
+			}
 		}
 
 		private void DrawLocalArt(BiomeTemplate biome)

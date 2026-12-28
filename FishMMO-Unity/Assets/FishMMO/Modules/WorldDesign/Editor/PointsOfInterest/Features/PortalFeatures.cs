@@ -144,8 +144,8 @@ namespace FishMMO.Shared.WorldDesign
 	}
 
 	/// <summary>
-	/// A <see cref="DungeonEntrance"/> with an EMPTY dungeon name (dungeon interiors are hand-made scenes
-	/// on other atlas layers, linked by hand), in the doorway of its door: at its own site the door the props laid (the
+	/// A <see cref="DungeonEntrance"/> leading to the dungeon made for its site (<see cref="LinkFor"/>), with an EMPTY dungeon
+	/// name where there is none yet, in the doorway of its door: at its own site the door the props laid (the
 	/// DungeonPortal or DungeonBarrow centrepiece, at the threshold DungeonEntranceShaper cut into the face), in a large cave
 	/// the gate this lays against its great cavern's wall (DungeonEntranceShaper.TryCavernGate; PointOfInterestChamberFeature
 	/// gives it the chamber).
@@ -171,6 +171,102 @@ namespace FishMMO.Shared.WorldDesign
 	[MovedFrom(false, sourceAssembly: "FishMMO.Shared.Tools.Editor")]
 	public class DungeonEntranceFeature : PointOfInterestFeature
 	{
+		/// <summary>
+		/// Which dungeon the entrance at a site leads to, answered by whoever makes the dungeons (scene name, the site's
+		/// <see cref="PointOfInterestRecord.Id"/> as text), so a scene cut again keeps its entrances linked. Null, or null from
+		/// it: the entrance is left without a dungeon.
+		/// </summary>
+		public static Func<string, string, (string dungeonName, DungeonTemplate template)?> LinkFor;
+
+		/// <summary>Gives an entrance its dungeon: the scene name and the template it shows, written as the component stores them.</summary>
+		public static void Link(Interactable entrance, string dungeonName, DungeonTemplate template)
+		{
+			var serialized = new SerializedObject(entrance);
+			SerializedProperty name = serialized.FindProperty("DungeonName"), shown = serialized.FindProperty("Template");
+			if (name != null)
+			{
+				name.stringValue = dungeonName ?? string.Empty;
+			}
+			if (shown != null)
+			{
+				shown.objectReferenceValue = template;
+			}
+			serialized.ApplyModifiedPropertiesWithoutUndo();
+			EditorUtility.SetDirty(entrance);
+		}
+
+		/// <summary>The name of the spot in front of an entrance where whoever leaves its dungeon stands.</summary>
+		public const string ArrivalName = "Dungeon Arrival";
+
+		/// <summary>
+		/// The <see cref="TeleporterDestination.DestinationID"/> of the spot in front of a site's dungeon entrance: worked out
+		/// from the scene and the site, so a scene cut again keeps every way out of the dungeon pointing at it.
+		/// </summary>
+		public static string ArrivalId(string sceneName, string siteId)
+		{
+			using (var hash = System.Security.Cryptography.MD5.Create())
+			{
+				return new Guid(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes($"dungeon arrival/{sceneName}/{siteId}"))).ToString();
+			}
+		}
+
+		/// <summary>
+		/// Puts the way back before an entrance, or moves the one it has: a <see cref="TeleporterDestination"/> beside it, on the
+		/// ground a few metres out and facing away from the door. <paramref name="groundAt"/> is the ground's height near a point,
+		/// null where there is none.
+		/// </summary>
+		/// <param name="spot">Where it stands, for an entrance whose forecourt is not simply before its door (a stair leads down to it).</param>
+		public static TeleporterDestination PlaceArrival(GameObject entrance, string sceneName, string siteId, Func<Vector3, float?> groundAt, Vector3? spot = null)
+		{
+			var box = entrance.GetComponent<BoxCollider>();
+			float half = box != null ? box.size.y * 0.5f : 2f, sill = entrance.transform.position.y - half;
+			// Past the steps and the braziers, before the statues; farther from a giant's gate.
+			float ahead = Mathf.Clamp(half * 2.6f, 4.5f, 12f);
+			Vector3 outward = -entrance.transform.forward;
+			Vector3 at = entrance.transform.position + outward * ahead;
+			if (spot.HasValue)
+			{
+				at = spot.Value;
+				sill = at.y;
+			}
+			at.y = (groundAt?.Invoke(new Vector3(at.x, sill, at.z)) ?? sill) + 0.1f;
+
+			Transform parent = entrance.transform.parent, old = null;
+			string id = ArrivalId(sceneName, siteId);
+			if (parent != null)
+			{
+				foreach (TeleporterDestination there in parent.GetComponentsInChildren<TeleporterDestination>(true))
+				{
+					old = there.DestinationID == id ? there.transform : old;
+				}
+			}
+			GameObject arrival = old != null ? old.gameObject : new GameObject(ArrivalName);
+			if (old == null)
+			{
+				if (parent != null)
+				{
+					arrival.transform.SetParent(parent, false);
+				}
+				else
+				{
+					UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(arrival, entrance.scene);
+				}
+			}
+			arrival.transform.SetPositionAndRotation(at, Quaternion.LookRotation(outward, Vector3.up));
+			if (!arrival.TryGetComponent(out TeleporterDestination destination))
+			{
+				destination = arrival.AddComponent<TeleporterDestination>();
+				// Adding it registered it under an identity of its own.
+				TeleporterCache.UnregisterDestination(destination.DestinationID);
+				var serialized = new SerializedObject(destination);
+				serialized.FindProperty("destinationID").stringValue = id;
+				serialized.ApplyModifiedPropertiesWithoutUndo();
+			}
+			TeleporterCache.RegisterDestination(destination, sceneName);
+			EditorUtility.SetDirty(destination);
+			return destination;
+		}
+
 		/// <summary>The dungeon entrance component (the Matchmaking module's), or null without the module.</summary>
 		private static Type DungeonEntranceComponentType
 		{
@@ -247,7 +343,12 @@ namespace FishMMO.Shared.WorldDesign
 			bool hasDoor = false, rustic = false;
 			StructureDoorway doorway = default;
 			CaveSystem cave = null;
-			if (TryLaidDoor(context.Laid, out PointOfInterestSiteContext.PlacedProp laid, out doorway))
+			bool own = TryOwnArt(context, out origin, out yaw, out doorway, out cave, out Vector3? spot);
+			if (own)
+			{
+				hasDoor = true;
+			}
+			else if (TryLaidDoor(context.Laid, out PointOfInterestSiteContext.PlacedProp laid, out doorway))
 			{
 				origin = laid.Position;
 				yaw = laid.Rotation.eulerAngles.y;
@@ -257,7 +358,7 @@ namespace FishMMO.Shared.WorldDesign
 				StructurePieces.TryParsePrefab(laid.Prefab.name, out StructurePiece laidPiece, out _);
 				rustic = laidPiece != null && (laidPiece.Id == "DungeonBarrow" || !laidPiece.HasTag("dungeon"));
 			}
-			else if (CaveShaper.TryForm(context.Record.Kind, out _) && (cave = CaveShaper.SystemOf(context.Points, context.Record.Id)) != null
+			else if (CaveShaper.TryForm(context.Record.Kind, out _) && (cave ??= CaveShaper.SystemOf(context.Points, context.Record.Id)) != null
 				&& DungeonEntranceShaper.TryCavernGate(cave, context.Record.Id, out DungeonEntranceShaper.CavernGate gate))
 			{
 				origin = gate.Threshold;
@@ -287,7 +388,8 @@ namespace FishMMO.Shared.WorldDesign
 			{
 				DoorwayBox(origin, yaw, scale, doorway, out position, out size);
 				AddPassageRoom(context, origin, yaw, scale, doorway);
-				if (Dressing)
+				// Architecture of its own brings its forecourt and its fires.
+				if (Dressing && !own)
 				{
 					bool full = cave != null || context.Record.Kind == POIType.DungeonEntrance;
 					Dress(context, origin, yaw, scale, doorway, cave, rustic, full);
@@ -325,7 +427,238 @@ namespace FishMMO.Shared.WorldDesign
 			MarkOnMap(context, position);
 			PointOfInterestFeatureKit.AssignSceneId(networkObject, context, 0xD06E);
 			EditorUtility.SetDirty(dungeon);
-			PointOfInterestFeatureKit.Note(context, "dungeon entrance placed with an empty DungeonName: link it to its interior by hand.");
+			string sceneName = context.Points != null ? context.Points.SceneName : null;
+			string siteId = context.Record.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+			if (!string.IsNullOrEmpty(sceneName))
+			{
+				PlaceArrival(entrance, sceneName, siteId, near =>
+				{
+					if (cave != null)
+					{
+						return DungeonEntranceShaper.CavernFloor(cave, near, out float floor) ? floor : (float?)null;
+					}
+					return context.GroundAt != null ? context.GroundAt(near.x, near.z) : (float?)null;
+				}, spot);
+			}
+			(string dungeonName, DungeonTemplate template)? link = LinkFor?.Invoke(sceneName, siteId);
+			if (link.HasValue && !string.IsNullOrEmpty(link.Value.dungeonName))
+			{
+				Link(dungeon, link.Value.dungeonName, link.Value.template);
+				PointOfInterestFeatureKit.Note(context, $"dungeon entrance placed, leading to '{link.Value.dungeonName}'.");
+			}
+			else
+			{
+				PointOfInterestFeatureKit.Note(context, "dungeon entrance placed with an empty DungeonName: make a dungeon for it on the Dungeons page, or link one by hand.");
+			}
+		}
+
+		/// <summary>
+		/// Stands up the architecture whoever makes the dungeons has for this site (<see cref="DungeonEntranceArt"/>): where the
+		/// ground was cut for it, over a door the props laid on level ground (a crypt, a barrow), or against a great cavern's
+		/// wall. What the props had laid there is taken back. False, with nothing changed, where there is none or where the ground
+		/// was cut for the structure kit's door: such a site gets one when its scene is cut again.
+		/// </summary>
+		private static bool TryOwnArt(PointOfInterestSiteContext context, out Vector3 origin, out float yaw, out StructureDoorway doorway, out CaveSystem cave, out Vector3? spot)
+		{
+			origin = default;
+			yaw = 0f;
+			doorway = default;
+			cave = null;
+			spot = null;
+			if (DungeonEntranceArt.RoomFor == null || DungeonEntranceArt.Stand == null || context.Points == null || string.IsNullOrEmpty(context.Points.SceneName))
+			{
+				return false;
+			}
+			PointOfInterestRecord record = context.Record;
+			DungeonEntranceAsk ask;
+			DungeonEntranceRoom? room;
+			float facing;
+			if (DungeonEntranceShaper.TryPlan(context.Points.Shapes, record.Id, out DungeonEntranceShaper.Plan plan))
+			{
+				if (!plan.Room.HasValue)
+				{
+					return false;
+				}
+				ask = AskOf(context.Points.SceneName, record, plan);
+				room = plan.Room;
+				origin = plan.Threshold;
+				facing = plan.Yaw;
+			}
+			else if (TryLaidDoor(context.Laid, out PointOfInterestSiteContext.PlacedProp laid, out _))
+			{
+				ask = AskOf(context.Points.SceneName, record);
+				room = DungeonEntranceArt.RoomFor(ask);
+				facing = Mathf.Repeat(laid.Rotation.eulerAngles.y + 180f, 360f);
+				origin = laid.Position;
+				if (room.HasValue && context.Terrains != null)
+				{
+					// Its way in lies on the ground, where the door before it went down inside itself.
+					if (!DungeonEntranceShaper.Seat(context.GroundAt, origin, facing, null, DungeonEntranceGround.Level, room.Value, out DungeonEntranceShaper.Plan level, out _))
+					{
+						return false;
+					}
+					PointOfInterestTerrain.EditHeights(context.Terrains, context.Tiles, DungeonEntranceShaper.CutArea(level), (x, z, h) => DungeonEntranceShaper.CutHeight(level, x, z, h));
+					origin = level.Threshold;
+				}
+			}
+			else if (CaveShaper.TryForm(record.Kind, out _) && (cave = CaveShaper.SystemOf(context.Points, record.Id)) != null
+				&& DungeonEntranceShaper.TryCavernGate(cave, record.Id, out DungeonEntranceShaper.CavernGate gate))
+			{
+				ask = AskOf(context.Points.SceneName, record, gate);
+				room = DungeonEntranceArt.RoomFor(ask);
+				facing = gate.Facing;
+				// The gate's place is that of a flat front: one that lies back has its threshold as much farther out.
+				origin = gate.Threshold + Turn(facing, Vector3.forward) * (room?.Into ?? 0f);
+			}
+			else
+			{
+				return false;
+			}
+			if (!room.HasValue)
+			{
+				return false;
+			}
+			GameObject root = context.AddChild(DungeonEntranceArt.RootName);
+			StructureDoorway? stood = DungeonEntranceArt.Stand(ask, root.transform, origin, facing, context.TerrainFolder, context.Notes);
+			if (!stood.HasValue)
+			{
+				UnityEngine.Object.DestroyImmediate(root);
+				return false;
+			}
+			yaw = Mathf.Repeat(facing + 180f, 360f);
+			doorway = stood.Value;
+			DungeonEntranceRoom taken = room.Value;
+			Vector3 at = origin, ahead = Turn(facing, Vector3.forward), side = Turn(facing, Vector3.right);
+			int gone = context.TakeBack(prop =>
+			{
+				Vector3 d = prop.Position - at;
+				float u = Vector3.Dot(d, ahead);
+				// The bank's sides begin where the door stands back in the ground, not on the forecourt.
+				return u > -taken.Rear - taken.Bed - 0.5f && u < taken.Front + 0.5f && Mathf.Abs(Vector3.Dot(d, side)) < taken.Half + (u < 0f ? taken.Bed : 0f) + 0.5f && Mathf.Abs(d.y) < 6f;
+			});
+			spot = origin + ahead * (taken.Front + 1f);
+			PointOfInterestFeatureKit.Note(context, gone > 0 ? $"its entrance has its dungeon's own architecture; {gone} prop(s) gave way to it." : "its entrance has its dungeon's own architecture.");
+			return true;
+		}
+
+		/// <summary>
+		/// Stands an entrance's own architecture up again after the dungeon behind it changed, on the ground as it is cut. One
+		/// with the structure kit's door keeps it, as its ground was cut for that.
+		/// </summary>
+		/// <param name="spot">Where who comes out of the dungeon has free ground before it now.</param>
+		/// <returns>Whether anything in the scene changed.</returns>
+		public static bool Restand(GameObject entrance, ScenePointsOfInterest points, string siteId, string folder, List<string> notes, out Vector3? spot)
+		{
+			spot = null;
+			Transform site = entrance.transform.parent, old = site != null ? site.Find(DungeonEntranceArt.RootName) : null;
+			DungeonEntranceAsk ask = old == null || DungeonEntranceArt.RoomFor == null || DungeonEntranceArt.Stand == null ? null : AskOf(points, siteId);
+			if (ask == null || DungeonEntranceArt.IsCurrent != null && DungeonEntranceArt.IsCurrent(ask, folder))
+			{
+				return false;
+			}
+			DungeonEntranceRoom? room = DungeonEntranceArt.RoomFor(ask);
+			DungeonEntranceRoom? cut = int.TryParse(siteId, out int id) && DungeonEntranceShaper.TryPlan(points.Shapes, id, out DungeonEntranceShaper.Plan plan) ? plan.Room : null;
+			if (!room.HasValue || cut.HasValue && !cut.Value.Holds(room.Value))
+			{
+				notes?.Add($"The entrance in {points.SceneName} stays as it is: the one its dungeon has now needs other ground. Cut the scene again to get it.");
+				return false;
+			}
+			Vector3 origin = old.position;
+			float facing = old.eulerAngles.y, yaw = Mathf.Repeat(facing + 180f, 360f);
+			var fresh = new GameObject(DungeonEntranceArt.RootName);
+			fresh.transform.SetParent(site, false);
+			StructureDoorway? stood = DungeonEntranceArt.Stand(ask, fresh.transform, origin, facing, folder, notes);
+			if (!stood.HasValue)
+			{
+				UnityEngine.Object.DestroyImmediate(fresh);
+				return false;
+			}
+			fresh.transform.SetSiblingIndex(old.GetSiblingIndex());
+			UnityEngine.Object.DestroyImmediate(old.gameObject);
+			spot = origin + Turn(facing, Vector3.forward) * (room.Value.Front + 1f);
+			DoorwayBox(origin, yaw, 1f, stood.Value, out Vector3 position, out Vector3 size);
+			entrance.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+			if (entrance.TryGetComponent(out BoxCollider box))
+			{
+				box.size = size;
+			}
+			if (entrance.TryGetComponent(out Interactable interactable))
+			{
+				interactable.InteractionRange = Mathf.Max(6f, 0.5f * size.x + 4f);
+				EditorUtility.SetDirty(interactable);
+			}
+			// The dark of the way in moves with it: the room whose middle was in the old one is replaced.
+			SceneRoom way = PassageRoom(origin, yaw, 1f, stood.Value);
+			if (points.Rooms != null)
+			{
+				int nearest = -1;
+				float least = 12f;
+				for (int i = 0; i < points.Rooms.Count; i++)
+				{
+					float away = Vector3.Distance(points.Rooms[i].Centre, way.Centre);
+					if (away < least && Mathf.Abs(Mathf.DeltaAngle(points.Rooms[i].Yaw, yaw)) < 1f)
+					{
+						least = away;
+						nearest = i;
+					}
+				}
+				if (nearest >= 0)
+				{
+					points.Rooms[nearest] = way;
+					EditorUtility.SetDirty(points);
+				}
+			}
+			notes?.Add($"The entrance in {points.SceneName} was built again to match its dungeon. Rebuild the world scene details to take over its dark way in.");
+			return true;
+		}
+
+		private static DungeonEntranceAsk AskOf(string sceneName, PointOfInterestRecord record, in DungeonEntranceShaper.Plan plan)
+		{
+			DungeonEntranceAsk ask = DungeonEntranceShaper.AskFor(sceneName, record, plan.Ground);
+			ask.Pits = plan.Room.HasValue && plan.Room.Value.PitDeep > 0f;
+			return ask;
+		}
+
+		/// <summary>For a door among graves or on a mound: there is no room for a pit, nor for more than the site's own ground.</summary>
+		private static DungeonEntranceAsk AskOf(string sceneName, PointOfInterestRecord record)
+		{
+			DungeonEntranceAsk ask = DungeonEntranceShaper.AskFor(sceneName, record, DungeonEntranceGround.Level);
+			ask.Pits = false;
+			ask.MostHalf = Mathf.Max(StructurePieces.DungeonHalfWidth, 0.6f * record.Radius);
+			return ask;
+		}
+
+		private static DungeonEntranceAsk AskOf(string sceneName, PointOfInterestRecord record, in DungeonEntranceShaper.CavernGate gate)
+		{
+			DungeonEntranceAsk ask = DungeonEntranceShaper.AskFor(sceneName, record, DungeonEntranceGround.Cliff);
+			ask.Pits = false;
+			ask.Shallow = true;
+			ask.MostHalf = StructurePieces.DungeonHalfWidth * gate.Scale + 1f;
+			ask.MostHigh = DungeonEntranceShaper.GateHeight * gate.Scale;
+			return ask;
+		}
+
+		/// <summary>What a site of a scene that is already cut asks for, as when its entrance was stood up; null when the scene has no such site.</summary>
+		public static DungeonEntranceAsk AskOf(ScenePointsOfInterest points, string siteId)
+		{
+			if (points == null || !int.TryParse(siteId, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int id))
+			{
+				return null;
+			}
+			foreach (PointOfInterestRecord record in points.Points)
+			{
+				if (record.Id != id)
+				{
+					continue;
+				}
+				if (DungeonEntranceShaper.TryPlan(points.Shapes, id, out DungeonEntranceShaper.Plan plan))
+				{
+					return AskOf(points.SceneName, record, plan);
+				}
+				CaveSystem cave = CaveShaper.TryForm(record.Kind, out _) ? CaveShaper.SystemOf(points, id) : null;
+				return cave != null && DungeonEntranceShaper.TryCavernGate(cave, id, out DungeonEntranceShaper.CavernGate gate) ? AskOf(points.SceneName, record, gate) : AskOf(points.SceneName, record);
+			}
+			return null;
 		}
 
 		/// <summary>
@@ -365,13 +698,15 @@ namespace FishMMO.Shared.WorldDesign
 				return;
 			}
 			context.Points.Rooms ??= new List<SceneRoom>();
-			context.Points.Rooms.Add(new SceneRoom
-			{
-				Centre = origin + Turn(yaw, door.PassageCentre * scale),
-				Yaw = yaw,
-				HalfSize = Vector3.Max(Vector3.one * 0.2f, door.PassageHalfSize - Vector3.one * 0.1f) * scale,
-			});
+			context.Points.Rooms.Add(PassageRoom(origin, yaw, scale, door));
 		}
+
+		private static SceneRoom PassageRoom(Vector3 origin, float yaw, float scale, in StructureDoorway door) => new SceneRoom
+		{
+			Centre = origin + Turn(yaw, door.PassageCentre * scale),
+			Yaw = yaw,
+			HalfSize = Vector3.Max(Vector3.one * 0.2f, door.PassageHalfSize - Vector3.one * 0.1f) * scale,
+		};
 
 		/// <summary>
 		/// The forecourt's dressing, in pairs about the door's axis (the door's frame: x across, −z out along the approach):

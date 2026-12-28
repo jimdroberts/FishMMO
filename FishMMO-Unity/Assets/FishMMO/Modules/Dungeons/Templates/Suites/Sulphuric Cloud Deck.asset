@@ -1,0 +1,197 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Sulphuric Cloud Deck
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Sulphuric Cloud Deck
+  About: Floating ruins between a yellow sea of cloud and a white one.
+  Kits:
+  - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Built
+    Name: Drifting Cloister
+    Form: 0
+    Weight: 1
+    Share: 0.5
+    Where: 0
+  - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Cave
+    Name: Float-Stone Heart
+    Form: 1
+    Weight: 0.33
+    Share: 0.7
+    Where: 4
+  - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Open
+    Name: Cloud Terrace
+    Form: 2
+    Weight: 0.66
+    Share: 0.4
+    Where: 0
+  Presets:
+  - Name: Island to Island
+    About: Bridges once. Now a run, a jump, and a good opinion of oneself.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 14
+      SideRooms: 3
+      Floors: 5
+      Direction: 1
+      LockedDoors: 1
+      SecretRooms: 2
+      Loops: 4
+      Shortcuts: 1
+      Holes: 8
+      MiniBosses: 3
+      Vistas: 16
+      Traps: 0.05
+      RoomScale: 1.15
+      Ruin: 0.9
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Open
+          Share: 0.6
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Built
+          Share: 0.4
+          Where: 0
+          Forms: 00y
+        Changes: 9
+      Uses:
+      - Chapel
+      - Library
+    Races:
+    - skyfolk
+    - harpy
+    Boss: storm drake
+    Uses:
+    - Chapel
+    - Library
+  - Name: The Abbot's Ascent
+    About: The abbot went up through the white cloud. The shoes came down.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 14
+      SideRooms: 3
+      Floors: 6
+      Direction: 1
+      LockedDoors: 1
+      SecretRooms: 4
+      Loops: 0
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 4
+      Vistas: 9
+      Traps: 0.2
+      RoomScale: 1.45
+      Ruin: 0.1
+      Fits: 0
+      FitsWide: 0
+      BossFits: 5.9
+      ShortWays: 0
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Built
+          Share: 0.8
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Open
+          Share: 0.2
+          Where: 3
+          Forms: 02y
+        Changes: 2
+      Uses:
+      - Chapel
+      - Study
+      - Library
+    Races:
+    - sylph
+    - celestial
+    Boss: cloud giant
+    Uses:
+    - Chapel
+    - Study
+    - Library
+  - Name: Ballast
+    About: Mine too much of the heart and the island learns to sink.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 6
+      SideRooms: 9
+      Floors: 3
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 2
+      Loops: 1
+      Shortcuts: 1
+      Holes: 3
+      MiniBosses: 1
+      Vistas: 2
+      Traps: 0.4
+      RoomScale: 0.85
+      Ruin: 0.5
+      Fits: 0
+      FitsWide: 0
+      BossFits: 2.9
+      ShortWays: 0
+      Style: 9
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Built
+          Share: 0.3
+          Where: 1
+          Forms: 00y
+        - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Cave
+          Share: 0.7
+          Where: 4
+          Forms: 01y
+        Changes: 1
+      Uses:
+      - Mine
+      - Store
+    Races:
+    - stormling
+    - kobold
+    Boss: storm elemental
+    Uses:
+    - Mine
+    - Store
+  marks:
+  - Entry: texts/about
+    Print: Floating ruins between a yellow sea of cloud and a white one.
+  - Entry: kits/Dungeons/Kit/Sulphuric Cloud Deck - Built
+    Print: "Dungeons/Kit/Sulphuric Cloud Deck - Built\xB7Drifting Cloister\xB7Built\xB71\xB70.5\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Sulphuric Cloud Deck - Cave
+    Print: "Dungeons/Kit/Sulphuric Cloud Deck - Cave\xB7Float-Stone Heart\xB7Cave\xB70.33\xB70.7\xB7Deep"
+  - Entry: kits/Dungeons/Kit/Sulphuric Cloud Deck - Open
+    Print: "Dungeons/Kit/Sulphuric Cloud Deck - Open\xB7Cloud Terrace\xB7Open\xB70.66\xB70.4\xB7Anywhere"
+  - Entry: presets/Ballast
+    Print: "Ballast\xB7Mine too much of the heart and the island learns to sink.\xB7Normal\xB71\xB7storm elemental\xB7stormling,kobold\xB7Mine,Store\xB76\xB79\xB73\xB7Down\xB72\xB72\xB71\xB71\xB73\xB71\xB72\xB70.4\xB70.85\xB70\xB70.5\xB70\xB70\xB72.9\xB71|style Works|Dungeons/Kit/Sulphuric Cloud Deck - Built\xB70.3\xB7Start\xB7Built|Dungeons/Kit/Sulphuric Cloud Deck - Cave\xB70.7\xB7Deep\xB7Cave"
+  - Entry: presets/Island to Island
+    Print: "Island to Island\xB7Bridges once. Now a run, a jump, and a good opinion of oneself.\xB7Normal\xB71\xB7storm drake\xB7skyfolk,harpy\xB7Chapel,Library\xB714\xB73\xB75\xB7Up\xB71\xB72\xB74\xB71\xB78\xB73\xB716\xB70.05\xB71.15\xB70\xB70.9\xB70\xB70\xB70\xB79|style Shaft|Dungeons/Kit/Sulphuric Cloud Deck - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Sulphuric Cloud Deck - Built\xB70.4\xB7Anywhere\xB7Built"
+  - Entry: presets/The Abbot's Ascent
+    Print: "The Abbot's Ascent\xB7The abbot went up through the white cloud. The shoes came down.\xB7Normal\xB71\xB7cloud giant\xB7sylph,celestial\xB7Chapel,Study,Library\xB714\xB73\xB76\xB7Up\xB71\xB74\xB70\xB71\xB70\xB74\xB79\xB70.2\xB71.45\xB70\xB70.1\xB70\xB70\xB75.9\xB72|style Monument|Dungeons/Kit/Sulphuric Cloud Deck - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Sulphuric Cloud Deck - Open\xB70.2\xB7End\xB7Open"

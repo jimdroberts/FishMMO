@@ -1,0 +1,187 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Molten Surface
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Molten Surface
+  About: Refuges on rafts of cooled rock. The sea around them is stone.
+  Kits:
+  - Kit: Dungeons/Kit/Molten Surface - Built
+    Name: Crucible
+    Form: 0
+    Weight: 0.33
+    Share: 0.75
+    Where: 0
+  - Kit: Dungeons/Kit/Molten Surface - Cave
+    Name: Under the Crust
+    Form: 1
+    Weight: 1
+    Share: 0.45
+    Where: 0
+  - Kit: Dungeons/Kit/Molten Surface - Open
+    Name: The Raft
+    Form: 2
+    Weight: 0.66
+    Share: 0.45
+    Where: 0
+  Presets:
+  - Name: Raft to Raft
+    About: Do not stop on the small ones.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 1
+      Floors: 2
+      Direction: 2
+      LockedDoors: 0
+      SecretRooms: 1
+      Loops: 4
+      Shortcuts: 1
+      Holes: 6
+      MiniBosses: 4
+      Vistas: 5
+      Traps: 0.35
+      RoomScale: 1.35
+      Ruin: 0.6
+      Fits: 3.1
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Molten Surface - Open
+          Share: 0.7
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Molten Surface - Cave
+          Share: 0.3
+          Where: 2
+          Forms: 01y
+        Changes: 6
+      Uses: []
+    Races:
+    - lava elemental
+    - magma hound
+    Boss: phoenix
+    Uses: []
+  - Name: The Crucible
+    About: An iron house, built downward into the heat by people who need it.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 4
+      Floors: 5
+      Direction: 0
+      LockedDoors: 4
+      SecretRooms: 1
+      Loops: 1
+      Shortcuts: 2
+      Holes: 2
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.65
+      RoomScale: 0.9
+      Ruin: 0.15
+      Fits: 5.7
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 9
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Molten Surface - Built
+          Share: 0.75
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Molten Surface - Cave
+          Share: 0.25
+          Where: 3
+          Forms: 01y
+        Changes: 1
+      Uses:
+      - Forge
+      - Armoury
+    Races:
+    - fire giant
+    - forgeborn
+    Boss: fire giant
+    Uses:
+    - Forge
+    - Armoury
+  - Name: Skin of the World
+    About: Rooms that were not here last week and will not be next.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 6
+      SideRooms: 6
+      Floors: 3
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 1
+      Loops: 8
+      Shortcuts: 0
+      Holes: 7
+      MiniBosses: 2
+      Vistas: 2
+      Traps: 0.05
+      RoomScale: 1.4
+      Ruin: 0.7
+      Fits: 3.8
+      FitsWide: 3.8
+      BossFits: 12
+      ShortWays: 0
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Molten Surface - Cave
+          Share: 0.8
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Molten Surface - Open
+          Share: 0.2
+          Where: 3
+          Forms: 02y
+        Changes: 1
+      Uses: []
+    Races:
+    - dragon
+    - cinderling
+    Boss: elder wyrm
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: Refuges on rafts of cooled rock. The sea around them is stone.
+  - Entry: kits/Dungeons/Kit/Molten Surface - Built
+    Print: "Dungeons/Kit/Molten Surface - Built\xB7Crucible\xB7Built\xB70.33\xB70.75\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Molten Surface - Cave
+    Print: "Dungeons/Kit/Molten Surface - Cave\xB7Under the Crust\xB7Cave\xB71\xB70.45\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Molten Surface - Open
+    Print: "Dungeons/Kit/Molten Surface - Open\xB7The Raft\xB7Open\xB70.66\xB70.45\xB7Anywhere"
+  - Entry: presets/Raft to Raft
+    Print: "Raft to Raft\xB7Do not stop on the small ones.\xB7Normal\xB71\xB7phoenix\xB7lava elemental,magma hound\xB7\xB711\xB71\xB72\xB7Wander\xB70\xB71\xB74\xB71\xB76\xB74\xB75\xB70.35\xB71.35\xB70\xB70.6\xB73.1\xB70\xB70\xB76|style Rift|Dungeons/Kit/Molten Surface - Open\xB70.7\xB7Anywhere\xB7Open|Dungeons/Kit/Molten Surface - Cave\xB70.3\xB7Middle\xB7Cave"
+  - Entry: presets/Skin of the World
+    Print: "Skin of the World\xB7Rooms that were not here last week and will not be next.\xB7Normal\xB71\xB7elder wyrm\xB7dragon,cinderling\xB7\xB76\xB76\xB73\xB7Down\xB70\xB71\xB78\xB70\xB77\xB72\xB72\xB70.05\xB71.4\xB70\xB70.7\xB73.8\xB73.8\xB712\xB71|style Cavern|Dungeons/Kit/Molten Surface - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Molten Surface - Open\xB70.2\xB7End\xB7Open"
+  - Entry: presets/The Crucible
+    Print: "The Crucible\xB7An iron house, built downward into the heat by people who need it.\xB7Normal\xB71\xB7fire giant\xB7fire giant,forgeborn\xB7Forge,Armoury\xB711\xB74\xB75\xB7Down\xB74\xB71\xB71\xB72\xB72\xB71\xB70\xB70.65\xB70.9\xB70\xB70.15\xB75.7\xB70\xB70\xB71|style Works|Dungeons/Kit/Molten Surface - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Molten Surface - Cave\xB70.25\xB7End\xB7Cave"

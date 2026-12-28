@@ -1,0 +1,160 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Structures
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Structures
+  m_GUID: 85af6862a6224f8a1a1dada702341480
+  m_SerializeEntries:
+  - m_GUID: 05cb917b87d3a71c1be2d00324607ad2
+    m_Address: Structures/Monuments Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 06e368f09542e4f39b151305628d13be
+    m_Address: Structures/Fortress Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 157843ce0c4cd1e038806449585138df
+    m_Address: Structures/Works Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 262a23f010f2117d6b5ce58b405349ef
+    m_Address: Structures/Camp Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 2ffbd7cacc1f6e8c895d9e081d4b0447
+    m_Address: Structures/Ruins Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 45e29182b3137e383a2092bfcab408b3
+    m_Address: Structures/Sacred Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 4befcccd9bcb0d4d983e8380a1637a02
+    m_Address: Structures/Ships Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5492e34ed80d965c3a03bb0256a62e29
+    m_Address: Structures/Farm Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 623f8e20a16abd2a7bdc6e34605d6bc4
+    m_Address: Structures/Tombs Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 6dcf099d40d73f7e9a020a9a77b6b678
+    m_Address: Structures/Cave Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 739821033b79ac978a3439c2d33e533f
+    m_Address: Structures/Market Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 8af5f863481299a108196020c6bea5d8
+    m_Address: Structures/Towers Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 9cd980841b9077ab1a8f1045b406e1a6
+    m_Address: Structures/Common Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a59e641fe3fa62493b8374b878a547aa
+    m_Address: Structures/Portals Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a84ce3b7f2395e383a71a183b77f3854
+    m_Address: Structures/Entrances Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: b0d985773ceab5e2ebb82840ccddc67c
+    m_Address: Structures/Walls Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c03481f62d9c31c309fcd47fe23857f5
+    m_Address: Structures/Bridges Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: d2139765bd5218f2b899a515afc0617e
+    m_Address: Structures/Furniture Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: dac2fe902a32de0219346fbb68da9ec0
+    m_Address: Structures/Sky Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: e1c3fa9cf7827b20ab8062303a3be532
+    m_Address: Structures/Harbour Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f0dbec88d641b4a38a34bad6ee6ac7c0
+    m_Address: Structures/Lights Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f4ceedd4d41755c9ebfcf7129416f71b
+    m_Address: Structures/Fantasy Kit
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 32d60da793475f74593af93cb933abd4, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 8ec3dd8950417544b9fea7d4b02a085d, type: 2}
+    - {fileID: 11400000, guid: 0739be1fca237f935b2aa8ad9807e8af, type: 2}
+    m_SchemaDisplayOrder:
+    - Structures_BundledAssetGroupSchema
+    - Structures_ContentUpdateGroupSchema
+  m_IncludeInBuild: 1
+  m_IncludeInBuildMigrated: 1

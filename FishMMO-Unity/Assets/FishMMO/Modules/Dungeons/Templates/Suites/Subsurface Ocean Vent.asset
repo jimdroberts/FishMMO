@@ -1,0 +1,187 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Subsurface Ocean Vent
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Subsurface Ocean Vent
+  About: Chimneys of metal and heat in a sea under a sky of ice.
+  Kits:
+  - Kit: Dungeons/Kit/Subsurface Ocean Vent - Built
+    Name: Smelter Bell
+    Form: 0
+    Weight: 0.33
+    Share: 0.7
+    Where: 0
+  - Kit: Dungeons/Kit/Subsurface Ocean Vent - Cave
+    Name: Chimney Hearts
+    Form: 1
+    Weight: 1
+    Share: 0.46
+    Where: 0
+  - Kit: Dungeons/Kit/Subsurface Ocean Vent - Open
+    Name: Smoker Field
+    Form: 2
+    Weight: 0.66
+    Share: 0.45
+    Where: 0
+  Presets:
+  - Name: Bell over the Fire
+    About: They came for the metal. The bell has not been raised since.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 7
+      Floors: 3
+      Direction: 0
+      LockedDoors: 3
+      SecretRooms: 1
+      Loops: 0
+      Shortcuts: 2
+      Holes: 3
+      MiniBosses: 2
+      Vistas: 0
+      Traps: 0.8
+      RoomScale: 0.95
+      Ruin: 0.35
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0
+      Style: 9
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Subsurface Ocean Vent - Built
+          Share: 0.7
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Subsurface Ocean Vent - Cave
+          Share: 0.3
+          Where: 3
+          Forms: 01y
+        Changes: 1
+      Uses:
+      - Forge
+      - Store
+    Races:
+    - deepfin
+    - steam elemental
+    Boss: iron golem
+    Uses:
+    - Forge
+    - Store
+  - Name: The Black Towers
+    About: In at the foot of one, out at the top of another.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 7
+      Floors: 6
+      Direction: 1
+      LockedDoors: 2
+      SecretRooms: 1
+      Loops: 1
+      Shortcuts: 3
+      Holes: 6
+      MiniBosses: 3
+      Vistas: 0
+      Traps: 0.3
+      RoomScale: 0.8
+      Ruin: 0.4
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Subsurface Ocean Vent - Open
+          Share: 0.35
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Subsurface Ocean Vent - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        Changes: 6
+      Uses: []
+    Races:
+    - steam elemental
+    - giant crab
+    Boss: lava elemental
+    Uses: []
+  - Name: White Crab Pastures
+    About: It is warm here. In all that dark, everything knows it.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 6
+      SideRooms: 9
+      Floors: 2
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 1
+      Loops: 4
+      Shortcuts: 1
+      Holes: 1
+      MiniBosses: 3
+      Vistas: 0
+      Traps: 0.05
+      RoomScale: 1.4
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 6
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Subsurface Ocean Vent - Open
+          Share: 0.55
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Subsurface Ocean Vent - Cave
+          Share: 0.45
+          Where: 0
+          Forms: 01y
+        Changes: 4
+      Uses: []
+    Races:
+    - giant crab
+    - squidfolk
+    Boss: giant crab
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: Chimneys of metal and heat in a sea under a sky of ice.
+  - Entry: kits/Dungeons/Kit/Subsurface Ocean Vent - Built
+    Print: "Dungeons/Kit/Subsurface Ocean Vent - Built\xB7Smelter Bell\xB7Built\xB70.33\xB70.7\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Subsurface Ocean Vent - Cave
+    Print: "Dungeons/Kit/Subsurface Ocean Vent - Cave\xB7Chimney Hearts\xB7Cave\xB71\xB70.46\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Subsurface Ocean Vent - Open
+    Print: "Dungeons/Kit/Subsurface Ocean Vent - Open\xB7Smoker Field\xB7Open\xB70.66\xB70.45\xB7Anywhere"
+  - Entry: presets/Bell over the Fire
+    Print: "Bell over the Fire\xB7They came for the metal. The bell has not been raised since.\xB7Normal\xB71\xB7iron golem\xB7deepfin,steam elemental\xB7Forge,Store\xB78\xB77\xB73\xB7Down\xB73\xB71\xB70\xB72\xB73\xB72\xB70\xB70.8\xB70.95\xB70\xB70.35\xB70\xB70\xB73.1\xB71|style Works|Dungeons/Kit/Subsurface Ocean Vent - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/Subsurface Ocean Vent - Cave\xB70.3\xB7End\xB7Cave"
+  - Entry: presets/The Black Towers
+    Print: "The Black Towers\xB7In at the foot of one, out at the top of another.\xB7Normal\xB71\xB7lava elemental\xB7steam elemental,giant crab\xB7\xB78\xB77\xB76\xB7Up\xB72\xB71\xB71\xB73\xB76\xB73\xB70\xB70.3\xB70.8\xB70\xB70.4\xB70\xB70\xB73.1\xB76|style Shaft|Dungeons/Kit/Subsurface Ocean Vent - Open\xB70.35\xB7Anywhere\xB7Open|Dungeons/Kit/Subsurface Ocean Vent - Cave\xB70.65\xB7Anywhere\xB7Cave"
+  - Entry: presets/White Crab Pastures
+    Print: "White Crab Pastures\xB7It is warm here. In all that dark, everything knows it.\xB7Normal\xB71\xB7giant crab\xB7giant crab,squidfolk\xB7\xB76\xB79\xB72\xB7Down\xB70\xB71\xB74\xB71\xB71\xB73\xB70\xB70.05\xB71.4\xB70\xB70.7\xB70\xB70\xB70\xB74|style Drowned|Dungeons/Kit/Subsurface Ocean Vent - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Subsurface Ocean Vent - Cave\xB70.45\xB7Anywhere\xB7Cave"

@@ -3519,6 +3519,25 @@ MonoBehaviour:
       Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: blight
+    Weight: 1
+  - Style: volcanic
+    Weight: 0.2
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Wasteland - Built
+    Weight: 0.66
+    Share: 0.67
+    Where: 0
+  - Kit: Dungeons/Kit/Wasteland - Cave
+    Weight: 0.66
+    Share: 0.47
+    Where: 0
+  - Kit: Dungeons/Kit/Wasteland - Open
+    Weight: 0.66
+    Share: 0.35
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Basalt
@@ -4186,3 +4205,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/blight
+    Fingerprint: "blight\xD71"
+  - Field: buildingStyles/volcanic
+    Fingerprint: "volcanic\xD70.2"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Wasteland - Built
+    Fingerprint: "Dungeons/Kit/Wasteland - Built\xD70.66\xD7Anywhere\xD70.67"
+  - Field: dungeonKits/Dungeons/Kit/Wasteland - Cave
+    Fingerprint: "Dungeons/Kit/Wasteland - Cave\xD70.66\xD7Anywhere\xD70.47"
+  - Field: dungeonKits/Dungeons/Kit/Wasteland - Open
+    Fingerprint: "Dungeons/Kit/Wasteland - Open\xD70.66\xD7Anywhere\xD70.35"
+  - Field: dungeonKits
+    Fingerprint: <entries>

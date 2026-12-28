@@ -3237,6 +3237,25 @@ MonoBehaviour:
       Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: ice
+    Weight: 1
+  - Style: northern
+    Weight: 0.8
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Snow - Built
+    Weight: 0.33
+    Share: 0.8
+    Where: 0
+  - Kit: Dungeons/Kit/Snow - Cave
+    Weight: 0.66
+    Share: 0.67
+    Where: 0
+  - Kit: Dungeons/Kit/Snow - Open
+    Weight: 1
+    Share: 0.28
+    Where: 1
   authoredMarks:
   - Field: ownRock
     Fingerprint: Granite
@@ -3932,3 +3951,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/ice
+    Fingerprint: "ice\xD71"
+  - Field: buildingStyles/northern
+    Fingerprint: "northern\xD70.8"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Snow - Built
+    Fingerprint: "Dungeons/Kit/Snow - Built\xD70.33\xD7Anywhere\xD70.8"
+  - Field: dungeonKits/Dungeons/Kit/Snow - Cave
+    Fingerprint: "Dungeons/Kit/Snow - Cave\xD70.66\xD7Anywhere\xD70.67"
+  - Field: dungeonKits/Dungeons/Kit/Snow - Open
+    Fingerprint: "Dungeons/Kit/Snow - Open\xD71\xD7Start\xD70.28"
+  - Field: dungeonKits
+    Fingerprint: <entries>

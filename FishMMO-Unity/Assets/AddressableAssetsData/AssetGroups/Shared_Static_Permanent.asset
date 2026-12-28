@@ -1835,6 +1835,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 17e413da3d154ac618bba15ac59fa0b1
+    m_Address: Dungeon Spikes
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 17eaf2dd5a56ed69986fb6501f0e409c
     m_Address: Glasswort
     m_ReadOnly: 0
@@ -3349,6 +3356,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 2b89efd4726b72eb1a9aad331c63bd1b
     m_Address: a wight raider
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 2bbd9d63d3991b6108ed4d9c82218b2d
+    m_Address: Dungeon Falling Stones
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -6604,6 +6618,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 5a409aca2cd8c793886f4da7191b4dc7
     m_Address: Faction/Slime
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5a48f1e06e8baa7a99180003a23aaaa0
+    m_Address: Dungeon Completed
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11767,6 +11788,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: a4f99143b15d445faaf35098ac872ea7
+    m_Address: Dungeon Dart Trap
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: a4feab97120d46c0886fcef063185855
     m_Address: Unicorn
     m_ReadOnly: 0
@@ -13958,13 +13986,6 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: c9d5b22ce7224a1c9fdd697f7a05359d
-    m_Address: Torch
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - Shared_Static_Permanent
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
   - m_GUID: c465e7b59afa76ab9a870036e3a16b0b
     m_Address: Frostbloom
     m_ReadOnly: 0
@@ -14315,8 +14336,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: c973fba4a23961c38a87e15aa1e78d26
+    m_Address: Dungeon Fire Grate
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: c9ac29f89d07b60689ec086d2730e390
     m_Address: Dockyard - Slipway
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c9d5b22ce7224a1c9fdd697f7a05359d
+    m_Address: Torch
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent

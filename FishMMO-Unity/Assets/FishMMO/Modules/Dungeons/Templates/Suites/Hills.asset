@@ -1,0 +1,191 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Hills
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Hills
+  About: Stone farms, garnet drifts and the hollow hills themselves.
+  Kits:
+  - Kit: Dungeons/Kit/Hills - Built
+    Name: Hollow Hill
+    Form: 0
+    Weight: 1
+    Share: 0.46
+    Where: 0
+  - Kit: Dungeons/Kit/Hills - Cave
+    Name: Garnet Drift
+    Form: 1
+    Weight: 0.33
+    Share: 0.8
+    Where: 0
+  - Kit: Dungeons/Kit/Hills - Open
+    Name: Terrace Field
+    Form: 2
+    Weight: 0.66
+    Share: 0.4
+    Where: 0
+  Presets:
+  - Name: Under the Green Door
+    About: The music is always one room further in.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 7
+      Floors: 2
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 4
+      Loops: 3
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 2
+      Traps: 0.25
+      RoomScale: 1.45
+      Ruin: 0.1
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 1
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Hills - Built
+          Share: 0.9
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Hills - Open
+          Share: 0.1
+          Where: 1
+          Forms: 02y
+        Changes: 1
+      Uses:
+      - Chapel
+      - Den
+    Races:
+    - fae
+    - sprite
+    Boss: duskherald
+    Uses:
+    - Chapel
+    - Den
+  - Name: Red Drift
+    About: Goblins with new picks and a very old mine.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 8
+      Floors: 5
+      Direction: 0
+      LockedDoors: 3
+      SecretRooms: 2
+      Loops: 1
+      Shortcuts: 3
+      Holes: 6
+      MiniBosses: 3
+      Vistas: 1
+      Traps: 0.3
+      RoomScale: 0.85
+      Ruin: 0.5
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 9
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Hills - Cave
+          Share: 0.8
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Hills - Built
+          Share: 0.2
+          Where: 1
+          Forms: 00y
+        Changes: 1
+      Uses:
+      - Mine
+      - Store
+    Races:
+    - goblin
+    - hill goblin
+    Boss: ogre
+    Uses:
+    - Mine
+    - Store
+  - Name: Seven Walls Up
+    About: Field over field over field, and the hill's owner at the top.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 4
+      Floors: 3
+      Direction: 1
+      LockedDoors: 2
+      SecretRooms: 1
+      Loops: 1
+      Shortcuts: 3
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 8
+      Traps: 0.3
+      RoomScale: 0.95
+      Ruin: 0.4
+      Fits: 0
+      FitsWide: 0
+      BossFits: 5
+      ShortWays: 0
+      Style: 7
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Hills - Open
+          Share: 0.7
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Hills - Built
+          Share: 0.3
+          Where: 3
+          Forms: 00y
+        Changes: 4
+      Uses: []
+    Races:
+    - hillfolk
+    - giant beetle
+    Boss: hill giant
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: Stone farms, garnet drifts and the hollow hills themselves.
+  - Entry: kits/Dungeons/Kit/Hills - Built
+    Print: "Dungeons/Kit/Hills - Built\xB7Hollow Hill\xB7Built\xB71\xB70.46\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Hills - Cave
+    Print: "Dungeons/Kit/Hills - Cave\xB7Garnet Drift\xB7Cave\xB70.33\xB70.8\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Hills - Open
+    Print: "Dungeons/Kit/Hills - Open\xB7Terrace Field\xB7Open\xB70.66\xB70.4\xB7Anywhere"
+  - Entry: presets/Red Drift
+    Print: "Red Drift\xB7Goblins with new picks and a very old mine.\xB7Normal\xB71\xB7ogre\xB7goblin,hill goblin\xB7Mine,Store\xB711\xB78\xB75\xB7Down\xB73\xB72\xB71\xB73\xB76\xB73\xB71\xB70.3\xB70.85\xB70\xB70.5\xB70\xB70\xB70\xB71|style Works|Dungeons/Kit/Hills - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Hills - Built\xB70.2\xB7Start\xB7Built"
+  - Entry: presets/Seven Walls Up
+    Print: "Seven Walls Up\xB7Field over field over field, and the hill's owner at the top.\xB7Normal\xB71\xB7hill giant\xB7hillfolk,giant beetle\xB7\xB78\xB74\xB73\xB7Up\xB72\xB71\xB71\xB73\xB70\xB72\xB78\xB70.3\xB70.95\xB70\xB70.4\xB70\xB70\xB75\xB74|style Fortress|Dungeons/Kit/Hills - Open\xB70.7\xB7Anywhere\xB7Open|Dungeons/Kit/Hills - Built\xB70.3\xB7End\xB7Built"
+  - Entry: presets/Under the Green Door
+    Print: "Under the Green Door\xB7The music is always one room further in.\xB7Normal\xB71\xB7duskherald\xB7fae,sprite\xB7Chapel,Den\xB78\xB77\xB72\xB7Down\xB72\xB74\xB73\xB71\xB70\xB72\xB72\xB70.25\xB71.45\xB70\xB70.1\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Hills - Built\xB70.9\xB7Anywhere\xB7Built|Dungeons/Kit/Hills - Open\xB70.1\xB7Start\xB7Open"

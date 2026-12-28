@@ -111,6 +111,9 @@ crashlytics-build.properties
 # from what the object is (ProceduralArtFileIds for prefabs), so committed scenes, terrain data and biomes
 # that reference generated art resolve on any clone once it has generated. Replace generated art through
 # Assets/LOCAL (BiomeLocalArt sidecars) or by pointing a slot or rule at a non-generated asset.
+# The pieces of the dungeon kits (Generated/Dungeons), of the structure kits (Generated/Structures) and the structure
+# stand-ins (Generated/StructureStandIns) are in there too. Their GUIDs are derived the same way, but they are made on
+# request: the Dungeons and Structures pages of the FishMMO Dashboard say what is missing and make it.
 /[Aa]ssets/Prefabs/Shared/Biomes/Generated/
 /[Aa]ssets/Prefabs/Shared/Biomes/Generated.meta
 /[Aa]ssets/Prefabs/Shared/Biomes/TerrainLayers/Built/

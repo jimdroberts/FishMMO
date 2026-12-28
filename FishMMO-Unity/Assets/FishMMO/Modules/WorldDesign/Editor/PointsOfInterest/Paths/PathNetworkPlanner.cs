@@ -1060,8 +1060,8 @@ namespace FishMMO.Shared.WorldDesign
 				Vector3 o = door.Outward;
 				var outward = new Vector2(o.x, o.z);
 				var threshold = new Vector2(door.Threshold.x, door.Threshold.z);
-				end.Outer = Clear(threshold + outward * (DungeonEntranceShaper.PadDepth + 4f), outward);
-				end.Inner.Add(threshold + outward * StructurePieces.DungeonFrontReach);
+				end.Outer = Clear(threshold + outward * ((door.Room.HasValue ? door.Levelled : DungeonEntranceShaper.PadDepth) + 4f), outward);
+				end.Inner.Add(threshold + outward * door.Reach);
 				return true;
 			}
 

@@ -9409,6 +9409,25 @@ MonoBehaviour:
       Tint: {r: 0.65882355, g: 0.15686275, b: 0.16470589, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: mountain
+    Weight: 1
+  - Style: northern
+    Weight: 0.4
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Alpine Meadow - Built
+    Weight: 0.33
+    Share: 0.6
+    Where: 1
+  - Kit: Dungeons/Kit/Alpine Meadow - Cave
+    Weight: 1
+    Share: 0.43
+    Where: 0
+  - Kit: Dungeons/Kit/Alpine Meadow - Open
+    Weight: 0.66
+    Share: 0.55
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Flysch
@@ -10410,3 +10429,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/mountain
+    Fingerprint: "mountain\xD71"
+  - Field: buildingStyles/northern
+    Fingerprint: "northern\xD70.4"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Alpine Meadow - Built
+    Fingerprint: "Dungeons/Kit/Alpine Meadow - Built\xD70.33\xD7Start\xD70.6"
+  - Field: dungeonKits/Dungeons/Kit/Alpine Meadow - Cave
+    Fingerprint: "Dungeons/Kit/Alpine Meadow - Cave\xD71\xD7Anywhere\xD70.43"
+  - Field: dungeonKits/Dungeons/Kit/Alpine Meadow - Open
+    Fingerprint: "Dungeons/Kit/Alpine Meadow - Open\xD70.66\xD7Anywhere\xD70.55"
+  - Field: dungeonKits
+    Fingerprint: <entries>

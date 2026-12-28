@@ -1,0 +1,199 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Marble Palace
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Marble Palace
+  About: Colonnades, baths and a treasury under a white palace.
+  Kits:
+  - Kit: Dungeons/Kit/Marble Palace - Built
+    Name: White Apartments
+    Form: 0
+    Weight: 1
+    Share: 0.65
+    Where: 0
+  - Kit: Dungeons/Kit/Marble Palace - Cave
+    Name: The Quarry Beneath
+    Form: 1
+    Weight: 0.66
+    Share: 0.35
+    Where: 1
+  - Kit: Dungeons/Kit/Marble Palace - Open
+    Name: Peristyle
+    Form: 2
+    Weight: 0.33
+    Share: 0.35
+    Where: 2
+  Presets:
+  - Name: The Statue Walk
+    About: Nobody has seen them move. Everybody has counted twice.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 5
+      Floors: 3
+      Direction: 1
+      LockedDoors: 2
+      SecretRooms: 4
+      Loops: 0
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 6
+      Traps: 0.45
+      RoomScale: 1.45
+      Ruin: 0.1
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 8
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Marble Palace - Built
+          Share: 0.65
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Marble Palace - Open
+          Share: 0.35
+          Where: 2
+          Forms: 02y
+        Changes: 4
+      Uses:
+      - Library
+      - Chapel
+    Races:
+    - living statue
+    - celestial
+    Boss: angel
+    Uses:
+    - Library
+    - Chapel
+  - Name: The Queen's Treasury
+    About: Seven doors, seven keys, and a tax collector at each.
+    Size: 2
+    Weight: 1
+    Settings:
+      MainRooms: 14
+      SideRooms: 8
+      Floors: 3
+      Direction: 0
+      LockedDoors: 4
+      SecretRooms: 7
+      Loops: 1
+      Shortcuts: 2
+      Holes: 0
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.8
+      RoomScale: 0.9
+      Ruin: 0.15
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 10
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Marble Palace - Built
+          Share: 0.9
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Marble Palace - Cave
+          Share: 0.1
+          Where: 4
+          Forms: 01y
+        Changes: 1
+      Uses:
+      - Store
+      - Armoury
+      - Study
+    Races:
+    - animated armor
+    - mimic
+    Boss: gorgon
+    Uses:
+    - Store
+    - Armoury
+    - Study
+  - Name: Quarry Stairs
+    About: Up out of the white pit by the way the blocks went.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 4
+      Floors: 6
+      Direction: 1
+      LockedDoors: 2
+      SecretRooms: 1
+      Loops: 1
+      Shortcuts: 3
+      Holes: 4
+      MiniBosses: 1
+      Vistas: 3
+      Traps: 0.2
+      RoomScale: 1.3
+      Ruin: 0.4
+      Fits: 3.1
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Marble Palace - Cave
+          Share: 0.6
+          Where: 1
+          Forms: 01y
+        - Kit: Dungeons/Kit/Marble Palace - Built
+          Share: 0.4
+          Where: 5
+          Forms: 00y
+        Changes: 1
+      Uses:
+      - Mine
+      - Store
+      - Chapel
+    Races:
+    - clay golem
+    - stone golem
+    Boss: minotaur
+    Uses:
+    - Mine
+    - Store
+    - Chapel
+  marks:
+  - Entry: texts/about
+    Print: Colonnades, baths and a treasury under a white palace.
+  - Entry: kits/Dungeons/Kit/Marble Palace - Built
+    Print: "Dungeons/Kit/Marble Palace - Built\xB7White Apartments\xB7Built\xB71\xB70.65\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Marble Palace - Cave
+    Print: "Dungeons/Kit/Marble Palace - Cave\xB7The Quarry Beneath\xB7Cave\xB70.66\xB70.35\xB7Start"
+  - Entry: kits/Dungeons/Kit/Marble Palace - Open
+    Print: "Dungeons/Kit/Marble Palace - Open\xB7Peristyle\xB7Open\xB70.33\xB70.35\xB7Middle"
+  - Entry: presets/Quarry Stairs
+    Print: "Quarry Stairs\xB7Up out of the white pit by the way the blocks went.\xB7Normal\xB71\xB7minotaur\xB7clay golem,stone golem\xB7Mine,Store,Chapel\xB79\xB74\xB76\xB7Up\xB72\xB71\xB71\xB73\xB74\xB71\xB73\xB70.2\xB71.3\xB70\xB70.4\xB73.1\xB70\xB70\xB71|style Shaft|Dungeons/Kit/Marble Palace - Cave\xB70.6\xB7Start\xB7Cave|Dungeons/Kit/Marble Palace - Built\xB70.4\xB7High\xB7Built"
+  - Entry: presets/The Queen's Treasury
+    Print: "The Queen's Treasury\xB7Seven doors, seven keys, and a tax collector at each.\xB7Large\xB71\xB7gorgon\xB7animated armor,mimic\xB7Store,Armoury,Study\xB714\xB78\xB73\xB7Down\xB74\xB77\xB71\xB72\xB70\xB71\xB70\xB70.8\xB70.9\xB70\xB70.15\xB70\xB70\xB70\xB71|style Vault|Dungeons/Kit/Marble Palace - Built\xB70.9\xB7Anywhere\xB7Built|Dungeons/Kit/Marble Palace - Cave\xB70.1\xB7Deep\xB7Cave"
+  - Entry: presets/The Statue Walk
+    Print: "The Statue Walk\xB7Nobody has seen them move. Everybody has counted twice.\xB7Normal\xB71\xB7angel\xB7living statue,celestial\xB7Library,Chapel\xB712\xB75\xB73\xB7Up\xB72\xB74\xB70\xB71\xB70\xB72\xB76\xB70.45\xB71.45\xB70\xB70.1\xB70\xB70\xB70\xB74|style Court|Dungeons/Kit/Marble Palace - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Marble Palace - Open\xB70.35\xB7Middle\xB7Open"

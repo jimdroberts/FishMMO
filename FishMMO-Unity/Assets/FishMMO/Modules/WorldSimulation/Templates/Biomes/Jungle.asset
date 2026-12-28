@@ -9221,6 +9221,23 @@ MonoBehaviour:
       Tint: {r: 0.72156864, g: 0.1254902, b: 0.11764706, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: jungle
+    Weight: 1
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Jungle - Built
+    Weight: 0.33
+    Share: 0.65
+    Where: 0
+  - Kit: Dungeons/Kit/Jungle - Cave
+    Weight: 0.66
+    Share: 0.65
+    Where: 0
+  - Kit: Dungeons/Kit/Jungle - Open
+    Weight: 1
+    Share: 0.35
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Laterite
@@ -10094,3 +10111,15 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/jungle
+    Fingerprint: "jungle\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Jungle - Built
+    Fingerprint: "Dungeons/Kit/Jungle - Built\xD70.33\xD7Anywhere\xD70.65"
+  - Field: dungeonKits/Dungeons/Kit/Jungle - Cave
+    Fingerprint: "Dungeons/Kit/Jungle - Cave\xD70.66\xD7Anywhere\xD70.65"
+  - Field: dungeonKits/Dungeons/Kit/Jungle - Open
+    Fingerprint: "Dungeons/Kit/Jungle - Open\xD71\xD7Anywhere\xD70.35"
+  - Field: dungeonKits
+    Fingerprint: <entries>

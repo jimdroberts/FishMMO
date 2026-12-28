@@ -7338,6 +7338,23 @@ MonoBehaviour:
       Tint: {r: 0.6039216, g: 0.22745098, b: 0.16470589, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: desert
+    Weight: 1
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Salt Flat - Built
+    Weight: 0.66
+    Share: 0.35
+    Where: 0
+  - Kit: Dungeons/Kit/Salt Flat - Cave
+    Weight: 0.66
+    Share: 0.7
+    Where: 0
+  - Kit: Dungeons/Kit/Salt Flat - Open
+    Weight: 0.66
+    Share: 0.45
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Saltrock
@@ -8217,3 +8234,15 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/desert
+    Fingerprint: "desert\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Salt Flat - Built
+    Fingerprint: "Dungeons/Kit/Salt Flat - Built\xD70.66\xD7Anywhere\xD70.35"
+  - Field: dungeonKits/Dungeons/Kit/Salt Flat - Cave
+    Fingerprint: "Dungeons/Kit/Salt Flat - Cave\xD70.66\xD7Anywhere\xD70.7"
+  - Field: dungeonKits/Dungeons/Kit/Salt Flat - Open
+    Fingerprint: "Dungeons/Kit/Salt Flat - Open\xD70.66\xD7Anywhere\xD70.45"
+  - Field: dungeonKits
+    Fingerprint: <entries>

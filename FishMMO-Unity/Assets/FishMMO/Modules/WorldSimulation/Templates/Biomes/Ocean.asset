@@ -13,9 +13,7 @@ MonoBehaviour:
   m_Name: Ocean
   m_EditorClassIdentifier: 
   DisplayName: Ocean
-  Description: "The slope sea where the shelf falls away \u2014 green upwelling water,
-    slicks across the swell, whales and gannets over the edge, Lophelia mounds below,
-    and Basque whaleboats out after the sarda"
+  Description: "The slope sea where the shelf falls away \u2014 green upwelling water, slicks across the swell, whales and gannets over the edge, Lophelia mounds below, and Basque whaleboats out after the sarda"
   BiomeColorId: {r: 0.1, g: 0.3, b: 0.6, a: 1}
   GizmoColor: {r: 0, g: 0.4, b: 0.8, a: 1}
   ElevationTier: 1
@@ -180,8 +178,7 @@ MonoBehaviour:
         Values:
         - Whale Tow
         - Sarda Tow
-      Description: 'Basque and Cantabrian: the whalers'' slope sea (Itsas, Ur, Ibar;
-        -eta, -aga, -ola, -tza, -ondo, -arri)'
+      Description: 'Basque and Cantabrian: the whalers'' slope sea (Itsas, Ur, Ibar; -eta, -aga, -ola, -tza, -ondo, -arri)'
   LooseGround: {fileID: 0}
   Emits: {fileID: 0}
   EmissionRate: 0
@@ -380,8 +377,7 @@ MonoBehaviour:
   rareLookB: 0
   grassTypes: []
   mainTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 72711e025faba9bc6c38451e74494ebc,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 72711e025faba9bc6c38451e74494ebc, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -460,6 +456,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules:
     - stableGuid: 9e5ec5d13f2f4a29b8f96d462abc2066
       enableSpawning: 1
@@ -842,8 +840,7 @@ MonoBehaviour:
       detailDryColor: {r: 1, g: 1, b: 1, a: 1}
       detailInstancesPerSpawn: 96
   detailTextureLayers:
-  - terrainLayer: {fileID: 8574412962073106934, guid: ca7963f3968905daa380f0ce727ffa50,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: ca7963f3968905daa380f0ce727ffa50, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -922,6 +919,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules:
     - stableGuid: 0c57ec5ba59b40638b5c6c6330738db9
       enableSpawning: 1
@@ -1116,8 +1115,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 0.9, g: 0.95, b: 0.9, a: 1}
       detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
       detailInstancesPerSpawn: 255
-  - terrainLayer: {fileID: 8574412962073106934, guid: 077ec638245838d0b0abb6c01a25c609,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 077ec638245838d0b0abb6c01a25c609, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -1196,6 +1194,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules:
     - stableGuid: 67ca4f032afa4b9a97e63e57bf3b873a
       enableSpawning: 1
@@ -2150,8 +2150,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 0.9, g: 0.95, b: 0.9, a: 1}
       detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
       detailInstancesPerSpawn: 255
-  - terrainLayer: {fileID: 8574412962073106934, guid: 4fde68b37cb45f57ad0af677cba0fe1f,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 4fde68b37cb45f57ad0af677cba0fe1f, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -2230,9 +2229,10 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
-  - terrainLayer: {fileID: 8574412962073106934, guid: 9b4355ec9da052bba0c0e56117933040,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 9b4355ec9da052bba0c0e56117933040, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -2311,6 +2311,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules:
     - stableGuid: 413a699db9514f1a9c267eac4ecd8f8c
       enableSpawning: 1
@@ -2407,8 +2409,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 0.95, g: 0.95, b: 0.95, a: 1}
       detailDryColor: {r: 0.95, g: 0.95, b: 0.95, a: 1}
       detailInstancesPerSpawn: 180
-  - terrainLayer: {fileID: 8574412962073106934, guid: 1791fae0e58e0c07c14253e47d851ba0,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 1791fae0e58e0c07c14253e47d851ba0, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -2487,6 +2488,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules:
     - stableGuid: 9b4522f257b44bc89d12658ddc08b7db
       enableSpawning: 1
@@ -2678,8 +2681,7 @@ MonoBehaviour:
       detailHealthyColor: {r: 1, g: 1, b: 1, a: 1}
       detailDryColor: {r: 1, g: 1, b: 1, a: 1}
       detailInstancesPerSpawn: 96
-  - terrainLayer: {fileID: 8574412962073106934, guid: 87896c0773eee6d328158bdec967f791,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 87896c0773eee6d328158bdec967f791, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -2758,6 +2760,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules:
     - stableGuid: 97c25870b313492c8650f6724e0bbbe9
       enableSpawning: 1
@@ -3435,8 +3439,7 @@ MonoBehaviour:
       detailDryColor: {r: 0.75, g: 0.7, b: 0.55, a: 1}
       detailInstancesPerSpawn: 255
   roadTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: f1f1dbbe0a25b63502bb3bc0a255a204,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: f1f1dbbe0a25b63502bb3bc0a255a204, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -3515,10 +3518,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   smallPathTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 4e93c434599c79e43c3be1f87aa0680b,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 4e93c434599c79e43c3be1f87aa0680b, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -3597,10 +3601,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   cobbleTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: f6eb768a51592dd03f3062483830955d,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: f6eb768a51592dd03f3062483830955d, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -3679,10 +3684,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   cliffTextureLayers:
-  - terrainLayer: {fileID: 8574412962073106934, guid: 3889f3fb4e4446420511a60ec3d8cabc,
-      type: 2}
+  - terrainLayer: {fileID: 8574412962073106934, guid: 3889f3fb4e4446420511a60ec3d8cabc, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -3761,6 +3767,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
     minCliffAngle: 42
     maxCliffAngle: 90
@@ -3772,8 +3780,7 @@ MonoBehaviour:
     rockType: None
     rockTypeAuthored: None
   riverbedTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: df36284bbde11ceafaaa9d0d542963c9,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: df36284bbde11ceafaaa9d0d542963c9, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -3852,10 +3859,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   barSandTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 572ecab30f41a1aa0df4dbcb1591748a,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 572ecab30f41a1aa0df4dbcb1591748a, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -3934,10 +3942,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   barGravelTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 370f84305664f8c01ab78979dd3f8c84,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 370f84305664f8c01ab78979dd3f8c84, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -4016,10 +4025,11 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules: []
   lakebedTextureLayer:
-    terrainLayer: {fileID: 8574412962073106934, guid: 6f8ec0bdc7ed6e2f931e8b0816d33db3,
-      type: 2}
+    terrainLayer: {fileID: 8574412962073106934, guid: 6f8ec0bdc7ed6e2f931e8b0816d33db3, type: 2}
     albedoTexture: {fileID: 0}
     normalTexture: {fileID: 0}
     maskTexture: {fileID: 0}
@@ -4098,6 +4108,8 @@ MonoBehaviour:
       path: {fileID: 0}
       road: {fileID: 0}
       cobbles: {fileID: 0}
+    limitGrass: 0
+    grassCarry: 0.35
     prefabSpawnRules:
     - stableGuid: bee546f43b28477aad464b6095406633
       enableSpawning: 1
@@ -4713,8 +4725,7 @@ MonoBehaviour:
   - {fileID: 5183624929536887463, guid: fb5bc9fd8fb6f8f65c825bf94c490701, type: 3}
   - {fileID: 7040531935600446957, guid: 49db2bc4e07ba3e829ff499ebf213bfe, type: 3}
   - {fileID: 4981490360113623891, guid: 2a215afdac430ca7ebebb77958f95fca, type: 3}
-  caveMouthCreeper: {fileID: 6749608030677438891, guid: 262dfb52568ed2aaa1bda9d6dab02d27,
-    type: 3}
+  caveMouthCreeper: {fileID: 6749608030677438891, guid: 262dfb52568ed2aaa1bda9d6dab02d27, type: 3}
   caveMouthBoulders: []
   caveMouthLogs: []
   siteKinds:
@@ -5405,6 +5416,23 @@ MonoBehaviour:
       Tint: {r: 0.9098039, g: 0.89411765, b: 0.8627451, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: coastal
+    Weight: 1
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Ocean - Built
+    Weight: 0.66
+    Share: 0.52
+    Where: 0
+  - Kit: Dungeons/Kit/Ocean - Cave
+    Weight: 0.66
+    Share: 0.47
+    Where: 0
+  - Kit: Dungeons/Kit/Ocean - Open
+    Weight: 1
+    Share: 0.33
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Mudstone
@@ -5635,9 +5663,7 @@ MonoBehaviour:
   - Field: groundClimate/detail/4
     Fingerprint: t-10000,-3000,1000|h-|zzone Whole PloughMarks
   - Field: Description
-    Fingerprint: "The slope sea where the shelf falls away \u2014 green upwelling
-      water, slicks across the swell, whales and gannets over the edge, Lophelia
-      mounds below, and Basque whaleboats out after the sarda"
+    Fingerprint: "The slope sea where the shelf falls away \u2014 green upwelling water, slicks across the swell, whales and gannets over the edge, Lophelia mounds below, and Basque whaleboats out after the sarda"
   - Field: naming/Onsets
     Fingerprint: 4836d2bced96a9fa
   - Field: naming/Nuclei
@@ -5661,8 +5687,7 @@ MonoBehaviour:
   - Field: naming/POITypeWords
     Fingerprint: e827921ba8effa83
   - Field: naming/Description
-    Fingerprint: 'Basque and Cantabrian: the whalers'' slope sea (Itsas, Ur, Ibar;
-      -eta, -aga, -ola, -tza, -ondo, -arri)'
+    Fingerprint: 'Basque and Cantabrian: the whalers'' slope sea (Itsas, Ur, Ibar; -eta, -aga, -ola, -tza, -ondo, -arri)'
   - Field: TerrainProcess
     Fingerprint: Seabed
   - Field: acceptedRocks/granite
@@ -5967,3 +5992,15 @@ MonoBehaviour:
     Fingerprint: "SunkenShrine\xD70.2"
   - Field: siteKinds/WhaleTow
     Fingerprint: "WhaleTow\xD70.25"
+  - Field: buildingStyles/coastal
+    Fingerprint: "coastal\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Ocean - Built
+    Fingerprint: "Dungeons/Kit/Ocean - Built\xD70.66\xD7Anywhere\xD70.52"
+  - Field: dungeonKits/Dungeons/Kit/Ocean - Cave
+    Fingerprint: "Dungeons/Kit/Ocean - Cave\xD70.66\xD7Anywhere\xD70.47"
+  - Field: dungeonKits/Dungeons/Kit/Ocean - Open
+    Fingerprint: "Dungeons/Kit/Ocean - Open\xD71\xD7Anywhere\xD70.33"
+  - Field: dungeonKits
+    Fingerprint: <entries>

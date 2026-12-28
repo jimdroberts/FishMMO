@@ -1,0 +1,191 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Salt Flat
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Salt Flat
+  About: 'Everything here was dissolved once: salt halls, brine galleries, a white floor to the sky.'
+  Kits:
+  - Kit: Dungeons/Kit/Salt Flat - Built
+    Name: Salt Cutters' Hall
+    Form: 0
+    Weight: 0.66
+    Share: 0.35
+    Where: 0
+  - Kit: Dungeons/Kit/Salt Flat - Cave
+    Name: Halite Galleries
+    Form: 1
+    Weight: 0.66
+    Share: 0.7
+    Where: 0
+  - Kit: Dungeons/Kit/Salt Flat - Open
+    Name: The White Floor
+    Form: 2
+    Weight: 0.66
+    Share: 0.45
+    Where: 0
+  Presets:
+  - Name: The Cutters' Cathedral
+    About: They carved saints of it, then a nave for the saints.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 8
+      Floors: 4
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 4
+      Loops: 0
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 1
+      Vistas: 2
+      Traps: 0.15
+      RoomScale: 1.45
+      Ruin: 0.1
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Salt Flat - Built
+          Share: 0.5
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Salt Flat - Cave
+          Share: 0.5
+          Where: 0
+          Forms: 01y
+        Changes: 5
+      Uses:
+      - Chapel
+      - Mine
+      - Library
+    Races:
+    - glimmerling
+    - mummy
+    Boss: living statue
+    Uses:
+    - Chapel
+    - Mine
+    - Library
+  - Name: Brine Deep
+    About: The lower the gallery, the older the sea.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 9
+      Floors: 5
+      Direction: 0
+      LockedDoors: 3
+      SecretRooms: 2
+      Loops: 1
+      Shortcuts: 3
+      Holes: 5
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.25
+      RoomScale: 0.95
+      Ruin: 0.5
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Salt Flat - Cave
+          Share: 0.9
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Salt Flat - Open
+          Share: 0.1
+          Where: 1
+          Forms: 02y
+        Changes: 1
+      Uses:
+      - Mine
+    Races:
+    - ooze
+    - sand elemental
+    Boss: crystal golem
+    Uses:
+    - Mine
+  - Name: Mirage Road
+    About: A caravan on the horizon, always, and it is always waiting.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 14
+      SideRooms: 1
+      Floors: 1
+      Direction: 2
+      LockedDoors: 1
+      SecretRooms: 1
+      Loops: 0
+      Shortcuts: 2
+      Holes: 2
+      MiniBosses: 4
+      Vistas: 1
+      Traps: 0.3
+      RoomScale: 1.3
+      Ruin: 0.35
+      Fits: 0
+      FitsWide: 0
+      BossFits: 5.1
+      ShortWays: 0
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Salt Flat - Open
+          Share: 0.8
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Salt Flat - Built
+          Share: 0.2
+          Where: 3
+          Forms: 00y
+        Changes: 1
+      Uses: []
+    Races:
+    - dust wraith
+    - mummy
+    Boss: sand giant
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: 'Everything here was dissolved once: salt halls, brine galleries, a white floor to the sky.'
+  - Entry: kits/Dungeons/Kit/Salt Flat - Built
+    Print: "Dungeons/Kit/Salt Flat - Built\xB7Salt Cutters' Hall\xB7Built\xB70.66\xB70.35\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Salt Flat - Cave
+    Print: "Dungeons/Kit/Salt Flat - Cave\xB7Halite Galleries\xB7Cave\xB70.66\xB70.7\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Salt Flat - Open
+    Print: "Dungeons/Kit/Salt Flat - Open\xB7The White Floor\xB7Open\xB70.66\xB70.45\xB7Anywhere"
+  - Entry: presets/Brine Deep
+    Print: "Brine Deep\xB7The lower the gallery, the older the sea.\xB7Normal\xB71\xB7crystal golem\xB7ooze,sand elemental\xB7Mine\xB79\xB79\xB75\xB7Down\xB73\xB72\xB71\xB73\xB75\xB71\xB70\xB70.25\xB70.95\xB70\xB70.5\xB70\xB70\xB73.1\xB71|style Cavern|Dungeons/Kit/Salt Flat - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Salt Flat - Open\xB70.1\xB7Start\xB7Open"
+  - Entry: presets/Mirage Road
+    Print: "Mirage Road\xB7A caravan on the horizon, always, and it is always waiting.\xB7Normal\xB71\xB7sand giant\xB7dust wraith,mummy\xB7\xB714\xB71\xB71\xB7Wander\xB71\xB71\xB70\xB72\xB72\xB74\xB71\xB70.3\xB71.3\xB70\xB70.35\xB70\xB70\xB75.1\xB71|style Rift|Dungeons/Kit/Salt Flat - Open\xB70.8\xB7Anywhere\xB7Open|Dungeons/Kit/Salt Flat - Built\xB70.2\xB7End\xB7Built"
+  - Entry: presets/The Cutters' Cathedral
+    Print: "The Cutters' Cathedral\xB7They carved saints of it, then a nave for the saints.\xB7Normal\xB71\xB7living statue\xB7glimmerling,mummy\xB7Chapel,Mine,Library\xB79\xB78\xB74\xB7Down\xB72\xB74\xB70\xB71\xB70\xB71\xB72\xB70.15\xB71.45\xB70\xB70.1\xB70\xB70\xB70\xB75|style Monument|Dungeons/Kit/Salt Flat - Built\xB70.5\xB7Anywhere\xB7Built|Dungeons/Kit/Salt Flat - Cave\xB70.5\xB7Anywhere\xB7Cave"

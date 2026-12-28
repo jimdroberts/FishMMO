@@ -201,6 +201,26 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		public bool MayRepath => Timers.RepathCooldown <= 0f;
 
 		/// <summary>
+		/// The box this NPC may not leave, or null for one that goes where its path leads: one too large for the doors of the
+		/// room it stands in, which its path knows nothing of (<see cref="Spawner.NPCSpawnableSettings.StaysIn"/>). Set for each life by
+		/// <see cref="AIBrainHost.Prepare"/>.
+		/// </summary>
+		public Bounds? StaysIn { get; internal set; }
+
+		/// <summary>Brings a destination into <see cref="StaysIn"/>. True when it was outside.</summary>
+		private bool KeepIn(ref Vector3 destination)
+		{
+			if (!StaysIn.HasValue)
+			{
+				return false;
+			}
+			Vector3 within = StaysIn.Value.ClosestPoint(destination);
+			bool outside = (within - destination).sqrMagnitude > ARRIVAL_TOLERANCE * ARRIVAL_TOLERANCE;
+			destination = within;
+			return outside;
+		}
+
+		/// <summary>
 		/// Asks the agent to move to a world position, reporting whether the path actually reaches it.
 		/// </summary>
 		/// <param name="destination">Desired world position.</param>
@@ -223,6 +243,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				return AIMovementResult.Throttled;
 			}
 
+			bool beyond = KeepIn(ref destination);
+
 			// Onto the areas this agent may walk: a swimmer chasing into the water is given a point on the sea floor.
 			if (!TrySampleNavMesh(destination, out Vector3 sampled, sampleRadius, Navigator.AreaMask))
 			{
@@ -241,8 +263,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			/* pathStatus is only meaningful once the path is computed. SetDestination usually
 			 * resolves synchronously for short paths and defers for long ones, so a Pending result
 			 * here is not an error — GetMovementProgress re-checks it every tick. */
-			if (!Navigator.PathPending && Navigator.PathStatus == NavMeshPathStatus.PathPartial)
+			if (beyond || !Navigator.PathPending && Navigator.PathStatus == NavMeshPathStatus.PathPartial)
 			{
+				// Out of the room it is kept in is out of reach, as the far side of a gap is.
 				LastPathWasPartial = true;
 				return AIMovementResult.Partial;
 			}

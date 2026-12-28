@@ -1,0 +1,193 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Swamp Ruins
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Swamp Ruins
+  About: 'A drowned town: roofs, chimneys and the tops of doors.'
+  Kits:
+  - Kit: Dungeons/Kit/Swamp Ruins - Built
+    Name: Sunken Quarter
+    Form: 0
+    Weight: 1
+    Share: 0.53
+    Where: 0
+  - Kit: Dungeons/Kit/Swamp Ruins - Cave
+    Name: Flooded Cellars
+    Form: 1
+    Weight: 0.33
+    Share: 0.25
+    Where: 3
+  - Kit: Dungeons/Kit/Swamp Ruins - Open
+    Name: Roof-High Mud
+    Form: 2
+    Weight: 0.66
+    Share: 0.57
+    Where: 0
+  Presets:
+  - Name: High Water
+    About: In at the attic, down as far as there is air.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 10
+      Floors: 4
+      Direction: 0
+      LockedDoors: 3
+      SecretRooms: 2
+      Loops: 1
+      Shortcuts: 3
+      Holes: 4
+      MiniBosses: 2
+      Vistas: 3
+      Traps: 0.15
+      RoomScale: 0.95
+      Ruin: 0.95
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 6
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Swamp Ruins - Built
+          Share: 0.75
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Swamp Ruins - Cave
+          Share: 0.25
+          Where: 3
+          Forms: 01y
+        Changes: 2
+      Uses:
+      - Study
+      - Library
+      - Store
+    Races:
+    - drowned one
+    - zombie
+    Boss: water elemental
+    Uses:
+    - Study
+    - Library
+    - Store
+  - Name: Roofs of the Lower Town
+    About: Ridge to ridge; the streets belong to someone else.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 5
+      Floors: 3
+      Direction: 1
+      LockedDoors: 1
+      SecretRooms: 2
+      Loops: 5
+      Shortcuts: 1
+      Holes: 8
+      MiniBosses: 2
+      Vistas: 14
+      Traps: 0.15
+      RoomScale: 1.15
+      Ruin: 0.9
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 8
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Swamp Ruins - Open
+          Share: 0.55
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Swamp Ruins - Built
+          Share: 0.45
+          Where: 0
+          Forms: 00y
+        Changes: 7
+      Uses: []
+    Races:
+    - carrion crow
+    - zombie
+    Boss: bog wyrm
+    Uses: []
+  - Name: The Ferryman's Round
+    About: He calls at every house, still, for whoever is ready.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 14
+      SideRooms: 7
+      Floors: 1
+      Direction: 2
+      LockedDoors: 3
+      SecretRooms: 5
+      Loops: 2
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 1
+      Vistas: 4
+      Traps: 0.1
+      RoomScale: 1.1
+      Ruin: 0.6
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Swamp Ruins - Open
+          Share: 0.6
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Swamp Ruins - Built
+          Share: 0.4
+          Where: 2
+          Forms: 00y
+        Changes: 4
+      Uses:
+      - Den
+      - Tomb
+    Races:
+    - bog mummy
+    - lantern ghost
+    Boss: revenant
+    Uses:
+    - Den
+    - Tomb
+  marks:
+  - Entry: texts/about
+    Print: 'A drowned town: roofs, chimneys and the tops of doors.'
+  - Entry: kits/Dungeons/Kit/Swamp Ruins - Built
+    Print: "Dungeons/Kit/Swamp Ruins - Built\xB7Sunken Quarter\xB7Built\xB71\xB70.53\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Swamp Ruins - Cave
+    Print: "Dungeons/Kit/Swamp Ruins - Cave\xB7Flooded Cellars\xB7Cave\xB70.33\xB70.25\xB7End"
+  - Entry: kits/Dungeons/Kit/Swamp Ruins - Open
+    Print: "Dungeons/Kit/Swamp Ruins - Open\xB7Roof-High Mud\xB7Open\xB70.66\xB70.57\xB7Anywhere"
+  - Entry: presets/High Water
+    Print: "High Water\xB7In at the attic, down as far as there is air.\xB7Normal\xB71\xB7water elemental\xB7drowned one,zombie\xB7Study,Library,Store\xB711\xB710\xB74\xB7Down\xB73\xB72\xB71\xB73\xB74\xB72\xB73\xB70.15\xB70.95\xB70\xB70.95\xB70\xB70\xB70\xB72|style Drowned|Dungeons/Kit/Swamp Ruins - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Swamp Ruins - Cave\xB70.25\xB7End\xB7Cave"
+  - Entry: presets/Roofs of the Lower Town
+    Print: "Roofs of the Lower Town\xB7Ridge to ridge; the streets belong to someone else.\xB7Normal\xB71\xB7bog wyrm\xB7carrion crow,zombie\xB7\xB79\xB75\xB73\xB7Up\xB71\xB72\xB75\xB71\xB78\xB72\xB714\xB70.15\xB71.15\xB70\xB70.9\xB70\xB70\xB70\xB77|style Court|Dungeons/Kit/Swamp Ruins - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Swamp Ruins - Built\xB70.45\xB7Anywhere\xB7Built"
+  - Entry: presets/The Ferryman's Round
+    Print: "The Ferryman's Round\xB7He calls at every house, still, for whoever is ready.\xB7Normal\xB71\xB7revenant\xB7bog mummy,lantern ghost\xB7Den,Tomb\xB714\xB77\xB71\xB7Wander\xB73\xB75\xB72\xB71\xB70\xB71\xB74\xB70.1\xB71.1\xB70\xB70.6\xB70\xB70\xB70\xB74|style Rift|Dungeons/Kit/Swamp Ruins - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Swamp Ruins - Built\xB70.4\xB7Middle\xB7Built"

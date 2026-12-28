@@ -1,0 +1,187 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Ice Cave
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Ice Cave
+  About: Rooms of clear ice, lit from nowhere in particular.
+  Kits:
+  - Kit: Dungeons/Kit/Ice Cave - Built
+    Name: Carved Gallery
+    Form: 0
+    Weight: 0.66
+    Share: 0.45
+    Where: 0
+  - Kit: Dungeons/Kit/Ice Cave - Cave
+    Name: Scalloped Ways
+    Form: 1
+    Weight: 1
+    Share: 0.65
+    Where: 0
+  - Kit: Dungeons/Kit/Ice Cave - Open
+    Name: Fallen Dome
+    Form: 2
+    Weight: 0.33
+    Share: 0.15
+    Where: 3
+  Presets:
+  - Name: Hall of Still Faces
+    About: The dead look out of the walls, row after row.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 7
+      Floors: 2
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 5
+      Loops: 0
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 0
+      Vistas: 0
+      Traps: 0.4
+      RoomScale: 0.85
+      Ruin: 0.45
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 1
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Ice Cave - Built
+          Share: 0.6
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Ice Cave - Cave
+          Share: 0.4
+          Where: 1
+          Forms: 01y
+        Changes: 3
+      Uses:
+      - Tomb
+      - Chapel
+    Races:
+    - frozen dead
+    - ice wraith
+    Boss: lich
+    Uses:
+    - Tomb
+    - Chapel
+  - Name: The Hollow Ice
+    About: Room into room into room, with no made thing in it.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 13
+      SideRooms: 4
+      Floors: 4
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 1
+      Loops: 5
+      Shortcuts: 1
+      Holes: 5
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.05
+      RoomScale: 1.5
+      Ruin: 0.7
+      Fits: 2.9
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Ice Cave - Cave
+          Share: 0.85
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Ice Cave - Open
+          Share: 0.15
+          Where: 3
+          Forms: 02y
+        Changes: 1
+      Uses: []
+    Races:
+    - frostling
+    - ice elemental
+    Boss: frost drake
+    Uses: []
+  - Name: Blue Maze
+    About: Every wall a mirror; the way back looks like the way on.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 9
+      Floors: 2
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 6
+      Loops: 8
+      Shortcuts: 0
+      Holes: 1
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.2
+      RoomScale: 0.8
+      Ruin: 0.3
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Ice Cave - Cave
+          Share: 0.7
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Ice Cave - Built
+          Share: 0.3
+          Where: 2
+          Forms: 00y
+        Changes: 4
+      Uses: []
+    Races:
+    - mirrorling
+    - ice wraith
+    Boss: crystal golem
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: Rooms of clear ice, lit from nowhere in particular.
+  - Entry: kits/Dungeons/Kit/Ice Cave - Built
+    Print: "Dungeons/Kit/Ice Cave - Built\xB7Carved Gallery\xB7Built\xB70.66\xB70.45\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Ice Cave - Cave
+    Print: "Dungeons/Kit/Ice Cave - Cave\xB7Scalloped Ways\xB7Cave\xB71\xB70.65\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Ice Cave - Open
+    Print: "Dungeons/Kit/Ice Cave - Open\xB7Fallen Dome\xB7Open\xB70.33\xB70.15\xB7End"
+  - Entry: presets/Blue Maze
+    Print: "Blue Maze\xB7Every wall a mirror; the way back looks like the way on.\xB7Normal\xB71\xB7crystal golem\xB7mirrorling,ice wraith\xB7\xB711\xB79\xB72\xB7Wander\xB72\xB76\xB78\xB70\xB71\xB71\xB70\xB70.2\xB70.8\xB70\xB70.3\xB70\xB70\xB73.1\xB74|style Cavern|Dungeons/Kit/Ice Cave - Cave\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Ice Cave - Built\xB70.3\xB7Middle\xB7Built"
+  - Entry: presets/Hall of Still Faces
+    Print: "Hall of Still Faces\xB7The dead look out of the walls, row after row.\xB7Normal\xB71\xB7lich\xB7frozen dead,ice wraith\xB7Tomb,Chapel\xB78\xB77\xB72\xB7Down\xB71\xB75\xB70\xB71\xB70\xB70\xB70\xB70.4\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB73|style Undercroft|Dungeons/Kit/Ice Cave - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Cave - Cave\xB70.4\xB7Start\xB7Cave"
+  - Entry: presets/The Hollow Ice
+    Print: "The Hollow Ice\xB7Room into room into room, with no made thing in it.\xB7Normal\xB71\xB7frost drake\xB7frostling,ice elemental\xB7\xB713\xB74\xB74\xB7Down\xB70\xB71\xB75\xB71\xB75\xB71\xB70\xB70.05\xB71.5\xB70\xB70.7\xB72.9\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Ice Cave - Cave\xB70.85\xB7Anywhere\xB7Cave|Dungeons/Kit/Ice Cave - Open\xB70.15\xB7End\xB7Open"

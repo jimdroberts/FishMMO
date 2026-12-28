@@ -7877,6 +7877,27 @@ MonoBehaviour:
       Tint: {r: 0.9254902, g: 0.9098039, b: 0.8784314, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: mountain
+    Weight: 1
+  - Style: steppe
+    Weight: 0.2
+  - Style: desert
+    Weight: 0.3
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Rocky Terrain - Built
+    Weight: 0.66
+    Share: 0.5
+    Where: 0
+  - Kit: Dungeons/Kit/Rocky Terrain - Cave
+    Weight: 0.66
+    Share: 0.57
+    Where: 0
+  - Kit: Dungeons/Kit/Rocky Terrain - Open
+    Weight: 0.66
+    Share: 0.42
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Hornfels
@@ -8734,3 +8755,19 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/desert
+    Fingerprint: "desert\xD70.3"
+  - Field: buildingStyles/mountain
+    Fingerprint: "mountain\xD71"
+  - Field: buildingStyles/steppe
+    Fingerprint: "steppe\xD70.2"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Rocky Terrain - Built
+    Fingerprint: "Dungeons/Kit/Rocky Terrain - Built\xD70.66\xD7Anywhere\xD70.5"
+  - Field: dungeonKits/Dungeons/Kit/Rocky Terrain - Cave
+    Fingerprint: "Dungeons/Kit/Rocky Terrain - Cave\xD70.66\xD7Anywhere\xD70.57"
+  - Field: dungeonKits/Dungeons/Kit/Rocky Terrain - Open
+    Fingerprint: "Dungeons/Kit/Rocky Terrain - Open\xD70.66\xD7Anywhere\xD70.42"
+  - Field: dungeonKits
+    Fingerprint: <entries>

@@ -14,7 +14,8 @@ namespace FishMMO.Shared
 		{
 			foreach (DashboardFullPages.Page page in DashboardFullPages.All)
 			{
-				if (page.Group != group)
+				// Once each, whoever asks for the group and however often.
+				if (page.Group != group || categories.Exists(c => c.DisplayName == page.Name))
 				{
 					continue;
 				}

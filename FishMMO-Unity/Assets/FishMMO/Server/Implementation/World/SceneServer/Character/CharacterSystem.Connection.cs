@@ -232,8 +232,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return;
 			}
 
-			// Check if teleporter is a valid scene teleporter
-			if (!details.Teleporters.TryGetValue(TeleporterKey.Normalize(character.TeleporterName), out SceneTeleporterDetails teleporter))
+			// Check if teleporter is a valid scene teleporter. One in an instance that leads nowhere of its own (the ways out of a
+			// dungeon made as it is entered) leads back to where the character came in from.
+			bool known = details.Teleporters.TryGetValue(TeleporterKey.Normalize(character.TeleporterName), out SceneTeleporterDetails teleporter);
+			if (!known && !character.IsInInstance())
 			{
 				CancelTeleport(character, $"teleporter '{character.TeleporterName}' not found in scene '{currentScene}'", "The teleporter leads nowhere.", ToastSeverity.Error);
 				return;
@@ -245,7 +247,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * round trip through the world server, and from inside a dungeon it ejected the player
 			 * from the instance whose name it was returning them to. Same-scene teleports also share the Teleporter's
 			 * policy of not gating combat ; the transfer below still does. */
-			if (string.Equals(teleporter.ToScene, currentScene, StringComparison.Ordinal))
+			if (known && string.Equals(teleporter.ToScene, currentScene, StringComparison.Ordinal))
 			{
 				if (character.Motor == null)
 				{
@@ -278,8 +280,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * character. TeleporterName stays set until then, so the character can do nothing else.
 			 * Leaving through a dungeon's exit counts as a deliberate exit; the hand-off clears the
 			 * instance state. */
-			if (!DeferHandOff(character.Owner, character,
-				new TransferDestination(teleporter.ToScene, 0, teleporter.ToPosition, teleporter.ToRotation)))
+			TransferDestination destination = known
+				? new TransferDestination(teleporter.ToScene, 0, teleporter.ToPosition, teleporter.ToRotation)
+				: new TransferDestination(character.SceneName, character.SceneHandle, character.LastWorldPosition, character.LastWorldRotation);
+			if (!DeferHandOff(character.Owner, character, destination))
 			{
 				CancelTeleport(character, "hand-off could not be queued", "The teleporter is not working right now.", ToastSeverity.Error);
 			}

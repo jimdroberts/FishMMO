@@ -8439,6 +8439,27 @@ MonoBehaviour:
       Tint: {r: 0.5411765, g: 0.16470589, b: 0.1254902, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: coastal
+    Weight: 1
+  - Style: swamp
+    Weight: 0.6
+  - Style: temperate
+    Weight: 0.3
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Estuary - Built
+    Weight: 0.66
+    Share: 0.47
+    Where: 0
+  - Kit: Dungeons/Kit/Estuary - Cave
+    Weight: 0.33
+    Share: 0.9
+    Where: 0
+  - Kit: Dungeons/Kit/Estuary - Open
+    Weight: 1
+    Share: 0.38
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Till
@@ -9288,3 +9309,19 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/coastal
+    Fingerprint: "coastal\xD71"
+  - Field: buildingStyles/swamp
+    Fingerprint: "swamp\xD70.6"
+  - Field: buildingStyles/temperate
+    Fingerprint: "temperate\xD70.3"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Estuary - Built
+    Fingerprint: "Dungeons/Kit/Estuary - Built\xD70.66\xD7Anywhere\xD70.47"
+  - Field: dungeonKits/Dungeons/Kit/Estuary - Cave
+    Fingerprint: "Dungeons/Kit/Estuary - Cave\xD70.33\xD7Anywhere\xD70.9"
+  - Field: dungeonKits/Dungeons/Kit/Estuary - Open
+    Fingerprint: "Dungeons/Kit/Estuary - Open\xD71\xD7Anywhere\xD70.38"
+  - Field: dungeonKits
+    Fingerprint: <entries>

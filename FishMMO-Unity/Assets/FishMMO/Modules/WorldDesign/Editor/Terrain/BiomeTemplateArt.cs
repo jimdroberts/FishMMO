@@ -1182,6 +1182,45 @@ namespace FishMMO.Shared.WorldDesign
 			return spec;
 		}
 
+		// ── Buildings and dungeons ────────────────────────────────────
+
+		/// <summary>
+		/// Writes what stands in a biome (<see cref="BiomeBuildings"/>): the styles its land and its structure palette speak for, and the
+		/// kits of its dungeon suite. Written after the palette, which it reads. One mark an entry, so an entry somebody changed,
+		/// added or deleted stays as they left it (<see cref="BiomeEntryMarks"/>). Its structure types are left empty: every type
+		/// whose lands suit the biome, which a list written today would freeze.
+		/// </summary>
+		public static void AuthorBuildings(BiomeTemplate biome, BiomeArtAuthoring.Report report, bool apply)
+		{
+			AuthorList(biome, BiomeTemplate.Authored.BuildingStyles, biome.BuildingStyles, BiomeBuildings.UsualStyles(biome), s => s.Style, s => s.ToString(), report, apply);
+			AuthorList(biome, BiomeTemplate.Authored.DungeonKits, biome.DungeonKits, BiomeBuildings.UsualKits(biome), k => k.Kit, k => k.ToString(), report, apply);
+		}
+
+		private static void AuthorList<T>(BiomeTemplate biome, string field, List<T> list, List<T> target, Func<T, string> id, Func<T, string> print,
+			BiomeArtAuthoring.Report report, bool apply)
+		{
+			Dictionary<string, string> marks = biome.EntryMarks(field);
+			BiomeEntryMarks.Outcome outcome = BiomeEntryMarks.Merge(apply ? list : new List<T>(list), target, id, print, marks);
+			foreach (BiomeEntryMarks.Change change in outcome.Changes)
+			{
+				report.Lines.Add($"{biome.name} {field}: {(apply ? string.Empty : "would be ")}{change}");
+			}
+			bool first = biome.AuthoredFingerprint(field) != BiomeEntryMarks.PerEntry;
+			if (first || outcome.Wrote)
+			{
+				report.ValuesFilled++;
+			}
+			if (outcome.Kept)
+			{
+				report.ValuesKept++;
+			}
+			if (apply && (first || outcome.Wrote))
+			{
+				biome.SetEntryMarks(field, marks);
+				biome.SetAuthoredFingerprint(field, BiomeEntryMarks.PerEntry);
+			}
+		}
+
 		// ── Templates by id ───────────────────────────────────────────
 
 		private static Dictionary<int, BiomeTemplate> projectTemplates;

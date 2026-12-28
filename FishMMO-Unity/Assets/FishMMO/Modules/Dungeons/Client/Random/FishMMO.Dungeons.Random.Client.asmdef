@@ -1,0 +1,29 @@
+{
+    "name": "FishMMO.Dungeons.Random.Client",
+    "rootNamespace": "FishMMO.Client",
+    "references": [
+        "FishMMO.Core",
+        "FishMMO.Shared",
+        "FishMMO.Client",
+        "FishMMO.Modular",
+        "FishMMO.Dungeons",
+        "FishMMO.Dungeons.Generation",
+        "Nucleus.Integrations.Unity"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [
+        "LinuxStandalone64Server",
+        "CloudRendering",
+        "WindowsStandalone32Server",
+        "WindowsStandalone64Server"
+    ],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "!UNITY_SERVER"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

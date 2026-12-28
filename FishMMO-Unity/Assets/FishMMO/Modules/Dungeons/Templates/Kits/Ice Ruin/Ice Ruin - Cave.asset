@@ -1,0 +1,515 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 413c854f3d0b8cadca2f30e51a5d162c, type: 3}
+  m_Name: Ice Ruin - Cave
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonKit
+  Base: {fileID: 11400000, guid: 8a173c1f9c8dc168e98990958e444b2f, type: 2}
+  About: Ice has pushed up through the floors and made rooms of its own.
+  Forms: 01y
+  Uses:
+  - Store
+  - Tomb
+  Races:
+  - frozen dead
+  - ice wraith
+  - frostling
+  Lands:
+  - Ice Ruin
+  Fire: {r: 1, g: 1, b: 1, a: 1}
+  Air:
+    Motes:
+    - Shape: 3
+      Where: 0
+      Colour: {r: 0.85, g: 0.94, b: 1, a: 1}
+      Density: 0.45
+      Size: 0.004
+      Fall: 0.06
+      Drift: 0.08
+      Swirl: 0.15
+      Glow: 0
+      Blink: 0
+    Haze: {r: 0.36862746, g: 0.5764706, b: 0.72156864, a: 1}
+    HazeMetres: 70
+    Mist: {r: 0.6, g: 0.62, b: 0.65, a: 1}
+    MistAmount: 0
+    MistHeight: 0.6
+    Drips: 0.2
+    Ambient: {r: 0.11372549, g: 0.2, b: 0.26666668, a: 1}
+    Bounce: 0.8
+    Flames: 0
+    Flicker: 0.15
+  Sculpt:
+    On: 1
+    Style: 3
+    Rough: 1
+    Tight: 0.5
+    Ground: 1
+  Slots:
+  - Role: 1
+    Pieces:
+    - Prefab: {fileID: 7998644718041870050, guid: f0027eff87797b740b2fcca30be20198, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+    - Prefab: {fileID: 7690896649124497280, guid: 944b1b4f6fc7dbc6c6ec188828359da7, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 3
+    Pieces:
+    - Prefab: {fileID: 8425362586635093407, guid: 36465df91233d75561a40a46de3a3a49, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+    - Prefab: {fileID: 4921332559903832885, guid: 1cb33ecf204478252220956535831d7c, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+    - Prefab: {fileID: 6458969785714650761, guid: a400c5fdf9ccbb97a44e1dbccc6fb7ad, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 10
+    Pieces:
+    - Prefab: {fileID: 4643300287027562562, guid: 846f74fd97f43ed5aa47b7dc2f261d86, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+    - Prefab: {fileID: 6015511613473290420, guid: 08b6d79ad26185b9864d2af4ae717957, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+    - Prefab: {fileID: 8459836530906453022, guid: 1a3ef58ffb02b42afc9e2b0cb1fcf494, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+    - Prefab: {fileID: 7804375548793049036, guid: c843e54ef308141072c652ff489119d1, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 11
+    Pieces:
+    - Prefab: {fileID: 8627400442260612312, guid: 7836781acb6c7bf97a489fac68e82e30, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+    - Prefab: {fileID: 4923650274871959274, guid: 488d51ba36f0fb46cd1437a01a67b5ca, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+    - Prefab: {fileID: 8063935605819622086, guid: f3d403a2c5764b02ae1253d1d5269000, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+    - Prefab: {fileID: 7762358499487507328, guid: 358b83d0fff27cdf9c6eed79cc22af37, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 12
+    Pieces:
+    - Prefab: {fileID: 6106315619842236964, guid: 7b285500082a188bb0993a318c1528c1, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+    - Prefab: {fileID: 6291620254998193346, guid: bd4482eef34d92701ec9a95da76eae4d, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+    - Prefab: {fileID: 6894856942789519290, guid: ec5249bd47bc26c2c8e9bc092102576e, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+    - Prefab: {fileID: 8825080550793960967, guid: 4824e32801f6888e855906c96f4521f2, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 13
+    Pieces:
+    - Prefab: {fileID: 8599064206275890589, guid: 348f6896f3e13f55748e2f8231a4237a, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+    - Prefab: {fileID: 8025930819660916671, guid: 790e1cbaa78e38971f399c3a4720ef90, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+    - Prefab: {fileID: 6463679097904560918, guid: 78a9af6312504c39e300a3cdcccd3e8e, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+    - Prefab: {fileID: 7193548042930884649, guid: 3a4516052488a402a8a22f4ebde95295, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 14
+    Pieces:
+    - Prefab: {fileID: 6309374560349115105, guid: 0112d258d416632dd7e4066c6c86f23e, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 15
+    Pieces:
+    - Prefab: {fileID: 7034329435749012894, guid: b62b36e9b5fa1b7a7a5241817f621de2, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 16
+    Pieces:
+    - Prefab: {fileID: 5921167376908760322, guid: 001d67b1f15299eb1ca47e84fb6604e4, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 17
+    Pieces:
+    - Prefab: {fileID: 5434299422229799713, guid: 74d95688cdc43783544a8a8edb16d281, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 18
+    Pieces:
+    - Prefab: {fileID: 6096745580255532387, guid: c56f5c592a109a4ae1b5f8620cb01f4a, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 19
+    Pieces:
+    - Prefab: {fileID: 6731795888963259376, guid: 32e4c147a1fe4c2122e9c42c3f4f7724, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 20
+    Pieces:
+    - Prefab: {fileID: 5148243066915850293, guid: b87ea86125543229b51b925785c665e6, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 21
+    Pieces:
+    - Prefab: {fileID: 5981188459780637933, guid: 8af0b31f73ac9b521d4ba823fb47ad4e, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 22
+    Pieces:
+    - Prefab: {fileID: 8022027323378044405, guid: eb756f40a17d1599a3ede74ede3d03b3, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 23
+    Pieces:
+    - Prefab: {fileID: 7193432556640723729, guid: c3a05afc89a0c90991ab0b5143ede4a6, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 24
+    Pieces:
+    - Prefab: {fileID: 6951382737669958636, guid: c118fa82c1ba84f9c63b80bc9bd1e09b, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 25
+    Pieces:
+    - Prefab: {fileID: 8138054848839967838, guid: 12aa55933a8379caca192e29c6e0e82d, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 30
+    Pieces:
+    - Prefab: {fileID: 7480371572581457855, guid: 985348c1e7a6db9b9500e9a6fbeced89, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 31
+    Pieces:
+    - Prefab: {fileID: 8662935801590140163, guid: d7561509d12ab20e18ed5e2484423a5c, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 32
+    Pieces:
+    - Prefab: {fileID: 5479486244713039571, guid: 05c67a8623b0f91487de8bc842e3943a, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 33
+    Pieces:
+    - Prefab: {fileID: 4743422034468985053, guid: bbcdc5d5c0ba638584942080bae692e7, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 34
+    Pieces:
+    - Prefab: {fileID: 5645131407698906041, guid: 6beeaa80166df0c37941c7ddee1534ce, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 35
+    Pieces:
+    - Prefab: {fileID: 5336290223661460655, guid: 30f6da57412d578dfc734c19c1727538, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 36
+    Pieces:
+    - Prefab: {fileID: 6567819319232320992, guid: e84eef9c8fb9560931088e884f2b036b, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 37
+    Pieces:
+    - Prefab: {fileID: 7945390302675753451, guid: e77c752a1f75e672a34057a4f0742984, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 1
+  - Role: 41
+    Pieces:
+    - Prefab: {fileID: 6397218088607620718, guid: 39c7f565e05ba5d4c8a514fe9bec33ed, type: 3}
+      Weight: 0.94
+      Made: 0.94
+      Flat: 1
+    - Prefab: {fileID: 8680615872495359648, guid: 8475293a4b59e270f60b603446d97ad1, type: 3}
+      Weight: 0.912
+      Made: 0.912
+      Flat: 1
+    - Prefab: {fileID: 6836694827008740907, guid: dd34cf580bd59aad966d84c6fb95efa7, type: 3}
+      Weight: 0.7
+      Made: 0.7
+      Flat: 1
+  - Role: 110
+    Pieces:
+    - Prefab: {fileID: 8870185776748882989, guid: 1584724c65f592dac27f72d731ec11bc, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+    - Prefab: {fileID: 6979671149901575615, guid: b891c5ec818fed3ddcc667208e9e8ca1, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 111
+    Pieces:
+    - Prefab: {fileID: 9004464897049338215, guid: 37bf4b770ec98cc6d5083c75e1e2ecc2, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+    - Prefab: {fileID: 7611669341933450234, guid: 97c843f556de72df50075f2dc1b4b693, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 112
+    Pieces:
+    - Prefab: {fileID: 5523363088024601299, guid: 53341c485e6350f5cacd44c116fe4661, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+    - Prefab: {fileID: 6176978058201974814, guid: 05c7d4d6873a241e00b9ed4fbe864f76, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 113
+    Pieces:
+    - Prefab: {fileID: 5281921278668611525, guid: 90f47da1f7f8257df5b7c5af766079a5, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+    - Prefab: {fileID: 5397397540405853483, guid: 6853e322da66c8fce0bec218eeedf2cc, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 114
+    Pieces:
+    - Prefab: {fileID: 5637148751159542276, guid: 58b639d65c34ebd1626cb4731b05a8e0, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 115
+    Pieces:
+    - Prefab: {fileID: 6085786511664763117, guid: 747cca7490742a5167b405292042d9d3, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 116
+    Pieces:
+    - Prefab: {fileID: 8613503280468868758, guid: b15643cb6a48a0809ed3f7d402bc2da5, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 117
+    Pieces:
+    - Prefab: {fileID: 6535962383391661250, guid: 778c0e4eab7edf2b6d6d47cc59d68323, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 118
+    Pieces:
+    - Prefab: {fileID: 5447431677353226679, guid: 199f9cee760261bcc8c14a9b90ce9871, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 119
+    Pieces:
+    - Prefab: {fileID: 7000426495375732223, guid: 46b232094f7b01cadda2b315e50933d0, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 120
+    Pieces:
+    - Prefab: {fileID: 6607954159055541440, guid: fa7233d120066dd42f38c05ffa8db7d6, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 121
+    Pieces:
+    - Prefab: {fileID: 5187144878259300903, guid: b18c446ec12f620f6a9e2da3b5b18c0c, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 122
+    Pieces:
+    - Prefab: {fileID: 5516689730321340994, guid: ab3194ca471026d093c3a5d155d574a4, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 123
+    Pieces:
+    - Prefab: {fileID: 7609967335069894577, guid: f4a22bbff56f5bf61b5393364565b1e6, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 124
+    Pieces:
+    - Prefab: {fileID: 8535629411578337826, guid: a362e384f4e95ec54d6f49684f1bf54d, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 131
+    Pieces:
+    - Prefab: {fileID: 7040216761339193838, guid: af8aefc79ff5d7f5ba333ed4eb637e87, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 132
+    Pieces:
+    - Prefab: {fileID: 6221948306485959103, guid: 7eaf05cd08f7c312cf59a0c0c1e9581f, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 133
+    Pieces:
+    - Prefab: {fileID: 5406669600731264769, guid: c41ff340b5618959afb46d83d123cf70, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 134
+    Pieces:
+    - Prefab: {fileID: 4775639955241213363, guid: fe88244e8ed219a3b7c3ae40ff8260c7, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 135
+    Pieces:
+    - Prefab: {fileID: 7848955223258426171, guid: 77b9d52fd2dc1f2fbcb567c442c39ba3, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  Surfaces:
+  - Surface: 0
+    Material: {fileID: 2100000, guid: d34aa3fc6db7f94d81d630b4a441f43a, type: 2}
+    Together: {fileID: 0}
+  - Surface: 1
+    Material: {fileID: 2100000, guid: 045f6715eef4855911244f504a0e51b6, type: 2}
+    Together: {fileID: 0}
+  - Surface: 2
+    Material: {fileID: 2100000, guid: 1802e7ae7685117de8795862bb7b14d7, type: 2}
+    Together: {fileID: 0}
+  - Surface: 3
+    Material: {fileID: 2100000, guid: 155806b419c532abc194be45eeb5d1c7, type: 2}
+    Together: {fileID: 0}
+  - Surface: 4
+    Material: {fileID: 2100000, guid: c609116f2c52b3e1f4daa9a386e111fa, type: 2}
+    Together: {fileID: 0}
+  - Surface: 5
+    Material: {fileID: 2100000, guid: 2540d37913522a52a76fad02b5241ed7, type: 2}
+    Together: {fileID: 0}
+  - Surface: 6
+    Material: {fileID: 2100000, guid: f94aed501ab28a0963469fa960a57f24, type: 2}
+    Together: {fileID: 0}
+  - Surface: 7
+    Material: {fileID: 2100000, guid: 8ccf5b0cef421e51cbe1c0e6c2a363e8, type: 2}
+    Together: {fileID: 0}
+  - Surface: 8
+    Material: {fileID: 2100000, guid: 7a399c8e597720b3bed8f7632fd2bf25, type: 2}
+    Together: {fileID: 0}
+  - Surface: 11
+    Material: {fileID: 2100000, guid: 2449b6a0eb18ba5f55d8f2c80f52203e, type: 2}
+    Together: {fileID: 0}
+  - Surface: 100
+    Material: {fileID: 2100000, guid: 82c28540f5c0a7d073df8080c24448f4, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 101
+    Material: {fileID: 2100000, guid: 125804c895402d2b6d082fa8bcb8b826, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 102
+    Material: {fileID: 2100000, guid: 71e884a97122c25316e2b3395aa100f2, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 103
+    Material: {fileID: 2100000, guid: 4f5cf4941eddd77dce96cd192ef76a37, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 104
+    Material: {fileID: 2100000, guid: 025d853ea628117dca962a36fe00a8b6, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 105
+    Material: {fileID: 2100000, guid: b08b486be8611ef2ec2e35869974e622, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 106
+    Material: {fileID: 2100000, guid: b27d6ea123c8f2f3d97685895f31e397, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 107
+    Material: {fileID: 2100000, guid: 372ce331eca7c163581ae2e4b7448894, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 108
+    Material: {fileID: 2100000, guid: 88919c57632e2510a095d1d35b9e48d9, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 109
+    Material: {fileID: 2100000, guid: e2dc684e943d234818abbc7131c5d179, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 110
+    Material: {fileID: 2100000, guid: e85eb3187b5d55f4de8fc8b73263a074, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 111
+    Material: {fileID: 2100000, guid: 3d84dee3b9e7fe79695e0628a7bdbed0, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 112
+    Material: {fileID: 2100000, guid: e6c14cd581b031a4adc5ac39213b98cf, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 113
+    Material: {fileID: 2100000, guid: 510d6dd46c96279bbe561ac812ef4d15, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 114
+    Material: {fileID: 2100000, guid: b34614bfb0dafc44a63ff2c7bc5e979d, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 115
+    Material: {fileID: 2100000, guid: 058e45ff45a4c04129659a4ad2ff3a0b, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 116
+    Material: {fileID: 2100000, guid: 83ff52fb448f5faa02babe88d23358e5, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 117
+    Material: {fileID: 2100000, guid: 74a0f50f7747984b75ae6dad35ed03bd, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 118
+    Material: {fileID: 2100000, guid: 6714a6be6bac60a08416adba1595a741, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 119
+    Material: {fileID: 2100000, guid: 16802bb0fd742adf7da57c82dbd05c8c, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  Furnishings: []
+  Shared: {fileID: 2100000, guid: 9f71d90127d72e0d8706b675900c8eda, type: 2}

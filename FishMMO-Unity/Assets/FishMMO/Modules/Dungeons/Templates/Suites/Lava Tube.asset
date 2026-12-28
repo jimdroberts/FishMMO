@@ -1,0 +1,196 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Lava Tube
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Lava Tube
+  About: Black pipes kilometres long, ribbed like a throat.
+  Kits:
+  - Kit: Dungeons/Kit/Lava Tube - Built
+    Name: Waystation
+    Form: 0
+    Weight: 0.33
+    Share: 0.8
+    Where: 0
+  - Kit: Dungeons/Kit/Lava Tube - Cave
+    Name: The Pipe
+    Form: 1
+    Weight: 1
+    Share: 0.51
+    Where: 0
+  - Kit: Dungeons/Kit/Lava Tube - Falls
+    Name: Frozen Fire Falls
+    Form: 1
+    Weight: 0.33
+    Share: 0.4
+    Where: 4
+  - Kit: Dungeons/Kit/Lava Tube - Open
+    Name: Skylights
+    Form: 2
+    Weight: 0.33
+    Share: 0.25
+    Where: 0
+  Presets:
+  - Name: The Long Pipe
+    About: One tunnel. It is all one tunnel.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 16
+      SideRooms: 2
+      Floors: 2
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 1
+      Loops: 0
+      Shortcuts: 2
+      Holes: 2
+      MiniBosses: 2
+      Vistas: 0
+      Traps: 0.2
+      RoomScale: 0.95
+      Ruin: 0.35
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Lava Tube - Cave
+          Share: 0.75
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Lava Tube - Open
+          Share: 0.25
+          Where: 0
+          Forms: 02y
+        Changes: 7
+      Uses: []
+    Races:
+    - gloomcrawler
+    - giant bat
+    Boss: lindworm
+    Uses: []
+  - Name: Braided Dark
+    About: 'Tubes over tubes: the same echo from three directions.'
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 14
+      SideRooms: 6
+      Floors: 5
+      Direction: 2
+      LockedDoors: 0
+      SecretRooms: 1
+      Loops: 7
+      Shortcuts: 1
+      Holes: 8
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.1
+      RoomScale: 0.9
+      Ruin: 0.5
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Lava Tube - Cave
+          Share: 0.6
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Lava Tube - Falls
+          Share: 0.4
+          Where: 4
+          Forms: 01y
+        Changes: 5
+      Uses: []
+    Races:
+    - kobold
+    - basilisk
+    Boss: basilisk
+    Uses: []
+  - Name: Kobold Post
+    About: Tolls, traps, and a very small king.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 6
+      SideRooms: 8
+      Floors: 2
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 4
+      Loops: 1
+      Shortcuts: 2
+      Holes: 0
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.95
+      RoomScale: 0.75
+      Ruin: 0.15
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 7
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Lava Tube - Built
+          Share: 0.8
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Lava Tube - Cave
+          Share: 0.2
+          Where: 1
+          Forms: 01y
+        Changes: 1
+      Uses:
+      - Store
+      - Barracks
+      - Armoury
+    Races:
+    - kobold
+    Boss: drake
+    Uses:
+    - Store
+    - Barracks
+    - Armoury
+  marks:
+  - Entry: texts/about
+    Print: Black pipes kilometres long, ribbed like a throat.
+  - Entry: kits/Dungeons/Kit/Lava Tube - Built
+    Print: "Dungeons/Kit/Lava Tube - Built\xB7Waystation\xB7Built\xB70.33\xB70.8\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Lava Tube - Cave
+    Print: "Dungeons/Kit/Lava Tube - Cave\xB7The Pipe\xB7Cave\xB71\xB70.51\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Lava Tube - Falls
+    Print: "Dungeons/Kit/Lava Tube - Falls\xB7Frozen Fire Falls\xB7Cave\xB70.33\xB70.4\xB7Deep"
+  - Entry: kits/Dungeons/Kit/Lava Tube - Open
+    Print: "Dungeons/Kit/Lava Tube - Open\xB7Skylights\xB7Open\xB70.33\xB70.25\xB7Anywhere"
+  - Entry: presets/Braided Dark
+    Print: "Braided Dark\xB7Tubes over tubes: the same echo from three directions.\xB7Normal\xB71\xB7basilisk\xB7kobold,basilisk\xB7\xB714\xB76\xB75\xB7Wander\xB70\xB71\xB77\xB71\xB78\xB71\xB70\xB70.1\xB70.9\xB70\xB70.5\xB70\xB70\xB70\xB75|style Cavern|Dungeons/Kit/Lava Tube - Cave\xB70.6\xB7Anywhere\xB7Cave|Dungeons/Kit/Lava Tube - Falls\xB70.4\xB7Deep\xB7Cave"
+  - Entry: presets/Kobold Post
+    Print: "Kobold Post\xB7Tolls, traps, and a very small king.\xB7Normal\xB71\xB7drake\xB7kobold\xB7Store,Barracks,Armoury\xB76\xB78\xB72\xB7Down\xB72\xB74\xB71\xB72\xB70\xB71\xB70\xB70.95\xB70.75\xB70\xB70.15\xB70\xB70\xB70\xB71|style Fortress|Dungeons/Kit/Lava Tube - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Lava Tube - Cave\xB70.2\xB7Start\xB7Cave"
+  - Entry: presets/The Long Pipe
+    Print: "The Long Pipe\xB7One tunnel. It is all one tunnel.\xB7Normal\xB71\xB7lindworm\xB7gloomcrawler,giant bat\xB7\xB716\xB72\xB72\xB7Wander\xB72\xB71\xB70\xB72\xB72\xB72\xB70\xB70.2\xB70.95\xB70\xB70.35\xB70\xB70\xB70\xB77|style Rift|Dungeons/Kit/Lava Tube - Cave\xB70.75\xB7Anywhere\xB7Cave|Dungeons/Kit/Lava Tube - Open\xB70.25\xB7Anywhere\xB7Open"

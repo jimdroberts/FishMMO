@@ -2806,6 +2806,25 @@ MonoBehaviour:
       Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: ice
+    Weight: 1
+  - Style: mountain
+    Weight: 0.3
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Tholin Plain - Built
+    Weight: 0.66
+    Share: 0.47
+    Where: 0
+  - Kit: Dungeons/Kit/Tholin Plain - Cave
+    Weight: 0.66
+    Share: 0.65
+    Where: 0
+  - Kit: Dungeons/Kit/Tholin Plain - Open
+    Weight: 0.33
+    Share: 0.75
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Granite
@@ -3331,3 +3350,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/ice
+    Fingerprint: "ice\xD71"
+  - Field: buildingStyles/mountain
+    Fingerprint: "mountain\xD70.3"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Tholin Plain - Built
+    Fingerprint: "Dungeons/Kit/Tholin Plain - Built\xD70.66\xD7Anywhere\xD70.47"
+  - Field: dungeonKits/Dungeons/Kit/Tholin Plain - Cave
+    Fingerprint: "Dungeons/Kit/Tholin Plain - Cave\xD70.66\xD7Anywhere\xD70.65"
+  - Field: dungeonKits/Dungeons/Kit/Tholin Plain - Open
+    Fingerprint: "Dungeons/Kit/Tholin Plain - Open\xD70.33\xD7Anywhere\xD70.75"
+  - Field: dungeonKits
+    Fingerprint: <entries>

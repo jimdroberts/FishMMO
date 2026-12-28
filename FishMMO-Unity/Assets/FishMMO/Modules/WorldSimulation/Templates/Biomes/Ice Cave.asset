@@ -2959,6 +2959,25 @@ MonoBehaviour:
       Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: ice
+    Weight: 1
+  - Style: northern
+    Weight: 0.4
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Ice Cave - Built
+    Weight: 0.66
+    Share: 0.45
+    Where: 0
+  - Kit: Dungeons/Kit/Ice Cave - Cave
+    Weight: 1
+    Share: 0.65
+    Where: 0
+  - Kit: Dungeons/Kit/Ice Cave - Open
+    Weight: 0.33
+    Share: 0.15
+    Where: 3
   authoredMarks:
   - Field: ownRock
     Fingerprint: Ice
@@ -3532,3 +3551,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/ice
+    Fingerprint: "ice\xD71"
+  - Field: buildingStyles/northern
+    Fingerprint: "northern\xD70.4"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Ice Cave - Built
+    Fingerprint: "Dungeons/Kit/Ice Cave - Built\xD70.66\xD7Anywhere\xD70.45"
+  - Field: dungeonKits/Dungeons/Kit/Ice Cave - Cave
+    Fingerprint: "Dungeons/Kit/Ice Cave - Cave\xD71\xD7Anywhere\xD70.65"
+  - Field: dungeonKits/Dungeons/Kit/Ice Cave - Open
+    Fingerprint: "Dungeons/Kit/Ice Cave - Open\xD70.33\xD7End\xD70.15"
+  - Field: dungeonKits
+    Fingerprint: <entries>

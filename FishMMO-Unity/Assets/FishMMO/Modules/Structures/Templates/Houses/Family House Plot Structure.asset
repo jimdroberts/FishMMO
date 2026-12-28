@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5ad43532db449e2984f12b40f033a62, type: 3}
+  m_Name: Family House Plot Structure
+  m_EditorClassIdentifier: FishMMO.Shared::FishMMO.Shared.PlotStructureTemplate
+  Prefab: {fileID: 7749579552943971877, guid: db9b60b59dd2849dca08cfe4976b8e4d, type: 3}
+  Footprint: {x: 11.5, y: 13.6}
+  Height: 12
+  Price: 19000
+  Kit: {fileID: 0}

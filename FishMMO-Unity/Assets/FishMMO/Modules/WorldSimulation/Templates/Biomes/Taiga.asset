@@ -4261,6 +4261,25 @@ MonoBehaviour:
       Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: northern
+    Weight: 1
+  - Style: temperate
+    Weight: 0.2
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Taiga - Built
+    Weight: 0.33
+    Share: 0.75
+    Where: 0
+  - Kit: Dungeons/Kit/Taiga - Cave
+    Weight: 0.66
+    Share: 0.55
+    Where: 0
+  - Kit: Dungeons/Kit/Taiga - Open
+    Weight: 1
+    Share: 0.38
+    Where: 1
   authoredMarks:
   - Field: ownRock
     Fingerprint: Granite
@@ -5050,3 +5069,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/northern
+    Fingerprint: "northern\xD71"
+  - Field: buildingStyles/temperate
+    Fingerprint: "temperate\xD70.2"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Taiga - Built
+    Fingerprint: "Dungeons/Kit/Taiga - Built\xD70.33\xD7Anywhere\xD70.75"
+  - Field: dungeonKits/Dungeons/Kit/Taiga - Cave
+    Fingerprint: "Dungeons/Kit/Taiga - Cave\xD70.66\xD7Anywhere\xD70.55"
+  - Field: dungeonKits/Dungeons/Kit/Taiga - Open
+    Fingerprint: "Dungeons/Kit/Taiga - Open\xD71\xD7Start\xD70.38"
+  - Field: dungeonKits
+    Fingerprint: <entries>

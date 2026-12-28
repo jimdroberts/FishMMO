@@ -8351,6 +8351,27 @@ MonoBehaviour:
       Tint: {r: 0.9411765, g: 0.93333334, b: 0.9019608, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: jungle
+    Weight: 1
+  - Style: mountain
+    Weight: 0.5
+  - Style: elven
+    Weight: 0.4
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Bamboo Forest - Built
+    Weight: 0.66
+    Share: 0.65
+    Where: 0
+  - Kit: Dungeons/Kit/Bamboo Forest - Cave
+    Weight: 0.33
+    Share: 0.75
+    Where: 0
+  - Kit: Dungeons/Kit/Bamboo Forest - Open
+    Weight: 1
+    Share: 0.31
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Andesite
@@ -9226,3 +9247,19 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/elven
+    Fingerprint: "elven\xD70.4"
+  - Field: buildingStyles/jungle
+    Fingerprint: "jungle\xD71"
+  - Field: buildingStyles/mountain
+    Fingerprint: "mountain\xD70.5"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Bamboo Forest - Built
+    Fingerprint: "Dungeons/Kit/Bamboo Forest - Built\xD70.66\xD7Anywhere\xD70.65"
+  - Field: dungeonKits/Dungeons/Kit/Bamboo Forest - Cave
+    Fingerprint: "Dungeons/Kit/Bamboo Forest - Cave\xD70.33\xD7Anywhere\xD70.75"
+  - Field: dungeonKits/Dungeons/Kit/Bamboo Forest - Open
+    Fingerprint: "Dungeons/Kit/Bamboo Forest - Open\xD71\xD7Anywhere\xD70.31"
+  - Field: dungeonKits
+    Fingerprint: <entries>

@@ -21,6 +21,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("FishMMO.WorldSimulation.Tests")]
 [assembly: InternalsVisibleTo("FishMMO.Client.Weather.Editor")]
 [assembly: InternalsVisibleTo("FishMMO.Shared.Biomes.Editor")]
+[assembly: InternalsVisibleTo("FishMMO.Dungeons.Editor")]
 // The Items module: the containers and the equipment moved out of this assembly with the item
 // internals they were written against (Item's write primitives, the prediction seams); its tests keep the access they had.
 [assembly: InternalsVisibleTo("FishMMO.Items")]

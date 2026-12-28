@@ -756,6 +756,7 @@ namespace FishMMO.Shared.WorldDesign
 			AuthorLinearFeatures(biome, entry, source, report, apply);
 			AuthorFieldKinds(biome, entry, source, report, apply);
 			AuthorLandforms(biome, entry, report, apply);
+			BiomeTemplateArt.AuthorBuildings(biome, report, apply);
 
 			bool changed =report.SlotsFilled + report.RulesAdded + report.RulesDisabled + report.RulesUpdated + report.ValuesFilled + report.GrassTypesPruned != before;
 			if (changed)

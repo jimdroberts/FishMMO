@@ -1,0 +1,193 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Abyss
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Abyss
+  About: 'The trench: serpentine walls, cold seeps, and a paved way going down.'
+  Kits:
+  - Kit: Dungeons/Kit/Abyss - Built
+    Name: Hadal Sanctum
+    Form: 0
+    Weight: 0.66
+    Share: 0.72
+    Where: 0
+  - Kit: Dungeons/Kit/Abyss - Cave
+    Name: Seep Vents
+    Form: 1
+    Weight: 0.66
+    Share: 0.57
+    Where: 0
+  - Kit: Dungeons/Kit/Abyss - Open
+    Name: Processional
+    Form: 2
+    Weight: 0.66
+    Share: 0.2
+    Where: 1
+  Presets:
+  - Name: The Paved Way Down
+    About: Someone laid a road to the bottom of the sea. It is worn.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 16
+      SideRooms: 5
+      Floors: 6
+      Direction: 0
+      LockedDoors: 4
+      SecretRooms: 2
+      Loops: 1
+      Shortcuts: 3
+      Holes: 5
+      MiniBosses: 3
+      Vistas: 0
+      Traps: 0.3
+      RoomScale: 0.95
+      Ruin: 0.5
+      Fits: 4.4
+      FitsWide: 0
+      BossFits: 8.7
+      ShortWays: 1
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Abyss - Open
+          Share: 0.25
+          Where: 1
+          Forms: 02y
+        - Kit: Dungeons/Kit/Abyss - Built
+          Share: 0.45
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Abyss - Cave
+          Share: 0.3
+          Where: 4
+          Forms: 01y
+        Changes: 6
+      Uses:
+      - Chapel
+      - Tomb
+    Races:
+    - abyssal dreamer
+    - deep grasper
+    Boss: leviathan
+    Uses:
+    - Chapel
+    - Tomb
+  - Name: The Sleeper's House
+    About: Do not wake it. Do not listen to it, either.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 9
+      Floors: 3
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 7
+      Loops: 0
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 0
+      Traps: 0.6
+      RoomScale: 1.45
+      Ruin: 0.25
+      Fits: 4.4
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Abyss - Built
+          Share: 1
+          Where: 0
+          Forms: 00y
+        Changes: 0
+      Uses:
+      - Chapel
+      - Library
+      - Tomb
+    Races:
+    - abyssal dreamer
+    - brain leech
+    Boss: abyssal dreamer
+    Uses:
+    - Chapel
+    - Library
+    - Tomb
+  - Name: Burning Ice
+    About: The seeps are lit. That cannot be, down here.
+    Size: 0
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 2
+      Floors: 5
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 1
+      Loops: 1
+      Shortcuts: 1
+      Holes: 7
+      MiniBosses: 3
+      Vistas: 0
+      Traps: 0.05
+      RoomScale: 1.4
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.3
+      ShortWays: 0
+      Style: 6
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Abyss - Cave
+          Share: 0.85
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Abyss - Open
+          Share: 0.15
+          Where: 3
+          Forms: 02y
+        Changes: 1
+      Uses: []
+    Races:
+    - deepfin
+    - squidfolk
+    Boss: sea serpent
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: 'The trench: serpentine walls, cold seeps, and a paved way going down.'
+  - Entry: kits/Dungeons/Kit/Abyss - Built
+    Print: "Dungeons/Kit/Abyss - Built\xB7Hadal Sanctum\xB7Built\xB70.66\xB70.72\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Abyss - Cave
+    Print: "Dungeons/Kit/Abyss - Cave\xB7Seep Vents\xB7Cave\xB70.66\xB70.57\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Abyss - Open
+    Print: "Dungeons/Kit/Abyss - Open\xB7Processional\xB7Open\xB70.66\xB70.2\xB7Start"
+  - Entry: presets/Burning Ice
+    Print: "Burning Ice\xB7The seeps are lit. That cannot be, down here.\xB7Small\xB71\xB7sea serpent\xB7deepfin,squidfolk\xB7\xB78\xB72\xB75\xB7Down\xB70\xB71\xB71\xB71\xB77\xB73\xB70\xB70.05\xB71.4\xB70\xB70.7\xB70\xB70\xB73.3\xB71|style Drowned|Dungeons/Kit/Abyss - Cave\xB70.85\xB7Anywhere\xB7Cave|Dungeons/Kit/Abyss - Open\xB70.15\xB7End\xB7Open"
+  - Entry: presets/The Paved Way Down
+    Print: "The Paved Way Down\xB7Someone laid a road to the bottom of the sea. It is worn.\xB7Normal\xB71\xB7leviathan\xB7abyssal dreamer,deep grasper\xB7Chapel,Tomb\xB716\xB75\xB76\xB7Down\xB74\xB72\xB71\xB73\xB75\xB73\xB70\xB70.3\xB70.95\xB71\xB70.5\xB74.4\xB70\xB78.7\xB76|style Shaft|Dungeons/Kit/Abyss - Open\xB70.25\xB7Start\xB7Open|Dungeons/Kit/Abyss - Built\xB70.45\xB7Anywhere\xB7Built|Dungeons/Kit/Abyss - Cave\xB70.3\xB7Deep\xB7Cave"
+  - Entry: presets/The Sleeper's House
+    Print: "The Sleeper's House\xB7Do not wake it. Do not listen to it, either.\xB7Normal\xB71\xB7abyssal dreamer\xB7abyssal dreamer,brain leech\xB7Chapel,Library,Tomb\xB710\xB79\xB73\xB7Down\xB72\xB77\xB70\xB71\xB70\xB72\xB70\xB70.6\xB71.45\xB70\xB70.25\xB74.4\xB70\xB70\xB70|style Monument|Dungeons/Kit/Abyss - Built\xB71\xB7Anywhere\xB7Built"

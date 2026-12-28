@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5ad43532db449e2984f12b40f033a62, type: 3}
+  m_Name: Stone Cottage Plot Structure
+  m_EditorClassIdentifier: FishMMO.Shared::FishMMO.Shared.PlotStructureTemplate
+  Prefab: {fileID: 4390330938739282762, guid: 934f9bb38385f4620b752e523ce606c0, type: 3}
+  Footprint: {x: 11.5, y: 11.3}
+  Height: 8.7
+  Price: 11000
+  Kit: {fileID: 0}

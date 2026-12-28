@@ -11165,6 +11165,25 @@ MonoBehaviour:
       Tint: {r: 0.6039216, g: 0.101960786, b: 0.16470589, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: desert
+    Weight: 1
+  - Style: steppe
+    Weight: 0.3
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Badlands - Built
+    Weight: 0.66
+    Share: 0.77
+    Where: 0
+  - Kit: Dungeons/Kit/Badlands - Cave
+    Weight: 0.66
+    Share: 0.45
+    Where: 0
+  - Kit: Dungeons/Kit/Badlands - Open
+    Weight: 0.66
+    Share: 0.27
+    Where: 1
   authoredMarks:
   - Field: ownRock
     Fingerprint: Tuff
@@ -12142,3 +12161,17 @@ MonoBehaviour:
     Fingerprint: 2000
   - Field: grassCarry/variant/scorched/main
     Fingerprint: 1000
+  - Field: buildingStyles/desert
+    Fingerprint: "desert\xD71"
+  - Field: buildingStyles/steppe
+    Fingerprint: "steppe\xD70.3"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Badlands - Built
+    Fingerprint: "Dungeons/Kit/Badlands - Built\xD70.66\xD7Anywhere\xD70.77"
+  - Field: dungeonKits/Dungeons/Kit/Badlands - Cave
+    Fingerprint: "Dungeons/Kit/Badlands - Cave\xD70.66\xD7Anywhere\xD70.45"
+  - Field: dungeonKits/Dungeons/Kit/Badlands - Open
+    Fingerprint: "Dungeons/Kit/Badlands - Open\xD70.66\xD7Start\xD70.27"
+  - Field: dungeonKits
+    Fingerprint: <entries>

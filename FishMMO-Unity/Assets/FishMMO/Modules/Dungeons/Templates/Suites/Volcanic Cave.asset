@@ -1,0 +1,199 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Volcanic Cave
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Volcanic Cave
+  About: Magma's own plumbing, not wholly cold.
+  Kits:
+  - Kit: Dungeons/Kit/Volcanic Cave - Built
+    Name: Fire-Keepers' Cells
+    Form: 0
+    Weight: 0.33
+    Share: 0.3
+    Where: 1
+  - Kit: Dungeons/Kit/Volcanic Cave - Cave
+    Name: Drained Chamber
+    Form: 1
+    Weight: 0.66
+    Share: 0.57
+    Where: 0
+  - Kit: Dungeons/Kit/Volcanic Cave - Glass
+    Name: Glass Vents
+    Form: 1
+    Weight: 0.66
+    Share: 0.47
+    Where: 0
+  - Kit: Dungeons/Kit/Volcanic Cave - Open
+    Name: Caldera Floor
+    Form: 2
+    Weight: 0.66
+    Share: 0.3
+    Where: 0
+  Presets:
+  - Name: The Mountain's Throat
+    About: Down, and warmer, and down.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 13
+      SideRooms: 3
+      Floors: 6
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 2
+      Loops: 1
+      Shortcuts: 3
+      Holes: 7
+      MiniBosses: 2
+      Vistas: 0
+      Traps: 0.4
+      RoomScale: 0.95
+      Ruin: 0.5
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Volcanic Cave - Cave
+          Share: 0.6
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Volcanic Cave - Glass
+          Share: 0.25
+          Where: 2
+          Forms: 01y
+        - Kit: Dungeons/Kit/Volcanic Cave - Open
+          Share: 0.15
+          Where: 3
+          Forms: 02y
+        Changes: 3
+      Uses: []
+    Races:
+    - fire elemental
+    - magma hound
+    Boss: lava elemental
+    Uses: []
+  - Name: Knapper's Vein
+    About: The best black glass in the world. Bring gloves.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 9
+      Floors: 3
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 4
+      Loops: 8
+      Shortcuts: 0
+      Holes: 1
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.4
+      RoomScale: 0.8
+      Ruin: 0.3
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 9
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Volcanic Cave - Glass
+          Share: 0.7
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Volcanic Cave - Built
+          Share: 0.3
+          Where: 1
+          Forms: 00y
+        Changes: 2
+      Uses:
+      - Mine
+      - Den
+    Races:
+    - kobold
+    - salamander
+    Boss: gorgon
+    Uses:
+    - Mine
+    - Den
+  - Name: Crust Walk
+    About: It holds if one keeps moving.
+    Size: 0
+    Weight: 1
+    Settings:
+      MainRooms: 7
+      SideRooms: 2
+      Floors: 2
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 1
+      Loops: 6
+      Shortcuts: 1
+      Holes: 6
+      MiniBosses: 3
+      Vistas: 2
+      Traps: 0.05
+      RoomScale: 1.4
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Volcanic Cave - Open
+          Share: 0.45
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Volcanic Cave - Cave
+          Share: 0.55
+          Where: 0
+          Forms: 01y
+        Changes: 4
+      Uses: []
+    Races:
+    - cinderling
+    - imp
+    Boss: ember drake
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: Magma's own plumbing, not wholly cold.
+  - Entry: kits/Dungeons/Kit/Volcanic Cave - Built
+    Print: "Dungeons/Kit/Volcanic Cave - Built\xB7Fire-Keepers' Cells\xB7Built\xB70.33\xB70.3\xB7Start"
+  - Entry: kits/Dungeons/Kit/Volcanic Cave - Cave
+    Print: "Dungeons/Kit/Volcanic Cave - Cave\xB7Drained Chamber\xB7Cave\xB70.66\xB70.57\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Volcanic Cave - Glass
+    Print: "Dungeons/Kit/Volcanic Cave - Glass\xB7Glass Vents\xB7Cave\xB70.66\xB70.47\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Volcanic Cave - Open
+    Print: "Dungeons/Kit/Volcanic Cave - Open\xB7Caldera Floor\xB7Open\xB70.66\xB70.3\xB7Anywhere"
+  - Entry: presets/Crust Walk
+    Print: "Crust Walk\xB7It holds if one keeps moving.\xB7Small\xB71\xB7ember drake\xB7cinderling,imp\xB7\xB77\xB72\xB72\xB7Down\xB70\xB71\xB76\xB71\xB76\xB73\xB72\xB70.05\xB71.4\xB70\xB70.7\xB70\xB70\xB70\xB74|style Rift|Dungeons/Kit/Volcanic Cave - Open\xB70.45\xB7Anywhere\xB7Open|Dungeons/Kit/Volcanic Cave - Cave\xB70.55\xB7Anywhere\xB7Cave"
+  - Entry: presets/Knapper's Vein
+    Print: "Knapper's Vein\xB7The best black glass in the world. Bring gloves.\xB7Normal\xB71\xB7gorgon\xB7kobold,salamander\xB7Mine,Den\xB78\xB79\xB73\xB7Wander\xB72\xB74\xB78\xB70\xB71\xB71\xB70\xB70.4\xB70.8\xB70\xB70.3\xB70\xB70\xB70\xB72|style Works|Dungeons/Kit/Volcanic Cave - Glass\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Volcanic Cave - Built\xB70.3\xB7Start\xB7Built"
+  - Entry: presets/The Mountain's Throat
+    Print: "The Mountain's Throat\xB7Down, and warmer, and down.\xB7Normal\xB71\xB7lava elemental\xB7fire elemental,magma hound\xB7\xB713\xB73\xB76\xB7Down\xB71\xB72\xB71\xB73\xB77\xB72\xB70\xB70.4\xB70.95\xB70\xB70.5\xB70\xB70\xB73.1\xB73|style Shaft|Dungeons/Kit/Volcanic Cave - Cave\xB70.6\xB7Anywhere\xB7Cave|Dungeons/Kit/Volcanic Cave - Glass\xB70.25\xB7Middle\xB7Cave|Dungeons/Kit/Volcanic Cave - Open\xB70.15\xB7End\xB7Open"

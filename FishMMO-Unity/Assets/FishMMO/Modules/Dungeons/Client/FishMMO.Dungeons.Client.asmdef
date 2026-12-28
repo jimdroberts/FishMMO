@@ -1,0 +1,20 @@
+{
+    "name": "FishMMO.Dungeons.Client",
+    "rootNamespace": "FishMMO.Client.Dungeons",
+    "references": [
+        "FishMMO.Dungeons",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "!UNITY_SERVER || UNITY_EDITOR"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

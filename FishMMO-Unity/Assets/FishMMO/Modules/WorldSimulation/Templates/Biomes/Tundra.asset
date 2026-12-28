@@ -9259,6 +9259,25 @@ MonoBehaviour:
       Tint: {r: 0.627451, g: 0.2901961, b: 0.16470589, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: northern
+    Weight: 1
+  - Style: ice
+    Weight: 0.2
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Tundra - Built
+    Weight: 0.66
+    Share: 0.6
+    Where: 0
+  - Kit: Dungeons/Kit/Tundra - Cave
+    Weight: 0.66
+    Share: 0.42
+    Where: 0
+  - Kit: Dungeons/Kit/Tundra - Open
+    Weight: 0.66
+    Share: 0.47
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Gneiss
@@ -10118,3 +10137,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/ice
+    Fingerprint: "ice\xD70.2"
+  - Field: buildingStyles/northern
+    Fingerprint: "northern\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Tundra - Built
+    Fingerprint: "Dungeons/Kit/Tundra - Built\xD70.66\xD7Anywhere\xD70.6"
+  - Field: dungeonKits/Dungeons/Kit/Tundra - Cave
+    Fingerprint: "Dungeons/Kit/Tundra - Cave\xD70.66\xD7Anywhere\xD70.42"
+  - Field: dungeonKits/Dungeons/Kit/Tundra - Open
+    Fingerprint: "Dungeons/Kit/Tundra - Open\xD70.66\xD7Anywhere\xD70.47"
+  - Field: dungeonKits
+    Fingerprint: <entries>

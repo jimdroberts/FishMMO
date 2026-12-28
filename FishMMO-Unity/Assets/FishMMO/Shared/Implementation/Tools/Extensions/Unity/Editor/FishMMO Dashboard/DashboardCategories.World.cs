@@ -26,5 +26,15 @@ namespace FishMMO.Shared
 			list.Dashboard.RegisterFullPageCategories("World");
 		}
 	}
+
+	/// <summary>The dashboard sidebar's World Building group: the full pages modules register for making places (dungeons, structures).</summary>
+	internal sealed class WorldBuildingDashboardCategories : IDashboardCategoryProvider
+	{
+		/// <inheritdoc />
+		public int Order => 850;
+
+		/// <inheritdoc />
+		public void AddCategories(DashboardCategoryList list) => list.Dashboard.RegisterFullPageCategories("World Building");
+	}
 }
 #endif

@@ -1,0 +1,187 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Peat Bog
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Peat Bog
+  About: Black trenches, bog oak and the very well preserved.
+  Kits:
+  - Kit: Dungeons/Kit/Peat Bog - Built
+    Name: Bog-Oak House
+    Form: 0
+    Weight: 0.33
+    Share: 0.4
+    Where: 3
+  - Kit: Dungeons/Kit/Peat Bog - Cave
+    Name: Peat Cuttings
+    Form: 1
+    Weight: 1
+    Share: 0.55
+    Where: 0
+  - Kit: Dungeons/Kit/Peat Bog - Open
+    Name: Quaking Moss
+    Form: 2
+    Weight: 0.66
+    Share: 0.47
+    Where: 0
+  Presets:
+  - Name: The Tanned King
+    About: He was given three deaths, and holds a grudge for each.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 4
+      Floors: 3
+      Direction: 0
+      LockedDoors: 3
+      SecretRooms: 3
+      Loops: 0
+      Shortcuts: 1
+      Holes: 1
+      MiniBosses: 3
+      Vistas: 0
+      Traps: 0.6
+      RoomScale: 0.85
+      Ruin: 0.45
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 1
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Peat Bog - Cave
+          Share: 0.6
+          Where: 1
+          Forms: 01y
+        - Kit: Dungeons/Kit/Peat Bog - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
+        Changes: 1
+      Uses:
+      - Tomb
+      - Chapel
+    Races:
+    - bog mummy
+    - bog goblin
+    Boss: bog mummy
+    Uses:
+    - Tomb
+    - Chapel
+  - Name: Follow the Wisp
+    About: It waits when one falls behind. That should be a warning.
+    Size: 0
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 1
+      Floors: 2
+      Direction: 2
+      LockedDoors: 1
+      SecretRooms: 0
+      Loops: 7
+      Shortcuts: 1
+      Holes: 5
+      MiniBosses: 1
+      Vistas: 4
+      Traps: 0.1
+      RoomScale: 1.35
+      Ruin: 0.6
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Peat Bog - Open
+          Share: 0.85
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Peat Bog - Cave
+          Share: 0.15
+          Where: 3
+          Forms: 01y
+        Changes: 1
+      Uses: []
+    Races:
+    - wisp
+    - boggart
+    Boss: willow witch
+    Uses: []
+  - Name: Turf-Cutters' Ladder
+    About: Each summer a layer, each layer an age.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 5
+      SideRooms: 8
+      Floors: 5
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 2
+      Loops: 1
+      Shortcuts: 3
+      Holes: 4
+      MiniBosses: 2
+      Vistas: 1
+      Traps: 0.1
+      RoomScale: 0.75
+      Ruin: 0.5
+      Fits: 0
+      FitsWide: 0
+      BossFits: 5
+      ShortWays: 0
+      Style: 9
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Peat Bog - Cave
+          Share: 0.9
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Peat Bog - Open
+          Share: 0.1
+          Where: 1
+          Forms: 02y
+        Changes: 1
+      Uses: []
+    Races:
+    - zombie
+    - marsh leech
+    Boss: bog giant
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: Black trenches, bog oak and the very well preserved.
+  - Entry: kits/Dungeons/Kit/Peat Bog - Built
+    Print: "Dungeons/Kit/Peat Bog - Built\xB7Bog-Oak House\xB7Built\xB70.33\xB70.4\xB7End"
+  - Entry: kits/Dungeons/Kit/Peat Bog - Cave
+    Print: "Dungeons/Kit/Peat Bog - Cave\xB7Peat Cuttings\xB7Cave\xB71\xB70.55\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Peat Bog - Open
+    Print: "Dungeons/Kit/Peat Bog - Open\xB7Quaking Moss\xB7Open\xB70.66\xB70.47\xB7Anywhere"
+  - Entry: presets/Follow the Wisp
+    Print: "Follow the Wisp\xB7It waits when one falls behind. That should be a warning.\xB7Small\xB71\xB7willow witch\xB7wisp,boggart\xB7\xB710\xB71\xB72\xB7Wander\xB71\xB70\xB77\xB71\xB75\xB71\xB74\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Peat Bog - Open\xB70.85\xB7Anywhere\xB7Open|Dungeons/Kit/Peat Bog - Cave\xB70.15\xB7End\xB7Cave"
+  - Entry: presets/The Tanned King
+    Print: "The Tanned King\xB7He was given three deaths, and holds a grudge for each.\xB7Normal\xB71\xB7bog mummy\xB7bog mummy,bog goblin\xB7Tomb,Chapel\xB79\xB74\xB73\xB7Down\xB73\xB73\xB70\xB71\xB71\xB73\xB70\xB70.6\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Peat Bog - Cave\xB70.6\xB7Start\xB7Cave|Dungeons/Kit/Peat Bog - Built\xB70.4\xB7End\xB7Built"
+  - Entry: presets/Turf-Cutters' Ladder
+    Print: "Turf-Cutters' Ladder\xB7Each summer a layer, each layer an age.\xB7Normal\xB71\xB7bog giant\xB7zombie,marsh leech\xB7\xB75\xB78\xB75\xB7Down\xB71\xB72\xB71\xB73\xB74\xB72\xB71\xB70.1\xB70.75\xB70\xB70.5\xB70\xB70\xB75\xB71|style Works|Dungeons/Kit/Peat Bog - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Peat Bog - Open\xB70.1\xB7Start\xB7Open"

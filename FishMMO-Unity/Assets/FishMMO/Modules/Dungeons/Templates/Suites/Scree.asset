@@ -1,0 +1,193 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Scree
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Scree
+  About: Cairn vaults and breathing holes under a mountain that is still coming down.
+  Kits:
+  - Kit: Dungeons/Kit/Scree - Built
+    Name: Cairn Vaults
+    Form: 0
+    Weight: 0.66
+    Share: 0.45
+    Where: 3
+  - Kit: Dungeons/Kit/Scree - Cave
+    Name: Talus Gaps
+    Form: 1
+    Weight: 0.66
+    Share: 0.65
+    Where: 0
+  - Kit: Dungeons/Kit/Scree - Open
+    Name: Running Ground
+    Form: 2
+    Weight: 0.66
+    Share: 0.4
+    Where: 1
+  Presets:
+  - Name: Goblin Quarry
+    About: They dig where it is easiest, which is where it falls.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 7
+      Floors: 3
+      Direction: 2
+      LockedDoors: 0
+      SecretRooms: 3
+      Loops: 7
+      Shortcuts: 1
+      Holes: 6
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.5
+      RoomScale: 0.75
+      Ruin: 0.5
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 9
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Scree - Cave
+          Share: 0.7
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Scree - Open
+          Share: 0.3
+          Where: 1
+          Forms: 02y
+        Changes: 4
+      Uses:
+      - Mine
+      - Den
+    Races:
+    - goblin
+    - hill goblin
+    Boss: ogre
+    Uses:
+    - Mine
+    - Den
+  - Name: The Breathing Hole
+    About: Cold air comes out. That is reason enough to go in.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 3
+      Floors: 5
+      Direction: 0
+      LockedDoors: 3
+      SecretRooms: 2
+      Loops: 4
+      Shortcuts: 3
+      Holes: 6
+      MiniBosses: 2
+      Vistas: 1
+      Traps: 0.3
+      RoomScale: 0.8
+      Ruin: 0.5
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 1
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Scree - Cave
+          Share: 0.6
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Scree - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
+        Changes: 2
+      Uses:
+      - Mine
+      - Tomb
+    Races:
+    - duergar
+    - blindkin
+    Boss: cave drake
+    Uses:
+    - Mine
+    - Tomb
+  - Name: Slope of Cairns
+    About: A cairn for each who did not get up it.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 6
+      Floors: 3
+      Direction: 1
+      LockedDoors: 2
+      SecretRooms: 1
+      Loops: 1
+      Shortcuts: 3
+      Holes: 4
+      MiniBosses: 1
+      Vistas: 12
+      Traps: 0.2
+      RoomScale: 0.95
+      Ruin: 0.4
+      Fits: 0
+      FitsWide: 0
+      BossFits: 5.4
+      ShortWays: 0
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Scree - Open
+          Share: 0.5
+          Where: 1
+          Forms: 02y
+        - Kit: Dungeons/Kit/Scree - Built
+          Share: 0.5
+          Where: 3
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Tomb
+    Races:
+    - wight
+    - cragborn
+    Boss: mountain giant
+    Uses:
+    - Tomb
+  marks:
+  - Entry: texts/about
+    Print: Cairn vaults and breathing holes under a mountain that is still coming down.
+  - Entry: kits/Dungeons/Kit/Scree - Built
+    Print: "Dungeons/Kit/Scree - Built\xB7Cairn Vaults\xB7Built\xB70.66\xB70.45\xB7End"
+  - Entry: kits/Dungeons/Kit/Scree - Cave
+    Print: "Dungeons/Kit/Scree - Cave\xB7Talus Gaps\xB7Cave\xB70.66\xB70.65\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Scree - Open
+    Print: "Dungeons/Kit/Scree - Open\xB7Running Ground\xB7Open\xB70.66\xB70.4\xB7Start"
+  - Entry: presets/Goblin Quarry
+    Print: "Goblin Quarry\xB7They dig where it is easiest, which is where it falls.\xB7Normal\xB71\xB7ogre\xB7goblin,hill goblin\xB7Mine,Den\xB712\xB77\xB73\xB7Wander\xB70\xB73\xB77\xB71\xB76\xB71\xB70\xB70.5\xB70.75\xB70\xB70.5\xB70\xB70\xB70\xB74|style Works|Dungeons/Kit/Scree - Cave\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Scree - Open\xB70.3\xB7Start\xB7Open"
+  - Entry: presets/Slope of Cairns
+    Print: "Slope of Cairns\xB7A cairn for each who did not get up it.\xB7Normal\xB71\xB7mountain giant\xB7wight,cragborn\xB7Tomb\xB79\xB76\xB73\xB7Up\xB72\xB71\xB71\xB73\xB74\xB71\xB712\xB70.2\xB70.95\xB70\xB70.4\xB70\xB70\xB75.4\xB73|style Shaft|Dungeons/Kit/Scree - Open\xB70.5\xB7Start\xB7Open|Dungeons/Kit/Scree - Built\xB70.5\xB7End\xB7Built"
+  - Entry: presets/The Breathing Hole
+    Print: "The Breathing Hole\xB7Cold air comes out. That is reason enough to go in.\xB7Normal\xB71\xB7cave drake\xB7duergar,blindkin\xB7Mine,Tomb\xB710\xB73\xB75\xB7Down\xB73\xB72\xB74\xB73\xB76\xB72\xB71\xB70.3\xB70.8\xB70\xB70.5\xB70\xB70\xB70\xB72|style Undercroft|Dungeons/Kit/Scree - Cave\xB70.6\xB7Anywhere\xB7Cave|Dungeons/Kit/Scree - Built\xB70.4\xB7End\xB7Built"

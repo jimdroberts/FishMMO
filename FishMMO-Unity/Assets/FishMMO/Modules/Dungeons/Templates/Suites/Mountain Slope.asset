@@ -1,0 +1,195 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Mountain Slope
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Mountain Slope
+  About: 'Cloud wood on the volcano''s shoulder: root stairs, coffee terraces, red mud.'
+  Kits:
+  - Kit: Dungeons/Kit/Mountain Slope - Built
+    Name: Cloud Terraces
+    Form: 0
+    Weight: 1
+    Share: 0.41
+    Where: 0
+  - Kit: Dungeons/Kit/Mountain Slope - Cave
+    Name: Columned Hollow
+    Form: 1
+    Weight: 0.66
+    Share: 0.45
+    Where: 0
+  - Kit: Dungeons/Kit/Mountain Slope - Open
+    Name: Mist Wood
+    Form: 2
+    Weight: 0.66
+    Share: 0.42
+    Where: 1
+  Presets:
+  - Name: Stair of Roots
+    About: Up the terraces with the cloud, never quite out of it.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 14
+      SideRooms: 7
+      Floors: 6
+      Direction: 1
+      LockedDoors: 2
+      SecretRooms: 1
+      Loops: 3
+      Shortcuts: 3
+      Holes: 2
+      MiniBosses: 2
+      Vistas: 5
+      Traps: 0.2
+      RoomScale: 0.95
+      Ruin: 0.4
+      Fits: 0
+      FitsWide: 0
+      BossFits: 4.4
+      ShortWays: 0
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Mountain Slope - Built
+          Share: 0.5
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Mountain Slope - Open
+          Share: 0.5
+          Where: 3
+          Forms: 02y
+        Changes: 6
+      Uses:
+      - Store
+      - Chapel
+    Races:
+    - mosskin
+    - birdfolk
+    Boss: treefolk
+    Uses:
+    - Store
+    - Chapel
+  - Name: The Ringing Stones
+    About: Strike one and the next room answers.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 3
+      Floors: 3
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 4
+      Loops: 0
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 2
+      Traps: 0.2
+      RoomScale: 1.45
+      Ruin: 0.1
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Mountain Slope - Cave
+          Share: 0.7
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Mountain Slope - Built
+          Share: 0.3
+          Where: 3
+          Forms: 00y
+        Changes: 2
+      Uses:
+      - Chapel
+      - Library
+    Races:
+    - mosskin
+    - wisp
+    Boss: stone golem
+    Uses:
+    - Chapel
+    - Library
+  - Name: Mudslide
+    About: Half a village, all of it on its side and lower than it was.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 8
+      Floors: 3
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 2
+      Loops: 5
+      Shortcuts: 1
+      Holes: 7
+      MiniBosses: 1
+      Vistas: 6
+      Traps: 0.15
+      RoomScale: 1.15
+      Ruin: 0.9
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 8
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Mountain Slope - Open
+          Share: 0.35
+          Where: 1
+          Forms: 02y
+        - Kit: Dungeons/Kit/Mountain Slope - Built
+          Share: 0.45
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Mountain Slope - Cave
+          Share: 0.2
+          Where: 4
+          Forms: 01y
+        Changes: 4
+      Uses: []
+    Races:
+    - carrion crow
+    - zombie
+    Boss: mire shambler
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: 'Cloud wood on the volcano''s shoulder: root stairs, coffee terraces, red mud.'
+  - Entry: kits/Dungeons/Kit/Mountain Slope - Built
+    Print: "Dungeons/Kit/Mountain Slope - Built\xB7Cloud Terraces\xB7Built\xB71\xB70.41\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Mountain Slope - Cave
+    Print: "Dungeons/Kit/Mountain Slope - Cave\xB7Columned Hollow\xB7Cave\xB70.66\xB70.45\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Mountain Slope - Open
+    Print: "Dungeons/Kit/Mountain Slope - Open\xB7Mist Wood\xB7Open\xB70.66\xB70.42\xB7Start"
+  - Entry: presets/Mudslide
+    Print: "Mudslide\xB7Half a village, all of it on its side and lower than it was.\xB7Normal\xB71\xB7mire shambler\xB7carrion crow,zombie\xB7\xB710\xB78\xB73\xB7Down\xB71\xB72\xB75\xB71\xB77\xB71\xB76\xB70.15\xB71.15\xB70\xB70.9\xB70\xB70\xB70\xB74|style Court|Dungeons/Kit/Mountain Slope - Open\xB70.35\xB7Start\xB7Open|Dungeons/Kit/Mountain Slope - Built\xB70.45\xB7Anywhere\xB7Built|Dungeons/Kit/Mountain Slope - Cave\xB70.2\xB7Deep\xB7Cave"
+  - Entry: presets/Stair of Roots
+    Print: "Stair of Roots\xB7Up the terraces with the cloud, never quite out of it.\xB7Normal\xB71\xB7treefolk\xB7mosskin,birdfolk\xB7Store,Chapel\xB714\xB77\xB76\xB7Up\xB72\xB71\xB73\xB73\xB72\xB72\xB75\xB70.2\xB70.95\xB70\xB70.4\xB70\xB70\xB74.4\xB76|style Shaft|Dungeons/Kit/Mountain Slope - Built\xB70.5\xB7Anywhere\xB7Built|Dungeons/Kit/Mountain Slope - Open\xB70.5\xB7End\xB7Open"
+  - Entry: presets/The Ringing Stones
+    Print: "The Ringing Stones\xB7Strike one and the next room answers.\xB7Normal\xB71\xB7stone golem\xB7mosskin,wisp\xB7Chapel,Library\xB79\xB73\xB73\xB7Wander\xB72\xB74\xB70\xB71\xB70\xB72\xB72\xB70.2\xB71.45\xB70\xB70.1\xB70\xB70\xB73.1\xB72|style Monument|Dungeons/Kit/Mountain Slope - Cave\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Mountain Slope - Built\xB70.3\xB7End\xB7Built"

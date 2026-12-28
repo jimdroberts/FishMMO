@@ -9952,6 +9952,27 @@ MonoBehaviour:
       Tint: {r: 0.9411765, g: 0.9098039, b: 0.8627451, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: desert
+    Weight: 1
+  - Style: mediterranean
+    Weight: 0.6
+  - Style: steppe
+    Weight: 0.3
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Scrubland - Built
+    Weight: 0.33
+    Share: 0.8
+    Where: 0
+  - Kit: Dungeons/Kit/Scrubland - Cave
+    Weight: 0.66
+    Share: 0.67
+    Where: 0
+  - Kit: Dungeons/Kit/Scrubland - Open
+    Weight: 0.66
+    Share: 0.42
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Caliche
@@ -10879,3 +10900,19 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/desert
+    Fingerprint: "desert\xD71"
+  - Field: buildingStyles/mediterranean
+    Fingerprint: "mediterranean\xD70.6"
+  - Field: buildingStyles/steppe
+    Fingerprint: "steppe\xD70.3"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Scrubland - Built
+    Fingerprint: "Dungeons/Kit/Scrubland - Built\xD70.33\xD7Anywhere\xD70.8"
+  - Field: dungeonKits/Dungeons/Kit/Scrubland - Cave
+    Fingerprint: "Dungeons/Kit/Scrubland - Cave\xD70.66\xD7Anywhere\xD70.67"
+  - Field: dungeonKits/Dungeons/Kit/Scrubland - Open
+    Fingerprint: "Dungeons/Kit/Scrubland - Open\xD70.66\xD7Anywhere\xD70.42"
+  - Field: dungeonKits
+    Fingerprint: <entries>

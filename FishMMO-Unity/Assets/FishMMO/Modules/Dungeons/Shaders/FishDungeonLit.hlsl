@@ -1,0 +1,442 @@
+#ifndef FISHMMO_DUNGEON_LIT_INCLUDED
+#define FISHMMO_DUNGEON_LIT_INCLUDED
+
+// Vertices: position, normal, tangent (along +U, its w giving +V) and UV0 in metres in the cell's own frame. With
+// _DUNGEON_INK (ModularShape's joined kits) also what the material would say: colour the tint, UV1 the three layers in
+// 255ths, UV2 the tiling, the bumps and the gloss, so all of a kit's surfaces are one draw.
+// A tangent whose w is 0 has no side: grown rock and ground (SculptNet), whose pattern lies by its place in the dungeon,
+// laid on from the two sides it faces most and blended where it turns from one to the other.
+
+#if defined(FISH_DUNGEON_PASS_FORWARD)
+#include "Assets/FishMMO/Shaders/Surface/FishAmbient.hlsl"
+#include "Assets/FishMMO/Shaders/Surface/FishDungeonField.hlsl"
+// The weather's cover, one number for the whole land (FishWeather.hlsl's first lines): x snow, y wet.
+float4 _FishWeatherCover;
+#endif
+
+CBUFFER_START(UnityPerMaterial)
+    half4 _BaseColor;
+    half4 _EmissionColor;
+    float4 _DungeonTiling;
+    float4 _FishLookSlices;
+    float _FishLookEmissionSlice;
+    float _WorldUv;
+    half _Smoothness;
+    half _BumpScale;
+    half _OcclusionStrength;
+    half _DungeonSky;
+    half _DungeonContact;
+    half _DungeonSnow;
+    half _DungeonWet;
+    half _DungeonPulse;
+CBUFFER_END
+
+struct DungeonAttributes
+{
+    float4 positionOS : POSITION;
+    float3 normalOS : NORMAL;
+#if defined(FISH_DUNGEON_PASS_FORWARD)
+    float4 tangentOS : TANGENT;
+    float2 uv : TEXCOORD0;
+#if defined(_DUNGEON_INK)
+    half4 colour : COLOR;
+    float4 layers : TEXCOORD1;
+    float4 settings : TEXCOORD2;
+#endif
+#endif
+};
+
+#if defined(FISH_DUNGEON_PASS_FORWARD)
+
+// One sampler for the three: every generated map is imported Repeat, trilinear, aniso 8.
+TEXTURE2D_ARRAY(_FishLookColour);   SAMPLER(sampler_FishLookColour);
+TEXTURE2D_ARRAY(_FishLookNormal);
+TEXTURE2D_ARRAY(_FishLookMask);
+
+struct DungeonVaryings
+{
+    float4 positionCS : SV_POSITION;
+    float3 positionWS : TEXCOORD0;
+    half3 normalWS : TEXCOORD1;
+    half4 tangentWS : TEXCOORD2;
+    float3 uvFog : TEXCOORD3;   // z the outdoors' fog
+#if defined(_DUNGEON_INK)
+    half4 tint : TEXCOORD4;     // a the bumps' strength
+    nointerpolation float4 layers : TEXCOORD5;   // w the gloss
+#endif
+};
+
+DungeonVaryings DungeonVertex(DungeonAttributes input)
+{
+    DungeonVaryings o = (DungeonVaryings)0;
+    o.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+    o.positionCS = TransformWorldToHClip(o.positionWS);
+    o.normalWS = (half3)TransformObjectToWorldNormal(input.normalOS);
+    o.tangentWS = half4((half3)TransformObjectToWorldDir(input.tangentOS.xyz), (half)(input.tangentOS.w * GetOddNegativeScale()));
+    float2 uv = input.uv;
+    if (_WorldUv > 0.5)
+    {
+        // The rock outside: where it is in the world, along its own tangent, so pieces baked apart run on.
+        uv = float2(dot(o.positionWS, (float3)o.tangentWS.xyz), dot(o.positionWS, (float3)(cross(o.normalWS, o.tangentWS.xyz) * o.tangentWS.w)));
+    }
+#if defined(_DUNGEON_INK)
+    o.uvFog.xy = input.tangentOS.w == 0.0 ? input.settings.xy : uv * input.settings.xy;
+    // The tint is written as a screen colour, as a material's is before the engine reads it.
+    o.tint = half4(SRGBToLinear(input.colour.rgb), (half)input.settings.z);
+    o.layers = float4(round(input.layers.xyz * 255.0), input.settings.w);
+#else
+    o.uvFog.xy = input.tangentOS.w == 0.0 ? _DungeonTiling.xy : uv * _DungeonTiling.xy + _DungeonTiling.zw;
+#endif
+    o.uvFog.z = ComputeFogFactor(o.positionCS.z);
+    return o;
+}
+
+// What a quality with lights draws besides the dungeon's own fires, none of which is a light of the engine's: a torch in a
+// hand, a spell.
+void DungeonAdditionalLight(float3 positionWS, float2 screenUV, FishDungeonFace face, inout half3 lit, inout half3 shine)
+{
+#if defined(_ADDITIONAL_LIGHTS)
+    InputData inputData = (InputData)0;
+    inputData.positionWS = positionWS;
+    inputData.normalizedScreenSpaceUV = screenUV;
+    uint pixelLightCount = GetAdditionalLightsCount();
+#if USE_CLUSTER_LIGHT_LOOP
+    [loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
+    {
+        Light light = GetAdditionalLight(lightIndex, positionWS, half4(1.0, 1.0, 1.0, 1.0));
+        FishDungeonShine(face, FishDungeonTurned(light.direction), light.color * (half)(light.distanceAttenuation * light.shadowAttenuation), lit, shine);
+    }
+#endif
+    LIGHT_LOOP_BEGIN(pixelLightCount)
+        Light light = GetAdditionalLight(lightIndex, positionWS, half4(1.0, 1.0, 1.0, 1.0));
+        FishDungeonShine(face, FishDungeonTurned(light.direction), light.color * (half)(light.distanceAttenuation * light.shadowAttenuation), lit, shine);
+    LIGHT_LOOP_END
+#endif
+}
+
+// How much of the near walls, floor and ceiling a point feels: the foot of a wall and a corner are darker. From the plan, so
+// it costs no texture. A surface never shades itself.
+half DungeonContact(float3 at, half3 plain, uint4 sides)
+{
+    float2 to = float2(at.x, at.z);
+    // The way to each wall's face: north, east, south, west.
+    float4 away = float4(FISH_DUNGEON_CELL - to.y, FISH_DUNGEON_CELL - to.x, to.y, to.x) - FISH_DUNGEON_WALL;
+    float4 along = abs(float4(to.x, to.y, to.x, to.y) - 0.5 * FISH_DUNGEON_CELL);
+    uint4 kinds = sides & FISH_DUNGEON_KIND;
+    // Before an opening there is no wall to feel.
+    float4 barred = float4(kinds == 3u) * float4((sides & FISH_DUNGEON_BARRED) != 0u);
+    float4 opening = float4(kinds == 2u) * 1.5 + float4(kinds == 3u) * lerp(1.2, FISH_DUNGEON_WINDOW.x, barred);
+    // A side with a pier at its end (over 4) is open.
+    float4 stands = float4(kinds != 1u) * float4(kinds < 5u) * (opening > 0.5 ? saturate((along - opening) * 4.0 + 0.5) : 1.0);
+    // Under and over a barred opening the wall goes on.
+    stands = max(stands, barred * (1.0 - saturate((at.y - FISH_DUNGEON_WINDOW.y) * 4.0 + 0.5) * saturate((FISH_DUNGEON_WINDOW.z - at.y) * 4.0 + 0.5)));
+    float4 side = float4(abs(plain.z), abs(plain.x), abs(plain.z), abs(plain.x));
+    float4 dark = stands * exp(-max(away, 0.0) * 2.6) * (1.0 - side);
+    float2 slabs = float2((sides.y & FISH_DUNGEON_FLAG_A) == 0u, (sides.x & FISH_DUNGEON_FLAG_A) == 0u && (sides.z & FISH_DUNGEON_FLAG_A) == 0u);
+    float2 level = slabs * exp(-max(float2(at.y, 4.5 - at.y), 0.0) * 2.6) * (1.0 - abs(plain.y));
+    float4 left = 1.0 - 0.5 * dark;
+    return (half)(left.x * left.y * left.z * left.w * (1.0 - 0.5 * level.x) * (1.0 - 0.4 * level.y));
+}
+
+// One way of laying a pattern on: where in it a point is, how that changes from pixel to pixel, and which ways in the world
+// its U and V run.
+struct DungeonLaid
+{
+    float2 uv;
+    float2 across;
+    float2 down;
+    half3 along;
+    half3 up;
+};
+
+// From the side one axis looks at. The changes are the place's own, so that nothing shows where a neighbour chose another axis.
+DungeonLaid DungeonLay(uint axis, float3 at, float3 across, float3 down, float3 faces, float3x3 ways, float2 tiling)
+{
+    float turned = axis == 0u ? (faces.x > 0.0 ? -1.0 : 1.0) : axis == 2u ? (faces.z > 0.0 ? 1.0 : -1.0) : 1.0;
+    DungeonLaid laid;
+    if (axis == 0u)
+    {
+        laid.uv = float2(at.z * turned, at.y);
+        laid.across = float2(across.z * turned, across.y);
+        laid.down = float2(down.z * turned, down.y);
+        laid.along = (half3)(ways[2] * turned);
+        laid.up = (half3)ways[1];
+    }
+    else if (axis == 1u)
+    {
+        laid.uv = at.xz;
+        laid.across = across.xz;
+        laid.down = down.xz;
+        laid.along = (half3)ways[0];
+        laid.up = (half3)ways[2];
+    }
+    else
+    {
+        laid.uv = float2(at.x * turned, at.y);
+        laid.across = float2(across.x * turned, across.y);
+        laid.down = float2(down.x * turned, down.y);
+        laid.along = (half3)(ways[0] * turned);
+        laid.up = (half3)ways[1];
+    }
+    laid.uv *= tiling;
+    laid.across *= tiling;
+    laid.down *= tiling;
+    return laid;
+}
+
+half3 DungeonPattern(DungeonLaid laid, float3 slices, half bumps, out half4 mask, out half3 normalTS)
+{
+    normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D_ARRAY_GRAD(_FishLookNormal, sampler_FishLookColour, laid.uv, slices.y, laid.across, laid.down), bumps);
+    mask = SAMPLE_TEXTURE2D_ARRAY_GRAD(_FishLookMask, sampler_FishLookColour, laid.uv, slices.z, laid.across, laid.down);
+    return SAMPLE_TEXTURE2D_ARRAY_GRAD(_FishLookColour, sampler_FishLookColour, laid.uv, slices.x, laid.across, laid.down).rgb;
+}
+
+half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
+{
+#if defined(_DUNGEON_INK)
+    float3 slices = input.layers.xyz;
+    half3 tint = input.tint.rgb;
+    half bumps = input.tint.a;
+    half gloss = (half)input.layers.w;
+#else
+    float3 slices = max(_FishLookSlices.xyz, 0.0);
+    half3 tint = _BaseColor.rgb;
+    half bumps = _BumpScale;
+    half gloss = _Smoothness;
+#endif
+    half3 plain = normalize(input.normalWS);
+    float3 p = mul(_FishDungeonToGrid, float4(input.positionWS, 1.0)).xyz;
+    bool standing = _FishDungeonSize.w > 0.25;
+
+    // ── The pattern: along the piece's own U and V, or, on grown rock, by the place. ──
+    float3 place = standing ? p : input.positionWS;
+    float3 placeAcross = ddx(place), placeDown = ddy(place);
+    DungeonLaid laid;
+    laid.uv = input.uvFog.xy;
+    laid.across = ddx(input.uvFog.xy);
+    laid.down = ddy(input.uvFog.xy);
+    laid.along = normalize(input.tangentWS.xyz);
+    laid.up = cross(plain, laid.along) * input.tangentWS.w;
+    DungeonLaid other = laid;
+    half less = 0.0h;
+    [branch] if (abs(input.tangentWS.w) < 0.5h)
+    {
+        // The dungeon's three ways as they lie in the world.
+        float3x3 ways = float3x3(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0);
+        if (standing)
+        {
+            ways = float3x3(normalize(_FishDungeonToGrid[0].xyz), normalize(_FishDungeonToGrid[1].xyz), normalize(_FishDungeonToGrid[2].xyz));
+        }
+        float3 faces = mul(ways, (float3)plain), size = abs(faces);
+        uint most = size.x > size.y && size.x > size.z ? 0u : size.y > size.z ? 1u : 2u;
+        uint least = size.x < size.y && size.x <= size.z ? 0u : size.y <= size.z ? 1u : 2u;
+        // A face square to an axis is that axis's own whichever of the others is called the least.
+        least = least == most ? (most + 1u) % 3u : least;
+        uint middle = 3u - most - least;
+        // Nothing is left of the second where the third takes its place.
+        float under = max(size[least], 0.35);
+        float2 parts = saturate(float2(size[most], size[middle]) - under);
+        parts = parts * parts * parts + float2(1e-5, 0.0);
+        less = (half)(parts.y / (parts.x + parts.y));
+        laid = DungeonLay(most, place, placeAcross, placeDown, faces, ways, input.uvFog.xy);
+        other = DungeonLay(middle, place, placeAcross, placeDown, faces, ways, input.uvFog.xy);
+    }
+    // Gloss in alpha, occlusion in green: the two slots of one map (ProceduralArtLookArrays).
+    half4 mask;
+    half3 normalTS;
+    half3 albedo = DungeonPattern(laid, slices, bumps, mask, normalTS);
+    half3 n = normalTS.x * laid.along + normalTS.y * laid.up + normalTS.z * plain;
+    [branch] if (less > 0.01h)
+    {
+        half4 otherMask;
+        half3 otherTS;
+        albedo = lerp(albedo, DungeonPattern(other, slices, bumps, otherMask, otherTS), less);
+        mask = lerp(mask, otherMask, less);
+        n = lerp(n, otherTS.x * other.along + otherTS.y * other.up + otherTS.z * plain, less);
+    }
+    n = normalize(n);
+    albedo *= tint;
+    half3 emission = _EmissionColor.rgb;
+    if (_FishLookEmissionSlice >= 0.0)
+    {
+        emission *= SAMPLE_TEXTURE2D_ARRAY_GRAD(_FishLookColour, sampler_FishLookColour, laid.uv, _FishLookEmissionSlice, laid.across, laid.down).rgb;
+    }
+    half occlusion = lerp(1.0h, mask.g, _OcclusionStrength);
+    half smoothness = mask.a * gloss;
+    float3 toEye = GetWorldSpaceViewDir(input.positionWS);
+    float distance = length(toEye);
+    half3 eye = (half3)(toEye / max(distance, 1e-3));
+
+    // ── Where in the dungeon this is. ──
+    FishDungeonFace face;
+    face.plain = (half3)FishDungeonTurned(plain);
+    face.at = p + face.plain * FISH_DUNGEON_LIFT;
+    int3 cell;
+    uint4 sides;
+    bool inside = FishDungeonStand(face.at, face.plain, cell, sides) && standing;
+    // Out of doors with no dungeon round it (a picture of a piece); the outer half of a broken wall; dark until the light is worked out.
+    half open = !standing ? 1.0h : _FishDungeonSize.w < 0.75 ? 0.0h : 0.75h;
+    half bare = open;
+    half3 around = _FishDungeonSize.w > 0.25 && _FishDungeonSize.w < 0.75 ? 0.08h : 0.0h;
+    if (inside)
+    {
+        half4 grid = FishDungeonGridAt(p + (half3)FishDungeonTurned(n) * (FISH_DUNGEON_LIFT + FISH_DUNGEON_GRID_LIFT), cell, sides);
+        bare = saturate(grid.a);
+        open = FishDungeonDay(bare);
+        around = grid.rgb;
+        occlusion *= lerp(1.0h, DungeonContact(p - (float3)cell * FISH_DUNGEON_CELL, face.plain, sides), _DungeonContact);
+    }
+
+    // ── What lies on it: water, and snow where the sky is open. ──
+    half reached = smoothstep(0.25h, 0.6h, bare);
+    half wet = saturate(_DungeonWet + (half)_FishWeatherCover.y * reached);
+    albedo *= 1.0h - 0.35h * wet;
+    smoothness = lerp(smoothness, max(smoothness, 0.78h), wet * saturate(0.4h + plain.y));
+    half snow = saturate(max(_DungeonSnow, (half)_FishWeatherCover.x) * reached);
+    if (snow > 0.0h)
+    {
+        // First in the hollows of the stone and where it is flattest.
+        half lies = smoothstep(1.0h - snow, 1.3h - snow, saturate(plain.y) * (1.25h - 0.35h * mask.g)) * step(0.01h, snow);
+        // It softens the ground's shape and does not hide it: without that shape snow is a white sheet by day.
+        albedo = lerp(albedo, half3(0.83h, 0.87h, 0.92h) * (0.8h + 0.2h * mask.g), lies);
+        n = normalize(lerp(n, plain, lies * 0.35h));
+        smoothness = lerp(smoothness, 0.3h, lies);
+        occlusion = lerp(occlusion, 1.0h, lies * 0.25h);
+    }
+
+    half perceptual = 1.0h - smoothness;
+    face.normal = (half3)FishDungeonTurned(n);
+    face.eye = (half3)FishDungeonTurned(eye);
+    face.rough = max(perceptual * perceptual, 0.03h);
+    face.gloss = smoothness > 0.05h ? 0.04h : 0.0h;
+
+    // ── The fires, and what the walls throw back of them. ──
+    half3 lit = 0.0h;
+    half3 shine = 0.0h;
+    if (inside)
+    {
+        FishDungeonFires(face, cell, sides, lit, shine);
+    }
+    half3 carried = 0.0h;
+    DungeonAdditionalLight(input.positionWS, GetNormalizedScreenSpaceUV(input.positionCS), face, carried, shine);
+    half fires = FishDungeonByDay(inside ? open : 0.0h);
+    lit *= fires;
+    carried *= fires;
+    around *= fires;
+    shine *= fires;
+    // A flame right at a corner reaches into it; what comes from all round does not.
+    half madeOut = FishDungeonMadeOut(albedo);
+    half3 colour = albedo * ((lit + carried) * lerp(0.6h, 1.0h, occlusion) + around * (occlusion * madeOut));
+    // A glossy face mirrors the lit room round it, most at a glance.
+    half facingEye = saturate(dot(n, eye));
+    half glance = (1.0h - facingEye) * (1.0h - facingEye);
+    colour += shine * occlusion + around * (occlusion * smoothness * smoothness * (0.04h + 0.5h * glance * glance));
+
+    // ── The sky and the sun: through broken walls, and where there is no roof. ──
+    if (open > 0.002h)
+    {
+#if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
+        float4 shadowCoord = ComputeScreenPos(TransformWorldToHClip(input.positionWS));
+#else
+        float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
+#endif
+        Light sun = GetMainLight(shadowCoord, input.positionWS, half4(1.0, 1.0, 1.0, 1.0));
+        half3 beam = sun.color * (half)sun.distanceAttenuation;
+        half3 sky = (FishTrilight(n) + beam * 0.18h) * open;
+#if defined(MAIN_LIGHT_CALCULATE_SHADOWS)
+        // Where the sun's shadows are drawn, its own patch of light on the floor.
+        half reach = smoothstep(0.02h, 0.2h, bare) * (half)sun.shadowAttenuation;
+#else
+        // Where they are not, only what stands in the open is known to be in the sun.
+        half reach = smoothstep(0.55h, 0.85h, bare);
+#endif
+        half3 sunLit = 0.0h;
+        half3 sunShine = 0.0h;
+        FishDungeonFace upright = face;
+        upright.normal = n;
+        upright.plain = plain;
+        upright.eye = eye;
+        FishDungeonShine(upright, sun.direction, beam * reach, sunLit, sunShine);
+        colour += (albedo * (sky * (occlusion * madeOut) + sunLit) + sunShine) * _DungeonSky;
+    }
+
+    colour = FishDungeonHeldUnderWhite(colour);
+
+    // ── What glows by itself: signs, runes, lava, which heaves slowly. ──
+    if (_DungeonPulse > 0.0h)
+    {
+        float t = _FishDungeonNow.x;
+        half heave = (half)(sin(t * 0.7 + p.x * 0.9 + p.z * 0.6) * 0.5 + sin(t * 0.43 - p.x * 0.5 + p.z * 1.1 + p.y) * 0.5);
+        emission *= 1.0h + _DungeonPulse * heave;
+    }
+    colour += emission;
+
+    // The outdoors' fog only as far in as the sky reaches; the room's own haze over all of it.
+    colour = lerp(colour, (half3)MixFog(colour, input.uvFog.z), standing ? open : 1.0h);
+    if (standing)
+    {
+        colour = FishDungeonHazed(colour, distance);
+    }
+    return half4(colour, 1.0h);
+}
+
+#endif
+
+#if defined(FISH_DUNGEON_PASS_SHADOW) || defined(FISH_DUNGEON_PASS_DEPTH) || defined(FISH_DUNGEON_PASS_DEPTHNORMALS)
+
+struct DungeonDepthVaryings
+{
+    float4 positionCS : SV_POSITION;
+#if defined(FISH_DUNGEON_PASS_DEPTHNORMALS)
+    half3 normalWS : TEXCOORD0;
+#endif
+};
+
+#if defined(FISH_DUNGEON_PASS_SHADOW)
+float3 _LightDirection;
+float3 _LightPosition;
+#endif
+
+DungeonDepthVaryings DungeonDepthVertex(DungeonAttributes input)
+{
+    DungeonDepthVaryings o = (DungeonDepthVaryings)0;
+    float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+    float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
+#if defined(FISH_DUNGEON_PASS_SHADOW)
+    #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
+        float3 lightDirectionWS = normalize(_LightPosition - positionWS);
+    #else
+        float3 lightDirectionWS = _LightDirection;
+    #endif
+    o.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirectionWS)));
+#else
+    o.positionCS = TransformWorldToHClip(positionWS);
+#endif
+#if defined(FISH_DUNGEON_PASS_DEPTHNORMALS)
+    o.normalWS = (half3)normalWS;
+#endif
+    return o;
+}
+
+#if defined(FISH_DUNGEON_PASS_DEPTHNORMALS)
+half4 DungeonDepthNormalsFragment(DungeonDepthVaryings input) : SV_Target
+{
+    float3 n = normalize(input.normalWS);
+#if defined(_GBUFFER_NORMALS_OCT)
+    float2 octNormalWS = PackNormalOctQuadEncode(n);
+    float2 remappedOctNormalWS = saturate(octNormalWS * 0.5 + 0.5);
+    return half4(PackFloat2To888(remappedOctNormalWS), 0.0);
+#else
+    return half4(n, 0.0);
+#endif
+}
+#else
+half4 DungeonDepthFragment(DungeonDepthVaryings input) : SV_Target
+{
+    return half4(input.positionCS.z, 0.0, 0.0, 0.0);
+}
+#endif
+
+#endif
+
+#endif

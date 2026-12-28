@@ -1,0 +1,1406 @@
+/* The dashboard's Dungeons page. Colours follow FishMMODashboard.uss. */
+
+.dungeons-page {
+    flex-grow: 1;
+    flex-direction: column;
+    background-color: rgb(46, 46, 46);
+}
+
+.dungeons-page .unity-label {
+    font-size: 12px;
+}
+
+/* ── The bar of actions ── */
+.dungeons-bar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 5px 8px;
+    background-color: rgb(56, 56, 56);
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(30, 30, 30);
+}
+
+.dungeons-bar__names {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 120px;
+    margin-right: 8px;
+}
+
+.dungeons-page .dungeons-bar__title {
+    font-size: 15px;
+    -unity-font-style: bold;
+    color: rgb(225, 235, 250);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0 2px;
+}
+
+.dungeons-page .dungeons-bar__state {
+    font-size: 11px;
+    color: rgb(170, 176, 186);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0 2px;
+}
+
+.dungeons-bar .unity-button {
+    height: 28px;
+    margin: 1px 3px;
+    padding: 0 11px;
+    font-size: 12px;
+    border-radius: 4px;
+}
+
+.dungeons-page .dungeons-go {
+    background-color: rgb(50, 120, 66);
+    border-color: rgb(36, 84, 48);
+    color: rgb(225, 250, 230);
+    -unity-font-style: bold;
+}
+
+.dungeons-page .dungeons-go:hover:enabled {
+    background-color: rgb(62, 142, 80);
+}
+
+.dungeons-page .dungeons-go:disabled {
+    background-color: rgb(64, 78, 68);
+}
+
+/* ── The message under the bar ── */
+.dungeons-notice {
+    flex-direction: row;
+    align-items: flex-start;
+    flex-shrink: 0;
+    max-height: 132px;
+    padding: 6px 8px 6px 10px;
+    background-color: rgb(44, 54, 70);
+    border-left-width: 3px;
+    border-left-color: rgb(90, 150, 240);
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(30, 30, 30);
+}
+
+.dungeons-notice--good {
+    background-color: rgb(38, 60, 44);
+    border-left-color: rgb(84, 190, 110);
+}
+
+.dungeons-notice--bad {
+    background-color: rgb(72, 42, 42);
+    border-left-color: rgb(226, 92, 88);
+}
+
+.dungeons-notice__words {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.dungeons-notice .unity-label {
+    white-space: normal;
+    color: rgb(222, 226, 232);
+    padding: 1px 2px;
+}
+
+.dungeons-notice .dungeons-notice__title {
+    -unity-font-style: bold;
+}
+
+.dungeons-notice .unity-button {
+    flex-shrink: 0;
+    margin: 0 0 0 6px;
+    height: 24px;
+}
+
+/* ── Columns ── */
+.dungeons-columns {
+    flex-direction: row;
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+.dungeons-left {
+    width: 216px;
+    flex-shrink: 0;
+    background-color: rgb(42, 42, 42);
+    border-right-width: 1px;
+    border-right-color: rgb(30, 30, 30);
+}
+
+.dungeons-middle {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+}
+
+.dungeons-right {
+    width: 356px;
+    flex-shrink: 0;
+    background-color: rgb(48, 48, 48);
+    border-left-width: 1px;
+    border-left-color: rgb(30, 30, 30);
+}
+
+.dungeons-page--narrow .dungeons-left {
+    width: 160px;
+}
+
+.dungeons-page--narrow .dungeons-right {
+    width: 286px;
+}
+
+/* ── The designs ── */
+.dungeons-left .dungeons-new {
+    height: 34px;
+    margin: 7px 7px 5px 7px;
+    font-size: 13px;
+    border-radius: 4px;
+    flex-shrink: 0;
+}
+
+.dungeons-list {
+    flex-grow: 1;
+}
+
+.dungeons-item {
+    padding: 6px 8px;
+    margin: 1px 5px;
+    border-radius: 3px;
+    border-left-width: 3px;
+    border-left-color: rgba(0, 0, 0, 0);
+}
+
+.dungeons-item:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+/* The row chosen: the list marks what it holds the row in. */
+.dungeons-list .unity-collection-view__item {
+    padding: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.dungeons-list .unity-collection-view__item--selected > .dungeons-item,
+.dungeons-list .unity-collection-view__item--selected > .dungeons-land,
+.dungeons-list .unity-collection-view__item--selected > .dungeons-slot {
+    background-color: rgba(50, 100, 180, 0.4);
+    border-left-color: rgb(80, 140, 240);
+}
+
+.dungeons-item .unity-label {
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dungeons-item .dungeons-item__name {
+    font-size: 13px;
+    color: rgb(226, 230, 238);
+}
+
+.dungeons-item .dungeons-item__place {
+    font-size: 11px;
+    color: rgb(168, 174, 184);
+    margin-top: 1px;
+}
+
+.dungeons-item__state {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 2px;
+}
+
+.dungeons-item__state .unity-label {
+    font-size: 11px;
+    color: rgb(168, 174, 184);
+}
+
+.dungeons-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    margin-right: 5px;
+    flex-shrink: 0;
+    background-color: rgb(120, 126, 136);
+}
+
+.dungeons-dot--built {
+    background-color: rgb(84, 190, 110);
+}
+
+.dungeons-dot--changed {
+    background-color: rgb(240, 180, 70);
+}
+
+.dungeons-dot--gone {
+    background-color: rgb(226, 92, 88);
+}
+
+.dungeons-page .dungeons-help {
+    white-space: normal;
+    color: rgb(170, 176, 186);
+    padding: 6px 10px;
+}
+
+/* ── The map ── */
+.dungeons-tabs {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 3px 4px;
+    background-color: rgb(50, 50, 50);
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(35, 35, 35);
+}
+
+.dungeons-tabs__space {
+    flex-grow: 1;
+}
+
+.dungeons-tabs .unity-button {
+    height: 24px;
+    margin: 1px 2px;
+    padding: 0 8px;
+    font-size: 12px;
+    border-radius: 3px;
+}
+
+.dungeons-tabs .dungeons-tab {
+    background-color: rgb(64, 64, 64);
+    border-width: 1px;
+    border-color: rgb(42, 42, 42);
+}
+
+.dungeons-tabs .dungeons-tab:hover {
+    background-color: rgb(80, 80, 80);
+}
+
+.dungeons-tabs .dungeons-tab--on {
+    background-color: rgb(52, 92, 156);
+    color: rgb(240, 246, 255);
+}
+
+.dungeons-map {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 80px;
+    background-color: rgb(30, 31, 34);
+}
+
+.dungeons-map-name {
+    position: absolute;
+    width: 120px;
+    height: 18px;
+    padding: 0;
+    margin: 0;
+    -unity-text-align: middle-center;
+    white-space: nowrap;
+}
+
+.dungeons-page .dungeons-map-name {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.86);
+}
+
+.dungeons-page .dungeons-map-name--strong {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: rgb(255, 255, 255);
+}
+
+.dungeons-page .dungeons-map-number {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: rgb(20, 20, 24);
+}
+
+.dungeons-page .dungeons-map-floor {
+    font-size: 12px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-left;
+    color: rgb(170, 200, 240);
+}
+
+.dungeons-page .dungeons-map-empty {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    top: 0;
+    bottom: 0;
+    font-size: 14px;
+    white-space: normal;
+    color: rgb(176, 184, 196);
+    -unity-text-align: middle-center;
+}
+
+.dungeons-page .dungeons-hover {
+    position: absolute;
+    padding: 6px 9px;
+    font-size: 12px;
+    color: rgb(240, 242, 246);
+    background-color: rgba(18, 19, 22, 0.95);
+    border-width: 1px;
+    border-color: rgb(92, 100, 114);
+    border-radius: 4px;
+}
+
+.dungeons-page .dungeons-walk {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    padding: 4px 8px;
+    color: rgb(255, 238, 160);
+    background-color: rgba(18, 19, 22, 0.85);
+    border-radius: 4px;
+}
+
+.dungeons-legend {
+    flex-direction: row;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    padding: 3px 6px;
+    background-color: rgb(42, 42, 42);
+    border-top-width: 1px;
+    border-top-color: rgb(35, 35, 35);
+}
+
+.dungeons-legend__entry {
+    flex-direction: row;
+    align-items: center;
+    margin: 1px 9px 1px 0;
+}
+
+.dungeons-legend__entry .unity-label {
+    font-size: 11px;
+    color: rgb(190, 196, 206);
+    padding: 0;
+}
+
+.dungeons-legend__mark {
+    width: 16px;
+    height: 14px;
+    margin-right: 4px;
+}
+
+/* ── The result ── */
+.dungeons-result {
+    flex-shrink: 0;
+    padding: 5px 8px 6px 8px;
+    background-color: rgb(50, 50, 50);
+    border-top-width: 1px;
+    border-top-color: rgb(35, 35, 35);
+}
+
+.dungeons-result .unity-label {
+    padding: 0;
+    white-space: normal;
+}
+
+.dungeons-result .dungeons-result__line {
+    -unity-font-style: bold;
+    font-size: 13px;
+}
+
+.dungeons-result .dungeons-result__line--good {
+    color: rgb(112, 214, 136);
+}
+
+.dungeons-result .dungeons-result__line--bad {
+    color: rgb(255, 128, 120);
+}
+
+.dungeons-numbers {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 3px;
+}
+
+.dungeons-number {
+    flex-direction: row;
+    margin-right: 13px;
+}
+
+.dungeons-number .dungeons-number__value {
+    -unity-font-style: bold;
+    color: rgb(230, 234, 242);
+    margin-right: 4px;
+}
+
+.dungeons-number .dungeons-number__name {
+    color: rgb(168, 174, 184);
+}
+
+.dungeons-result .dungeons-result__notes {
+    font-size: 11px;
+    color: rgb(222, 186, 110);
+    margin-top: 2px;
+}
+
+/* ── The controls ── */
+.dungeons-section {
+    margin: 6px 6px 2px 6px;
+    padding: 6px 7px 7px 7px;
+    background-color: rgb(55, 55, 55);
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: rgb(40, 40, 40);
+}
+
+.dungeons-section--next {
+    border-color: rgb(84, 190, 110);
+}
+
+.dungeons-page .dungeons-section__title {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: rgb(180, 210, 240);
+    padding: 0 0 4px 2px;
+}
+
+.dungeons-page .dungeons-section__sub {
+    color: rgb(180, 210, 240);
+    margin-top: 6px;
+}
+
+.dungeons-page .dungeons-small {
+    font-size: 11px;
+    color: rgb(172, 178, 188);
+    white-space: normal;
+    padding: 2px 3px;
+}
+
+.dungeons-lands > .dungeons-small {
+    margin-left: 6px;
+}
+
+.dungeons-result .dungeons-small {
+    padding: 2px 0 0 0;
+}
+
+.dungeons-page .dungeons-small--warn {
+    color: rgb(240, 190, 100);
+}
+
+.dungeons-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.dungeons-row .dungeons-grow {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+}
+
+.dungeons-section .unity-button {
+    height: 22px;
+    border-radius: 3px;
+    margin: 2px;
+    flex-shrink: 0;
+}
+
+.dungeons-section .dungeons-pick {
+    height: 28px;
+    -unity-text-align: middle-left;
+    padding: 0 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dungeons-section .unity-base-field {
+    margin: 2px 2px;
+}
+
+.dungeons-section .unity-base-field__label {
+    min-width: 112px;
+    width: 112px;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dungeons-section .unity-base-slider__text-field {
+    width: 38px;
+    margin-left: 6px;
+}
+
+.dungeons-section .unity-foldout {
+    margin-top: 3px;
+}
+
+/* A long title goes on in a second line. */
+.dungeons-section .unity-foldout__text {
+    white-space: normal;
+    flex-shrink: 1;
+}
+
+.dungeons-section .unity-foldout__content {
+    margin-left: 4px;
+}
+
+.dungeons-cards {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+}
+
+.dungeons-section .dungeons-card {
+    width: 30%;
+    flex-grow: 1;
+    height: 42px;
+    margin: 2px;
+    padding: 4px 3px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: rgb(42, 42, 42);
+    background-color: rgb(68, 70, 74);
+    flex-direction: column;
+    justify-content: center;
+}
+
+.dungeons-page--narrow .dungeons-section .dungeons-card {
+    width: 45%;
+    height: 38px;
+}
+
+.dungeons-section .dungeons-card:hover {
+    background-color: rgb(82, 86, 92);
+}
+
+.dungeons-section .dungeons-card--on {
+    background-color: rgb(46, 78, 128);
+    border-color: rgb(96, 154, 246);
+}
+
+.dungeons-card .unity-label {
+    padding: 0;
+    -unity-text-align: middle-center;
+    white-space: nowrap;
+}
+
+.dungeons-card .dungeons-card__name {
+    -unity-font-style: bold;
+    color: rgb(232, 236, 244);
+}
+
+.dungeons-card .dungeons-card__words {
+    font-size: 11px;
+    color: rgb(180, 186, 196);
+}
+
+.dungeons-who {
+    flex-direction: row;
+    align-items: center;
+    margin: 1px 2px;
+}
+
+.dungeons-who .unity-label {
+    flex-grow: 1;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 2px 4px;
+    background-color: rgb(64, 64, 64);
+    border-radius: 3px;
+}
+
+/* ── The parts of the page ── */
+.dungeons-parts {
+    flex-direction: row;
+    flex-shrink: 0;
+    padding: 4px 6px 0 6px;
+    background-color: rgb(40, 40, 40);
+}
+
+.dungeons-parts .dungeons-part {
+    height: 28px;
+    margin: 0 2px;
+    padding: 0 14px;
+    font-size: 13px;
+    border-width: 0;
+    border-bottom-width: 3px;
+    border-bottom-color: rgba(0, 0, 0, 0);
+    border-radius: 4px 4px 0 0;
+    background-color: rgb(52, 52, 52);
+    color: rgb(190, 196, 206);
+}
+
+.dungeons-parts .dungeons-part:hover {
+    background-color: rgb(68, 68, 68);
+}
+
+.dungeons-parts .dungeons-part--on {
+    background-color: rgb(62, 66, 74);
+    border-bottom-color: rgb(80, 140, 240);
+    color: rgb(240, 246, 255);
+}
+
+.dungeons-host {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+/* ── A new dungeon: the lands, and the ready-made dungeons of one ── */
+.dungeons-lands {
+    width: 300px;
+    flex-shrink: 0;
+    background-color: rgb(42, 42, 42);
+    border-right-width: 1px;
+    border-right-color: rgb(30, 30, 30);
+}
+
+.dungeons-page--narrow .dungeons-lands {
+    width: 230px;
+}
+
+.dungeons-page .dungeons-step {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: rgb(180, 210, 240);
+    padding: 8px 8px 4px 8px;
+}
+
+.dungeons-search {
+    margin: 2px 7px;
+    flex-shrink: 0;
+}
+
+.dungeons-land {
+    flex-direction: row;
+    align-items: center;
+    height: 44px;
+    margin: 1px 5px;
+    padding: 2px 4px;
+    border-radius: 3px;
+    border-left-width: 3px;
+    border-left-color: rgba(0, 0, 0, 0);
+}
+
+/* With room for a second line of kits. */
+.dungeons-land--tall {
+    height: 56px;
+}
+
+.dungeons-land:hover,
+.dungeons-slot:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.dungeons-land__words {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+    margin-left: 7px;
+}
+
+.dungeons-land .unity-label {
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dungeons-land .dungeons-item__name {
+    font-size: 13px;
+    color: rgb(226, 230, 238);
+}
+
+.dungeons-land .dungeons-item__place {
+    font-size: 11px;
+    color: rgb(168, 174, 184);
+}
+
+.dungeons-land--tall .dungeons-item__place {
+    white-space: normal;
+}
+
+.dungeons-picture {
+    flex-shrink: 0;
+    width: 58px;
+    height: 36px;
+    border-radius: 3px;
+    overflow: hidden;
+    background-color: rgb(30, 31, 34);
+}
+
+.dungeons-detail {
+    flex-grow: 1;
+    flex-basis: 0;
+    padding: 8px 14px;
+}
+
+.dungeons-page .dungeons-detail__title {
+    font-size: 18px;
+    -unity-font-style: bold;
+    color: rgb(225, 235, 250);
+    padding: 0 2px;
+}
+
+.dungeons-page .dungeons-detail__about {
+    white-space: normal;
+    color: rgb(190, 196, 206);
+    max-width: 760px;
+    padding: 2px;
+}
+
+.dungeons-kits {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin: 6px 0 2px 0;
+}
+
+.dungeons-kits .dungeons-kit {
+    width: 176px;
+    height: 134px;
+    margin: 0 8px 8px 0;
+    padding: 4px;
+    flex-direction: column;
+    align-items: stretch;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: rgb(42, 42, 42);
+    background-color: rgb(60, 62, 66);
+}
+
+.dungeons-kits .dungeons-kit:hover {
+    background-color: rgb(76, 80, 88);
+}
+
+.dungeons-kit .dungeons-picture {
+    width: auto;
+    height: 86px;
+    margin-bottom: 4px;
+}
+
+.dungeons-kit .unity-label {
+    padding: 0 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dungeons-kit .dungeons-card__name {
+    -unity-font-style: bold;
+    color: rgb(232, 236, 244);
+}
+
+.dungeons-kit .dungeons-card__words {
+    font-size: 11px;
+    color: rgb(180, 186, 196);
+}
+
+.dungeons-preset {
+    flex-direction: row;
+    align-items: center;
+    max-width: 860px;
+    margin: 0 0 7px 0;
+    padding: 8px 10px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: rgb(40, 40, 40);
+    background-color: rgb(55, 55, 55);
+}
+
+/* The ready-made dungeons of a land, one of them chosen. */
+.dungeons-readies {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.dungeons-readies .dungeons-ready {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    flex-grow: 1;
+    flex-basis: 220px;
+    max-width: 360px;
+    margin: 0 8px 8px 0;
+    padding: 8px 9px;
+    border-radius: 4px;
+    border-width: 2px;
+    border-color: rgb(40, 40, 40);
+    background-color: rgb(55, 55, 55);
+    -unity-text-align: upper-left;
+}
+
+.dungeons-readies .dungeons-ready:hover {
+    background-color: rgb(66, 68, 72);
+}
+
+.dungeons-readies .dungeons-ready--on {
+    border-color: rgb(96, 154, 246);
+    background-color: rgb(46, 60, 84);
+}
+
+/* How a dungeon can be laid out: a small plan, a name and a line for each. */
+.dungeons-styles {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.dungeons-styles .dungeons-style {
+    width: 150px;
+    height: 144px;
+    margin: 0 8px 8px 0;
+    padding: 4px;
+    flex-direction: column;
+    align-items: stretch;
+    border-radius: 4px;
+    border-width: 2px;
+    border-color: rgb(42, 42, 42);
+    background-color: rgb(55, 55, 55);
+}
+
+.dungeons-styles .dungeons-style:hover {
+    background-color: rgb(72, 75, 80);
+}
+
+.dungeons-styles .dungeons-style--on {
+    border-color: rgb(96, 154, 246);
+    background-color: rgb(46, 60, 84);
+}
+
+.dungeons-style .dungeons-room__picture {
+    width: auto;
+    height: 84px;
+    margin-bottom: 3px;
+}
+
+.dungeons-style .unity-label {
+    padding: 0 2px;
+    white-space: normal;
+}
+
+.dungeons-style .dungeons-card__name {
+    -unity-font-style: bold;
+    color: rgb(232, 236, 244);
+}
+
+.dungeons-style .dungeons-card__words {
+    font-size: 11px;
+    color: rgb(180, 186, 196);
+}
+
+.dungeons-choices {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.dungeons-choices__one {
+    margin-right: 28px;
+}
+
+.dungeons-choices .unity-button {
+    height: 28px;
+    margin: 2px 4px 2px 0;
+    padding: 0 12px;
+    border-radius: 4px;
+}
+
+/* What the green button makes, always in sight. */
+.dungeons-foot {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 7px 14px;
+    background-color: rgb(50, 50, 50);
+    border-top-width: 1px;
+    border-top-color: rgb(30, 30, 30);
+}
+
+.dungeons-page .dungeons-foot__words {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+    white-space: normal;
+    color: rgb(222, 226, 232);
+}
+
+.dungeons-foot .unity-button {
+    height: 34px;
+    margin-left: 8px;
+    padding: 0 14px;
+    flex-shrink: 0;
+    border-radius: 4px;
+}
+
+.dungeons-foot .dungeons-go {
+    font-size: 14px;
+    padding: 0 20px;
+}
+
+/* ── The rooms ── */
+.dungeons-rooms {
+    width: 440px;
+    flex-shrink: 0;
+    background-color: rgb(42, 42, 42);
+    border-right-width: 1px;
+    border-right-color: rgb(30, 30, 30);
+}
+
+.dungeons-page--narrow .dungeons-rooms {
+    width: 340px;
+}
+
+.dungeons-rooms .dungeons-new {
+    height: 32px;
+    margin: 7px 4px 4px 7px;
+    padding: 0 12px;
+    border-radius: 4px;
+    flex-shrink: 0;
+}
+
+.dungeons-rooms > .dungeons-row {
+    flex-shrink: 0;
+    padding-right: 5px;
+}
+
+.dungeons-rooms > .dungeons-small {
+    margin-left: 6px;
+}
+
+.dungeons-room {
+    flex-direction: row;
+    align-items: center;
+    height: 100px;
+    margin: 1px 5px;
+    padding: 3px 4px;
+    border-radius: 3px;
+    border-left-width: 3px;
+    border-left-color: rgba(0, 0, 0, 0);
+}
+
+.dungeons-room:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.dungeons-list .unity-collection-view__item--selected > .dungeons-room {
+    background-color: rgba(50, 100, 180, 0.4);
+    border-left-color: rgb(80, 140, 240);
+}
+
+/* Left out of the dungeon that is open, or not known to it. */
+.dungeons-room--out {
+    opacity: 0.5;
+}
+
+.dungeons-room__picture {
+    flex-shrink: 0;
+    width: 232px;
+    height: 92px;
+    border-radius: 3px;
+    overflow: hidden;
+    background-color: rgb(30, 31, 34);
+}
+
+.dungeons-page--narrow .dungeons-room .dungeons-room__picture {
+    width: 170px;
+}
+
+.dungeons-room .unity-label {
+    padding: 0;
+}
+
+.dungeons-room .dungeons-item__name {
+    font-size: 13px;
+    color: rgb(226, 230, 238);
+}
+
+.dungeons-room .dungeons-item__place {
+    font-size: 11px;
+    color: rgb(168, 174, 184);
+    white-space: normal;
+    max-height: 46px;
+    overflow: hidden;
+}
+
+.dungeons-page .dungeons-room__badge {
+    font-size: 11px;
+    color: rgb(150, 196, 250);
+    white-space: normal;
+}
+
+.dungeons-room__big {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    width: auto;
+    height: auto;
+    min-height: 80px;
+    border-radius: 0;
+}
+
+.dungeons-result .dungeons-uses {
+    margin-top: 4px;
+}
+
+.dungeons-result .unity-button {
+    height: 26px;
+    margin: 2px 4px 2px 0;
+    padding: 0 10px;
+    border-radius: 4px;
+}
+
+/* ── Drawing a room ── */
+.dungeons-tools {
+    width: 236px;
+    flex-shrink: 0;
+    padding: 0 5px 8px 5px;
+    background-color: rgb(42, 42, 42);
+    border-right-width: 1px;
+    border-right-color: rgb(30, 30, 30);
+}
+
+.dungeons-tools__group {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.dungeons-tools__group .dungeons-tool {
+    width: 66px;
+    height: 58px;
+    margin: 1px;
+    padding: 2px;
+    flex-direction: column;
+    align-items: stretch;
+    border-radius: 4px;
+    border-width: 2px;
+    border-color: rgb(42, 42, 42);
+    background-color: rgb(60, 62, 66);
+}
+
+.dungeons-tools__group .dungeons-tool:hover {
+    background-color: rgb(78, 82, 90);
+}
+
+.dungeons-tools__group .dungeons-tool--on {
+    border-color: rgb(96, 154, 246);
+    background-color: rgb(46, 60, 84);
+}
+
+.dungeons-tool .dungeons-room__picture {
+    width: auto;
+    height: 34px;
+}
+
+.dungeons-tool .unity-label {
+    font-size: 11px;
+    padding: 1px 0 0 0;
+    -unity-text-align: upper-center;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.dungeons-tools .dungeons-uses .unity-button {
+    height: 22px;
+    margin: 1px;
+    padding: 0 5px;
+    flex-grow: 1;
+}
+
+.dungeons-tools .unity-base-field__label {
+    min-width: 34px;
+    width: 34px;
+}
+
+.dungeons-canvas .dungeons-canvas__line {
+    position: absolute;
+    margin: 0;
+    padding: 0;
+    font-size: 11px;
+    color: rgb(150, 158, 170);
+    -unity-text-align: middle-center;
+}
+
+.dungeons-canvas .dungeons-canvas__line:hover {
+    color: rgb(255, 255, 255);
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.dungeons-canvas .dungeons-canvas__line--more {
+    color: rgb(255, 214, 120);
+    -unity-font-style: bold;
+}
+
+.dungeons-canvas .dungeons-canvas__words {
+    position: absolute;
+    left: 6px;
+    bottom: 4px;
+    padding: 2px 6px;
+    font-size: 11px;
+    color: rgb(222, 226, 232);
+    background-color: rgba(18, 19, 22, 0.75);
+    border-radius: 3px;
+}
+
+.dungeons-levels {
+    flex-direction: row;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    padding: 4px;
+    background-color: rgb(42, 42, 42);
+    border-top-width: 1px;
+    border-top-color: rgb(35, 35, 35);
+}
+
+.dungeons-levels .dungeons-level {
+    width: 104px;
+    height: 92px;
+    margin: 0 4px 0 0;
+    padding: 2px;
+    flex-direction: column;
+    align-items: stretch;
+    border-radius: 4px;
+    border-width: 2px;
+    border-color: rgb(42, 42, 42);
+    background-color: rgb(55, 55, 55);
+}
+
+.dungeons-levels .dungeons-level--on {
+    border-color: rgb(96, 154, 246);
+    background-color: rgb(46, 60, 84);
+}
+
+.dungeons-level .dungeons-room__picture {
+    width: auto;
+    height: 68px;
+}
+
+.dungeons-level .unity-label {
+    font-size: 11px;
+    padding: 0;
+    -unity-text-align: middle-center;
+}
+
+.dungeons-levels__buttons {
+    justify-content: center;
+}
+
+.dungeons-levels__buttons .unity-button {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 4px;
+}
+
+/* ── A step of setting up ── */
+
+.dungeons-preset__words {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+}
+
+.dungeons-page .dungeons-preset__name {
+    font-size: 14px;
+    -unity-font-style: bold;
+    color: rgb(232, 236, 244);
+    padding: 0 2px;
+}
+
+.dungeons-page .dungeons-preset__about {
+    white-space: normal;
+    color: rgb(200, 206, 216);
+    padding: 1px 2px;
+}
+
+.dungeons-preset .dungeons-preset__make {
+    height: 32px;
+    margin-left: 12px;
+    padding: 0 14px;
+    flex-shrink: 0;
+    border-radius: 4px;
+}
+
+/* A bar of the kits' shares, each in its colour, and the small square that names a colour. */
+.dungeons-share {
+    flex-direction: row;
+    height: 7px;
+    margin: 4px 3px 2px 3px;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.dungeons-chip {
+    width: 11px;
+    height: 11px;
+    margin: 0 3px 0 4px;
+    border-radius: 2px;
+    flex-shrink: 0;
+}
+
+/* ── The kits of a dungeon ── */
+.dungeons-line {
+    margin: 3px 0;
+    padding: 4px 4px 5px 4px;
+    border-radius: 3px;
+    background-color: rgb(62, 63, 66);
+}
+
+.dungeons-line .dungeons-line__kit {
+    height: 24px;
+    -unity-text-align: middle-left;
+    -unity-font-style: bold;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dungeons-uses {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.dungeons-uses .dungeons-tab {
+    background-color: rgb(64, 64, 64);
+    border-color: rgb(42, 42, 42);
+}
+
+.dungeons-uses .dungeons-tab--on {
+    background-color: rgb(52, 92, 156);
+    color: rgb(240, 246, 255);
+}
+
+/* ── The kit gallery ── */
+.dungeons-head {
+    flex-shrink: 0;
+    padding: 6px 6px 4px 6px;
+}
+
+.dungeons-slot {
+    flex-direction: row;
+    margin: 1px 5px;
+    padding: 5px 7px;
+    border-radius: 3px;
+    border-left-width: 3px;
+    border-left-color: rgba(0, 0, 0, 0);
+}
+
+.dungeons-slot__words {
+    width: 190px;
+    flex-shrink: 0;
+    margin-right: 8px;
+}
+
+.dungeons-page .dungeons-slot__group {
+    font-size: 11px;
+    color: rgb(140, 170, 210);
+    padding: 0 2px;
+}
+
+.dungeons-page .dungeons-slot__about {
+    font-size: 11px;
+    color: rgb(172, 178, 188);
+    white-space: normal;
+    padding: 0 2px;
+}
+
+.dungeons-slot__tiles {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.dungeons-tile {
+    width: 84px;
+    height: 84px;
+    flex-shrink: 0;
+    margin: 1px 4px 1px 0;
+    padding: 2px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: rgb(42, 42, 42);
+    background-color: rgb(36, 37, 40);
+}
+
+.dungeons-tile--on {
+    border-color: rgb(96, 154, 246);
+    background-color: rgb(46, 60, 84);
+}
+
+.dungeons-tile--mine {
+    border-color: rgb(230, 176, 84);
+}
+
+.dungeons-page .dungeons-tile__new {
+    flex-grow: 1;
+    font-size: 11px;
+    white-space: normal;
+    color: rgb(160, 168, 180);
+    -unity-text-align: middle-center;
+}
+
+.dungeons-page .dungeons-tile__words {
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    bottom: 1px;
+    font-size: 10px;
+    color: rgb(222, 226, 232);
+    background-color: rgba(18, 19, 22, 0.7);
+    padding: 0 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dungeons-drop--over {
+    border-color: rgb(84, 190, 110);
+    background-color: rgba(60, 130, 80, 0.35);
+}
+
+.dungeons-big {
+    height: 220px;
+    margin: 4px 2px;
+    border-radius: 4px;
+    background-color: rgb(36, 37, 40);
+}
+
+.dungeons-page .dungeons-fit {
+    font-size: 11px;
+    white-space: normal;
+    padding: 3px 5px;
+    margin: 2px;
+    border-radius: 3px;
+}
+
+.dungeons-page .dungeons-fit--good {
+    color: rgb(140, 224, 160);
+    background-color: rgb(40, 62, 46);
+}
+
+.dungeons-page .dungeons-fit--bad {
+    color: rgb(255, 176, 160);
+    background-color: rgb(76, 46, 44);
+}
+
+/* ── Set up ── */
+.dungeons-setup__all {
+    height: 34px;
+    max-width: 320px;
+    margin: 8px 0;
+    font-size: 13px;
+    border-radius: 4px;
+}
+
+.dungeons-page .dungeons-delete {
+    color: rgb(255, 170, 160);
+}

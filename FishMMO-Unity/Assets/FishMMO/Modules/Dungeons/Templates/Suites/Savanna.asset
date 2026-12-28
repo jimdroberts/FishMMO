@@ -1,0 +1,189 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Savanna
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Savanna
+  About: Stone enclosures on granite whalebacks, and the pans they watch over.
+  Kits:
+  - Kit: Dungeons/Kit/Savanna - Built
+    Name: Great Enclosure
+    Form: 0
+    Weight: 0.66
+    Share: 0.65
+    Where: 0
+  - Kit: Dungeons/Kit/Savanna - Cave
+    Name: Balancing Rocks
+    Form: 1
+    Weight: 0.66
+    Share: 0.55
+    Where: 0
+  - Kit: Dungeons/Kit/Savanna - Open
+    Name: Kill Site
+    Form: 2
+    Weight: 0.33
+    Share: 0.6
+    Where: 0
+  Presets:
+  - Name: The Walls without Corners
+    About: Passage within passage, winding in to a tower with no door.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 7
+      SideRooms: 5
+      Floors: 1
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 6
+      Loops: 3
+      Shortcuts: 0
+      Holes: 1
+      MiniBosses: 1
+      Vistas: 5
+      Traps: 0.3
+      RoomScale: 1.2
+      Ruin: 0.3
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.3
+      ShortWays: 0
+      Style: 1
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Savanna - Built
+          Share: 1
+          Where: 0
+          Forms: 00y
+        Changes: 0
+      Uses:
+      - Chapel
+      - Forge
+      - Store
+    Races:
+    - lionfolk
+    - catfolk
+    Boss: rune guardian
+    Uses:
+    - Chapel
+    - Forge
+    - Store
+  - Name: Hyena Court
+    About: They hold it at night. Everyone is found guilty.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 13
+      SideRooms: 4
+      Floors: 2
+      Direction: 2
+      LockedDoors: 1
+      SecretRooms: 1
+      Loops: 3
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 4
+      Vistas: 4
+      Traps: 0.05
+      RoomScale: 1.35
+      Ruin: 0.6
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 8
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Savanna - Open
+          Share: 0.6
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Savanna - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
+        Changes: 3
+      Uses: []
+    Races:
+    - hyenafolk
+    - gnoll
+    Boss: manticore
+    Uses: []
+  - Name: Reef of Gold
+    About: Old workings, thin and steep, that follow one yellow line.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 2
+      Floors: 5
+      Direction: 0
+      LockedDoors: 3
+      SecretRooms: 2
+      Loops: 1
+      Shortcuts: 2
+      Holes: 8
+      MiniBosses: 2
+      Vistas: 1
+      Traps: 0.55
+      RoomScale: 0.95
+      Ruin: 0.5
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0
+      Style: 9
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Savanna - Cave
+          Share: 0.7
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Savanna - Built
+          Share: 0.3
+          Where: 1
+          Forms: 00y
+        Changes: 1
+      Uses:
+      - Mine
+      - Forge
+    Races:
+    - kobold
+    - giant spider
+    Boss: earth elemental
+    Uses:
+    - Mine
+    - Forge
+  marks:
+  - Entry: texts/about
+    Print: Stone enclosures on granite whalebacks, and the pans they watch over.
+  - Entry: kits/Dungeons/Kit/Savanna - Built
+    Print: "Dungeons/Kit/Savanna - Built\xB7Great Enclosure\xB7Built\xB70.66\xB70.65\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Savanna - Cave
+    Print: "Dungeons/Kit/Savanna - Cave\xB7Balancing Rocks\xB7Cave\xB70.66\xB70.55\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Savanna - Open
+    Print: "Dungeons/Kit/Savanna - Open\xB7Kill Site\xB7Open\xB70.33\xB70.6\xB7Anywhere"
+  - Entry: presets/Hyena Court
+    Print: "Hyena Court\xB7They hold it at night. Everyone is found guilty.\xB7Normal\xB71\xB7manticore\xB7hyenafolk,gnoll\xB7\xB713\xB74\xB72\xB7Wander\xB71\xB71\xB73\xB71\xB70\xB74\xB74\xB70.05\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB73|style Court|Dungeons/Kit/Savanna - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Savanna - Cave\xB70.4\xB7End\xB7Cave"
+  - Entry: presets/Reef of Gold
+    Print: "Reef of Gold\xB7Old workings, thin and steep, that follow one yellow line.\xB7Normal\xB71\xB7earth elemental\xB7kobold,giant spider\xB7Mine,Forge\xB712\xB72\xB75\xB7Down\xB73\xB72\xB71\xB72\xB78\xB72\xB71\xB70.55\xB70.95\xB70\xB70.5\xB70\xB70\xB73.1\xB71|style Works|Dungeons/Kit/Savanna - Cave\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Savanna - Built\xB70.3\xB7Start\xB7Built"
+  - Entry: presets/The Walls without Corners
+    Print: "The Walls without Corners\xB7Passage within passage, winding in to a tower with no door.\xB7Normal\xB71\xB7rune guardian\xB7lionfolk,catfolk\xB7Chapel,Forge,Store\xB77\xB75\xB71\xB7Wander\xB72\xB76\xB73\xB70\xB71\xB71\xB75\xB70.3\xB71.2\xB70\xB70.3\xB70\xB70\xB73.3\xB70|style Undercroft|Dungeons/Kit/Savanna - Built\xB71\xB7Anywhere\xB7Built"

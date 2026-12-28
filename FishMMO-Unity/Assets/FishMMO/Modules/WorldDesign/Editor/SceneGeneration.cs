@@ -80,6 +80,32 @@ namespace FishMMO.Shared.WorldDesign
 		/// </summary>
 		public SceneBiomeOverrides BiomeOverrides;
 
+		/// <summary>
+		/// Reshapes the planet's ground before anything wears, paints or plants it: given metres along the scene's +X and +Z
+		/// from its centre and the planet's altitude there in scene metres, the altitude to use. Asked for the scene and for
+		/// everything past its edge out to the horizon, on many threads at once. Null leaves the planet's ground alone.
+		/// </summary>
+		public Func<float, float, float, float> Reshape;
+
+		/// <summary>
+		/// The highest the ground may stand at a point of the scene (metres along +X and +Z), in scene metres: held to after
+		/// the wear and after everything the paint raises. Infinity where nothing limits it. Null for no limit.
+		/// </summary>
+		public Func<float, float, float> Ceiling;
+
+		/// <summary>Discs kept clear of trees, rocks and cliffs, scene metres.</summary>
+		public readonly List<PointOfInterestKeepOut> KeepClear = new List<PointOfInterestKeepOut>();
+
+		/// <summary>
+		/// True for ground that is only looked at, round something the caller builds itself: terrain, biomes, plants, water and
+		/// horizon, and nothing to play on. No points of interest, lots, wildlife, NavMesh, shelter, portal views or boundary, and
+		/// the caller writes the atlas entry and registers what was written (<see cref="SceneGenerationResult.Wrote"/>).
+		/// </summary>
+		public bool SceneryOnly;
+
+		/// <summary>The caller's own work in the finished scene, run just before it is saved.</summary>
+		public Action<UnityEngine.SceneManagement.Scene, SceneGenerationResult> Furnish;
+
 		/// <summary>The radius actually used: <see cref="RadiusKm"/>, or the body's atlas radius.</summary>
 		public double ResolvedRadiusKm => RadiusKm > 0.0 ? RadiusKm : PlanetSurface.SceneRadiusKm(Body);
 
@@ -427,6 +453,7 @@ namespace FishMMO.Shared.WorldDesign
 		private readonly bool fineDetail;
 		private readonly bool frozenSeas;
 		private readonly IceSheetSurface iceSheet;
+		private readonly Func<float, float, float, float> reshape;
 
 		/// <summary>Resolves the request's ground. Main thread only; <see cref="At"/> is then safe anywhere.</summary>
 		public SceneAltitude(SceneGenerationRequest request)
@@ -452,6 +479,7 @@ namespace FishMMO.Shared.WorldDesign
 			sceneRelief = request.SceneReliefMetres;
 			fineDetail = request.FineDetail;
 			frozenSeas = request.FrozenSeas;
+			reshape = request.Reshape;
 			iceSheet = new IceSheetSurface(body != null ? SolarSystemProfile.Resolve(body) : null, body, frozenSeas);
 			/* Where the sheet meets a cold sea it runs out over it: measured from the ground before any
 			 * shelf, once per request; null on every world and scene that does not opt in or has no such coast. */
@@ -469,7 +497,11 @@ namespace FishMMO.Shared.WorldDesign
 		{
 			float altitude = BeforeShelf(eastMetres, northMetres, out _, out _);
 			// Where the ice sheet meets a cold sea it runs out over it as a floating shelf, then fast ice to the floe edge.
-			return iceShelf != null ? iceShelf.SurfaceAt(eastMetres, northMetres, altitude) : altitude;
+			if (iceShelf != null)
+			{
+				altitude = iceShelf.SurfaceAt(eastMetres, northMetres, altitude);
+			}
+			return reshape != null ? reshape(eastMetres, northMetres, altitude) : altitude;
 		}
 
 		/// <summary>What part of the open ice shelf a point is (None everywhere without one): the biome field's water-role read.</summary>

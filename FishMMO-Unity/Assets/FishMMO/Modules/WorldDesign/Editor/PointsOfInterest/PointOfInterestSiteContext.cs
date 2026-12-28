@@ -40,6 +40,20 @@ namespace FishMMO.Shared.WorldDesign
 			Props.Add(new ScenePropSet.Prop { Prototype = prototype, Position = position, Rotation = rotation, Scale = scale });
 		}
 
+		/// <summary>Takes back the last prop laid of a prefab at a place; false when there is none.</summary>
+		public bool Remove(GameObject prefab, Vector3 position)
+		{
+			for (int i = Props.Count - 1; i >= 0; i--)
+			{
+				if (Props[i].Position == position && Prototypes[Props[i].Prototype].Prefab == prefab)
+				{
+					Props.RemoveAt(i);
+					return true;
+				}
+			}
+			return false;
+		}
+
 		private static string DressKey(Material[] materials)
 		{
 			if (materials == null || materials.Length == 0)
@@ -202,6 +216,8 @@ namespace FishMMO.Shared.WorldDesign
 			/// <summary>The building's doors, in its own frame (the room keeps their swing and the way in clear).</summary>
 			public IReadOnlyList<StructureDoor> Doors;
 			public string Building;
+			/// <summary>It has its furniture and lamps already.</summary>
+			public bool Furnished;
 		}
 
 		/// <summary>The rooms of the buildings laid so far (<see cref="AddProp"/>), for PointOfInterestInteriors.</summary>
@@ -253,10 +269,12 @@ namespace FishMMO.Shared.WorldDesign
 			{
 				Laid?.Add(new PlacedProp { Prefab = prefab, Position = position, Rotation = rotation, Scale = scale });
 			}
+			// What it brings along, said by the source it is from.
+			StructureFittings fittings = PointOfInterestPieceResolver.FittingsOf(prefab);
 			// Its doors, where they now stand: each becomes a server-run door (PointOfInterestDoors).
-			if (prefab != null && StructurePieces.TryParsePrefab(prefab.name, out StructurePiece doorPiece, out int doorVariant))
+			if (fittings != null)
 			{
-				foreach (StructureDoor door in StructurePieces.DoorsOf(doorPiece, doorVariant))
+				foreach (StructureDoor door in fittings.Doors)
 				{
 					Doors.Add(new PlacedDoor
 					{
@@ -266,15 +284,14 @@ namespace FishMMO.Shared.WorldDesign
 						Width = door.Width * Mathf.Abs(scale.x),
 						Height = door.Height * Mathf.Abs(scale.y),
 						Kind = door.Kind,
-						Building = doorPiece.Id,
+						Building = fittings.Building,
 						Scale = Mathf.Abs(scale.y),
 						Motion = door.Motion,
 						StartsOpen = door.StartsOpen,
 						Base = position.y,
 					});
 				}
-				IReadOnlyList<StructureDoor> pieceDoors = StructurePieces.DoorsOf(doorPiece, doorVariant);
-				foreach (StructureRoom room in StructurePieces.RoomsOf(doorPiece, doorVariant))
+				foreach (StructureRoom room in fittings.Rooms)
 				{
 					Rooms.Add(new PlacedRoom
 					{
@@ -282,8 +299,9 @@ namespace FishMMO.Shared.WorldDesign
 						Position = position,
 						Rotation = rotation,
 						Scale = Mathf.Abs(scale.y),
-						Doors = pieceDoors,
-						Building = doorPiece.Id,
+						Doors = fittings.Doors,
+						Building = fittings.Building,
+						Furnished = fittings.Furnished,
 					});
 					// Its floor clear of the ground: a building seated on a slope had the hillside up through its floor.
 					if (Terrains != null)
@@ -293,14 +311,9 @@ namespace FishMMO.Shared.WorldDesign
 				}
 			}
 			// What the piece gives off (a chimney's smoke, a fire, a forge, a lantern), where it now stands.
-			StructurePiece piece = null;
-			int variant = 0;
-			StructureRoofPitch? roof = null;
-			bool isPiece = prefab != null && StructurePieces.TryParsePrefab(prefab.name, out piece, out variant, out _, out roof);
-			if (Points != null && isPiece)
+			if (Points != null && fittings != null)
 			{
-				// A roof variant's chimney stands clear of its own roof (a flat roof's lower than a thatched one's).
-				foreach ((Vector3 at, SceneEmitterKind kind) in StructurePieces.EmittersOf(piece, variant, roof))
+				foreach ((Vector3 at, SceneEmitterKind kind) in fittings.Emitters)
 				{
 					Vector3 world = position + rotation * Vector3.Scale(at, scale);
 					Points.Emitters ??= new System.Collections.Generic.List<SceneEmitter>();
@@ -310,8 +323,8 @@ namespace FishMMO.Shared.WorldDesign
 					// else it pulses (the bit always written, never the hash's).
 					if (kind == SceneEmitterKind.Glow)
 					{
-						SceneGlowHue? own = StructurePieces.GlowHueOf(piece.Id);
-						bool cradled = !own.HasValue && StructurePieces.TryCrystalSocket(piece, variant, out _, out _);
+						SceneGlowHue? own = fittings.Glow;
+						bool cradled = !own.HasValue && fittings.Crystal.HasValue;
 						CaveMineral postMineral = cradled ? ProceduralArtCatalogue.CaveMineralOf(PostCrystal) : default;
 						seed = own.HasValue ? SceneGlow.WithHue(seed, own.Value) : SceneGlow.WithCrystalHue(seed, cradled ? postMineral.LightHue : -1);
 						seed = SceneGlow.WithFlicker(seed, cradled && postMineral.Flickers);
@@ -320,15 +333,15 @@ namespace FishMMO.Shared.WorldDesign
 					// always written, never the hash's).
 					else if (kind == SceneEmitterKind.Pyre)
 					{
-						StructurePieces.PyreLookOf(piece.Id, out bool atDusk, out bool blue);
-						seed = ScenePyre.WithLook(seed, atDusk, blue);
+						seed = ScenePyre.WithLook(seed, fittings.PyreAtDusk, fittings.PyreBlue);
 					}
 					Points.Emitters.Add(new SceneEmitter { Position = world, Kind = kind, Seed = seed });
 				}
 			}
 			// A crystal post's crystal: its biome's own kind, laid in the post's cradle (a kit piece is the same in every biome).
-			if (isPiece && StructurePieces.TryCrystalSocket(piece, variant, out Vector3 socket, out float crystalScale))
+			if (fittings != null && fittings.Crystal.HasValue)
 			{
+				(Vector3 socket, float crystalScale) = fittings.Crystal.Value;
 				BiomeCaveCrystalKind postKind = PostCrystal;
 				GameObject crystal = CaveArt.MineralPrefab(postKind, unchecked((int)PointOfInterestPlanner.Hash(Record != null ? Record.Id : 0,
 					Mathf.RoundToInt(position.x * 10f), Mathf.RoundToInt(position.z * 10f), 0x5C)) & 0xFF, postCrystalLook);
@@ -341,6 +354,45 @@ namespace FishMMO.Shared.WorldDesign
 					PointOfInterestFeatureKit.Note(this, $"crystal post: no art for its {PostCrystal} crystal yet (Generate Biome Art)");
 				}
 			}
+		}
+
+		/// <summary>
+		/// Takes back every prop laid at the site whose place answers <paramref name="where"/>: what stood there gives way to
+		/// something that brings all of its own. Returns how many went.
+		/// </summary>
+		public int TakeBack(Func<PlacedProp, bool> where)
+		{
+			int gone = 0;
+			for (int i = Laid.Count - 1; i >= 0; i--)
+			{
+				PlacedProp prop = Laid[i];
+				if (where(prop))
+				{
+					Sink?.Remove(prop.Prefab, prop.Position);
+					Points?.Emitters?.RemoveAll(e => IsOf(prop, e.Position));
+					Laid.RemoveAt(i);
+					gone++;
+				}
+			}
+			return gone;
+		}
+
+		/// <summary>Whether a flame or a glow in the world is one a laid prop brought along.</summary>
+		private static bool IsOf(in PlacedProp prop, Vector3 at)
+		{
+			StructureFittings fittings = PointOfInterestPieceResolver.FittingsOf(prop.Prefab);
+			if (fittings == null)
+			{
+				return false;
+			}
+			foreach ((Vector3 own, SceneEmitterKind _) in fittings.Emitters)
+			{
+				if ((prop.Position + prop.Rotation * Vector3.Scale(own, prop.Scale) - at).sqrMagnitude < 0.0025f)
+				{
+					return true;
+				}
+			}
+			return false;
 		}
 
 		private float highWater = float.NaN;

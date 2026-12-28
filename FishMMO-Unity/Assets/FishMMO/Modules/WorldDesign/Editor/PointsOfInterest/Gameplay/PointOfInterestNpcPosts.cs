@@ -113,6 +113,11 @@ namespace FishMMO.Shared.WorldDesign
 					{
 						placed.Add(new Placed { Laid = laid, Piece = piece, Variant = variant });
 					}
+					// Laid in the place of a kit piece: whoever keeps that one keeps this.
+					else if (PointOfInterestPieceResolver.FittingsOf(laid.Prefab) is StructureFittings fittings && StructurePieces.Find(fittings.Building) is StructurePiece stoodFor)
+					{
+						placed.Add(new Placed { Laid = laid, Piece = stoodFor, Variant = 0 });
+					}
 				}
 			}
 			claims = new int[placed.Count];
@@ -247,7 +252,7 @@ namespace FishMMO.Shared.WorldDesign
 		private static bool TryFirstDoor(Placed p, out Vector3 middle, out Vector3 across, out Vector3 inward)
 		{
 			middle = across = inward = default;
-			IReadOnlyList<StructureDoor> doors = StructurePieces.DoorsOf(p.Piece, p.Variant);
+			IReadOnlyList<StructureDoor> doors = PointOfInterestPieceResolver.FittingsOf(p.Laid.Prefab)?.Doors;
 			if (doors == null || doors.Count == 0)
 			{
 				return false;

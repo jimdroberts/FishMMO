@@ -9121,6 +9121,27 @@ MonoBehaviour:
       Tint: {r: 0.65882355, g: 0.1254902, b: 0.10980392, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: temperate
+    Weight: 1
+  - Style: steppe
+    Weight: 0.6
+  - Style: swamp
+    Weight: 0.3
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Grassland - Built
+    Weight: 1
+    Share: 0.55
+    Where: 0
+  - Kit: Dungeons/Kit/Grassland - Cave
+    Weight: 0.66
+    Share: 0.37
+    Where: 1
+  - Kit: Dungeons/Kit/Grassland - Open
+    Weight: 0.33
+    Share: 0.6
+    Where: 1
   authoredMarks:
   - Field: ownRock
     Fingerprint: Loess
@@ -10044,3 +10065,19 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/steppe
+    Fingerprint: "steppe\xD70.6"
+  - Field: buildingStyles/swamp
+    Fingerprint: "swamp\xD70.3"
+  - Field: buildingStyles/temperate
+    Fingerprint: "temperate\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Grassland - Built
+    Fingerprint: "Dungeons/Kit/Grassland - Built\xD71\xD7Anywhere\xD70.55"
+  - Field: dungeonKits/Dungeons/Kit/Grassland - Cave
+    Fingerprint: "Dungeons/Kit/Grassland - Cave\xD70.66\xD7Start\xD70.37"
+  - Field: dungeonKits/Dungeons/Kit/Grassland - Open
+    Fingerprint: "Dungeons/Kit/Grassland - Open\xD70.33\xD7Start\xD70.6"
+  - Field: dungeonKits
+    Fingerprint: <entries>

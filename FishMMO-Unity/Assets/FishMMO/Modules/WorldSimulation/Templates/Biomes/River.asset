@@ -6193,6 +6193,25 @@ MonoBehaviour:
       Tint: {r: 0.65882355, g: 0.15686275, b: 0.16470589, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: temperate
+    Weight: 1
+  - Style: coastal
+    Weight: 0.6
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/River - Built
+    Weight: 0.66
+    Share: 0.77
+    Where: 0
+  - Kit: Dungeons/Kit/River - Cave
+    Weight: 0.66
+    Share: 0.45
+    Where: 0
+  - Kit: Dungeons/Kit/River - Open
+    Weight: 0.66
+    Share: 0.27
+    Where: 1
   authoredMarks:
   - Field: ownRock
     Fingerprint: Greywacke
@@ -6794,3 +6813,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/coastal
+    Fingerprint: "coastal\xD70.6"
+  - Field: buildingStyles/temperate
+    Fingerprint: "temperate\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/River - Built
+    Fingerprint: "Dungeons/Kit/River - Built\xD70.66\xD7Anywhere\xD70.77"
+  - Field: dungeonKits/Dungeons/Kit/River - Cave
+    Fingerprint: "Dungeons/Kit/River - Cave\xD70.66\xD7Anywhere\xD70.45"
+  - Field: dungeonKits/Dungeons/Kit/River - Open
+    Fingerprint: "Dungeons/Kit/River - Open\xD70.66\xD7Start\xD70.27"
+  - Field: dungeonKits
+    Fingerprint: <entries>

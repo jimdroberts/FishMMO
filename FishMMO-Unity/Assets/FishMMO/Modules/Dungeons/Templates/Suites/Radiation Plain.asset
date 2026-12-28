@@ -1,0 +1,195 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Radiation Plain
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Radiation Plain
+  About: Bright ice and stone under a planet that never stops shouting.
+  Kits:
+  - Kit: Dungeons/Kit/Radiation Plain - Built
+    Name: Lead-Lined Cloister
+    Form: 0
+    Weight: 1
+    Share: 0.48
+    Where: 0
+  - Kit: Dungeons/Kit/Radiation Plain - Cave
+    Name: Glowing Fissures
+    Form: 1
+    Weight: 0.66
+    Share: 0.47
+    Where: 0
+  - Kit: Dungeons/Kit/Radiation Plain - Open
+    Name: Burnt-White Plain
+    Form: 2
+    Weight: 0.33
+    Share: 0.6
+    Where: 0
+  Presets:
+  - Name: Shade to Shade
+    About: Count to forty in the light. No more.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 14
+      SideRooms: 6
+      Floors: 1
+      Direction: 1
+      LockedDoors: 2
+      SecretRooms: 1
+      Loops: 2
+      Shortcuts: 2
+      Holes: 2
+      MiniBosses: 3
+      Vistas: 0
+      Traps: 0.7
+      RoomScale: 1.25
+      Ruin: 0.35
+      Fits: 3.1
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Radiation Plain - Open
+          Share: 0.6
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Radiation Plain - Built
+          Share: 0.4
+          Where: 0
+          Forms: 00y
+        Changes: 7
+      Uses:
+      - Barracks
+      - Store
+    Races:
+    - void spawn
+    - crystal golem
+    Boss: gazer
+    Uses:
+    - Barracks
+    - Store
+  - Name: Order of the High Needle
+    About: They came to listen. The planet answered.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 13
+      SideRooms: 4
+      Floors: 3
+      Direction: 0
+      LockedDoors: 3
+      SecretRooms: 5
+      Loops: 0
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 0
+      Traps: 0.4
+      RoomScale: 1.45
+      Ruin: 0.1
+      Fits: 0
+      FitsWide: 0
+      BossFits: 6.5
+      ShortWays: 0
+      Style: 10
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Radiation Plain - Built
+          Share: 0.85
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Radiation Plain - Cave
+          Share: 0.15
+          Where: 3
+          Forms: 01y
+        Changes: 1
+      Uses:
+      - Chapel
+      - Study
+    Races:
+    - mindreaver
+    - hivemind
+    Boss: elder giant
+    Uses:
+    - Chapel
+    - Study
+  - Name: Green Seam
+    About: It would light a city, or empty one.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 8
+      Floors: 4
+      Direction: 2
+      LockedDoors: 0
+      SecretRooms: 3
+      Loops: 7
+      Shortcuts: 1
+      Holes: 3
+      MiniBosses: 2
+      Vistas: 0
+      Traps: 0.35
+      RoomScale: 0.95
+      Ruin: 0.5
+      Fits: 3.1
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 9
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Radiation Plain - Cave
+          Share: 0.8
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Radiation Plain - Built
+          Share: 0.2
+          Where: 1
+          Forms: 00y
+        Changes: 1
+      Uses:
+      - Mine
+      - Store
+    Races:
+    - crystal golem
+    - brain leech
+    Boss: crystal golem
+    Uses:
+    - Mine
+    - Store
+  marks:
+  - Entry: texts/about
+    Print: Bright ice and stone under a planet that never stops shouting.
+  - Entry: kits/Dungeons/Kit/Radiation Plain - Built
+    Print: "Dungeons/Kit/Radiation Plain - Built\xB7Lead-Lined Cloister\xB7Built\xB71\xB70.48\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Radiation Plain - Cave
+    Print: "Dungeons/Kit/Radiation Plain - Cave\xB7Glowing Fissures\xB7Cave\xB70.66\xB70.47\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Radiation Plain - Open
+    Print: "Dungeons/Kit/Radiation Plain - Open\xB7Burnt-White Plain\xB7Open\xB70.33\xB70.6\xB7Anywhere"
+  - Entry: presets/Green Seam
+    Print: "Green Seam\xB7It would light a city, or empty one.\xB7Normal\xB71\xB7crystal golem\xB7crystal golem,brain leech\xB7Mine,Store\xB711\xB78\xB74\xB7Wander\xB70\xB73\xB77\xB71\xB73\xB72\xB70\xB70.35\xB70.95\xB70\xB70.5\xB73.1\xB70\xB70\xB71|style Works|Dungeons/Kit/Radiation Plain - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Radiation Plain - Built\xB70.2\xB7Start\xB7Built"
+  - Entry: presets/Order of the High Needle
+    Print: "Order of the High Needle\xB7They came to listen. The planet answered.\xB7Normal\xB71\xB7elder giant\xB7mindreaver,hivemind\xB7Chapel,Study\xB713\xB74\xB73\xB7Down\xB73\xB75\xB70\xB71\xB70\xB72\xB70\xB70.4\xB71.45\xB70\xB70.1\xB70\xB70\xB76.5\xB71|style Vault|Dungeons/Kit/Radiation Plain - Built\xB70.85\xB7Anywhere\xB7Built|Dungeons/Kit/Radiation Plain - Cave\xB70.15\xB7End\xB7Cave"
+  - Entry: presets/Shade to Shade
+    Print: "Shade to Shade\xB7Count to forty in the light. No more.\xB7Normal\xB71\xB7gazer\xB7void spawn,crystal golem\xB7Barracks,Store\xB714\xB76\xB71\xB7Up\xB72\xB71\xB72\xB72\xB72\xB73\xB70\xB70.7\xB71.25\xB70\xB70.35\xB73.1\xB70\xB70\xB77|style Rift|Dungeons/Kit/Radiation Plain - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Radiation Plain - Built\xB70.4\xB7Anywhere\xB7Built"

@@ -7821,6 +7821,25 @@ MonoBehaviour:
       Tint: {r: 0.84705883, g: 0.41568628, b: 0.101960786, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: ice
+    Weight: 1
+  - Style: northern
+    Weight: 0.8
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Glacier - Built
+    Weight: 0.66
+    Share: 0.4
+    Where: 0
+  - Kit: Dungeons/Kit/Glacier - Cave
+    Weight: 0.66
+    Share: 0.72
+    Where: 0
+  - Kit: Dungeons/Kit/Glacier - Open
+    Weight: 0.66
+    Share: 0.37
+    Where: 1
   authoredMarks:
   - Field: ownRock
     Fingerprint: Greenstone
@@ -8660,3 +8679,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/ice
+    Fingerprint: "ice\xD71"
+  - Field: buildingStyles/northern
+    Fingerprint: "northern\xD70.8"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Glacier - Built
+    Fingerprint: "Dungeons/Kit/Glacier - Built\xD70.66\xD7Anywhere\xD70.4"
+  - Field: dungeonKits/Dungeons/Kit/Glacier - Cave
+    Fingerprint: "Dungeons/Kit/Glacier - Cave\xD70.66\xD7Anywhere\xD70.72"
+  - Field: dungeonKits/Dungeons/Kit/Glacier - Open
+    Fingerprint: "Dungeons/Kit/Glacier - Open\xD70.66\xD7Start\xD70.37"
+  - Field: dungeonKits
+    Fingerprint: <entries>

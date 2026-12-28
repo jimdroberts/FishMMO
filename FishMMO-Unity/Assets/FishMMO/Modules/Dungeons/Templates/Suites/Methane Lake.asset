@@ -1,0 +1,189 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Methane Lake
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Methane Lake
+  About: Orange dusk, shores of ice pebbles, and a lake one must not light a match beside.
+  Kits:
+  - Kit: Dungeons/Kit/Methane Lake - Built
+    Name: Lamp-Oil Works
+    Form: 0
+    Weight: 0.33
+    Share: 0.8
+    Where: 0
+  - Kit: Dungeons/Kit/Methane Lake - Cave
+    Name: Tar Hollows
+    Form: 1
+    Weight: 0.66
+    Share: 0.55
+    Where: 0
+  - Kit: Dungeons/Kit/Methane Lake - Open
+    Name: Ice-Pebble Shore
+    Form: 2
+    Weight: 1
+    Share: 0.36
+    Where: 0
+  Presets:
+  - Name: No Open Flame
+    About: Somebody has broken all the lamps but one, and lit it.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 4
+      Floors: 3
+      Direction: 2
+      LockedDoors: 4
+      SecretRooms: 4
+      Loops: 5
+      Shortcuts: 4
+      Holes: 5
+      MiniBosses: 1
+      Vistas: 1
+      Traps: 0.7
+      RoomScale: 1.05
+      Ruin: 0.45
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 9
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Methane Lake - Built
+          Share: 0.8
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Methane Lake - Open
+          Share: 0.2
+          Where: 2
+          Forms: 02y
+        Changes: 2
+      Uses:
+      - Store
+      - Forge
+      - Barracks
+    Races:
+    - imp
+    - clockwork soldier
+    Boss: fire elemental
+    Uses:
+    - Store
+    - Forge
+    - Barracks
+  - Name: Black Mirror
+    About: The lake shows the shore exactly, save for one figure too many.
+    Size: 0
+    Weight: 1
+    Settings:
+      MainRooms: 6
+      SideRooms: 3
+      Floors: 1
+      Direction: 2
+      LockedDoors: 0
+      SecretRooms: 3
+      Loops: 3
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 9
+      Traps: 0.1
+      RoomScale: 1.35
+      Ruin: 0.6
+      Fits: 0
+      FitsWide: 0
+      BossFits: 8.7
+      ShortWays: 0
+      Style: 6
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Methane Lake - Open
+          Share: 0.8
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Methane Lake - Cave
+          Share: 0.2
+          Where: 3
+          Forms: 01y
+        Changes: 1
+      Uses: []
+    Races:
+    - mirrorling
+    - ooze
+    Boss: kraken
+    Uses: []
+  - Name: Tar Drip
+    About: One drop in a hundred years. The room is full.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 14
+      SideRooms: 7
+      Floors: 5
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 3
+      Loops: 3
+      Shortcuts: 1
+      Holes: 4
+      MiniBosses: 0
+      Vistas: 0
+      Traps: 0.3
+      RoomScale: 0.95
+      Ruin: 0.45
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Methane Lake - Cave
+          Share: 0.9
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Methane Lake - Open
+          Share: 0.1
+          Where: 1
+          Forms: 02y
+        Changes: 1
+      Uses: []
+    Races:
+    - ooze
+    - slime
+    Boss: slime king
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: Orange dusk, shores of ice pebbles, and a lake one must not light a match beside.
+  - Entry: kits/Dungeons/Kit/Methane Lake - Built
+    Print: "Dungeons/Kit/Methane Lake - Built\xB7Lamp-Oil Works\xB7Built\xB70.33\xB70.8\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Methane Lake - Cave
+    Print: "Dungeons/Kit/Methane Lake - Cave\xB7Tar Hollows\xB7Cave\xB70.66\xB70.55\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Methane Lake - Open
+    Print: "Dungeons/Kit/Methane Lake - Open\xB7Ice-Pebble Shore\xB7Open\xB71\xB70.36\xB7Anywhere"
+  - Entry: presets/Black Mirror
+    Print: "Black Mirror\xB7The lake shows the shore exactly, save for one figure too many.\xB7Small\xB71\xB7kraken\xB7mirrorling,ooze\xB7\xB76\xB73\xB71\xB7Wander\xB70\xB73\xB73\xB71\xB70\xB72\xB79\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB78.7\xB71|style Drowned|Dungeons/Kit/Methane Lake - Open\xB70.8\xB7Anywhere\xB7Open|Dungeons/Kit/Methane Lake - Cave\xB70.2\xB7End\xB7Cave"
+  - Entry: presets/No Open Flame
+    Print: "No Open Flame\xB7Somebody has broken all the lamps but one, and lit it.\xB7Normal\xB71\xB7fire elemental\xB7imp,clockwork soldier\xB7Store,Forge,Barracks\xB711\xB74\xB73\xB7Wander\xB74\xB74\xB75\xB74\xB75\xB71\xB71\xB70.7\xB71.05\xB70\xB70.45\xB70\xB70\xB70\xB72|style Works|Dungeons/Kit/Methane Lake - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Methane Lake - Open\xB70.2\xB7Middle\xB7Open"
+  - Entry: presets/Tar Drip
+    Print: "Tar Drip\xB7One drop in a hundred years. The room is full.\xB7Normal\xB71\xB7slime king\xB7ooze,slime\xB7\xB714\xB77\xB75\xB7Down\xB71\xB73\xB73\xB71\xB74\xB70\xB70\xB70.3\xB70.95\xB70\xB70.45\xB70\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Methane Lake - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Methane Lake - Open\xB70.1\xB7Start\xB7Open"

@@ -141,6 +141,19 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		public BaseBuffTemplate Mount;
 
 		/// <summary>
+		/// The box, in the scene's space, an NPC from this entry never leaves: the room of one too large for its doors. Of no
+		/// size for one that may go anywhere.
+		/// </summary>
+		[Tooltip("The box this NPC never leaves, e.g. the room of one too large for its doors. Size 0: it may go anywhere.")]
+		public Bounds StaysIn;
+
+		/// <summary>
+		/// Run when an NPC from this entry is killed, after the prefab's own: a dungeon's last creature completing the run.
+		/// </summary>
+		[Tooltip("Triggers run when this NPC is killed, on top of the prefab's own (e.g. completing a dungeon).")]
+		public List<Trigger> OnKilledTriggers = new List<Trigger>();
+
+		/// <summary>
 		/// Minimum uniform scale applied to the spawned NPC. 0 or 1 leaves the prefab scale alone.
 		/// </summary>
 		/// <remarks>
@@ -198,6 +211,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				: prefabNPC?.LootTable;
 
 			ApplyAbilities(npc, prefabNPC);
+			ApplyKilledTriggers(npc, prefabNPC);
 			ApplyFaction(npc, prefabNPC, spawner);
 			ApplyScale(nob);
 		}
@@ -252,6 +266,29 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				{
 					npc.Abilities.Add(template);
 				}
+			}
+		}
+
+		/// <summary>
+		/// Sets what runs when the NPC is killed: the prefab's own triggers, then this entry's. Rebuilt every spawn, because a
+		/// pooled NPC still carries what the last spawner gave it.
+		/// </summary>
+		private void ApplyKilledTriggers(NPC npc, NPC prefabNPC)
+		{
+			List<Trigger> triggers = npc.GetComponent<ICharacterDamageController>()?.OnKilledTriggers;
+			if (triggers == null)
+			{
+				return;
+			}
+			triggers.Clear();
+			List<Trigger> own = prefabNPC != null ? prefabNPC.GetComponent<ICharacterDamageController>()?.OnKilledTriggers : null;
+			if (own != null)
+			{
+				triggers.AddRange(own);
+			}
+			if (OnKilledTriggers != null)
+			{
+				triggers.AddRange(OnKilledTriggers);
 			}
 		}
 

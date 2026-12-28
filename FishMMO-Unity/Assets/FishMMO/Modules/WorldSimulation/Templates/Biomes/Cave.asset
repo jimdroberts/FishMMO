@@ -3180,6 +3180,27 @@ MonoBehaviour:
       Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: mountain
+    Weight: 1
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Cave - Built
+    Weight: 0.33
+    Share: 0.35
+    Where: 0
+  - Kit: Dungeons/Kit/Cave - Cave
+    Weight: 0.66
+    Share: 0.6
+    Where: 0
+  - Kit: Dungeons/Kit/Cave - Fungus
+    Weight: 0.66
+    Share: 0.6
+    Where: 0
+  - Kit: Dungeons/Kit/Cave - Open
+    Weight: 0.66
+    Share: 0.12
+    Where: 1
   authoredMarks:
   - Field: ownRock
     Fingerprint: Limestone
@@ -3765,3 +3786,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/mountain
+    Fingerprint: "mountain\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Cave - Built
+    Fingerprint: "Dungeons/Kit/Cave - Built\xD70.33\xD7Anywhere\xD70.35"
+  - Field: dungeonKits/Dungeons/Kit/Cave - Cave
+    Fingerprint: "Dungeons/Kit/Cave - Cave\xD70.66\xD7Anywhere\xD70.6"
+  - Field: dungeonKits/Dungeons/Kit/Cave - Fungus
+    Fingerprint: "Dungeons/Kit/Cave - Fungus\xD70.66\xD7Anywhere\xD70.6"
+  - Field: dungeonKits/Dungeons/Kit/Cave - Open
+    Fingerprint: "Dungeons/Kit/Cave - Open\xD70.66\xD7Start\xD70.12"
+  - Field: dungeonKits
+    Fingerprint: <entries>

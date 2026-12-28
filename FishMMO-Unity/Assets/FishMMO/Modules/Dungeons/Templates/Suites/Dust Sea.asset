@@ -1,0 +1,193 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Dust Sea
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Dust Sea
+  About: Powder deep enough to sail, over a world that was dry before it was still.
+  Kits:
+  - Kit: Dungeons/Kit/Dust Sea - Built
+    Name: Dust-Sailors' Port
+    Form: 0
+    Weight: 0.66
+    Share: 0.57
+    Where: 0
+  - Kit: Dungeons/Kit/Dust Sea - Cave
+    Name: Below the Powder
+    Form: 1
+    Weight: 0.33
+    Share: 0.65
+    Where: 0
+  - Kit: Dungeons/Kit/Dust Sea - Open
+    Name: Dust Swell
+    Form: 2
+    Weight: 1
+    Share: 0.4
+    Where: 1
+  Presets:
+  - Name: Drowned Harbour
+    About: The tide of dust came in over the piers and stopped at the third floor.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 10
+      Floors: 3
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 2
+      Loops: 5
+      Shortcuts: 2
+      Holes: 6
+      MiniBosses: 2
+      Vistas: 4
+      Traps: 0.15
+      RoomScale: 1.15
+      Ruin: 0.9
+      Fits: 0
+      FitsWide: 0
+      BossFits: 5.1
+      ShortWays: 0
+      Style: 6
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Dust Sea - Open
+          Share: 0.3
+          Where: 1
+          Forms: 02y
+        - Kit: Dungeons/Kit/Dust Sea - Built
+          Share: 0.7
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Store
+      - Barracks
+    Races:
+    - dust wraith
+    - skeleton
+    Boss: sand giant
+    Uses:
+    - Store
+    - Barracks
+  - Name: Wormwake
+    About: The furrow is fresh. It goes the same way.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 14
+      SideRooms: 1
+      Floors: 3
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 1
+      Loops: 0
+      Shortcuts: 1
+      Holes: 4
+      MiniBosses: 3
+      Vistas: 0
+      Traps: 0.05
+      RoomScale: 1.45
+      Ruin: 0.7
+      Fits: 3.3
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Dust Sea - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Dust Sea - Open
+          Share: 0.35
+          Where: 1
+          Forms: 02y
+        Changes: 2
+      Uses: []
+    Races:
+    - sand worm
+    - scorpion
+    Boss: sand worm
+    Uses: []
+  - Name: Dead Calm
+    About: No wind, nine ships, and lights in every one.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 8
+      Floors: 1
+      Direction: 2
+      LockedDoors: 3
+      SecretRooms: 4
+      Loops: 4
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 1
+      Traps: 0.1
+      RoomScale: 1.35
+      Ruin: 0.6
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 10
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Dust Sea - Open
+          Share: 0.55
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Dust Sea - Built
+          Share: 0.45
+          Where: 0
+          Forms: 00y
+        Changes: 6
+      Uses:
+      - Barracks
+      - Study
+      - Store
+    Races:
+    - clockwork soldier
+    - dust wraith
+    Boss: ghost knight
+    Uses:
+    - Barracks
+    - Study
+    - Store
+  marks:
+  - Entry: texts/about
+    Print: Powder deep enough to sail, over a world that was dry before it was still.
+  - Entry: kits/Dungeons/Kit/Dust Sea - Built
+    Print: "Dungeons/Kit/Dust Sea - Built\xB7Dust-Sailors' Port\xB7Built\xB70.66\xB70.57\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Dust Sea - Cave
+    Print: "Dungeons/Kit/Dust Sea - Cave\xB7Below the Powder\xB7Cave\xB70.33\xB70.65\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Dust Sea - Open
+    Print: "Dungeons/Kit/Dust Sea - Open\xB7Dust Swell\xB7Open\xB71\xB70.4\xB7Start"
+  - Entry: presets/Dead Calm
+    Print: "Dead Calm\xB7No wind, nine ships, and lights in every one.\xB7Normal\xB71\xB7ghost knight\xB7clockwork soldier,dust wraith\xB7Barracks,Study,Store\xB78\xB78\xB71\xB7Wander\xB73\xB74\xB74\xB71\xB70\xB72\xB71\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB76|style Vault|Dungeons/Kit/Dust Sea - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Dust Sea - Built\xB70.45\xB7Anywhere\xB7Built"
+  - Entry: presets/Drowned Harbour
+    Print: "Drowned Harbour\xB7The tide of dust came in over the piers and stopped at the third floor.\xB7Normal\xB71\xB7sand giant\xB7dust wraith,skeleton\xB7Store,Barracks\xB710\xB710\xB73\xB7Down\xB71\xB72\xB75\xB72\xB76\xB72\xB74\xB70.15\xB71.15\xB70\xB70.9\xB70\xB70\xB75.1\xB73|style Drowned|Dungeons/Kit/Dust Sea - Open\xB70.3\xB7Start\xB7Open|Dungeons/Kit/Dust Sea - Built\xB70.7\xB7Anywhere\xB7Built"
+  - Entry: presets/Wormwake
+    Print: "Wormwake\xB7The furrow is fresh. It goes the same way.\xB7Normal\xB71\xB7sand worm\xB7sand worm,scorpion\xB7\xB714\xB71\xB73\xB7Down\xB70\xB71\xB70\xB71\xB74\xB73\xB70\xB70.05\xB71.45\xB70\xB70.7\xB73.3\xB70\xB70\xB72|style Rift|Dungeons/Kit/Dust Sea - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Dust Sea - Open\xB70.35\xB7Start\xB7Open"

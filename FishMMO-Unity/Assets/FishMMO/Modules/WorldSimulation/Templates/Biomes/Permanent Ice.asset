@@ -3225,6 +3225,25 @@ MonoBehaviour:
       Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: ice
+    Weight: 1
+  - Style: northern
+    Weight: 0.8
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Permanent Ice - Built
+    Weight: 0.66
+    Share: 0.47
+    Where: 3
+  - Kit: Dungeons/Kit/Permanent Ice - Cave
+    Weight: 0.66
+    Share: 0.8
+    Where: 0
+  - Kit: Dungeons/Kit/Permanent Ice - Open
+    Weight: 0.33
+    Share: 0.45
+    Where: 1
   authoredMarks:
   - Field: ownRock
     Fingerprint: Ice
@@ -3918,3 +3937,17 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/ice
+    Fingerprint: "ice\xD71"
+  - Field: buildingStyles/northern
+    Fingerprint: "northern\xD70.8"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Permanent Ice - Built
+    Fingerprint: "Dungeons/Kit/Permanent Ice - Built\xD70.66\xD7End\xD70.47"
+  - Field: dungeonKits/Dungeons/Kit/Permanent Ice - Cave
+    Fingerprint: "Dungeons/Kit/Permanent Ice - Cave\xD70.66\xD7Anywhere\xD70.8"
+  - Field: dungeonKits/Dungeons/Kit/Permanent Ice - Open
+    Fingerprint: "Dungeons/Kit/Permanent Ice - Open\xD70.33\xD7Start\xD70.45"
+  - Field: dungeonKits
+    Fingerprint: <entries>

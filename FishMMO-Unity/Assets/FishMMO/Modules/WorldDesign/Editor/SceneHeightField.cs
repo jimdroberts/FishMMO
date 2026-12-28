@@ -138,6 +138,20 @@ namespace FishMMO.Shared.WorldDesign
 			}
 		}
 
+		/// <summary>Lowers every sample that stands above <paramref name="highestAt"/> to it. Asked on many threads at once.</summary>
+		public void Lower(Func<float, float, float> highestAt)
+		{
+			Parallel.For(0, Depth, z =>
+			{
+				float north = NorthOf(z);
+				int row = z * Width;
+				for (int x = 0; x < Width; x++)
+				{
+					Metres[row + x] = Mathf.Min(Metres[row + x], highestAt(EastOf(x), north));
+				}
+			});
+		}
+
 		/// <summary>True when a scene position lies on the grid, edges included.</summary>
 		public bool Contains(float eastMetres, float northMetres)
 		{

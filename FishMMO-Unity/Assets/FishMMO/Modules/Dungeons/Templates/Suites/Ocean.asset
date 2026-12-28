@@ -1,0 +1,197 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Ocean
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Ocean
+  About: 'The shelf: trawled mud, wreck cargo and the sunk halls of an old sea people.'
+  Kits:
+  - Kit: Dungeons/Kit/Ocean - Built
+    Name: Sunken Hall
+    Form: 0
+    Weight: 0.66
+    Share: 0.52
+    Where: 0
+  - Kit: Dungeons/Kit/Ocean - Cave
+    Name: Air Pockets
+    Form: 1
+    Weight: 0.66
+    Share: 0.47
+    Where: 0
+  - Kit: Dungeons/Kit/Ocean - Open
+    Name: Held-Back Sea
+    Form: 2
+    Weight: 1
+    Share: 0.33
+    Where: 0
+  Presets:
+  - Name: Hall of the Shelf Kings
+    About: Gate, hall and throne, all at one level, all below fishing depth.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 7
+      Floors: 2
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 4
+      Loops: 2
+      Shortcuts: 2
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 0
+      Traps: 0.25
+      RoomScale: 1.1
+      Ruin: 0.3
+      Fits: 5.4
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Ocean - Built
+          Share: 0.65
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Ocean - Open
+          Share: 0.2
+          Where: 1
+          Forms: 02y
+        - Kit: Dungeons/Kit/Ocean - Cave
+          Share: 0.15
+          Where: 4
+          Forms: 01y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Library
+      - Armoury
+    Races:
+    - sea giant
+    - merfolk
+    Boss: sea giant
+    Uses:
+    - Chapel
+    - Library
+    - Armoury
+  - Name: Hold Number Three
+    About: What a drowned fleet was carrying, and who came along with it.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 7
+      Floors: 2
+      Direction: 2
+      LockedDoors: 1
+      SecretRooms: 4
+      Loops: 5
+      Shortcuts: 1
+      Holes: 4
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.35
+      RoomScale: 1.15
+      Ruin: 0.9
+      Fits: 0
+      FitsWide: 0
+      BossFits: 8.7
+      ShortWays: 0
+      Style: 6
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Ocean - Open
+          Share: 0.6
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Ocean - Built
+          Share: 0.4
+          Where: 0
+          Forms: 00y
+        Changes: 5
+      Uses:
+      - Store
+      - Armoury
+    Races:
+    - drowned one
+    - fishfolk
+    Boss: kraken
+    Uses:
+    - Store
+    - Armoury
+  - Name: One Breath
+    About: From pocket to pocket. Do not count on there being a next one.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 1
+      Floors: 4
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 0
+      Loops: 0
+      Shortcuts: 2
+      Holes: 5
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.25
+      RoomScale: 0.9
+      Ruin: 0.75
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Ocean - Cave
+          Share: 0.8
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Ocean - Open
+          Share: 0.2
+          Where: 2
+          Forms: 02y
+        Changes: 3
+      Uses: []
+    Races:
+    - sharkfolk
+    - eelfolk
+    Boss: giant eel
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: 'The shelf: trawled mud, wreck cargo and the sunk halls of an old sea people.'
+  - Entry: kits/Dungeons/Kit/Ocean - Built
+    Print: "Dungeons/Kit/Ocean - Built\xB7Sunken Hall\xB7Built\xB70.66\xB70.52\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Ocean - Cave
+    Print: "Dungeons/Kit/Ocean - Cave\xB7Air Pockets\xB7Cave\xB70.66\xB70.47\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Ocean - Open
+    Print: "Dungeons/Kit/Ocean - Open\xB7Held-Back Sea\xB7Open\xB71\xB70.33\xB7Anywhere"
+  - Entry: presets/Hall of the Shelf Kings
+    Print: "Hall of the Shelf Kings\xB7Gate, hall and throne, all at one level, all below fishing depth.\xB7Normal\xB71\xB7sea giant\xB7sea giant,merfolk\xB7Chapel,Library,Armoury\xB712\xB77\xB72\xB7Down\xB72\xB74\xB72\xB72\xB70\xB72\xB70\xB70.25\xB71.1\xB70\xB70.3\xB75.4\xB70\xB70\xB73|style Monument|Dungeons/Kit/Ocean - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Ocean - Open\xB70.2\xB7Start\xB7Open|Dungeons/Kit/Ocean - Cave\xB70.15\xB7Deep\xB7Cave"
+  - Entry: presets/Hold Number Three
+    Print: "Hold Number Three\xB7What a drowned fleet was carrying, and who came along with it.\xB7Normal\xB71\xB7kraken\xB7drowned one,fishfolk\xB7Store,Armoury\xB78\xB77\xB72\xB7Wander\xB71\xB74\xB75\xB71\xB74\xB71\xB70\xB70.35\xB71.15\xB70\xB70.9\xB70\xB70\xB78.7\xB75|style Drowned|Dungeons/Kit/Ocean - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Ocean - Built\xB70.4\xB7Anywhere\xB7Built"
+  - Entry: presets/One Breath
+    Print: "One Breath\xB7From pocket to pocket. Do not count on there being a next one.\xB7Normal\xB71\xB7giant eel\xB7sharkfolk,eelfolk\xB7\xB711\xB71\xB74\xB7Down\xB71\xB70\xB70\xB72\xB75\xB71\xB70\xB70.25\xB70.9\xB70\xB70.75\xB70\xB70\xB70\xB73|style Rift|Dungeons/Kit/Ocean - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Ocean - Open\xB70.2\xB7Middle\xB7Open"

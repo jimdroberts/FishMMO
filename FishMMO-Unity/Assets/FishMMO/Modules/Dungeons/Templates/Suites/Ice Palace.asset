@@ -1,0 +1,193 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Ice Palace
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Ice Palace
+  About: A court of ice still kept as if the guests were expected.
+  Kits:
+  - Kit: Dungeons/Kit/Ice Palace - Built
+    Name: Winter Court
+    Form: 0
+    Weight: 1
+    Share: 0.51
+    Where: 0
+  - Kit: Dungeons/Kit/Ice Palace - Cave
+    Name: Under-Palace
+    Form: 1
+    Weight: 0.33
+    Share: 0.55
+    Where: 1
+  - Kit: Dungeons/Kit/Ice Palace - Open
+    Name: Snow Garden
+    Form: 2
+    Weight: 0.66
+    Share: 0.45
+    Where: 2
+  Presets:
+  - Name: The Empty Feast
+    About: Up through the state rooms to a table laid for hundreds.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 6
+      Floors: 4
+      Direction: 1
+      LockedDoors: 2
+      SecretRooms: 4
+      Loops: 0
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 3
+      Vistas: 2
+      Traps: 0.35
+      RoomScale: 1.45
+      Ruin: 0.1
+      Fits: 5.7
+      FitsWide: 0
+      BossFits: 6.5
+      ShortWays: 0
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Ice Palace - Built
+          Share: 0.8
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Ice Palace - Open
+          Share: 0.2
+          Where: 2
+          Forms: 02y
+        Changes: 2
+      Uses:
+      - Library
+      - Chapel
+      - Armoury
+    Races:
+    - frost giant
+    - frostkin
+    Boss: elder giant
+    Uses:
+    - Library
+    - Chapel
+    - Armoury
+  - Name: Servants' Stair
+    About: In at the kitchens, up behind the walls, out behind the throne.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 5
+      Floors: 5
+      Direction: 1
+      LockedDoors: 2
+      SecretRooms: 6
+      Loops: 1
+      Shortcuts: 3
+      Holes: 2
+      MiniBosses: 2
+      Vistas: 4
+      Traps: 0.2
+      RoomScale: 0.95
+      Ruin: 0.4
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Ice Palace - Cave
+          Share: 0.55
+          Where: 1
+          Forms: 01y
+        - Kit: Dungeons/Kit/Ice Palace - Built
+          Share: 0.45
+          Where: 3
+          Forms: 00y
+        Changes: 2
+      Uses:
+      - Store
+      - Study
+    Races:
+    - frostsprite
+    - frostling
+    Boss: ice golem
+    Uses:
+    - Store
+    - Study
+  - Name: Garden of Glass
+    About: A walk among frozen trees, and gardeners who mind the grass.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 4
+      Floors: 1
+      Direction: 2
+      LockedDoors: 1
+      SecretRooms: 1
+      Loops: 6
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 4
+      Traps: 0.4
+      RoomScale: 1.35
+      Ruin: 0.6
+      Fits: 2.9
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 8
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Ice Palace - Open
+          Share: 0.7
+          Where: 3
+          Forms: 02y
+        - Kit: Dungeons/Kit/Ice Palace - Built
+          Share: 0.3
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses: []
+    Races:
+    - frostsprite
+    - ice elemental
+    Boss: unicorn
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: A court of ice still kept as if the guests were expected.
+  - Entry: kits/Dungeons/Kit/Ice Palace - Built
+    Print: "Dungeons/Kit/Ice Palace - Built\xB7Winter Court\xB7Built\xB71\xB70.51\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Ice Palace - Cave
+    Print: "Dungeons/Kit/Ice Palace - Cave\xB7Under-Palace\xB7Cave\xB70.33\xB70.55\xB7Start"
+  - Entry: kits/Dungeons/Kit/Ice Palace - Open
+    Print: "Dungeons/Kit/Ice Palace - Open\xB7Snow Garden\xB7Open\xB70.66\xB70.45\xB7Middle"
+  - Entry: presets/Garden of Glass
+    Print: "Garden of Glass\xB7A walk among frozen trees, and gardeners who mind the grass.\xB7Normal\xB71\xB7unicorn\xB7frostsprite,ice elemental\xB7\xB78\xB74\xB71\xB7Wander\xB71\xB71\xB76\xB71\xB70\xB72\xB74\xB70.4\xB71.35\xB70\xB70.6\xB72.9\xB70\xB70\xB73|style Court|Dungeons/Kit/Ice Palace - Open\xB70.7\xB7End\xB7Open|Dungeons/Kit/Ice Palace - Built\xB70.3\xB7Anywhere\xB7Built"
+  - Entry: presets/Servants' Stair
+    Print: "Servants' Stair\xB7In at the kitchens, up behind the walls, out behind the throne.\xB7Normal\xB71\xB7ice golem\xB7frostsprite,frostling\xB7Store,Study\xB79\xB75\xB75\xB7Up\xB72\xB76\xB71\xB73\xB72\xB72\xB74\xB70.2\xB70.95\xB70\xB70.4\xB70\xB70\xB73.1\xB72|style Shaft|Dungeons/Kit/Ice Palace - Cave\xB70.55\xB7Start\xB7Cave|Dungeons/Kit/Ice Palace - Built\xB70.45\xB7End\xB7Built"
+  - Entry: presets/The Empty Feast
+    Print: "The Empty Feast\xB7Up through the state rooms to a table laid for hundreds.\xB7Normal\xB71\xB7elder giant\xB7frost giant,frostkin\xB7Library,Chapel,Armoury\xB710\xB76\xB74\xB7Up\xB72\xB74\xB70\xB71\xB70\xB73\xB72\xB70.35\xB71.45\xB70\xB70.1\xB75.7\xB70\xB76.5\xB72|style Monument|Dungeons/Kit/Ice Palace - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Palace - Open\xB70.2\xB7Middle\xB7Open"

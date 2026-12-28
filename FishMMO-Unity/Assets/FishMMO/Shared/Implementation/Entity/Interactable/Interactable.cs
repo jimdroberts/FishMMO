@@ -32,11 +32,6 @@ namespace FishMMO.Shared
 		/// </summary>
 		public float InteractionRange = 3.5f;
 
-		/// <summary>
-		/// The squared interaction range, used for efficient distance checks.
-		/// </summary>
-		private float interactionRangeSqr;
-
 		[Header("ECA - Interaction")]
 		[Tooltip("Triggers invoked server-side when a player successfully interacts with this object.")]
 		[SerializeField]
@@ -154,7 +149,6 @@ namespace FishMMO.Shared
 		{
 			Transform = transform;
 			NetworkObject = GetComponent<NetworkSystemObject>();
-			interactionRangeSqr = InteractionRange * InteractionRange;
 
 			OnAwake();
 
@@ -510,7 +504,7 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			if ((Transform.position - transform.position).sqrMagnitude < interactionRangeSqr)
+			if ((Transform.position - transform.position).sqrMagnitude < InteractionRange * InteractionRange)
 			{
 				return true;
 			}

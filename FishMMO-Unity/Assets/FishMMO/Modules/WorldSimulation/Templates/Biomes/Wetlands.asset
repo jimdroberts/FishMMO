@@ -7901,6 +7901,29 @@ MonoBehaviour:
       Tint: {r: 0.5411765, g: 0.16470589, b: 0.11764706, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: swamp
+    Weight: 1
+  - Style: temperate
+    Weight: 0.2
+  - Style: steppe
+    Weight: 0.3
+  - Style: desert
+    Weight: 0.3
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Wetlands - Built
+    Weight: 0.66
+    Share: 0.57
+    Where: 0
+  - Kit: Dungeons/Kit/Wetlands - Cave
+    Weight: 0.66
+    Share: 0.37
+    Where: 0
+  - Kit: Dungeons/Kit/Wetlands - Open
+    Weight: 0.66
+    Share: 0.55
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Limestone
@@ -8754,3 +8777,21 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/desert
+    Fingerprint: "desert\xD70.3"
+  - Field: buildingStyles/steppe
+    Fingerprint: "steppe\xD70.3"
+  - Field: buildingStyles/swamp
+    Fingerprint: "swamp\xD71"
+  - Field: buildingStyles/temperate
+    Fingerprint: "temperate\xD70.2"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Wetlands - Built
+    Fingerprint: "Dungeons/Kit/Wetlands - Built\xD70.66\xD7Anywhere\xD70.57"
+  - Field: dungeonKits/Dungeons/Kit/Wetlands - Cave
+    Fingerprint: "Dungeons/Kit/Wetlands - Cave\xD70.66\xD7Anywhere\xD70.37"
+  - Field: dungeonKits/Dungeons/Kit/Wetlands - Open
+    Fingerprint: "Dungeons/Kit/Wetlands - Open\xD70.66\xD7Anywhere\xD70.55"
+  - Field: dungeonKits
+    Fingerprint: <entries>

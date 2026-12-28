@@ -1,0 +1,193 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Seamount
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Seamount
+  About: A mountain that never reached the air, with observatories for a sky it cannot see.
+  Kits:
+  - Kit: Dungeons/Kit/Seamount - Built
+    Name: Tide Observatory
+    Form: 0
+    Weight: 0.66
+    Share: 0.65
+    Where: 0
+  - Kit: Dungeons/Kit/Seamount - Cave
+    Name: Pillow Caves
+    Form: 1
+    Weight: 0.66
+    Share: 0.4
+    Where: 0
+  - Kit: Dungeons/Kit/Seamount - Open
+    Name: Current Shoulder
+    Form: 2
+    Weight: 0.66
+    Share: 0.45
+    Where: 0
+  Presets:
+  - Name: Climb to the Unseen Moon
+    About: Three thousand metres up, and still below the waves.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 4
+      Floors: 6
+      Direction: 1
+      LockedDoors: 2
+      SecretRooms: 1
+      Loops: 3
+      Shortcuts: 3
+      Holes: 4
+      MiniBosses: 2
+      Vistas: 0
+      Traps: 0.25
+      RoomScale: 0.95
+      Ruin: 0.4
+      Fits: 6.1
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 1
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Seamount - Cave
+          Share: 0.4
+          Where: 1
+          Forms: 01y
+        - Kit: Dungeons/Kit/Seamount - Open
+          Share: 0.3
+          Where: 2
+          Forms: 02y
+        - Kit: Dungeons/Kit/Seamount - Built
+          Share: 0.3
+          Where: 5
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Study
+      - Library
+    Races:
+    - storm giant
+    - tidewalker
+    Boss: storm giant
+    Uses:
+    - Study
+    - Library
+  - Name: The Brass Tide
+    About: The rings turn. The doors turn with them.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 7
+      SideRooms: 7
+      Floors: 3
+      Direction: 1
+      LockedDoors: 2
+      SecretRooms: 5
+      Loops: 2
+      Shortcuts: 2
+      Holes: 0
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.7
+      RoomScale: 1.1
+      Ruin: 0.15
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0
+      Style: 10
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Seamount - Built
+          Share: 1
+          Where: 0
+          Forms: 00y
+        Changes: 0
+      Uses:
+      - Study
+      - Library
+      - Chapel
+    Races:
+    - clockwork soldier
+    - tidewalker
+    Boss: bronze golem
+    Uses:
+    - Study
+    - Library
+    - Chapel
+  - Name: Where Sharks Turn
+    About: They circle the summit. One goes across the middle.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 3
+      Floors: 2
+      Direction: 2
+      LockedDoors: 0
+      SecretRooms: 1
+      Loops: 6
+      Shortcuts: 1
+      Holes: 4
+      MiniBosses: 4
+      Vistas: 0
+      Traps: 0.1
+      RoomScale: 1.35
+      Ruin: 0.6
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 6
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Seamount - Open
+          Share: 0.6
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Seamount - Cave
+          Share: 0.4
+          Where: 0
+          Forms: 01y
+        Changes: 5
+      Uses: []
+    Races:
+    - sharkfolk
+    - merfolk
+    Boss: sharkfolk
+    Uses: []
+  marks:
+  - Entry: texts/about
+    Print: A mountain that never reached the air, with observatories for a sky it cannot see.
+  - Entry: kits/Dungeons/Kit/Seamount - Built
+    Print: "Dungeons/Kit/Seamount - Built\xB7Tide Observatory\xB7Built\xB70.66\xB70.65\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Seamount - Cave
+    Print: "Dungeons/Kit/Seamount - Cave\xB7Pillow Caves\xB7Cave\xB70.66\xB70.4\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Seamount - Open
+    Print: "Dungeons/Kit/Seamount - Open\xB7Current Shoulder\xB7Open\xB70.66\xB70.45\xB7Anywhere"
+  - Entry: presets/Climb to the Unseen Moon
+    Print: "Climb to the Unseen Moon\xB7Three thousand metres up, and still below the waves.\xB7Normal\xB71\xB7storm giant\xB7storm giant,tidewalker\xB7Study,Library\xB712\xB74\xB76\xB7Up\xB72\xB71\xB73\xB73\xB74\xB72\xB70\xB70.25\xB70.95\xB71\xB70.4\xB76.1\xB70\xB70\xB73|style Shaft|Dungeons/Kit/Seamount - Cave\xB70.4\xB7Start\xB7Cave|Dungeons/Kit/Seamount - Open\xB70.3\xB7Middle\xB7Open|Dungeons/Kit/Seamount - Built\xB70.3\xB7High\xB7Built"
+  - Entry: presets/The Brass Tide
+    Print: "The Brass Tide\xB7The rings turn. The doors turn with them.\xB7Normal\xB71\xB7bronze golem\xB7clockwork soldier,tidewalker\xB7Study,Library,Chapel\xB77\xB77\xB73\xB7Up\xB72\xB75\xB72\xB72\xB70\xB71\xB70\xB70.7\xB71.1\xB70\xB70.15\xB70\xB70\xB73.1\xB70|style Vault|Dungeons/Kit/Seamount - Built\xB71\xB7Anywhere\xB7Built"
+  - Entry: presets/Where Sharks Turn
+    Print: "Where Sharks Turn\xB7They circle the summit. One goes across the middle.\xB7Normal\xB71\xB7sharkfolk\xB7sharkfolk,merfolk\xB7\xB79\xB73\xB72\xB7Wander\xB70\xB71\xB76\xB71\xB74\xB74\xB70\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB75|style Drowned|Dungeons/Kit/Seamount - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Seamount - Cave\xB70.4\xB7Anywhere\xB7Cave"

@@ -37,6 +37,14 @@ MonoBehaviour:
     - Server_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 08db5c850f9ba7a368942df464d23123
+    m_Address: RandomDungeonSystem
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - SceneServer_Systems
+    - Server_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 08e6cbd6774b0d6bf9a41c088868ab86
     m_Address: Wildlife Flee State
     m_ReadOnly: 0

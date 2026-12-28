@@ -1,0 +1,26 @@
+{
+    "name": "FishMMO.Shared.Structures.Editor",
+    "rootNamespace": "FishMMO.Shared.Structures.Tools",
+    "references": [
+        "FishMMO.Core",
+        "FishMMO.Modular",
+        "FishMMO.Shared",
+        "FishMMO.Shared.Tools.Editor",
+        "FishMMO.Structures",
+        "FishMMO.WorldDesign.Editor",
+        "FishMMO.WorldSimulation",
+        "Unity.Addressables",
+        "Unity.Addressables.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

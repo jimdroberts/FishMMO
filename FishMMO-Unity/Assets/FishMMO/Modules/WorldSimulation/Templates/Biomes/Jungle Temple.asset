@@ -3572,6 +3572,23 @@ MonoBehaviour:
       Tint: {r: 0.62, g: 0.14, b: 0.11, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: jungle
+    Weight: 1
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Jungle Temple - Built
+    Weight: 1
+    Share: 0.5
+    Where: 0
+  - Kit: Dungeons/Kit/Jungle Temple - Cave
+    Weight: 0.33
+    Share: 0.8
+    Where: 0
+  - Kit: Dungeons/Kit/Jungle Temple - Open
+    Weight: 0.33
+    Share: 0.7
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Granite
@@ -4283,3 +4300,15 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/jungle
+    Fingerprint: "jungle\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Jungle Temple - Built
+    Fingerprint: "Dungeons/Kit/Jungle Temple - Built\xD71\xD7Anywhere\xD70.5"
+  - Field: dungeonKits/Dungeons/Kit/Jungle Temple - Cave
+    Fingerprint: "Dungeons/Kit/Jungle Temple - Cave\xD70.33\xD7Anywhere\xD70.8"
+  - Field: dungeonKits/Dungeons/Kit/Jungle Temple - Open
+    Fingerprint: "Dungeons/Kit/Jungle Temple - Open\xD70.33\xD7Anywhere\xD70.7"
+  - Field: dungeonKits
+    Fingerprint: <entries>

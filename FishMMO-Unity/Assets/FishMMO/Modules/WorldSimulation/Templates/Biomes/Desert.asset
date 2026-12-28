@@ -9437,6 +9437,23 @@ MonoBehaviour:
       Tint: {r: 0.11764706, g: 0.16470589, b: 0.2901961, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: desert
+    Weight: 1
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Desert - Built
+    Weight: 0.66
+    Share: 0.72
+    Where: 0
+  - Kit: Dungeons/Kit/Desert - Cave
+    Weight: 0.66
+    Share: 0.4
+    Where: 0
+  - Kit: Dungeons/Kit/Desert - Open
+    Weight: 0.66
+    Share: 0.37
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Sandstone
@@ -10398,3 +10415,15 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/variant/frozen/main
     Fingerprint: 500
+  - Field: buildingStyles/desert
+    Fingerprint: "desert\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Desert - Built
+    Fingerprint: "Dungeons/Kit/Desert - Built\xD70.66\xD7Anywhere\xD70.72"
+  - Field: dungeonKits/Dungeons/Kit/Desert - Cave
+    Fingerprint: "Dungeons/Kit/Desert - Cave\xD70.66\xD7Anywhere\xD70.4"
+  - Field: dungeonKits/Dungeons/Kit/Desert - Open
+    Fingerprint: "Dungeons/Kit/Desert - Open\xD70.66\xD7Anywhere\xD70.37"
+  - Field: dungeonKits
+    Fingerprint: <entries>

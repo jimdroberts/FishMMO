@@ -1,0 +1,189 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Jungle Temple
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Jungle Temple
+  About: A stepped pyramid and the older one inside it.
+  Kits:
+  - Kit: Dungeons/Kit/Jungle Temple - Built
+    Name: Serpent Pyramid
+    Form: 0
+    Weight: 1
+    Share: 0.5
+    Where: 0
+  - Kit: Dungeons/Kit/Jungle Temple - Cave
+    Name: Sacred Well
+    Form: 1
+    Weight: 0.33
+    Share: 0.8
+    Where: 0
+  - Kit: Dungeons/Kit/Jungle Temple - Open
+    Name: Pyramid Steps
+    Form: 2
+    Weight: 0.33
+    Share: 0.7
+    Where: 0
+  Presets:
+  - Name: The Pyramid Inside
+    About: Each king built over the last one's. Go in through five kings.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 15
+      SideRooms: 6
+      Floors: 6
+      Direction: 1
+      LockedDoors: 4
+      SecretRooms: 6
+      Loops: 1
+      Shortcuts: 2
+      Holes: 0
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.9
+      RoomScale: 0.8
+      Ruin: 0.15
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Jungle Temple - Built
+          Share: 1
+          Where: 0
+          Forms: 00y
+        Changes: 0
+      Uses:
+      - Chapel
+      - Tomb
+      - Library
+    Races:
+    - serpentfolk
+    - mummy
+    Boss: naga
+    Uses:
+    - Chapel
+    - Tomb
+    - Library
+  - Name: Steps of the Sun
+    About: Up the outside, with everyone watching.
+    Size: 0
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 2
+      Floors: 5
+      Direction: 1
+      LockedDoors: 2
+      SecretRooms: 0
+      Loops: 1
+      Shortcuts: 3
+      Holes: 0
+      MiniBosses: 3
+      Vistas: 16
+      Traps: 0.5
+      RoomScale: 0.95
+      Ruin: 0.4
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Jungle Temple - Open
+          Share: 0.7
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Jungle Temple - Built
+          Share: 0.3
+          Where: 3
+          Forms: 00y
+        Changes: 5
+      Uses: []
+    Races:
+    - lizardfolk
+    - serpentfolk
+    Boss: chimera
+    Uses: []
+  - Name: Gold for the Rain
+    About: What they threw into the well did not all sink.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 5
+      Floors: 4
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 5
+      Loops: 5
+      Shortcuts: 1
+      Holes: 5
+      MiniBosses: 1
+      Vistas: 2
+      Traps: 0.2
+      RoomScale: 1.2
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 6
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Jungle Temple - Built
+          Share: 0.2
+          Where: 1
+          Forms: 00y
+        - Kit: Dungeons/Kit/Jungle Temple - Cave
+          Share: 0.8
+          Where: 0
+          Forms: 01y
+        Changes: 1
+      Uses:
+      - Ossuary
+      - Chapel
+    Races:
+    - eelfolk
+    - lizardfolk
+    Boss: giant serpent
+    Uses:
+    - Ossuary
+    - Chapel
+  marks:
+  - Entry: texts/about
+    Print: A stepped pyramid and the older one inside it.
+  - Entry: kits/Dungeons/Kit/Jungle Temple - Built
+    Print: "Dungeons/Kit/Jungle Temple - Built\xB7Serpent Pyramid\xB7Built\xB71\xB70.5\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Jungle Temple - Cave
+    Print: "Dungeons/Kit/Jungle Temple - Cave\xB7Sacred Well\xB7Cave\xB70.33\xB70.8\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Jungle Temple - Open
+    Print: "Dungeons/Kit/Jungle Temple - Open\xB7Pyramid Steps\xB7Open\xB70.33\xB70.7\xB7Anywhere"
+  - Entry: presets/Gold for the Rain
+    Print: "Gold for the Rain\xB7What they threw into the well did not all sink.\xB7Normal\xB71\xB7giant serpent\xB7eelfolk,lizardfolk\xB7Ossuary,Chapel\xB79\xB75\xB74\xB7Down\xB70\xB75\xB75\xB71\xB75\xB71\xB72\xB70.2\xB71.2\xB70\xB70.7\xB70\xB70\xB70\xB71|style Drowned|Dungeons/Kit/Jungle Temple - Built\xB70.2\xB7Start\xB7Built|Dungeons/Kit/Jungle Temple - Cave\xB70.8\xB7Anywhere\xB7Cave"
+  - Entry: presets/Steps of the Sun
+    Print: "Steps of the Sun\xB7Up the outside, with everyone watching.\xB7Small\xB71\xB7chimera\xB7lizardfolk,serpentfolk\xB7\xB79\xB72\xB75\xB7Up\xB72\xB70\xB71\xB73\xB70\xB73\xB716\xB70.5\xB70.95\xB70\xB70.4\xB70\xB70\xB70\xB75|style Monument|Dungeons/Kit/Jungle Temple - Open\xB70.7\xB7Anywhere\xB7Open|Dungeons/Kit/Jungle Temple - Built\xB70.3\xB7End\xB7Built"
+  - Entry: presets/The Pyramid Inside
+    Print: "The Pyramid Inside\xB7Each king built over the last one's. Go in through five kings.\xB7Normal\xB71\xB7naga\xB7serpentfolk,mummy\xB7Chapel,Tomb,Library\xB715\xB76\xB76\xB7Up\xB74\xB76\xB71\xB72\xB70\xB71\xB70\xB70.9\xB70.8\xB70\xB70.15\xB70\xB70\xB70\xB70|style Monument|Dungeons/Kit/Jungle Temple - Built\xB71\xB7Anywhere\xB7Built"

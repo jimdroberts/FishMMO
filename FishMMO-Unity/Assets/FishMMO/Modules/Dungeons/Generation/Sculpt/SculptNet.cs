@@ -1,0 +1,704 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace FishMMO.Shared.Dungeons
+{
+	/// <summary>
+	/// Draws a skin over a <see cref="SculptField"/>: one point in every cube of a net the skin runs through, joined to the
+	/// points beside it, and at every way out of the space sewn onto the exact line of what is there.
+	/// </summary>
+	/// <remarks>
+	/// The net's cubes lie with their middles on the sides of cells and on storeys' floors, not between: so a floor has its
+	/// points exactly at a doorway, at the first step of a flight and at the brink of a ledge.
+	/// </remarks>
+	internal sealed partial class SculptNet
+	{
+		/// <summary>Cubes to a cell: near by, and from afar and underfoot.</summary>
+		private const int Fine = 8, Coarse = 4;
+		private const float Size = DungeonPlan.CellSize, Half = Size * 0.5f, Storey = DungeonPlan.StoreyHeight, W = DungeonMesher.HalfWall;
+
+		private readonly SculptField field;
+		private readonly int n, countX, countY, countZ;
+		private readonly float step;
+		private readonly Vector3 low;
+		private readonly float[] number;
+		/// <summary>The lines of the net that are left out, a bit for each way: they lie in the plane of an end.</summary>
+		private readonly byte[] left;
+		private readonly bool[] mine;
+		/// <summary>In the same bits: the line of the net that goes up from there comes out of the ground one stands on.</summary>
+		private const byte Ground_ = 8;
+		private readonly int[] point;
+		/// <summary>Where the ground is on an upright line of the net, once it has been looked for; 0 before.</summary>
+		private readonly float[] ground;
+		private readonly List<Vector3> points = new List<Vector3>();
+		private readonly List<int> corners = new List<int>();
+		/// <summary>The points round the ways out: whatever is done to a skin's looks, they stay where they are.</summary>
+		private bool[] sewn = new bool[0];
+		private readonly List<string> faults;
+
+		/// <summary>
+		/// The work of one skin in steps of a few milliseconds, for a browser, which has no other thread. The last thing done is
+		/// the skin itself, handed to <paramref name="done"/>.
+		/// </summary>
+		public static IEnumerator<int> Steps(SculptField field, bool seen, Action<SculptSkin> done)
+		{
+			var skin = new SculptSkin { Space = field.Space, Kit = field.Kit };
+			var coarse = new SculptNet(field, Coarse, skin.Faults);
+			for (int k = 0; k < coarse.countZ; k++)
+			{
+				coarse.Measure(k, 0.78f);
+				yield return 0;
+			}
+			coarse.Close();
+			coarse.Draw();
+			coarse.Solid(skin);
+			if (seen)
+			{
+				yield return 0;
+				coarse.Lighten(0.07f);
+				skin.Far = coarse.Dress();
+				yield return 0;
+				var fine = new SculptNet(field, Fine, skin.Faults);
+				for (int k = 0; k < fine.countZ; k++)
+				{
+					fine.Measure(k, 0.52f);
+					yield return 0;
+				}
+				fine.Close();
+				fine.Draw();
+				yield return 0;
+				fine.Lighten(0.03f);
+				skin.Near = fine.Dress();
+			}
+			done(skin);
+		}
+
+		public static SculptSkin Skin(SculptField field, bool seen)
+		{
+			SculptSkin made = null;
+			IEnumerator<int> work = Steps(field, seen, skin => made = skin);
+			while (work.MoveNext())
+			{
+			}
+			return made;
+		}
+
+		private SculptNet(SculptField field, int n, List<string> faults)
+		{
+			this.field = field;
+			this.n = n;
+			this.faults = faults;
+			step = Size / n;
+			low = new Vector3(field.Low.X * Size, field.Low.Y * Storey, field.Low.Z * Size);
+			countX = field.CountX * n + 2;
+			countY = field.CountY * n + 2;
+			countZ = field.CountZ * n + 2;
+			number = new float[countX * countY * countZ];
+			left = new byte[number.Length];
+			mine = new bool[number.Length];
+			point = new int[number.Length];
+			ground = new float[number.Length];
+		}
+
+		// Sample 1 lies half a step past the lowest corner of the block, sample 0 half a step before it. Cube i has its middle i
+		// steps from that corner, and the samples i and i + 1 at its ends.
+		private int At(int i, int j, int k) => (k * countX + i) * countY + j;
+		private float X(int i) => low.x + (i - 0.5f) * step;
+		private float Y(int j) => low.y + (j - 0.5f) * step;
+		private float Z(int k) => low.z + (k - 0.5f) * step;
+
+		private void Draw()
+		{
+			List<Rim> rims = Ends();
+			Place();
+			Join();
+			foreach (Rim rim in rims)
+			{
+				Sew(rim);
+			}
+		}
+
+		// ── The numbers ───────────────────────────────────────────────
+
+		private static int Floor(int a, int b) => a >= 0 ? a / b : (a - b + 1) / b;
+
+		/// <summary>One upright slice of samples.</summary>
+		private void Measure(int k, float collar)
+		{
+			field.Collar = collar;
+			var posts = new SculptField.Post[3];
+			int cz = field.Low.Z + Floor(k - 1, n), inZ = (k - 1 + n) % n;
+			for (int i = 0; i < countX; i++)
+			{
+				int cx = field.Low.X + Floor(i - 1, n), inX = (i - 1 + n) % n, count = 0;
+				bool home = field.Has(cx, cz);
+				if (home)
+				{
+					field.Prepare(X(i), Z(k), cx, cz, out posts[count++]);
+				}
+				// Beyond a cell's side it is still that cell which says how deep in the rock a place is.
+				int bx = inX == 0 ? cx - 1 : inX == n - 1 ? cx + 1 : cx, bz = inZ == 0 ? cz - 1 : inZ == n - 1 ? cz + 1 : cz;
+				if (bx != cx && field.Has(bx, cz))
+				{
+					field.Prepare(X(i), Z(k), bx, cz, out posts[count++]);
+				}
+				if (bz != cz && field.Has(cx, bz))
+				{
+					field.Prepare(X(i), Z(k), cx, bz, out posts[count++]);
+				}
+				int at = At(i, 0, k);
+				for (int j = 0; j < countY; j++, at++)
+				{
+					float best = -1f, y = Y(j);
+					int storey = field.Low.Y + Floor(j - 1, n);
+					bool own = home && (field.Owns(new Cell(cx, storey, cz)) || field.Sky && field.Under(new Cell(cx, storey, cz))), any = false;
+					for (int p = home ? 1 : 0; p < count && !own; p++)
+					{
+						if (field.Owns(new Cell(posts[p].Cx, storey, posts[p].Cz)))
+						{
+							float there = field.At(posts[p], y);
+							best = !any || there > best ? there : best;
+							any = true;
+						}
+					}
+					if (own || !any && count > 0)
+					{
+						best = field.At(posts[0], y);
+					}
+					// Never quite nothing: then no line of the net is cut at its very end.
+					number[at] = best > 0f ? Mathf.Clamp(best, 0.004f, 4f) : Mathf.Clamp(best, -4f, -0.004f);
+					mine[at] = own;
+					if (own && best > 0f && j > 0 && number[at - 1] <= 0f && Mathf.Abs(field.Lies(posts[0], y) - y + step * 0.5f) < step * 0.5f + 0.35f)
+					{
+						left[at - 1] |= Ground_;
+					}
+				}
+			}
+		}
+
+		/// <summary>Beyond a way out it is as it is in its plane: what is there is not this skin's to say.</summary>
+		private void Close()
+		{
+			foreach (SculptField.Mouth mouth in field.Mouths)
+			{
+				if (!mouth.Ends || mouth.Side < 0 || field.Owns(mouth.Cell.Step(mouth.Side)))
+				{
+					continue;
+				}
+				bool alongX = (mouth.Side & 1) == 0, ahead = mouth.Side < 2;
+				int x = (mouth.Cell.X - field.Low.X) * n, y = (mouth.Cell.Y - field.Low.Y) * n, z = (mouth.Cell.Z - field.Low.Z) * n;
+				// The highest plane is the broken roof's, where there is one.
+				int high = field.Mouths.Exists(m => m.Kind == SculptField.MouthKind.Shaft_ && m.Cell == mouth.Cell) ? n - 1 : n;
+				for (int u = 1; u <= n; u++)
+				{
+					int i = alongX ? x + u : x + (ahead ? n : 1), k = alongX ? z + (ahead ? n : 1) : z + u, way = ahead ? 1 : -1;
+					int from = At(i, y + 1, k), to = alongX ? At(i, y + 1, k + way) : At(i + way, y + 1, k);
+					Array.Copy(number, from, number, to, high);
+				}
+			}
+		}
+
+		// ── The points ────────────────────────────────────────────────
+
+		private void Place()
+		{
+			for (int i = 0; i < point.Length; i++)
+			{
+				point[i] = -1;
+			}
+			for (int k = 0; k < countZ - 1; k++)
+			{
+				for (int i = 0; i < countX - 1; i++)
+				{
+					int a = At(i, 0, k), b = At(i + 1, 0, k), c = At(i, 0, k + 1), d = At(i + 1, 0, k + 1);
+					for (int j = 0; j < countY - 1; j++, a++, b++, c++, d++)
+					{
+						bool open = number[a] > 0f;
+						if (number[b] > 0f == open && number[c] > 0f == open && number[d] > 0f == open && number[a + 1] > 0f == open && number[b + 1] > 0f == open && number[c + 1] > 0f == open && number[d + 1] > 0f == open)
+						{
+							continue;
+						}
+						point[a] = points.Count;
+						points.Add(Middle(X(i), Y(j), Z(k), a, b, c, d));
+					}
+				}
+			}
+		}
+
+		/// <summary>
+		/// Where in a cube its point lies: as high as the ground or roof in it, as far along as the wall. So a wall's foot is an
+		/// edge, and not a slope one could climb.
+		/// </summary>
+		private Vector3 Middle(float x, float y, float z, int a, int b, int c, int d)
+		{
+			Vector3 up = Vector3.zero, on = Vector3.zero;
+			int ups = 0, ons = 0, floors = 0, grounds = 0;
+			// What lies wholly in cells of others is not drawn, and must not draw a point over to them.
+			bool all = false;
+			void Up(int at, float px, float pz)
+			{
+				float p = number[at], q = number[at + 1];
+				if (p > 0f != q > 0f && (all || mine[p > 0f ? at : at + 1]))
+				{
+					ups++;
+					floors += q > 0f ? 1 : -1;
+					grounds += (left[at] & Ground_) != 0 ? 1 : 0;
+					up += new Vector3(px, q > 0f ? Rise(at, px, y, pz) : y + step * (p / (p - q)), pz);
+				}
+			}
+			void On(int from, int to, float px, float py, float pz, float dx, float dz)
+			{
+				float p = number[from], q = number[to];
+				if (p > 0f != q > 0f && (all || mine[p > 0f ? from : to]))
+				{
+					float t = p / (p - q);
+					if (mine[from] != mine[to])
+					{
+						// Half way is the cell's side, and no rock is thinner than this.
+						t = mine[from] ? Mathf.Min(t, 0.5f - 0.06f / step) : Mathf.Max(t, 0.5f + 0.06f / step);
+					}
+					if (n == Coarse && mine[from] && mine[to] && Mathf.Abs(Mathf.Abs(p - q) - step) > 0.1f)
+					{
+						t = Along(new Vector3(px, py, pz), new Vector3(dx, 0f, dz), p);
+					}
+					ons++;
+					on += new Vector3(px + dx * t, py, pz + dz * t);
+				}
+			}
+			for (int round = 0; round < 2 && ups + ons == 0; round++)
+			{
+				all = round == 1;
+				Up(a, x, z);
+				Up(b, x + step, z);
+				Up(c, x, z + step);
+				Up(d, x + step, z + step);
+				for (int h = 0; h < 2; h++)
+				{
+					float py = y + step * h;
+					On(a + h, b + h, x, py, z, step, 0f);
+					On(c + h, d + h, x, py, z + step, step, 0f);
+					On(a + h, c + h, x, py, z, 0f, step);
+					On(b + h, d + h, x + step, py, z, 0f, step);
+				}
+			}
+			if (ups == 0)
+			{
+				return Kept(on / ons);
+			}
+			// On the side of the cells that are the skin's own: a cube on their edge has its middle just there.
+			Vector3 Kept(Vector3 at)
+			{
+				bool Own(bool east, bool north)
+				{
+					int s = east ? north ? d : b : north ? c : a;
+					return mine[s] || mine[s + 1];
+				}
+				float mx = x + step * 0.5f, mz = z + step * 0.5f;
+				bool inX = at.x > mx, inZ = at.z > mz;
+				if (Own(inX, inZ))
+				{
+					return at;
+				}
+				float backX = inX ? mx - 0.06f : mx + 0.06f, backZ = inZ ? mz - 0.06f : mz + 0.06f;
+				bool byX = Own(!inX, inZ), byZ = Own(inX, !inZ);
+				if (byX && (!byZ || Mathf.Abs(at.x - mx) <= Mathf.Abs(at.z - mz)))
+				{
+					return new Vector3(backX, at.y, at.z);
+				}
+				return byZ ? new Vector3(at.x, at.y, backZ) : Own(!inX, !inZ) ? new Vector3(backX, at.y, backZ) : at;
+			}
+			var middle = new Vector3(x + step * 0.5f, up.y / ups, z + step * 0.5f);
+			if (n == Fine && grounds == 0 && ons > 0)
+			{
+				// Rock, whichever way it faces: the middle of all there is.
+				return Kept((up + on) / (ups + ons));
+			}
+			if (floors > 0)
+			{
+				if (Clear(middle, out float ground))
+				{
+					middle.y = ground;
+					return middle;
+				}
+				if (ons == 0)
+				{
+					middle.y = SculptField.Cut(Lie(middle));
+					return middle;
+				}
+			}
+			if (n == Fine)
+			{
+				// Seen, a wall's foot is round.
+				return Kept((up + on) / (ups + ons));
+			}
+			// Walked on, it is an edge.
+			Vector3 made = ons > 0 ? Kept(new Vector3(on.x / ons, up.y / ups, on.z / ons)) : up / ups;
+			return made;
+		}
+
+		/// <summary>
+		/// The height of the ground on an upright line of the net. Where the rock is thin or its edge near the numbers at the
+		/// line's ends say too little, and it is looked for between them.
+		/// </summary>
+		private float Rise(int at, float x, float y, float z)
+		{
+			if (ground[at] != 0f)
+			{
+				return ground[at] - 1000f;
+			}
+			float p = number[at], q = number[at + 1], t = p / (p - q);
+			if ((mine[at] || mine[at + 1]) && Mathf.Abs(q - p - step) > 0.05f)
+			{
+				t = Along(new Vector3(x, y, z), new Vector3(0f, step, 0f), p);
+			}
+			ground[at] = y + step * t + 1000f;
+			return y + step * t;
+		}
+
+		/// <summary>How far along a line of the net, 0 to 1, rock and air meet, halving it until it is near enough.</summary>
+		private float Along(Vector3 from, Vector3 way, float first)
+		{
+			float a = 0f, b = 1f;
+			for (int i = 0; i < 6; i++)
+			{
+				float t = (a + b) * 0.5f;
+				Vector3 at = from + way * t;
+				int cx = Mathf.FloorToInt(at.x / Size), cz = Mathf.FloorToInt(at.z / Size);
+				if (!field.Has(cx, cz))
+				{
+					return first / (first - (first > 0f ? -1f : 1f));
+				}
+				field.Prepare(at.x, at.z, cx, cz, out SculptField.Post post);
+				if (field.At(post, at.y) > 0f == first > 0f)
+				{
+					a = t;
+				}
+				else
+				{
+					b = t;
+				}
+			}
+			return (a + b) * 0.5f;
+		}
+
+		/// <summary>Whether there is only air over the ground at a point: it lies on open ground or a slope, and not at a wall's foot. And how high it is.</summary>
+		private bool Clear(Vector3 at, out float ground)
+		{
+			ground = 0f;
+			int cx = Mathf.FloorToInt(at.x / Size + 0.0001f), cz = Mathf.FloorToInt(at.z / Size + 0.0001f);
+			if (!field.Has(cx, cz))
+			{
+				return false;
+			}
+			field.Prepare(at.x, at.z, cx, cz, out SculptField.Post post);
+			ground = field.Lies(post, at.y + step * 0.4f);
+			if (Mathf.Abs(ground - at.y) > step * 0.6f || field.At(post, ground - 0.2f) > -0.1f || field.At(post, ground + 0.6f) < 0.3f || field.At(post, ground + 1.5f) < 0.3f)
+			{
+				return false;
+			}
+			ground = SculptField.Cut(Lie(new Vector3(at.x, ground, at.z)));
+			return true;
+		}
+
+		/// <summary>The very height of the ground at a point that is near it.</summary>
+		private float Lie(Vector3 at)
+		{
+			int cx = Mathf.FloorToInt(at.x / Size + 0.0001f), cz = Mathf.FloorToInt(at.z / Size + 0.0001f), storey = Mathf.FloorToInt((at.y + step * 0.6f) / Storey);
+			bool Stands(int x, int z) => field.Owns(new Cell(x, storey, z));
+			if (!Stands(cx, cz))
+			{
+				// On the line between two cells: whichever of them is one.
+				bool west = at.x - cx * Size < 0.01f, south = at.z - cz * Size < 0.01f;
+				if (west && Stands(cx - 1, cz))
+				{
+					cx--;
+				}
+				else if (south && Stands(cx, cz - 1))
+				{
+					cz--;
+				}
+				else
+				{
+					return at.y;
+				}
+			}
+			field.Prepare(at.x, at.z, cx, cz, out SculptField.Post post);
+			float y0 = at.y - 0.12f, y1 = at.y + 0.12f, f0 = field.At(post, y0), f1 = field.At(post, y1);
+			for (int i = 0; i < 4 && Mathf.Abs(f1) > 0.0005f && Mathf.Abs(f1 - f0) > 1e-5f; i++)
+			{
+				float y = Mathf.Clamp(y1 - f1 * (y1 - y0) / (f1 - f0), at.y - step * 0.5f, at.y + step * 0.5f);
+				y0 = y1;
+				f0 = f1;
+				y1 = y;
+				f1 = field.At(post, y1);
+			}
+			return Mathf.Abs(f1) < 0.05f ? y1 : at.y;
+		}
+
+		// ── The squares ───────────────────────────────────────────────
+
+		/// <summary>What is walked on: the points that faces use, and no others.</summary>
+		private void Solid(SculptSkin skin)
+		{
+			var place = new int[points.Count];
+			var used = new List<Vector3>(points.Count);
+			var order = new List<int>(corners.Count);
+			for (int t = 0; t < corners.Count; t += 3)
+			{
+				if (Line(points, corners[t], corners[t + 1], corners[t + 2]))
+				{
+					continue;
+				}
+				for (int e = 0; e < 3; e++)
+				{
+					int from = corners[t + e];
+					if (place[from] == 0)
+					{
+						used.Add(points[from]);
+						place[from] = used.Count;
+					}
+					order.Add(place[from] - 1);
+				}
+			}
+			skin.SolidPositions = used.ToArray();
+			skin.SolidTriangles = order.ToArray();
+		}
+
+		/// <summary>
+		/// Whether a triangle is only a line. Such ones are left out last of all: where two points lie in one place and only one of
+		/// them is moved, it is such a triangle that closes the slit.
+		/// </summary>
+		private static bool Line(List<Vector3> at, int a, int b, int c) => Vector3.Cross(at[b] - at[a], at[c] - at[a]).sqrMagnitude < 1e-9f;
+
+		/// <summary>A square across every line of the net that goes from the open into the rock.</summary>
+		private void Join()
+		{
+			for (int k = 0; k < countZ; k++)
+			{
+				for (int i = 0; i < countX; i++)
+				{
+					int a = At(i, 0, k);
+					for (int j = 0; j < countY; j++, a++)
+					{
+						bool open = number[a] > 0f, inX = i > 0 && i < countX - 1, inY = j > 0 && j < countY - 1, inZ = k > 0 && k < countZ - 1;
+						if (inY && inZ && i + 1 < countX)
+						{
+							int b = At(i + 1, j, k);
+							if (number[b] > 0f != open && (left[a] & 1) == 0 && mine[open ? a : b])
+							{
+								Square(point[At(i, j - 1, k - 1)], point[At(i, j, k - 1)], point[a], point[At(i, j - 1, k)], open);
+							}
+						}
+						if (inX && inZ && j + 1 < countY)
+						{
+							if (number[a + 1] > 0f != open && (left[a] & 2) == 0 && mine[open ? a : a + 1])
+							{
+								Square(point[At(i - 1, j, k - 1)], point[At(i - 1, j, k)], point[a], point[At(i, j, k - 1)], open);
+							}
+						}
+						if (inX && inY && k + 1 < countZ)
+						{
+							int b = At(i, j, k + 1);
+							if (number[b] > 0f != open && (left[a] & 4) == 0 && mine[open ? a : b])
+							{
+								Square(point[At(i - 1, j - 1, k)], point[At(i, j - 1, k)], point[a], point[At(i - 1, j, k)], open);
+							}
+						}
+					}
+				}
+			}
+		}
+
+		/// <summary>The four points come round so that, by the engine's rule, the square is seen from the far end of its line; turned when it is the near end that is open.</summary>
+		private void Square(int a, int b, int c, int d, bool turned)
+		{
+			if (a < 0 || b < 0 || c < 0 || d < 0)
+			{
+				return;
+			}
+			if (turned)
+			{
+				(b, d) = (d, b);
+			}
+			// Along the shorter way across, so a hollow's edge is not cut open.
+			if ((points[a] - points[c]).sqrMagnitude <= (points[b] - points[d]).sqrMagnitude)
+			{
+				Three(a, b, c);
+				Three(a, c, d);
+			}
+			else
+			{
+				Three(a, b, d);
+				Three(b, c, d);
+			}
+		}
+
+		/// <summary>
+		/// One point for several where the skin is all but flat: blocks of four cubes each way first, then of two. The squares
+		/// between them shrink to nothing or grow into one, so no gap can open. What a way out is sewn to stays as it is.
+		/// </summary>
+		private void Lighten(float off)
+		{
+			const float Level = 0.65f;
+			var fast = new bool[points.Count];
+			sewn = new bool[points.Count];
+			void Hold(int i, int j, int k)
+			{
+				if (i >= 0 && j >= 0 && k >= 0 && point[At(i, j, k)] >= 0)
+				{
+					fast[point[At(i, j, k)]] = true;
+					sewn[point[At(i, j, k)]] = true;
+				}
+			}
+			var lean = new Vector3[points.Count];
+			for (int k = 0; k < countZ; k++)
+			{
+				for (int i = 0; i < countX; i++)
+				{
+					for (int j = 0; j < countY; j++)
+					{
+						int at = At(i, j, k), cube = point[at];
+						if ((left[at] & 1) != 0)
+						{
+							Hold(i, j - 1, k - 1);
+							Hold(i, j, k - 1);
+							Hold(i, j, k);
+							Hold(i, j - 1, k);
+						}
+						if ((left[at] & 2) != 0)
+						{
+							Hold(i - 1, j, k - 1);
+							Hold(i - 1, j, k);
+							Hold(i, j, k);
+							Hold(i, j, k - 1);
+						}
+						if ((left[at] & 4) != 0)
+						{
+							Hold(i - 1, j - 1, k);
+							Hold(i, j - 1, k);
+							Hold(i, j, k);
+							Hold(i - 1, j, k);
+						}
+						if (cube < 0)
+						{
+							continue;
+						}
+						Vector3 way = Vector3.zero;
+						for (int e = 0; e < 8; e++)
+						{
+							int s = At(i + (e & 1), j + (e >> 1 & 1), k + (e >> 2));
+							float here = Mathf.Clamp(number[s], -step, step);
+							way += new Vector3((e & 1) == 0 ? -here : here, (e & 2) == 0 ? -here : here, (e & 4) == 0 ? -here : here);
+							// At the edge of what is this skin's own.
+							fast[cube] |= here > 0f && !mine[s];
+						}
+						lean[cube] = way.normalized;
+					}
+				}
+			}
+			// Along a wall's foot and a roof's edge the points stay close together, for the line between two surfaces to be drawn with.
+			void Beside(int one, int two)
+			{
+				if (one >= 0 && two >= 0 && (lean[one].y > Level != lean[two].y > Level || lean[one].y < -Level != lean[two].y < -Level))
+				{
+					fast[one] = true;
+					fast[two] = true;
+				}
+			}
+			for (int at = 0; at < point.Length; at++)
+			{
+				if (point[at] >= 0)
+				{
+					Beside(point[at], point[at + 1]);
+					Beside(point[at], point[at + countY]);
+					Beside(point[at], point[at + countY * countX]);
+				}
+			}
+			var into = new int[points.Count];
+			for (int i = 0; i < into.Length; i++)
+			{
+				into[i] = i;
+			}
+			var block = new List<int>();
+			for (int size = 4; size > 1; size /= 2)
+			{
+				for (int k = 0; k < countZ; k += size)
+				{
+					for (int i = 0; i < countX; i += size)
+					{
+						for (int j = 0; j < countY; j += size)
+						{
+							block.Clear();
+							Vector3 middle = Vector3.zero, way = Vector3.zero;
+							bool free = true;
+							for (int z = k; z < k + size && z < countZ && free; z++)
+							{
+								for (int x = i; x < i + size && x < countX && free; x++)
+								{
+									int from = At(x, j, z);
+									for (int y = 0; y < size && j + y < countY; y++)
+									{
+										int p = point[from + y];
+										if (p < 0)
+										{
+											continue;
+										}
+										free &= !fast[p];
+										block.Add(p);
+										middle += points[p];
+										way += lean[p];
+									}
+								}
+							}
+							if (!free || block.Count < 2)
+							{
+								continue;
+							}
+							middle /= block.Count;
+							way = way.normalized;
+							foreach (int p in block)
+							{
+								free &= Vector3.Dot(way, lean[p]) > 0.95f && Mathf.Abs(Vector3.Dot(points[p] - middle, way)) < off;
+							}
+							if (!free)
+							{
+								continue;
+							}
+							foreach (int p in block)
+							{
+								into[p] = block[0];
+								// Done with: the smaller blocks leave it alone.
+								fast[p] = true;
+							}
+							points[block[0]] = middle;
+						}
+					}
+				}
+			}
+			int kept = 0;
+			for (int t = 0; t < corners.Count; t += 3)
+			{
+				int a = into[corners[t]], b = into[corners[t + 1]], c = into[corners[t + 2]];
+				if (a != b && b != c && a != c)
+				{
+					corners[kept++] = a;
+					corners[kept++] = b;
+					corners[kept++] = c;
+				}
+			}
+			corners.RemoveRange(kept, corners.Count - kept);
+		}
+
+		private void Three(int a, int b, int c)
+		{
+			if (a == b || b == c || a == c)
+			{
+				return;
+			}
+			corners.Add(a);
+			corners.Add(b);
+			corners.Add(c);
+		}
+	}
+}

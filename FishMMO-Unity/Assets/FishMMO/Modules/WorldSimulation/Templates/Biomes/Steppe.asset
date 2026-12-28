@@ -10202,6 +10202,27 @@ MonoBehaviour:
       Tint: {r: 0.11764706, g: 0.101960786, b: 0.09411765, a: 1}
       Surface: 
       Pitch: 0
+  buildingStyles:
+  - Style: steppe
+    Weight: 1
+  - Style: northern
+    Weight: 0.2
+  - Style: desert
+    Weight: 0.3
+  structureTypes: []
+  dungeonKits:
+  - Kit: Dungeons/Kit/Steppe - Built
+    Weight: 1
+    Share: 0.41
+    Where: 0
+  - Kit: Dungeons/Kit/Steppe - Cave
+    Weight: 0.66
+    Share: 0.57
+    Where: 0
+  - Kit: Dungeons/Kit/Steppe - Open
+    Weight: 0.33
+    Share: 0.6
+    Where: 0
   authoredMarks:
   - Field: ownRock
     Fingerprint: Porphyry
@@ -11091,3 +11112,19 @@ MonoBehaviour:
     Fingerprint: 1200
   - Field: grassCarry/sediment/gravel
     Fingerprint: 1200
+  - Field: buildingStyles/desert
+    Fingerprint: "desert\xD70.3"
+  - Field: buildingStyles/northern
+    Fingerprint: "northern\xD70.2"
+  - Field: buildingStyles/steppe
+    Fingerprint: "steppe\xD71"
+  - Field: buildingStyles
+    Fingerprint: <entries>
+  - Field: dungeonKits/Dungeons/Kit/Steppe - Built
+    Fingerprint: "Dungeons/Kit/Steppe - Built\xD71\xD7Anywhere\xD70.41"
+  - Field: dungeonKits/Dungeons/Kit/Steppe - Cave
+    Fingerprint: "Dungeons/Kit/Steppe - Cave\xD70.66\xD7Anywhere\xD70.57"
+  - Field: dungeonKits/Dungeons/Kit/Steppe - Open
+    Fingerprint: "Dungeons/Kit/Steppe - Open\xD70.33\xD7Anywhere\xD70.6"
+  - Field: dungeonKits
+    Fingerprint: <entries>

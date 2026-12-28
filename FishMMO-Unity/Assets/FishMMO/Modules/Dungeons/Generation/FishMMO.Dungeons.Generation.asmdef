@@ -1,0 +1,16 @@
+{
+    "name": "FishMMO.Dungeons.Generation",
+    "rootNamespace": "FishMMO.Shared.Dungeons",
+    "references": [
+        "FishMMO.Modular"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

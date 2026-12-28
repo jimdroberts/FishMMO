@@ -1,0 +1,193 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a3779551b9a261a8693c9870529f04, type: 3}
+  m_Name: Beach
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.DungeonSuite
+  Biome: Beach
+  About: Wrecks, beachrock and brick batteries that the dunes have half forgotten.
+  Kits:
+  - Kit: Dungeons/Kit/Beach - Built
+    Name: Buried Battery
+    Form: 0
+    Weight: 0.66
+    Share: 0.57
+    Where: 0
+  - Kit: Dungeons/Kit/Beach - Cave
+    Name: Beachrock Overhang
+    Form: 1
+    Weight: 0.66
+    Share: 0.42
+    Where: 1
+  - Kit: Dungeons/Kit/Beach - Open
+    Name: Wreck Strand
+    Form: 2
+    Weight: 0.66
+    Share: 0.5
+    Where: 0
+  Presets:
+  - Name: Nine Wrecks
+    About: Hull to hull along the tide line before it turns.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 3
+      Floors: 1
+      Direction: 2
+      LockedDoors: 1
+      SecretRooms: 3
+      Loops: 4
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 4
+      Vistas: 3
+      Traps: 0.1
+      RoomScale: 1.35
+      Ruin: 0.6
+      Fits: 0
+      FitsWide: 0
+      BossFits: 5.4
+      ShortWays: 0
+      Style: 6
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Beach - Open
+          Share: 0.8
+          Where: 0
+          Forms: 02y
+        - Kit: Dungeons/Kit/Beach - Cave
+          Share: 0.2
+          Where: 3
+          Forms: 01y
+        Changes: 1
+      Uses: []
+    Races:
+    - drowned one
+    - giant crab
+    Boss: sea giant
+    Uses: []
+  - Name: Battery Forty
+    About: The guns are gone. The shells are not.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 5
+      Floors: 2
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 6
+      Loops: 5
+      Shortcuts: 0
+      Holes: 1
+      MiniBosses: 1
+      Vistas: 4
+      Traps: 0.7
+      RoomScale: 0.8
+      Ruin: 0.3
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 7
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Beach - Open
+          Share: 0.2
+          Where: 1
+          Forms: 02y
+        - Kit: Dungeons/Kit/Beach - Built
+          Share: 0.8
+          Where: 0
+          Forms: 00y
+        Changes: 1
+      Uses:
+      - Armoury
+      - Barracks
+      - Store
+    Races:
+    - crabfolk
+    - human
+    Boss: clockwork soldier
+    Uses:
+    - Armoury
+    - Barracks
+    - Store
+  - Name: Amber Pits
+    About: They sank shafts for amber, and struck somebody else's cellar.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 7
+      SideRooms: 7
+      Floors: 3
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 4
+      Loops: 1
+      Shortcuts: 3
+      Holes: 4
+      MiniBosses: 1
+      Vistas: 1
+      Traps: 0.3
+      RoomScale: 0.95
+      Ruin: 0.5
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 9
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Beach - Cave
+          Share: 0.65
+          Where: 1
+          Forms: 01y
+        - Kit: Dungeons/Kit/Beach - Built
+          Share: 0.35
+          Where: 3
+          Forms: 00y
+        Changes: 2
+      Uses:
+      - Mine
+      - Store
+    Races:
+    - merfolk
+    - giant beetle
+    Boss: scorpion
+    Uses:
+    - Mine
+    - Store
+  marks:
+  - Entry: texts/about
+    Print: Wrecks, beachrock and brick batteries that the dunes have half forgotten.
+  - Entry: kits/Dungeons/Kit/Beach - Built
+    Print: "Dungeons/Kit/Beach - Built\xB7Buried Battery\xB7Built\xB70.66\xB70.57\xB7Anywhere"
+  - Entry: kits/Dungeons/Kit/Beach - Cave
+    Print: "Dungeons/Kit/Beach - Cave\xB7Beachrock Overhang\xB7Cave\xB70.66\xB70.42\xB7Start"
+  - Entry: kits/Dungeons/Kit/Beach - Open
+    Print: "Dungeons/Kit/Beach - Open\xB7Wreck Strand\xB7Open\xB70.66\xB70.5\xB7Anywhere"
+  - Entry: presets/Amber Pits
+    Print: "Amber Pits\xB7They sank shafts for amber, and struck somebody else's cellar.\xB7Normal\xB71\xB7scorpion\xB7merfolk,giant beetle\xB7Mine,Store\xB77\xB77\xB73\xB7Down\xB72\xB74\xB71\xB73\xB74\xB71\xB71\xB70.3\xB70.95\xB70\xB70.5\xB70\xB70\xB70\xB72|style Works|Dungeons/Kit/Beach - Cave\xB70.65\xB7Start\xB7Cave|Dungeons/Kit/Beach - Built\xB70.35\xB7End\xB7Built"
+  - Entry: presets/Battery Forty
+    Print: "Battery Forty\xB7The guns are gone. The shells are not.\xB7Normal\xB71\xB7clockwork soldier\xB7crabfolk,human\xB7Armoury,Barracks,Store\xB79\xB75\xB72\xB7Wander\xB72\xB76\xB75\xB70\xB71\xB71\xB74\xB70.7\xB70.8\xB70\xB70.3\xB70\xB70\xB70\xB71|style Fortress|Dungeons/Kit/Beach - Open\xB70.2\xB7Start\xB7Open|Dungeons/Kit/Beach - Built\xB70.8\xB7Anywhere\xB7Built"
+  - Entry: presets/Nine Wrecks
+    Print: "Nine Wrecks\xB7Hull to hull along the tide line before it turns.\xB7Normal\xB71\xB7sea giant\xB7drowned one,giant crab\xB7\xB712\xB73\xB71\xB7Wander\xB71\xB73\xB74\xB71\xB70\xB74\xB73\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB75.4\xB71|style Drowned|Dungeons/Kit/Beach - Open\xB70.8\xB7Anywhere\xB7Open|Dungeons/Kit/Beach - Cave\xB70.2\xB7End\xB7Cave"
