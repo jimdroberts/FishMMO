@@ -34,7 +34,7 @@ else
         echo 'A production certificate deployment hook already exists. Development installation cancelled.' >&2; exit 1;
     }
 fi
-if [[ ( -e "$cert_dir/fullchain.pem" || -L "$cert_dir/fullchain.pem" || -e "$cert_dir/privkey.pem" || -L "$cert_dir/privkey.pem" ) && ! -f "$cert_dir/.fishmmo-development" ]]; then
+if [[ ( -e "$cert_dir/fullchain.pem" || -L "$cert_dir/fullchain.pem" || -e "$cert_dir/privkey.pem" || -L "$cert_dir/privkey.pem" || -e "$cert_dir/fishmmo.pfx" || -L "$cert_dir/fishmmo.pfx" ) && ! -f "$cert_dir/.fishmmo-development" ]]; then
     echo 'Existing unmanaged/production certificates found; refusing to overwrite them.' >&2
     exit 1
 fi
@@ -80,13 +80,16 @@ openssl x509 -req -in "$release/request.csr" -CA "$ca_dir/ca.pem" -CAkey "$ca_di
     -extfile "$release/extensions.cnf" -out "$release/leaf.pem"
 openssl verify -CAfile "$ca_dir/ca.pem" -purpose sslserver "$release/leaf.pem"
 cat "$release/leaf.pem" "$ca_dir/ca.pem" > "$release/fullchain.pem"
+# The game servers read one PKCS #12 file. No password: like privkey.pem, its permissions protect it.
+openssl pkcs12 -export -in "$release/fullchain.pem" -inkey "$release/privkey.pem" \
+    -out "$release/fishmmo.pfx" -passout pass:
 openssl x509 -in "$release/leaf.pem" -noout -fingerprint -sha256 \
     | sed 's/.*=//; s/://g' > "$release/server-certificate.sha256"
 install -m 0644 "$ca_dir/ca.pem" "$release/development-ca.crt"
 rm "$release/request.csr" "$release/extensions.cnf"
 chgrp -R "$reader_group" "$release"
 chmod 0750 "$release"
-chmod 0640 "$release/privkey.pem" "$release/fullchain.pem" "$release/leaf.pem"
+chmod 0640 "$release/privkey.pem" "$release/fullchain.pem" "$release/leaf.pem" "$release/fishmmo.pfx"
 chmod 0644 "$release/server-certificate.sha256"
 # Only trust when explicitly requested by the user; validation stays enabled in clients.
 if (( trust_ca )); then
@@ -106,12 +109,12 @@ fi
 ln -sfn "$(basename "$release")" "$cert_dir/.current.next"
 mv -Tf "$cert_dir/.current.next" "$cert_dir/current"
 published=1
-for name in fullchain.pem privkey.pem server-certificate.sha256 development-ca.crt; do
+for name in fullchain.pem privkey.pem fishmmo.pfx server-certificate.sha256 development-ca.crt; do
     ln -sfn "current/$name" "$cert_dir/$name"
 done
 touch "$cert_dir/.fishmmo-development"
 chmod 0640 "$cert_dir/.fishmmo-development"
-echo "Development certificate installed: $cert_dir/fullchain.pem"
+echo "Development certificate installed: $cert_dir/fishmmo.pfx (game servers), $cert_dir/fullchain.pem"
 openssl x509 -in "$release/leaf.pem" -noout -dates
 echo 'WebGL SHA-256 certificate fingerprint (leaf DER, not an API SPKI pin):'
 cat "$release/server-certificate.sha256"

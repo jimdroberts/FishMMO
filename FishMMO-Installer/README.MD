@@ -1019,19 +1019,22 @@ sudo journalctl -u pgbouncer -n 50 --no-pager
 Both issue with **`--reuse-key`**: release clients pin the certificate's public key, and a new key at each renewal would lock them out.
 
 The action then deploys the certificate to
-`/etc/fishmmo/certs/fullchain.pem` and `/etc/fishmmo/certs/privkey.pem`, matching the
-LoginServer, WorldServer and SceneServer configuration defaults. It prompts for
+`/etc/fishmmo/certs/fullchain.pem` and `/etc/fishmmo/certs/privkey.pem`, and makes
+`/etc/fishmmo/certs/fishmmo.pfx` from the two: one PKCS #12 file without a password, which is
+what the LoginServer, WorldServer and SceneServer read (`CertificatePath`, with
+`CertificatePassword` left empty). A `fishmmo.pfx` made by hand is kept as
+`fishmmo.pfx.manual`. The action prompts for
 an existing OS account that runs the game servers and adds it to `fishmmo-certs`.
 Start a new login session (or restart the service) to acquire that membership.
 Other game-server accounts must also belong to this group. Directories are
-root-owned and group-accessible (`0750`); certificate and key files are `0640`.
+root-owned and group-accessible (`0750`); certificate and key files, the `.pfx` included, are `0640`.
 The private key is never made readable to all users. If the directory held a
 local development certificate, its marker is removed so the development action
 can never overwrite the real certificate.
 
 A root-owned Certbot deploy hook at
 `/etc/letsencrypt/renewal-hooks/deploy/fishmmo-certificates` validates that the
-certificate is unexpired and matches the key, then publishes both through an
+certificate is unexpired and matches the key, makes the `.pfx` again, then publishes all three through an
 atomic `current` symlink switch. Unrelated certificate renewals are ignored.
 Previous release directories remain available for recovery. The installer enables
 `certbot.timer` or `certbot-renew.timer` when supplied by the distribution;
@@ -1058,9 +1061,9 @@ excluded from `--component all`.
 
 The action creates a persistent, root-only local CA in `/etc/fishmmo/dev-ca/` and
 issues an ECDSA P-256 leaf certificate valid for 13 days with SANs for `localhost`,
-`127.0.0.1`, and `::1`. It installs the certificate and key at the existing server
-configuration paths `/etc/fishmmo/certs/fullchain.pem` and
-`/etc/fishmmo/certs/privkey.pem`, with group access for the selected server account.
+`127.0.0.1`, and `::1`. It installs `/etc/fishmmo/certs/fishmmo.pfx`, the file the server
+configuration names, and the same certificate and key as `fullchain.pem` and `privkey.pem`
+beside it, with group access for the selected server account.
 It refuses to overwrite unmanaged/production certificates or a production renewal
 hook. No certificate validation is disabled. No Unity server rebuild is needed.
 

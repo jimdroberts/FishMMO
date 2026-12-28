@@ -162,7 +162,7 @@ All backend servers (LoginServer, WorldServer, SceneServer, IPFetch, Patcher, We
 
 - **Backend servers are never directly exposed to the internet** — only NGINX ports 80 and 443 (and UDP 7770-7999 via the stream module) are public.
 - **NGINX handles TLS for HTTP APIs** (api.fishmmo.com, play.fishmmo.com) at Layer 7.
-- **NGINX does NOT terminate TLS for game traffic.** QUIC/WebTransport uses UDP at Layer 4 — NGINX forwards raw encrypted QUIC packets without inspecting them. Each game server **must** have valid TLS certificates configured in its `.cfg` file (`CertificatePath`/`PrivateKeyPath`) because it terminates its own QUIC/TLS session. There is no way for NGINX to do this on the game server's behalf.
+- **NGINX does NOT terminate TLS for game traffic.** QUIC/WebTransport uses UDP at Layer 4 — NGINX forwards raw encrypted QUIC packets without inspecting them. Each game server **must** have valid TLS certificates configured in its `.cfg` file (`CertificatePath`) because it terminates its own QUIC/TLS session. There is no way for NGINX to do this on the game server's behalf.
 - **The real client IP is recovered via a one-time connection token** from the HTTP API, since game servers only see NGINX's loopback address.
 
 **When to bind to `0.0.0.0` or a specific IP:** Only when a backend server runs on a **different machine** than NGINX. In that case, change the `Address` in the server's `.cfg` file (or the `BACKEND_IP` env var for stream config generation) to the server's network-facing IP, and ensure NGINX's `proxy_pass` targets that IP instead of `127.0.0.1`.
@@ -863,8 +863,8 @@ MaximumClients=4000
 Address=127.0.0.1
 Port=7770
 StaleSceneTimeout=5
-CertificatePath=/etc/fishmmo/certs/fullchain.pem
-PrivateKeyPath=/etc/fishmmo/certs/privkey.pem
+CertificatePath=/etc/fishmmo/certs/fishmmo.pfx
+CertificatePassword=
 ```
 
 #### WorldServer.cfg
@@ -875,8 +875,8 @@ MaximumClients=4000
 Address=127.0.0.1
 Port=7780
 StaleSceneTimeout=5
-CertificatePath=/etc/fishmmo/certs/fullchain.pem
-PrivateKeyPath=/etc/fishmmo/certs/privkey.pem
+CertificatePath=/etc/fishmmo/certs/fishmmo.pfx
+CertificatePassword=
 ```
 
 #### SceneServer.cfg
@@ -888,8 +888,8 @@ Address=127.0.0.1
 Port=7790
 StaleSceneTimeout=5
 StaleInstanceSceneTimeout=2
-CertificatePath=/etc/fishmmo/certs/fullchain.pem
-PrivateKeyPath=/etc/fishmmo/certs/privkey.pem
+CertificatePath=/etc/fishmmo/certs/fishmmo.pfx
+CertificatePassword=
 ```
 
 | Key | Description | Default |
@@ -901,8 +901,8 @@ PrivateKeyPath=/etc/fishmmo/certs/privkey.pem
 | `StaleSceneTimeout` | **Minutes** an empty **open-world** scene instance stays loaded before it is unloaded and its scene row deleted. SceneServer only. The templates ship `5`; the code's fallback when the key is missing is also `5` | 5 |
 | `StaleInstanceSceneTimeout` | **Minutes** an empty **Group/PvP (instanced)** scene stays loaded. Deliberately shorter than `StaleSceneTimeout`: a dungeon instance belongs to one character or party, so once it empties it is unlikely to be wanted again, while each one holds a full physics scene. Long enough to survive a wipe-and-run-back or a relog. SceneServer only; the code's fallback is `5` | 2 |
 | `MaxInstanceLifetimeMinutes` | **Minutes** an instanced scene may exist before it is closed regardless of who is inside. SceneServer only. Measured from the scene row's creation, so it includes the time spent queued and loading. `StaleInstanceSceneTimeout` only ever reclaims an **empty** instance, so an occupied one had no upper bound at all — and since a party may hold only one instance at a time, a dungeon nobody finishes locks that party out of every other. Occupants are warned at 10 / 5 / 1 minutes and then returned to the open world through the ordinary leave-instance path. Open-world scenes are exempt. A dungeon difficulty that declares its own `LifetimeMinutes` overrides this for instances opened at it — a timed challenge is one of the few levers that changes how a dungeon plays without touching a number in combat — and this remains the backstop for everything that declares nothing. **Not present in either template** — it exists only as a code fallback, so add the key by hand to override it. Code's fallback when the key is missing is `120` | 120 |
-| `CertificatePath` | PEM certificate for QUIC/TLS (game servers terminate their own TLS) | platform-dependent |
-| `PrivateKeyPath` | PEM private key for QUIC/TLS | platform-dependent |
+| `CertificatePath` | One PKCS #12 file (`.pfx`) with the certificate and its private key, for QUIC/TLS (game servers terminate their own TLS). PEM files are not read. `FISHMMO_CERT_PATH` overrides it | platform-dependent |
+| `CertificatePassword` | Password of the `.pfx`. Empty for the file the Installer makes. Keep a real password out of the `.cfg`: set `FISHMMO_CERT_PASSWORD` together with `FISHMMO_CERT_PATH` instead | empty |
 | `ConnectionTokenHmacKeyBase64` | **Leave empty.** Loaded at runtime from the `connection_token_keys` database table | empty |
 | `AutoVerifyAccounts` | LoginServer only — skip email verification at account creation and at login (Development builds only, never in Production) | `true` (Dev) / `false` (Prod) |
 | `AllowedOrigins` | All game servers — comma-separated CORS origins permitted for WebGL clients | `https://play.fishmmo.com` |
@@ -922,7 +922,7 @@ PrivateKeyPath=/etc/fishmmo/certs/privkey.pem
 
 > The Production login-queue defaults (`500` / `50.0` / `300`) are conservative, sized for roughly 500 concurrent players. The template's own tuning note suggests a queue of `1000–8000` and a timeout of `120–600s` for a launch-scale deployment, and raising the admission rate only alongside more SRP proof workers: 50/s sits under what the proof stage completes on the default two workers (near 100/s), so the queue drains into the pipeline without refilling the cap.
 
-> **Certificate paths are required on every game server.** `CertificatePath` and `PrivateKeyPath` must point to valid PEM files on each server. NGINX cannot terminate QUIC TLS — it only forwards raw UDP. If certificates are missing, the server will fail to start or clients will be unable to connect. See [TLS Certificate Setup for Game Servers](#tls-certificates-lets-encrypt).
+> **A certificate is required on every game server.** `CertificatePath` must point to a valid PKCS #12 file (`.pfx`) on each server; a PEM file does not work. The Installer makes the file. By hand: `openssl pkcs12 -export -in fullchain.pem -inkey privkey.pem -out fishmmo.pfx`. NGINX cannot terminate QUIC TLS — it only forwards raw UDP. If certificates are missing, the server will fail to start or clients will be unable to connect. See [TLS Certificate Setup for Game Servers](#tls-certificates-lets-encrypt).
 
 > **Production:** Edit the `Production/` templates before building. Each SceneServer needs a unique port if running multiple instances (e.g., 7790, 7791, 7792...).
 
@@ -932,10 +932,10 @@ PrivateKeyPath=/etc/fishmmo/certs/privkey.pem
 
 | Platform | Default Certificate Path |
 |---|---|
-| Linux | `/etc/fishmmo/certs/fullchain.pem` |
-| Windows | `C:\ProgramData\FishMMO\certs\fullchain.pem` |
-| macOS | `/usr/local/share/fishmmo/certs/fullchain.pem` |
-| Other | `certs/fullchain.pem` (relative to working directory) |
+| Linux | `/etc/fishmmo/certs/fishmmo.pfx` |
+| Windows | `C:\ProgramData\FishMMO\certs\fishmmo.pfx` |
+| macOS | `/usr/local/share/fishmmo/certs/fishmmo.pfx` |
+| Other | `certs/fishmmo.pfx` (relative to working directory) |
 
 #### Editing the CFGs from the Build dashboard
 
@@ -1284,7 +1284,7 @@ NGINX is the **single public-facing reverse proxy** for all FishMMO traffic. Eve
 
 > **Why QUIC/WebTransport works through NGINX.** WebTransport runs over HTTP/3, which is QUIC, which is UDP. NGINX's `stream` module proxies UDP datagrams at Layer 4 without looking inside them, so the QUIC handshake, its TLS 1.3, and the WebTransport session all happen end-to-end between the client (native or browser) and the game server. NGINX only keeps a per-client mapping (client address ↔ an upstream socket), which is why each port block uses `reuseport` (every datagram of one client goes through the same worker and therefore the same upstream socket) and why `proxy_timeout` must outlive the QUIC idle timeout. The game server sees `127.0.0.1` as the peer, so the real client IP travels in the one-time connection token issued by IPFetch. The browser needs nothing extra: the game host's certificate is a normal publicly trusted one, so `serverCertificateHashes` is not used.
 
-> **Critical:** Because NGINX only forwards UDP at Layer 4, **every game server must be provisioned with valid TLS certificates** via `CertificatePath` and `PrivateKeyPath` in its `.cfg` file. The Installer's Let's Encrypt action does this for you; see [TLS Certificates](#tls-certificates-lets-encrypt).
+> **Critical:** Because NGINX only forwards UDP at Layer 4, **every game server must be provisioned with valid TLS certificates** via `CertificatePath` in its `.cfg` file. The Installer's Let's Encrypt action does this for you; see [TLS Certificates](#tls-certificates-lets-encrypt).
 
 **NGINX routing table** (`example.com` stands for your domain; the template uses `fishmmo.com`):
 
@@ -1386,7 +1386,7 @@ server {
 
 ### TLS Certificates (Let's Encrypt)
 
-> **This is not optional.** Every HTTPS host and every game server needs a publicly trusted certificate. NGINX terminates TLS for `api.`, `play.` and `panel.`; each LoginServer, WorldServer and SceneServer terminates its own QUIC/TLS using `CertificatePath` and `PrivateKeyPath` in its `.cfg`. Browsers will not open a WebTransport session to a game host without a valid certificate for its name.
+> **This is not optional.** Every HTTPS host and every game server needs a publicly trusted certificate. NGINX terminates TLS for `api.`, `play.` and `panel.`; each LoginServer, WorldServer and SceneServer terminates its own QUIC/TLS using the `.pfx` file named by `CertificatePath` in its `.cfg`. Browsers will not open a WebTransport session to a game host without a valid certificate for its name.
 
 One certificate covers everything: `example.com` and `*.example.com`. NGINX reads it from `/etc/letsencrypt/live/example.com/`; the game servers read a copy from `/etc/fishmmo/certs/`, because `/etc/letsencrypt/live` is root-only.
 
@@ -1419,18 +1419,19 @@ The hook creates the `_acme-challenge` TXT record through the Porkbun API, waits
 The same action then:
 
 1. creates the `fishmmo-certs` group and adds the account that runs the game servers (log in again, or restart the service, to pick up the membership);
-2. installs a deploy hook at `/etc/letsencrypt/renewal-hooks/deploy/fishmmo-certificates`, which checks the renewed certificate is unexpired and matches its key, copies `fullchain.pem` and `privkey.pem` into a new `/etc/fishmmo/certs/release.*` directory (`root:fishmmo-certs`, files `0640`), switches the `current` symlink atomically, and reloads NGINX on renewal;
+2. installs a deploy hook at `/etc/letsencrypt/renewal-hooks/deploy/fishmmo-certificates`, which checks the renewed certificate is unexpired and matches its key, copies `fullchain.pem` and `privkey.pem` into a new `/etc/fishmmo/certs/release.*` directory (`root:fishmmo-certs`, files `0640`), makes `fishmmo.pfx` from them for the game servers, switches the `current` symlink atomically, and reloads NGINX on renewal;
 3. runs the hook once, and enables `certbot.timer` / `certbot-renew.timer` (or installs `fishmmo-certbot-renew.timer`);
 4. removes the development-certificate marker if [option 6](#sub-menu-web-server) had been used, so that option can never overwrite the real certificate.
 
 | File | Path |
 |---|---|
+| **Certificate and key for the game servers** (`CertificatePath`, no password) | `/etc/fishmmo/certs/fishmmo.pfx` → `current/fishmmo.pfx` |
 | Full chain certificate | `/etc/fishmmo/certs/fullchain.pem` → `current/fullchain.pem` |
 | Private key | `/etc/fishmmo/certs/privkey.pem` → `current/privkey.pem` |
 
 > **Restart the game servers after a renewal.** MsQuic reads the certificate once at startup and the hook does not interrupt running sessions. With `--reuse-key` the key does not change, so clients keep working either way, but a server still holding the old certificate will serve it until it expires.
 
-> **Multi-machine:** copy `/etc/fishmmo/certs/` to each game server machine (keep the private key `0640`, readable only by the server account's group). NGINX itself needs no certificate for the game ports.
+> **Multi-machine:** copy `/etc/fishmmo/certs/` to each game server machine (keep `fishmmo.pfx` and `privkey.pem` `0640`, readable only by the server account's group). NGINX itself needs no certificate for the game ports.
 
 ---
 

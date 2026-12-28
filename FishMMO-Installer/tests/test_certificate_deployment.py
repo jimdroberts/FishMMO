@@ -87,6 +87,38 @@ namespace FishMMO.Installer {
             self.assertEqual(f.stat().st_mode & 0o777, 0o640)
         self.assertEqual((self.destination / 'current').stat().st_mode & 0o777, 0o750)
 
+    def read_pfx(self, *what):
+        return subprocess.run(['openssl', 'pkcs12', '-in', str(self.destination / 'fishmmo.pfx'), '-passin', 'pass:', '-nodes', *what],
+                              check=True, capture_output=True).stdout
+
+    def assert_pfx_is_the_pair(self):
+        """The file the game servers read holds the deployed certificate and its key, opens without a password, and is as private."""
+        wanted = subprocess.run(['openssl', 'x509', '-in', str(self.lineage / 'fullchain.pem'), '-noout', '-fingerprint', '-sha256'],
+                                check=True, capture_output=True).stdout
+        found = subprocess.run(['openssl', 'x509', '-noout', '-fingerprint', '-sha256'], input=self.read_pfx('-nokeys'),
+                               check=True, capture_output=True).stdout
+        self.assertEqual(found, wanted)
+        public = ['openssl', 'pkey', '-pubout']
+        self.assertEqual(subprocess.run(public, input=self.read_pfx('-nocerts'), check=True, capture_output=True).stdout,
+                         subprocess.run(public, input=(self.lineage / 'privkey.pem').read_bytes(), check=True, capture_output=True).stdout)
+        self.assertEqual((self.destination / 'fishmmo.pfx').stat().st_mode & 0o777, 0o640)
+
+    def test_server_file_is_made_on_install_and_on_renewal(self):
+        self.assertEqual(self.run_hook().returncode, 0)
+        self.assert_pfx_is_the_pair()
+        first = (self.destination / 'fishmmo.pfx').read_bytes()
+        self.make_certificate()
+        self.assertEqual(self.run_hook(RENEWED_LINEAGE=str(self.lineage)).returncode, 0)
+        self.assert_pfx_is_the_pair()
+        self.assertNotEqual((self.destination / 'fishmmo.pfx').read_bytes(), first)
+        self.assertEqual(str((self.destination / 'fishmmo.pfx').readlink()), 'current/fishmmo.pfx')
+
+    def test_server_file_made_by_hand_is_kept(self):
+        (self.destination / 'fishmmo.pfx').write_bytes(b'made by hand')
+        self.assertEqual(self.run_hook().returncode, 0)
+        self.assertEqual((self.destination / 'fishmmo.pfx.manual').read_bytes(), b'made by hand')
+        self.assert_pfx_is_the_pair()
+
     def test_nginx_reload_on_matching_renewal_only(self):
         tools = self.root / 'tools'
         calls = self.root / 'nginx-calls'

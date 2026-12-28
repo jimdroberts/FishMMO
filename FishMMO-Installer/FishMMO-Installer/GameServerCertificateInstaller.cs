@@ -42,6 +42,7 @@ public static class GameServerCertificateInstaller
         if (!await EnsureRenewalTimerAsync()) return false;
         await Log.Info("FishMMOInstaller",
             $"Game-server certificates deployed to {CertificateDirectory}; renewals will update them automatically. " +
+            $"Set CertificatePath={CertificateDirectory}/fishmmo.pfx and an empty CertificatePassword in each server's .cfg. " +
             $"Account '{user}' must start a new login session to acquire group '{ReaderGroup}'. " +
             "Restart running game servers after certificate renewal; certificates are loaded at startup. " +
             "For other service accounts, grant membership in the same reader group.");
@@ -106,11 +107,23 @@ public static class GameServerCertificateInstaller
         chmod 0750 "$release"
         install -g "$reader_group" -m 0640 "$lineage/fullchain.pem" "$release/fullchain.pem"
         install -g "$reader_group" -m 0640 "$lineage/privkey.pem" "$release/privkey.pem"
+        # The game servers read one PKCS #12 file. No password: like privkey.pem, its permissions protect it.
+        openssl pkcs12 -export -in "$release/fullchain.pem" -inkey "$release/privkey.pem" \
+            -out "$release/fishmmo.pfx" -passout pass:
+        openssl pkcs12 -in "$release/fishmmo.pfx" -passin pass: -noout
+        chgrp "$reader_group" "$release/fishmmo.pfx"
+        chmod 0640 "$release/fishmmo.pfx"
         ln -sfn "$(basename "$release")" "$destination/.current.next"
         mv -Tf "$destination/.current.next" "$destination/current"
         published=1
         ln -sfn current/fullchain.pem "$destination/fullchain.pem"
         ln -sfn current/privkey.pem "$destination/privkey.pem"
+        # A file made by hand is kept beside the link, not overwritten.
+        if [[ -e "$destination/fishmmo.pfx" && ! -L "$destination/fishmmo.pfx" ]]; then
+            mv --backup=numbered "$destination/fishmmo.pfx" "$destination/fishmmo.pfx.manual"
+            echo 'Your own fishmmo.pfx was kept as fishmmo.pfx.manual. The new one has no password: leave CertificatePassword empty.'
+        fi
+        ln -sfn current/fishmmo.pfx "$destination/fishmmo.pfx"
         if [[ -n "${RENEWED_LINEAGE:-}" ]] && command -v systemctl >/dev/null && systemctl is-active --quiet nginx; then
             nginx -t
             systemctl reload nginx

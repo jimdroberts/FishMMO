@@ -42,6 +42,11 @@ class DevelopmentCertificateTests(unittest.TestCase):
             self.assertEqual(key.stat().st_mode & 0o007, 0)
         self.assertEqual((self.root / 'ca/privkey.pem').stat().st_mode & 0o777, 0o600)
         self.assertEqual((self.root / 'certs/privkey.pem').stat().st_mode & 0o777, 0o640)
+        server_file = self.root / 'certs/fishmmo.pfx'
+        self.assertEqual(server_file.stat().st_mode & 0o777, 0o640)
+        inside = self.openssl('pkcs12', '-in', server_file, '-passin', 'pass:', '-nodes', '-clcerts', '-nokeys')
+        self.assertEqual(ssl.PEM_cert_to_DER_cert(inside[inside.index('-----BEGIN'):]), ssl.PEM_cert_to_DER_cert(leaf.read_text()))
+        self.assertIn('PRIVATE KEY', self.openssl('pkcs12', '-in', server_file, '-passin', 'pass:', '-nodes', '-nocerts'))
 
     def test_rotation_reuses_ca_and_keeps_previous_leaf(self):
         self.assertEqual(self.generate().returncode, 0)
