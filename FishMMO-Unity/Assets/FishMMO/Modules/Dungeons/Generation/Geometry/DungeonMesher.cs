@@ -31,11 +31,11 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>How far into its cell a wall comes at most where furniture stands against it.</summary>
 		public static float StandDepth(SpaceForm form) => form == SpaceForm.Built ? HalfWall : 0.7f;
 
-		/// <summary>Whether a cell is open to the one over it.</summary>
+		/// <summary>Whether a cell is open to the one over it. The air of another room is not: that room has a floor there.</summary>
 		public static bool OpenAbove(DungeonPlan plan, Cell c)
 		{
-			CellUse up = plan[c.Up()].Use;
-			return up == CellUse.Air || up == CellUse.StairAir || up == CellUse.Hole;
+			CellState up = plan[c.Up()];
+			return up.Use == CellUse.Air && up.Space == plan[c].Space || up.Use == CellUse.StairAir || up.Use == CellUse.Hole;
 		}
 	}
 }

@@ -87,11 +87,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private void OnServerHousingPlotInfoRequest(Connection conn, HousingPlotInfoRequestBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.PlotInfo))
-			{
-				return;
-			}
-			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.PlotInfo, msg.PlotID, out IPlayerCharacter player))
 			{
 				return;
 			}
@@ -110,11 +106,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private void OnServerHousingClaim(Connection conn, HousingClaimBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.Claim))
-			{
-				return;
-			}
-			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.Claim, msg.PlotID, out IPlayerCharacter player))
 			{
 				return;
 			}
@@ -149,11 +141,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private void OnServerHousingRelease(Connection conn, HousingReleaseBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.Release))
-			{
-				return;
-			}
-			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.Release, msg.PlotID, out IPlayerCharacter player))
 			{
 				return;
 			}
@@ -264,11 +252,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private void OnServerHousingPrepayRent(Connection conn, HousingPrepayRentBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.PrepayRent))
-			{
-				return;
-			}
-			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.PrepayRent, msg.PlotID, out IPlayerCharacter player))
 			{
 				return;
 			}

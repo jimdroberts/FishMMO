@@ -47,7 +47,7 @@ namespace FishMMO.Shared.Dungeons
 		private static Transform player;
 
 		private DungeonBuilding building;
-		private Part[] parts = System.Array.Empty<Part>();
+		private readonly List<Part> parts = new List<Part>();
 		private DungeonLamps lamps;
 		private Cell eye, body;
 		private int doors;
@@ -71,19 +71,42 @@ namespace FishMMO.Shared.Dungeons
 
 		private static void Stopped(IPlayerCharacter character) => player = null;
 
+		/// <summary>The local player's place, or null while there is none.</summary>
+		internal static Transform Player => player;
+
 		internal void Take(DungeonBuilding owner)
 		{
 			building = owner;
-			var found = new List<Part>();
 			foreach (Transform child in transform)
 			{
 				if (child.TryGetComponent(out MeshRenderer renderer) && SpaceOf(child.name, out int space))
 				{
-					found.Add(new Part { Renderer = renderer, Space = space, Casting = renderer.shadowCastingMode });
+					parts.Add(new Part { Renderer = renderer, Space = space, Casting = renderer.shadowCastingMode });
 				}
 			}
-			parts = found.ToArray();
 		}
+
+		/// <summary>One that has come since, of a dungeon that comes and goes with the player.</summary>
+		internal void Add(int space, Renderer renderer)
+		{
+			// Those that went leave their places.
+			for (int i = parts.Count - 1; i >= 0 && parts.Count > 64; i--)
+			{
+				if (parts[i].Renderer == null)
+				{
+					parts[i] = parts[parts.Count - 1];
+					parts.RemoveAt(parts.Count - 1);
+				}
+			}
+			var part = new Part { Renderer = renderer, Space = space, Casting = renderer.shadowCastingMode };
+			if (!whole && lamps != null)
+			{
+				Show(ref part, Wanted(part, lamps.Sight));
+			}
+			parts.Add(part);
+		}
+
+		private static Drawn Wanted(in Part part, DungeonSight sight) => sight.Sees(part.Space) ? Drawn.Whole : sight.Shades(part.Space) && part.Casting != ShadowCastingMode.Off ? Drawn.Shadow : Drawn.Not;
 
 		/// <summary>A joined mesh is named after its design, its space and its level.</summary>
 		private static bool SpaceOf(string name, out int space)
@@ -127,9 +150,11 @@ namespace FishMMO.Shared.Dungeons
 			}
 			sight.Settle();
 			whole = false;
-			for (int i = 0; i < parts.Length; i++)
+			for (int i = 0; i < parts.Count; i++)
 			{
-				Show(ref parts[i], sight.Sees(parts[i].Space) ? Drawn.Whole : sight.Shades(parts[i].Space) && parts[i].Casting != ShadowCastingMode.Off ? Drawn.Shadow : Drawn.Not);
+				Part part = parts[i];
+				Show(ref part, Wanted(part, sight));
+				parts[i] = part;
 			}
 		}
 
@@ -144,9 +169,11 @@ namespace FishMMO.Shared.Dungeons
 
 		private void Whole()
 		{
-			for (int i = 0; i < parts.Length && !whole; i++)
+			for (int i = 0; i < parts.Count && !whole; i++)
 			{
-				Show(ref parts[i], Drawn.Whole);
+				Part part = parts[i];
+				Show(ref part, Drawn.Whole);
+				parts[i] = part;
 			}
 			whole = true;
 		}

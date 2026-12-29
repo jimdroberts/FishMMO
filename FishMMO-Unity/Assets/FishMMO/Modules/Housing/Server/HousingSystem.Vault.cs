@@ -14,7 +14,7 @@ using UnityEngine;
 namespace FishMMO.Server.Implementation.World.SceneServer
 {
 	/// <summary>
-	/// Where a house goes when its owner loses the land under it.
+	/// Where a house goes when it is taken down, or its owner loses the land under it.
 	/// </summary>
 	/// <remarks>
 	/// Reclaiming a plot destroys something a player built and paid for. Doing that with no way back
@@ -28,11 +28,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	/// warehouse — and the money leaves the economy, which is the other half of what land tax is
 	/// for.</para>
 	///
-	/// <para>Buying back is not open yet. A vault row is a structure template and a count, and there
-	/// is nowhere yet to put one: structures are not items, and a plot's pieces are placed, not
-	/// carried. Retrieval used to charge the fee and delete the row anyway, handing over nothing.
-	/// It is refused until there is somewhere for the pieces to go; the fee is still quoted, and
-	/// forfeiting still works.</para>
+	/// <para>A structure taken down on purpose goes the same way, on the same terms (<see cref="RemoveStructure"/>).</para>
+	///
+	/// <para>What comes back out is a kit, an item (<see cref="StructureKitTemplate"/>), and the build window puts one up again
+	/// in place of the structure's price. A structure with no kit cannot be taken out
+	/// (<see cref="HousingResult.NotRetrievable"/>), and nothing is charged for trying.</para>
 	/// </remarks>
 	public partial class HousingSystem
 	{
@@ -273,8 +273,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		public void RetrieveFromVault(Connection conn, IPlayerCharacter player, long vaultID)
 		{
-			if (player == null || vaultID <= 0 || !IsHousingEnabled)
+			if (player == null || !IsHousingEnabled)
 			{
+				SendHousingResult(conn, 0, player == null ? HousingResult.CannotAct : HousingResult.Disabled);
+				return;
+			}
+			if (vaultID <= 0)
+			{
+				SendHousingResult(conn, 0, HousingResult.NothingStored);
 				return;
 			}
 			if (currencyTemplate == null)
@@ -335,6 +341,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			if (player == null || player.ID != entry.CharacterID)
 			{
+				// The character left while its vault was read. Whoever holds the connection now asked for nothing.
 				return;
 			}
 			PlotStructureTemplate structure = PlotStructureTemplate.Get<PlotStructureTemplate>(entry.TemplateID);
@@ -531,8 +538,14 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		public void ForfeitFromVault(Connection conn, IPlayerCharacter player, long vaultID)
 		{
-			if (player == null || vaultID <= 0 || !IsHousingEnabled)
+			if (player == null || !IsHousingEnabled)
 			{
+				SendHousingResult(conn, 0, player == null ? HousingResult.CannotAct : HousingResult.Disabled);
+				return;
+			}
+			if (vaultID <= 0)
+			{
+				SendHousingResult(conn, 0, HousingResult.NothingStored);
 				return;
 			}
 

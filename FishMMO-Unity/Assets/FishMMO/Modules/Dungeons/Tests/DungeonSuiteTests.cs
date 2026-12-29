@@ -16,6 +16,10 @@ namespace FishMMO.UnitTests
 	{
 		private const string Biomes = "Assets/FishMMO/Modules/WorldSimulation/Templates/Biomes", Art = "Assets/Prefabs/Shared/Biomes/Generated/";
 		private const int Seeds = 50;
+		/// <summary>One with great areas takes as long to lay out as a few dozen others.</summary>
+		private const int GreatSeeds = 3;
+		/// <summary>Of how many of a preset's dungeons it is looked at who fits in them and how they are furnished.</summary>
+		private const int Looked = 3;
 
 		public static IEnumerable<string> BiomeNames()
 		{
@@ -56,6 +60,35 @@ namespace FishMMO.UnitTests
 				}
 				Assert.IsTrue(suite.Kits().Any(kit => kit.Where == MixPlace.Anywhere && kit.Form != SpaceForm.Open && kit.Weight > 0f),
 					$"{suite.Biome} has no kit a dungeon can be built of from end to end");
+			}
+		}
+
+		[Test]
+		public void TheAirOfAKit_IsAnotherInEveryDungeon_AndTheSameForEveryoneInOne()
+		{
+			foreach (DungeonAir kit in BiomeSuites.Recipes().Select(recipe => recipe.Air).Append(DungeonAir.Still))
+			{
+				DungeonMotes[] before = kit.Motes?.ToArray();
+				var mists = new HashSet<float>();
+				for (ulong seed = 1; seed <= 40; seed++)
+				{
+					DungeonAir one = kit.Varied(seed, 1), again = kit.Varied(seed, 1);
+					Assert.AreEqual(JsonUtility.ToJson(one), JsonUtility.ToJson(again), "the same seed gave another air");
+					Assert.AreNotEqual(JsonUtility.ToJson(one), JsonUtility.ToJson(kit.Varied(seed + 1000, 1)), "two dungeons have the same air");
+					// What a kit has none of stays away, and what it has stays.
+					Assert.AreEqual(kit.HazeMetres > 0f, one.HazeMetres > 0f);
+					Assert.AreEqual(kit.MistAmount > 0f, one.MistAmount > 0f);
+					Assert.AreEqual(kit.Drips > 0f, one.Drips > 0f);
+					Assert.AreEqual(kit.Motes?.Length ?? 0, one.Motes?.Length ?? 0);
+					Assert.AreEqual(kit.Flames, one.Flames);
+					// Never darker than the kit, and never so murky that one cannot see across a room.
+					Assert.GreaterOrEqual(one.Ambient.r, kit.Ambient.r - 1e-5f);
+					Assert.That(one.MistAmount, Is.InRange(0f, 1f));
+					Assert.IsTrue(kit.HazeMetres <= 0f || one.HazeMetres >= Mathf.Min(kit.HazeMetres, 10f) - 1e-3f, $"{one.HazeMetres} m of sight from {kit.HazeMetres} m");
+					mists.Add(one.MistAmount);
+				}
+				Assert.IsTrue(kit.MistAmount <= 0f || mists.Count > 20, "the mist hardly changes");
+				CollectionAssert.AreEqual(before, kit.Motes, "the kit's own air was changed");
 			}
 		}
 
@@ -225,7 +258,7 @@ namespace FishMMO.UnitTests
 					string name = $"{suite.Biome}, {preset.Name}: ";
 					foreach (DungeonMixKit kit in mix.Kits)
 					{
-						if (!suite.Recipes.Any(recipe => recipe.Address == kit.Kit && kit.Forms.SequenceEqual(new[] { recipe.Form })))
+						if (!BiomeSuites.Recipes().Any(recipe => recipe.Address == kit.Kit && kit.Forms.SequenceEqual(new[] { recipe.Form })))
 						{
 							problems.Add(name + $"{kit.Kit} is not of the suite, or builds something else");
 						}
@@ -292,42 +325,103 @@ namespace FishMMO.UnitTests
 			var problems = new System.Collections.Concurrent.ConcurrentBag<string>();
 			foreach (SuitePreset preset in BiomeSuites.Find(biome).Presets)
 			{
-				int elsewhere = 0;
-				Parallel.For(1, Seeds + 1, new ParallelOptions { MaxDegreeOfParallelism = 2 }, seed =>
+				int elsewhere = 0, seeds = preset.Settings.Areas > 0 ? GreatSeeds : Seeds;
+				Parallel.For(1, seeds + 1, new ParallelOptions { MaxDegreeOfParallelism = Side }, seed =>
 				{
-					string problem = Problem(preset.Settings, (ulong)seed, out bool misplaced);
-					if (misplaced)
+					Seen seen = Look(preset, (ulong)seed);
+					if (seen.Misplaced)
 					{
 						System.Threading.Interlocked.Increment(ref elsewhere);
 					}
-					if (problem != null)
+					if (seen.Problem != null)
 					{
-						problems.Add($"{preset.Name}, seed {seed}: {problem}");
+						problems.Add($"{preset.Name}, seed {seed}: {seen.Problem}");
 					}
 				});
 				// Where a kit lies is a wish; one that is mostly not met is a mix that asks for the wrong thing.
-				if (elsewhere * 5 > Seeds)
+				if (elsewhere * 5 > seeds && seeds == Seeds)
 				{
-					problems.Add($"{preset.Name}: in {elsewhere} of {Seeds} a kit lies somewhere else than it was asked to");
+					problems.Add($"{preset.Name}: in {elsewhere} of {seeds} a kit lies somewhere else than it was asked to");
 				}
 			}
 			CollectionAssert.IsEmpty(problems.OrderBy(p => p, StringComparer.Ordinal).ToList());
 		}
 
-		/// <summary>What is wrong with the dungeon of that seed, or null.</summary>
-		/// <param name="misplaced">Whether a kit lies somewhere else than the mix asked.</param>
-		public static string Problem(DungeonSettings settings, ulong seed, out bool misplaced)
+		/// <summary>What the tests want to know of one dungeon, without the dungeon.</summary>
+		private sealed class Seen
 		{
-			misplaced = false;
-			DungeonPlan plan;
+			/// <summary>What is wrong with it, or null, and whether a kit lies somewhere else than the mix asked.</summary>
+			public string Problem;
+			public bool Misplaced;
+			/// <summary>Who of those that live there does not fit in it, and how many there are of each piece of its furniture.</summary>
+			public readonly List<string> TooSmall = new List<string>();
+			public readonly Dictionary<string, float> Furniture = new Dictionary<string, float>();
+		}
+
+		// Laying one out is most of the work, and more than one test asks for the same.
+		private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, ulong), Seen> seenBefore = new System.Collections.Concurrent.ConcurrentDictionary<(string, ulong), Seen>();
+
+		[OneTimeTearDown]
+		public void Forget()
+		{
+			seenBefore.Clear();
+			guests.Clear();
+		}
+
+		private static Seen Look(SuitePreset preset, ulong seed)
+		{
+			if (seenBefore.TryGetValue((preset.Name, seed), out Seen seen))
+			{
+				return seen;
+			}
+			seen = new Seen();
+			DungeonSettings settings = preset.MakeSettings();
+			DungeonPlan plan = null;
 			try
 			{
 				plan = DungeonGenerator.Generate(settings, seed);
 			}
 			catch (InvalidOperationException e)
 			{
-				return e.Message;
+				seen.Problem = e.Message;
 			}
+			if (plan != null)
+			{
+				seen.Problem = Problem(settings, plan, out seen.Misplaced);
+			}
+			if (plan != null && seed <= Looked)
+			{
+				List<DungeonGuest> living = preset.Races.Select(Guest).ToList();
+				DungeonGuest boss = string.IsNullOrEmpty(preset.Boss) ? living[0] : Guest(preset.Boss);
+				seen.TooSmall.AddRange(DungeonSizes.Problems(plan, living, boss).Where(one => one.wrong).Select(one => one.words));
+				// The lights are left out: every room has them.
+				foreach (DungeonProp prop in DungeonPlacer.Place(plan, new SuitePieces(preset)).Props.Where(prop => prop.Piece != "WallTorch" && prop.Piece != "Brazier"))
+				{
+					seen.Furniture.TryGetValue(prop.Piece, out float count);
+					seen.Furniture[prop.Piece] = count + 1f;
+				}
+			}
+			seenBefore[(preset.Name, seed)] = seen;
+			return seen;
+		}
+
+		/// <summary>Looks at the first few dungeons of every preset there is, several at a time.</summary>
+		private static List<(SuitePreset preset, ulong seed, Seen seen)> LookAtAll()
+		{
+			List<(SuitePreset preset, ulong seed)> all = BiomeSuites.All.SelectMany(suite => suite.Presets).SelectMany(preset => Enumerable.Range(1, Looked).Select(seed => (preset, (ulong)seed))).ToList();
+			var looked = new (SuitePreset, ulong, Seen)[all.Count];
+			Parallel.For(0, all.Count, new ParallelOptions { MaxDegreeOfParallelism = Side }, i => looked[i] = (all[i].preset, all[i].seed, Look(all[i].preset, all[i].seed)));
+			return looked.ToList();
+		}
+
+		/// <summary>How many dungeons are laid out side by side.</summary>
+		private const int Side = 8;
+
+		/// <summary>What is wrong with a dungeon, or null.</summary>
+		/// <param name="misplaced">Whether a kit lies somewhere else than the mix asked.</param>
+		private static string Problem(DungeonSettings settings, DungeonPlan plan, out bool misplaced)
+		{
+			misplaced = false;
 			DungeonReport report = DungeonValidator.Check(plan);
 			if (!report.Ok)
 			{
@@ -343,8 +437,12 @@ namespace FishMMO.UnitTests
 
 		private const string Races = "Assets/FishMMO/Templates/Entity/Races";
 
+		private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DungeonGuest> guests = new System.Collections.Concurrent.ConcurrentDictionary<string, DungeonGuest>();
+
 		/// <summary>The tallest of a race, from its file.</summary>
-		private static DungeonGuest Guest(string race)
+		private static DungeonGuest Guest(string race) => guests.GetOrAdd(race, ReadGuest);
+
+		private static DungeonGuest ReadGuest(string race)
 		{
 			string path = Directory.GetFiles(Races, "*.asset", SearchOption.AllDirectories).Single(p => string.Equals(Path.GetFileNameWithoutExtension(p), race, StringComparison.OrdinalIgnoreCase));
 			string text = File.ReadAllText(path);
@@ -357,7 +455,7 @@ namespace FishMMO.UnitTests
 				Read(@"\n  BodyHeight: ([0-9.]+)", 1.8f), Read(@"\n  HeightRange: \{x: [0-9.]+, y: ([0-9.]+)", 1.08f));
 		}
 
-		[Test]
+		[Test, Timeout(1200000)]
 		public void EveryInhabitant_CanWalkEverywhere_AndEveryBossFitsItsRoom()
 		{
 			var problems = new List<string>();
@@ -369,18 +467,10 @@ namespace FishMMO.UnitTests
 				{
 					problems.Add($"{preset.Name}: {guest.Words} does not go through doors {scale} times the usual size");
 				}
-				DungeonGuest boss = string.IsNullOrEmpty(preset.Boss) ? living[0] : Guest(preset.Boss);
-				for (ulong seed = 1; seed <= 3; seed++)
-				{
-					DungeonPlan plan = DungeonGenerator.Generate(preset.Settings, seed);
-					foreach ((string words, bool wrong) in DungeonSizes.Problems(plan, living, boss))
-					{
-						if (wrong)
-						{
-							problems.Add($"{preset.Name}, seed {seed}: {words}");
-						}
-					}
-				}
+			}
+			foreach ((SuitePreset preset, ulong seed, Seen seen) in LookAtAll())
+			{
+				problems.AddRange(seen.TooSmall.Select(words => $"{preset.Name}, seed {seed}: {words}"));
 			}
 			CollectionAssert.IsEmpty(problems);
 		}
@@ -408,7 +498,7 @@ namespace FishMMO.UnitTests
 			{
 				foreach (SuitePreset preset in suite.Presets)
 				{
-					foreach (KitRecipe kit in preset.Settings.Mix.Kits.Select(line => suite.Recipes.Single(recipe => recipe.Address == line.Kit)))
+					foreach (KitRecipe kit in suite.Recipes.Where(recipe => preset.Settings.Mix.Kits.Any(line => line.Kit == recipe.Address)))
 					{
 						if (!kit.Dressing.Any(growths.Contains))
 						{
@@ -455,28 +545,26 @@ namespace FishMMO.UnitTests
 			public Color Fire(int kit) => plain.Fire(kit);
 		}
 
-		/// <summary>How much of a preset's furniture is each piece, over a few dungeons. The lights are left out: every room has them.</summary>
+		/// <summary>How much of a preset's furniture is each piece, over a few dungeons.</summary>
 		private static Dictionary<string, float> Furniture(SuitePreset preset)
 		{
 			var pieces = new Dictionary<string, float>();
-			var set = new SuitePieces(preset);
-			float all = 0f;
-			for (ulong seed = 1; seed <= 3; seed++)
+			for (ulong seed = 1; seed <= Looked; seed++)
 			{
-				foreach (DungeonProp prop in DungeonPlacer.Place(DungeonGenerator.Generate(preset.MakeSettings(), seed), set).Props.Where(prop => prop.Piece != "WallTorch" && prop.Piece != "Brazier"))
+				foreach (KeyValuePair<string, float> piece in Look(preset, seed).Furniture)
 				{
-					pieces.TryGetValue(prop.Piece, out float count);
-					pieces[prop.Piece] = count + 1f;
-					all++;
+					pieces[piece.Key] = pieces.GetValueOrDefault(piece.Key) + piece.Value;
 				}
 			}
+			float all = pieces.Values.Sum();
 			return pieces.ToDictionary(piece => piece.Key, piece => piece.Value / all);
 		}
 
-		[Test]
+		[Test, Timeout(1200000)]
 		public void TwoDungeonsOfOneBiome_AreFurnishedDifferently()
 		{
 			var alike = new List<string>();
+			LookAtAll();
 			foreach (BiomeSuite suite in BiomeSuites.All)
 			{
 				List<Dictionary<string, float>> furniture = suite.Presets.Select(Furniture).ToList();

@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Coral Reef - Built
     Name: Grown Palace
     Form: 0
-    Weight: 0.66
-    Share: 0.57
+    Weight: 0.75
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Coral Reef - Cave
     Name: Reef Hollows
     Form: 1
-    Weight: 0.66
-    Share: 0.6
+    Weight: 0.75
+    Share: 0.61
     Where: 0
   - Kit: Dungeons/Kit/Coral Reef - Open
     Name: Lagoon Floor
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.32
     Where: 1
   Presets:
@@ -39,9 +39,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 8
+      MainRooms: 11
       SideRooms: 6
-      Floors: 4
+      Floors: 7
       Direction: 1
       LockedDoors: 2
       SecretRooms: 4
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Coral Reef - Built
@@ -89,7 +94,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 13
       SideRooms: 5
-      Floors: 3
+      Floors: 6
       Direction: 2
       LockedDoors: 0
       SecretRooms: 3
@@ -109,6 +114,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Coral Reef - Open
@@ -131,9 +141,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 7
+      MainRooms: 10
       SideRooms: 6
-      Floors: 3
+      Floors: 6
       Direction: 0
       LockedDoors: 1
       SecretRooms: 3
@@ -153,6 +163,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Coral Reef - Built
@@ -174,18 +189,75 @@ MonoBehaviour:
     Uses:
     - Study
     - Den
+  - Name: The Blue Room
+    About: What the reef has been growing round all this time.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 7
+      Floors: 8
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 2
+      Loops: 5
+      Shortcuts: 3
+      Holes: 3
+      MiniBosses: 3
+      Vistas: 2
+      Traps: 0.3
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.6
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Coral Reef - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Coral Reef - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - crabfolk
+    - eelfolk
+    Boss: giant eel
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: 'Bright, busy and sharp: a city grown rather than built.'
   - Entry: kits/Dungeons/Kit/Coral Reef - Built
-    Print: "Dungeons/Kit/Coral Reef - Built\xB7Grown Palace\xB7Built\xB70.66\xB70.57\xB7Anywhere"
+    Print: "Dungeons/Kit/Coral Reef - Built\xB7Grown Palace\xB7Built\xB70.75\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Coral Reef - Cave
-    Print: "Dungeons/Kit/Coral Reef - Cave\xB7Reef Hollows\xB7Cave\xB70.66\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Coral Reef - Cave\xB7Reef Hollows\xB7Cave\xB70.75\xB70.61\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Coral Reef - Open
-    Print: "Dungeons/Kit/Coral Reef - Open\xB7Lagoon Floor\xB7Open\xB70.66\xB70.32\xB7Start"
+    Print: "Dungeons/Kit/Coral Reef - Open\xB7Lagoon Floor\xB7Open\xB70.5\xB70.32\xB7Start"
   - Entry: presets/Court of a Thousand Colours
-    Print: "Court of a Thousand Colours\xB7Every guest is dressed to be noticed. Some are dressed to be left alone.\xB7Normal\xB71\xB7siren\xB7reefborn,merfolk\xB7Chapel,Library\xB78\xB76\xB74\xB7Up\xB72\xB74\xB70\xB71\xB70\xB73\xB70\xB70.3\xB71.35\xB70\xB70.1\xB70\xB70\xB70\xB72|style Court|Dungeons/Kit/Coral Reef - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Coral Reef - Open\xB70.4\xB7Start\xB7Open"
+    Print: "Court of a Thousand Colours\xB7Every guest is dressed to be noticed. Some are dressed to be left alone.\xB7Normal\xB71\xB7siren\xB7reefborn,merfolk\xB7Chapel,Library\xB711\xB76\xB77\xB7Up\xB72\xB74\xB70\xB71\xB70\xB73\xB70\xB70.3\xB71.35\xB70\xB70.1\xB70\xB70\xB70\xB72|style Court|lifts 2|Dungeons/Kit/Coral Reef - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Coral Reef - Open\xB70.4\xB7Start\xB7Open"
   - Entry: presets/Sharp Garden
-    Print: "Sharp Garden\xB7In through the lagoon, and thinner, and thinner.\xB7Normal\xB71\xB7giant eel\xB7crabfolk,eelfolk\xB7\xB713\xB75\xB73\xB7Wander\xB70\xB73\xB74\xB71\xB73\xB72\xB70\xB70.4\xB70.85\xB70\xB70.5\xB70\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Coral Reef - Open\xB70.25\xB7Start\xB7Open|Dungeons/Kit/Coral Reef - Cave\xB70.75\xB7Anywhere\xB7Cave"
+    Print: "Sharp Garden\xB7In through the lagoon, and thinner, and thinner.\xB7Normal\xB71\xB7giant eel\xB7crabfolk,eelfolk\xB7\xB713\xB75\xB76\xB7Wander\xB70\xB73\xB74\xB71\xB73\xB72\xB70\xB70.4\xB70.85\xB70\xB70.5\xB70\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Coral Reef - Open\xB70.25\xB7Start\xB7Open|Dungeons/Kit/Coral Reef - Cave\xB70.75\xB7Anywhere\xB7Cave"
   - Entry: presets/The Bleached Wing
-    Print: "The Bleached Wing\xB7Nobody goes there now. It has gone white, and it is very quiet.\xB7Normal\xB71\xB7sea serpent\xB7wraith,reefborn\xB7Study,Den\xB77\xB76\xB73\xB7Down\xB71\xB73\xB75\xB71\xB73\xB72\xB70\xB70.15\xB71.15\xB70\xB70.75\xB70\xB70\xB73.3\xB73|style Drowned|Dungeons/Kit/Coral Reef - Built\xB70.55\xB7Anywhere\xB7Built|Dungeons/Kit/Coral Reef - Cave\xB70.45\xB7Deep\xB7Cave"
+    Print: "The Bleached Wing\xB7Nobody goes there now. It has gone white, and it is very quiet.\xB7Normal\xB71\xB7sea serpent\xB7wraith,reefborn\xB7Study,Den\xB710\xB76\xB76\xB7Down\xB71\xB73\xB75\xB71\xB73\xB72\xB70\xB70.15\xB71.15\xB70\xB70.75\xB70\xB70\xB73.3\xB73|style Drowned|lifts 1|Dungeons/Kit/Coral Reef - Built\xB70.55\xB7Anywhere\xB7Built|Dungeons/Kit/Coral Reef - Cave\xB70.45\xB7Deep\xB7Cave"
+  - Entry: presets/The Blue Room
+    Print: "The Blue Room\xB7What the reef has been growing round all this time.\xB7Normal\xB71\xB7giant eel\xB7crabfolk,eelfolk\xB7Chapel,Store,Den\xB78\xB77\xB78\xB7Down\xB71\xB72\xB75\xB73\xB73\xB73\xB72\xB70.3\xB71\xB70.6\xB70.7\xB70\xB70\xB70\xB73|style Shaft|lifts 1|areas 1\xB7|Dungeons/Kit/Coral Reef - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Coral Reef - Built\xB70.35\xB7Anywhere\xB7Built"

@@ -39,6 +39,16 @@ namespace FishMMO.Shared.Structures.Tools
 			AssetDatabase.SaveAssets();
 		}
 
+		/// <summary>
+		/// Cuts world scenes again with the module's structures on their sites: the arguments are those of
+		/// <see cref="WorldDesign.WorldRecutBatch"/>. The kits have to be there (<see cref="Build"/>).
+		/// </summary>
+		public static void RecutWithStructures()
+		{
+			StructureStandIns.On = true;
+			WorldDesign.WorldRecutBatch.RecutFromCommandLine();
+		}
+
 		/// <summary>Moves on to the next seed until the check has nothing to say.</summary>
 		private static StructureReport FindGood(StructureSession session)
 		{

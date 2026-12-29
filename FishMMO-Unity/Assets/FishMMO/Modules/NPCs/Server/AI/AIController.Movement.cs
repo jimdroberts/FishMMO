@@ -116,6 +116,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		}
 
 		/// <summary>
+		/// Whether shut doors do not stop it: a town's own people open them, and raiders break in. Everything else stays on its
+		/// side (<see cref="ShutDoors"/>).
+		/// </summary>
+		public bool PassesDoors => (Ward != null && !IsCharmed) || raidOrder != RaidOrder.None;
+
+		/// <summary>Whether a shut door stands between it and a character: neither can be seen or struck by the other.</summary>
+		public bool IsShutOffFrom(ICharacter other) => other != null && other.Transform != null &&
+			ShutDoors.Between(PhysicsScene, AimOrigin, AIAimSolver.ResolveAimPoint(other.Transform.position, other.Collider, AIAimPoint.Center));
+
+		/// <summary>
 		/// Resets the navigation recovery state. Called from <see cref="AIController.ResetForPool"/>.
 		/// </summary>
 		private void ResetMovementState()
@@ -359,7 +369,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			bool strandedOnPartialPath = Navigator.PathStatus == NavMeshPathStatus.PathPartial &&
 										 Navigator.RemainingDistance <= Mathf.Max(tolerance, Navigator.StoppingDistance);
 
-			if ((wantsToMove && !isMoving) || strandedOnPartialPath)
+			if ((wantsToMove && !isMoving) || strandedOnPartialPath || Navigator.HeldByDoor)
 			{
 				MoveData.StuckTimer += deltaTime;
 				if (StuckTimeout > 0f && MoveData.StuckTimer >= StuckTimeout)
@@ -405,8 +415,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 			MoveData.StuckRecoveryAttempts++;
 
-			// Escalate to a warp only after the NPC has visibly failed to walk out of it.
-			bool shouldWarp = StuckWarpTimeout > 0f && MoveData.StuckTimer >= StuckWarpTimeout;
+			// Escalate to a warp only after the NPC has visibly failed to walk out of it. Never past a shut door, except home:
+			// what the door shut out of its own room has no other way back.
+			bool shouldWarp = StuckWarpTimeout > 0f && MoveData.StuckTimer >= StuckWarpTimeout &&
+				(!Navigator.HeldByDoor || (RequestedDestination - Home).sqrMagnitude < 4f);
 
 			if (shouldWarp)
 			{

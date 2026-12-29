@@ -207,12 +207,12 @@ namespace FishMMO.Shared.Dungeons
 				float y = 1f - 2f * (i + 0.5f) / Ways, r = Mathf.Sqrt(1f - y * y), a = i * 2.39996323f + turn;
 				var way = new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r);
 				KitRays.Hit hit = seen.Look(eye, way, 200f, true);
-				if (Bad(hit) && Sure(seen, eye, way))
+				if (Bad(hit) && Sure(seen, eye, way, hit.Any ? hit.Distance : 0f))
 				{
 					Say(Gap(hit, eye, way, build, shapes, "one looks"));
 				}
 				hit = solid.Look(eye, way, 200f, true);
-				if (Bad(hit) && Sure(solid, eye, way))
+				if (Bad(hit) && Sure(solid, eye, way, hit.Any ? hit.Distance : 0f))
 				{
 					Say(Gap(hit, eye, way, build, shapes, "a body gets"));
 				}
@@ -223,13 +223,14 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>Nothing there, or something seen from behind, which is not drawn.</summary>
 		private static bool Bad(KitRays.Hit hit) => !hit.Any || !hit.Front && hit.Tag >= 0;
 
-		/// <summary>Whether a gap is one: wider than the hair's breadth that rounding leaves between two faces.</summary>
-		private static bool Sure(KitRays rays, Vector3 eye, Vector3 way)
+		/// <summary>Whether a gap is one: wider than the hair's breadth that rounding leaves between two faces, and than a dot on the screen from where one looks.</summary>
+		private static bool Sure(KitRays rays, Vector3 eye, Vector3 way, float distance = 0f)
 		{
 			Vector3 side = Vector3.Cross(way, Mathf.Abs(way.y) < 0.9f ? Vector3.up : Vector3.right).normalized, over = Vector3.Cross(side, way);
+			float aside = Mathf.Max(0.004f, distance * 0.001f);
 			for (int k = 0; k < 4; k++)
 			{
-				if (!Bad(rays.Look(eye + ((k & 1) == 0 ? side : over) * (k < 2 ? 0.004f : -0.004f), way, 200f, true)))
+				if (!Bad(rays.Look(eye + ((k & 1) == 0 ? side : over) * (k < 2 ? aside : -aside), way, 200f, true)))
 				{
 					return false;
 				}

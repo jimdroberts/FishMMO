@@ -536,7 +536,8 @@ namespace FishMMO.UnitTests.WorldDesign
 			int sink = site.IndexOf("Sink?.Add(prefab, position, rotation, scale", StringComparison.Ordinal);
 			Assert.That(pick, Is.GreaterThan(0));
 			Assert.That(pick, Is.LessThan(sink), "the roof variant is picked before the prop is laid and dressed");
-			Assert.That(site, Does.Contain("StructurePieces.EmittersOf(piece, variant, roof)"), "a variant's chimney smokes from its own roof");
+			Assert.That(Code("PointsOfInterest/Templates/StructureKitPieceSource.cs"), Does.Contain("Emitters = StructurePieces.EmittersOf(piece, variant, roof)"), "a variant's chimney smokes from its own roof");
+			Assert.That(site, Does.Contain("in fittings.Emitters)"), "what a piece gives off is laid with it");
 			Assert.That(Code("PointsOfInterest/Templates/StructureKitPieceSource.cs"), Does.Contain("StructurePaletteDressing.RoofVariant(prefab, palette)"));
 			string generator = Code("ProceduralArt/BiomeArtGenerator.Structures.cs");
 			Assert.That(generator, Does.Contain("StructureRoofs.Needed(PalettesInUse())"));

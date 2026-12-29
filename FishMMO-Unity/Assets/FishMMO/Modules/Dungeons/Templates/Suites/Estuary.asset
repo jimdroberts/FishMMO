@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Estuary - Built
     Name: Sluice House
     Form: 0
-    Weight: 0.66
-    Share: 0.47
+    Weight: 0.75
+    Share: 0.43
     Where: 0
   - Kit: Dungeons/Kit/Estuary - Cave
     Name: Inside the Dyke
     Form: 1
-    Weight: 0.33
-    Share: 0.9
+    Weight: 0.5
+    Share: 0.77
     Where: 0
   - Kit: Dungeons/Kit/Estuary - Open
     Name: Mudflat
     Form: 2
-    Weight: 1
+    Weight: 0.75
     Share: 0.38
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 13
       SideRooms: 5
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 4
       SecretRooms: 1
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Estuary - Built
@@ -87,9 +92,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 5
+      MainRooms: 8
       SideRooms: 9
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 0
       SecretRooms: 3
@@ -109,6 +114,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Estuary - Cave
@@ -133,7 +143,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 12
       SideRooms: 4
-      Floors: 1
+      Floors: 3
       Direction: 2
       LockedDoors: 1
       SecretRooms: 5
@@ -153,6 +163,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Estuary - Open
@@ -174,18 +189,75 @@ MonoBehaviour:
     Uses:
     - Chapel
     - Store
+  - Name: The Great Sluice
+    About: It holds back a river nobody has on a map.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 6
+      Floors: 6
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 3
+      Loops: 6
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 3
+      Traps: 0.1
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.6
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Estuary - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Estuary - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - giant rat
+    - otterfolk
+    Boss: giant beetle
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Brick sluices, salt marsh and dykes with rooms inside.
   - Entry: kits/Dungeons/Kit/Estuary - Built
-    Print: "Dungeons/Kit/Estuary - Built\xB7Sluice House\xB7Built\xB70.66\xB70.47\xB7Anywhere"
+    Print: "Dungeons/Kit/Estuary - Built\xB7Sluice House\xB7Built\xB70.75\xB70.43\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Estuary - Cave
-    Print: "Dungeons/Kit/Estuary - Cave\xB7Inside the Dyke\xB7Cave\xB70.33\xB70.9\xB7Anywhere"
+    Print: "Dungeons/Kit/Estuary - Cave\xB7Inside the Dyke\xB7Cave\xB70.5\xB70.77\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Estuary - Open
-    Print: "Dungeons/Kit/Estuary - Open\xB7Mudflat\xB7Open\xB71\xB70.38\xB7Anywhere"
+    Print: "Dungeons/Kit/Estuary - Open\xB7Mudflat\xB7Open\xB70.75\xB70.38\xB7Anywhere"
   - Entry: presets/Burrow in the Dyke
-    Print: "Burrow in the Dyke\xB7It only takes one.\xB7Normal\xB71\xB7giant beetle\xB7giant rat,otterfolk\xB7\xB75\xB79\xB72\xB7Wander\xB70\xB73\xB77\xB71\xB72\xB71\xB70\xB70\xB70.7\xB70\xB70.5\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Estuary - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Estuary - Open\xB70.1\xB7End\xB7Open"
+    Print: "Burrow in the Dyke\xB7It only takes one.\xB7Normal\xB71\xB7giant beetle\xB7giant rat,otterfolk\xB7\xB78\xB79\xB74\xB7Wander\xB70\xB73\xB77\xB71\xB72\xB71\xB70\xB70\xB70.7\xB70\xB70.5\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Estuary - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Estuary - Open\xB70.1\xB7End\xB7Open"
   - Entry: presets/Parish of the Sands
-    Print: "Parish of the Sands\xB7At the lowest tide of the year one can walk to church.\xB7Normal\xB71\xB7sea giant\xB7drowned one,wraith\xB7Chapel,Store\xB712\xB74\xB71\xB7Wander\xB71\xB75\xB75\xB71\xB70\xB73\xB75\xB70.15\xB71.25\xB70\xB70.9\xB70\xB70\xB75.4\xB73|style Court|Dungeons/Kit/Estuary - Open\xB70.7\xB7Anywhere\xB7Open|Dungeons/Kit/Estuary - Built\xB70.3\xB7End\xB7Built"
+    Print: "Parish of the Sands\xB7At the lowest tide of the year one can walk to church.\xB7Normal\xB71\xB7sea giant\xB7drowned one,wraith\xB7Chapel,Store\xB712\xB74\xB73\xB7Wander\xB71\xB75\xB75\xB71\xB70\xB73\xB75\xB70.15\xB71.25\xB70\xB70.9\xB70\xB70\xB75.4\xB73|style Court|lifts 1|Dungeons/Kit/Estuary - Open\xB70.7\xB7Anywhere\xB7Open|Dungeons/Kit/Estuary - Built\xB70.3\xB7End\xB7Built"
+  - Entry: presets/The Great Sluice
+    Print: "The Great Sluice\xB7It holds back a river nobody has on a map.\xB7Normal\xB71\xB7giant beetle\xB7giant rat,otterfolk\xB7Chapel,Store,Den\xB79\xB76\xB76\xB7Down\xB71\xB73\xB76\xB71\xB70\xB72\xB73\xB70.1\xB71\xB70.6\xB70.7\xB70\xB70\xB70\xB73|style Cavern|lifts 1|areas 1\xB7|Dungeons/Kit/Estuary - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Estuary - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/The Sluice Must Hold
-    Print: "The Sluice Must Hold\xB7Nine gates. Somebody is opening them, from the sea side.\xB7Normal\xB71\xB7water elemental\xB7drowned one,eelfolk\xB7Forge,Store\xB713\xB75\xB72\xB7Wander\xB74\xB71\xB70\xB74\xB72\xB72\xB72\xB70.6\xB70.95\xB70\xB70.35\xB70\xB70\xB70\xB75|style Works|Dungeons/Kit/Estuary - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Estuary - Open\xB70.35\xB7Anywhere\xB7Open"
+    Print: "The Sluice Must Hold\xB7Nine gates. Somebody is opening them, from the sea side.\xB7Normal\xB71\xB7water elemental\xB7drowned one,eelfolk\xB7Forge,Store\xB713\xB75\xB74\xB7Wander\xB74\xB71\xB70\xB74\xB72\xB72\xB72\xB70.6\xB70.95\xB70\xB70.35\xB70\xB70\xB70\xB75|style Works|Dungeons/Kit/Estuary - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Estuary - Open\xB70.35\xB7Anywhere\xB7Open"

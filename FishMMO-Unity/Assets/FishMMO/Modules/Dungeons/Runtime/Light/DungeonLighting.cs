@@ -31,7 +31,7 @@ namespace FishMMO.Shared.Dungeons
 
 		private static readonly int LightsId = Shader.PropertyToID("_FishDungeonLights"), ListsId = Shader.PropertyToID("_FishDungeonLists"), GridId = Shader.PropertyToID("_FishDungeonGrid"),
 			CarriedId = Shader.PropertyToID("_FishDungeonCarried"), ToGridId = Shader.PropertyToID("_FishDungeonToGrid"), SizeId = Shader.PropertyToID("_FishDungeonSize"),
-			NowId = Shader.PropertyToID("_FishDungeonNow"), HazeId = Shader.PropertyToID("_FishDungeonHaze"), AmbientSkyId = Shader.PropertyToID("_FishAmbientSky"), MainLightId = Shader.PropertyToID("_MainLightColor");
+			NowId = Shader.PropertyToID("_FishDungeonNow"), HazeId = Shader.PropertyToID("_FishDungeonHaze"), DeepId = Shader.PropertyToID("_FishDungeonDeep"), DeepColourId = Shader.PropertyToID("_FishDungeonDeepColour"), AmbientSkyId = Shader.PropertyToID("_FishAmbientSky"), MainLightId = Shader.PropertyToID("_MainLightColor");
 
 		private static readonly List<DungeonLamps> standing = new List<DungeonLamps>();
 		private static readonly List<Light> cast = new List<Light>();
@@ -42,7 +42,7 @@ namespace FishMMO.Shared.Dungeons
 		private static DungeonLamps shown;
 		private static int shownVersion;
 		private static DungeonLamps hazeOf;
-		private static Vector4 haze;
+		private static Vector4 haze, deep, deepColour;
 		private static float hazeTime;
 		private static bool hooked;
 
@@ -55,8 +55,11 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>The dungeon whose light the shaders have now.</summary>
 		public static DungeonLamps Shown => shown;
 
+		/// <summary>The seconds a film being made in the editor is at, so that its fires burn from picture to picture; negative without one.</summary>
+		public static float FilmClock { get; set; } = -1f;
+
 		/// <summary>Seconds of the fires' clock, as the shaders have it.</summary>
-		public static float Now => Application.isPlaying ? Mathf.Repeat((float)(Time.timeAsDouble % ClockWraps), ClockWraps) : 0f;
+		public static float Now => FilmClock >= 0f ? Mathf.Repeat(FilmClock, ClockWraps) : Application.isPlaying ? Mathf.Repeat((float)(Time.timeAsDouble % ClockWraps), ClockWraps) : 0f;
 
 		// ── What stands ───────────────────────────────────────────────
 
@@ -130,6 +133,8 @@ namespace FishMMO.Shared.Dungeons
 			Shader.SetGlobalVector(SizeId, Vector4.zero);
 			Shader.SetGlobalVector(NowId, new Vector4(0f, 1f, 0f, 0f));
 			Shader.SetGlobalVector(HazeId, Vector4.zero);
+			Shader.SetGlobalVector(DeepId, Vector4.zero);
+			Shader.SetGlobalVector(DeepColourId, Vector4.zero);
 		}
 
 		private static Texture2D Texel(TextureFormat format)
@@ -184,6 +189,8 @@ namespace FishMMO.Shared.Dungeons
 			Vector4 air = HazeAt(lamps, eye, camera.cameraType == CameraType.Game && Application.isPlaying);
 			Shader.SetGlobalVector(NowId, new Vector4(Now, lamps.Scale, drawn, air.w));
 			Shader.SetGlobalVector(HazeId, new Vector4(air.x, air.y, air.z, 0f));
+			Shader.SetGlobalVector(DeepId, deep);
+			Shader.SetGlobalVector(DeepColourId, deepColour);
 			if (lamps.Ready)
 			{
 				DungeonAirDrawer.Draw(lamps, camera, eye);
@@ -286,6 +293,7 @@ namespace FishMMO.Shared.Dungeons
 		private static Vector4 HazeAt(DungeonLamps lamps, Vector3 eye, bool eases)
 		{
 			Vector4 wanted = Vector4.zero;
+			AreaSurface area = null;
 			if (lamps.Ready && lamps.AirAt(eye, out DungeonAir air, out Vector4 light))
 			{
 				// Lit by what lights the room, and by the sky where there is some.
@@ -293,7 +301,9 @@ namespace FishMMO.Shared.Dungeons
 				Color sky = Shader.GetGlobalColor(AmbientSkyId), own = air.Haze.linear;
 				float fires = 1.3f * ByDay(sky, light.w);
 				wanted = new Vector4(own.r * (light.x * fires + sky.r * light.w), own.g * (light.y * fires + sky.g * light.w), own.b * (light.z * fires + sky.b * light.w), air.HazeMetres > 0f ? 1f / (air.HazeMetres * lamps.Scale) : 0f);
+				area = lamps.AreaHere;
 			}
+			DeepAt(area, lamps.Scale, eases && hazeOf == lamps ? 1f - Mathf.Exp(-HazeEases * Mathf.Clamp(Time.unscaledTime - hazeTime, 0f, 0.5f)) : 1f);
 			if (!eases)
 			{
 				return wanted;
@@ -312,6 +322,27 @@ namespace FishMMO.Shared.Dungeons
 			haze = Vector4.Lerp(haze, wanted, 1f - Mathf.Exp(-HazeEases * Mathf.Clamp(now - hazeTime, 0f, 0.5f)));
 			hazeTime = now;
 			return haze;
+		}
+
+		/// <summary>The mist that lies over the bottom of the great area the camera is in, and the heat that trembles there: thick at the surface, thinner by the metre over it.</summary>
+		private static void DeepAt(AreaSurface area, float scale, float share)
+		{
+			Vector4 wanted = new Vector4(deep.x, deep.y, 0f, 0f), colour = deepColour;
+			if (area != null)
+			{
+				AreaAir air = area.Design.Air;
+				// The higher the place, the higher what rises from its bottom stands, and the thinner it is spread.
+				float more = Mathf.Clamp((area.Top - area.Bottom + 1) * DungeonPlan.StoreyHeight / 32f, 1f, 9f);
+				wanted = new Vector4(area.Height, 1f / Mathf.Max(0.5f, air.High * more), air.Thick * 0.14f / (scale * Mathf.Sqrt(more)), air.Heat);
+				colour = new Vector4(air.Mist.r, air.Mist.g, air.Mist.b, 0f);
+				if (deep.z <= 0f && deep.w <= 0f)
+				{
+					deep = new Vector4(wanted.x, wanted.y, 0f, 0f);
+					deepColour = colour;
+				}
+			}
+			deep = Vector4.Lerp(deep, wanted, share);
+			deepColour = Vector4.Lerp(deepColour, colour, share);
 		}
 
 		/// <summary>The part of the fires' light that is seen where this much of the sky is open. FishDungeonField.hlsl's FishDungeonByDay.</summary>

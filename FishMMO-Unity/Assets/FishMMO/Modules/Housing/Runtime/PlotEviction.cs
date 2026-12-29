@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace FishMMO.Shared
@@ -78,6 +79,59 @@ namespace FishMMO.Shared
 				return new Vector3(plotBounds.min.x - safeMargin, position.y, position.z);
 			}
 			return new Vector3(position.x, position.y, plotBounds.min.z - safeMargin);
+		}
+
+		/// <summary>
+		/// Where somebody standing where a structure has just gone up is put: the nearest of its four sides that is not
+		/// inside another structure, at the height they were.
+		/// </summary>
+		/// <param name="structure">The structure's volume.</param>
+		/// <param name="others">What else stands on the plot; <paramref name="structure"/> itself may be among them.</param>
+		/// <param name="position">Where they are.</param>
+		/// <param name="margin">How far past the side to put them.</param>
+		/// <remarks>
+		/// With another structure on all four sides the nearest one is used all the same: a body in the gap between two houses
+		/// is better off than one in a wall.
+		/// </remarks>
+		public static Vector3 ExitFrom(Bounds structure, IReadOnlyList<Bounds> others, Vector3 position, float margin = BoundaryMargin)
+		{
+			Vector3 nearest = NearestExit(structure, position, margin);
+			if (nearest == position || !IsInsideAny(others, nearest))
+			{
+				return nearest;
+			}
+
+			Vector3 best = nearest;
+			float shortest = float.PositiveInfinity;
+			for (int side = 0; side < 4; ++side)
+			{
+				Vector3 exit = side switch
+				{
+					0 => new Vector3(structure.max.x + margin, position.y, position.z),
+					1 => new Vector3(position.x, position.y, structure.max.z + margin),
+					2 => new Vector3(structure.min.x - margin, position.y, position.z),
+					_ => new Vector3(position.x, position.y, structure.min.z - margin),
+				};
+				float way = (exit - position).sqrMagnitude;
+				if (way < shortest && !IsInsideAny(others, exit))
+				{
+					shortest = way;
+					best = exit;
+				}
+			}
+			return best;
+		}
+
+		private static bool IsInsideAny(IReadOnlyList<Bounds> volumes, Vector3 position)
+		{
+			for (int i = 0; volumes != null && i < volumes.Count; ++i)
+			{
+				if (IsInsideFootprint(volumes[i], position))
+				{
+					return true;
+				}
+			}
+			return false;
 		}
 
 		/// <summary>

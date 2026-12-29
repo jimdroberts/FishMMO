@@ -43,6 +43,8 @@ namespace FishMMO.Shared.Dungeons
 		public DungeonSettings Settings = new DungeonSettings();
 		[Tooltip("The number everything random is drawn from: the same seed and settings always give the same dungeon.")]
 		public long Seed = 1;
+		[Tooltip("Seeds somebody liked and wants to come back to.")]
+		public List<long> KeptSeeds = new List<long>();
 
 		[Header("Look")]
 		[Tooltip("A theme from DungeonThemes, or empty to take the one that suits the biome at the entrance.")]

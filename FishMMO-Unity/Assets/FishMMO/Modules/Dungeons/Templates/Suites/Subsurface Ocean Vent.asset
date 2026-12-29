@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Subsurface Ocean Vent - Built
     Name: Smelter Bell
     Form: 0
-    Weight: 0.33
-    Share: 0.7
+    Weight: 0.5
+    Share: 0.52
     Where: 0
   - Kit: Dungeons/Kit/Subsurface Ocean Vent - Cave
     Name: Chimney Hearts
     Form: 1
     Weight: 1
-    Share: 0.46
+    Share: 0.51
     Where: 0
   - Kit: Dungeons/Kit/Subsurface Ocean Vent - Open
     Name: Smoker Field
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.45
     Where: 0
   Presets:
@@ -39,11 +39,11 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 8
+      MainRooms: 10
       SideRooms: 7
-      Floors: 3
+      Floors: 6
       Direction: 0
-      LockedDoors: 3
+      LockedDoors: 4
       SecretRooms: 1
       Loops: 0
       Shortcuts: 2
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Subsurface Ocean Vent - Built
@@ -87,9 +92,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 8
+      MainRooms: 14
       SideRooms: 7
-      Floors: 6
+      Floors: 10
       Direction: 1
       LockedDoors: 2
       SecretRooms: 1
@@ -109,6 +114,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 4
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Subsurface Ocean Vent - Open
@@ -131,9 +141,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 6
+      MainRooms: 8
       SideRooms: 9
-      Floors: 2
+      Floors: 4
       Direction: 0
       LockedDoors: 0
       SecretRooms: 1
@@ -153,6 +163,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Subsurface Ocean Vent - Open
@@ -170,18 +185,75 @@ MonoBehaviour:
     - squidfolk
     Boss: giant crab
     Uses: []
+  - Name: The Chimney Forest's Root
+    About: Where the heat comes from, and who tends it.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 5
+      Floors: 6
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 6
+      Loops: 3
+      Shortcuts: 1
+      Holes: 1
+      MiniBosses: 2
+      Vistas: 4
+      Traps: 0.1
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0.6
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Subsurface Ocean Vent - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Subsurface Ocean Vent - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - steam elemental
+    - giant crab
+    Boss: lava elemental
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Chimneys of metal and heat in a sea under a sky of ice.
   - Entry: kits/Dungeons/Kit/Subsurface Ocean Vent - Built
-    Print: "Dungeons/Kit/Subsurface Ocean Vent - Built\xB7Smelter Bell\xB7Built\xB70.33\xB70.7\xB7Anywhere"
+    Print: "Dungeons/Kit/Subsurface Ocean Vent - Built\xB7Smelter Bell\xB7Built\xB70.5\xB70.52\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Subsurface Ocean Vent - Cave
-    Print: "Dungeons/Kit/Subsurface Ocean Vent - Cave\xB7Chimney Hearts\xB7Cave\xB71\xB70.46\xB7Anywhere"
+    Print: "Dungeons/Kit/Subsurface Ocean Vent - Cave\xB7Chimney Hearts\xB7Cave\xB71\xB70.51\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Subsurface Ocean Vent - Open
-    Print: "Dungeons/Kit/Subsurface Ocean Vent - Open\xB7Smoker Field\xB7Open\xB70.66\xB70.45\xB7Anywhere"
+    Print: "Dungeons/Kit/Subsurface Ocean Vent - Open\xB7Smoker Field\xB7Open\xB70.5\xB70.45\xB7Anywhere"
   - Entry: presets/Bell over the Fire
-    Print: "Bell over the Fire\xB7They came for the metal. The bell has not been raised since.\xB7Normal\xB71\xB7iron golem\xB7deepfin,steam elemental\xB7Forge,Store\xB78\xB77\xB73\xB7Down\xB73\xB71\xB70\xB72\xB73\xB72\xB70\xB70.8\xB70.95\xB70\xB70.35\xB70\xB70\xB73.1\xB71|style Works|Dungeons/Kit/Subsurface Ocean Vent - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/Subsurface Ocean Vent - Cave\xB70.3\xB7End\xB7Cave"
+    Print: "Bell over the Fire\xB7They came for the metal. The bell has not been raised since.\xB7Normal\xB71\xB7iron golem\xB7deepfin,steam elemental\xB7Forge,Store\xB710\xB77\xB76\xB7Down\xB74\xB71\xB70\xB72\xB73\xB72\xB70\xB70.8\xB70.95\xB70\xB70.35\xB70\xB70\xB73.1\xB71|style Works|Dungeons/Kit/Subsurface Ocean Vent - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/Subsurface Ocean Vent - Cave\xB70.3\xB7End\xB7Cave"
   - Entry: presets/The Black Towers
-    Print: "The Black Towers\xB7In at the foot of one, out at the top of another.\xB7Normal\xB71\xB7lava elemental\xB7steam elemental,giant crab\xB7\xB78\xB77\xB76\xB7Up\xB72\xB71\xB71\xB73\xB76\xB73\xB70\xB70.3\xB70.8\xB70\xB70.4\xB70\xB70\xB73.1\xB76|style Shaft|Dungeons/Kit/Subsurface Ocean Vent - Open\xB70.35\xB7Anywhere\xB7Open|Dungeons/Kit/Subsurface Ocean Vent - Cave\xB70.65\xB7Anywhere\xB7Cave"
+    Print: "The Black Towers\xB7In at the foot of one, out at the top of another.\xB7Normal\xB71\xB7lava elemental\xB7steam elemental,giant crab\xB7\xB714\xB77\xB710\xB7Up\xB72\xB71\xB71\xB73\xB76\xB73\xB70\xB70.3\xB70.8\xB70\xB70.4\xB70\xB70\xB73.1\xB76|style Shaft|lifts 4|Dungeons/Kit/Subsurface Ocean Vent - Open\xB70.35\xB7Anywhere\xB7Open|Dungeons/Kit/Subsurface Ocean Vent - Cave\xB70.65\xB7Anywhere\xB7Cave"
+  - Entry: presets/The Chimney Forest's Root
+    Print: "The Chimney Forest's Root\xB7Where the heat comes from, and who tends it.\xB7Normal\xB71\xB7lava elemental\xB7steam elemental,giant crab\xB7Chapel,Store,Den\xB712\xB75\xB76\xB7Down\xB71\xB76\xB73\xB71\xB71\xB72\xB74\xB70.1\xB71\xB70.6\xB70.7\xB70\xB70\xB73.1\xB73|style Cavern|lifts 1|areas 1\xB7|Dungeons/Kit/Subsurface Ocean Vent - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Subsurface Ocean Vent - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/White Crab Pastures
-    Print: "White Crab Pastures\xB7It is warm here. In all that dark, everything knows it.\xB7Normal\xB71\xB7giant crab\xB7giant crab,squidfolk\xB7\xB76\xB79\xB72\xB7Down\xB70\xB71\xB74\xB71\xB71\xB73\xB70\xB70.05\xB71.4\xB70\xB70.7\xB70\xB70\xB70\xB74|style Drowned|Dungeons/Kit/Subsurface Ocean Vent - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Subsurface Ocean Vent - Cave\xB70.45\xB7Anywhere\xB7Cave"
+    Print: "White Crab Pastures\xB7It is warm here. In all that dark, everything knows it.\xB7Normal\xB71\xB7giant crab\xB7giant crab,squidfolk\xB7\xB78\xB79\xB74\xB7Down\xB70\xB71\xB74\xB71\xB71\xB73\xB70\xB70.05\xB71.4\xB70\xB70.7\xB70\xB70\xB70\xB74|style Drowned|Dungeons/Kit/Subsurface Ocean Vent - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Subsurface Ocean Vent - Cave\xB70.45\xB7Anywhere\xB7Cave"

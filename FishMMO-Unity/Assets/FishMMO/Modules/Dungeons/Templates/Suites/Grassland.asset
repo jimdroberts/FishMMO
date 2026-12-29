@@ -19,31 +19,31 @@ MonoBehaviour:
     Name: Limewashed Cellars
     Form: 0
     Weight: 1
-    Share: 0.55
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Grassland - Cave
     Name: Loess Dugouts
     Form: 1
-    Weight: 0.66
-    Share: 0.37
-    Where: 1
+    Weight: 0.75
+    Share: 0.46
+    Where: 0
   - Kit: Dungeons/Kit/Grassland - Open
     Name: Sod Rampart
     Form: 2
-    Weight: 0.33
+    Weight: 0.25
     Share: 0.6
     Where: 1
   Presets:
   - Name: Kurgan of the Rider
     About: Horse, rider, and everybody who knew where they were buried.
-    Size: 0
+    Size: 1
     Weight: 1
     Settings:
-      MainRooms: 7
+      MainRooms: 8
       SideRooms: 4
-      Floors: 2
+      Floors: 4
       Direction: 0
-      LockedDoors: 2
+      LockedDoors: 3
       SecretRooms: 3
       Loops: 1
       Shortcuts: 2
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Grassland - Cave
@@ -88,7 +93,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 13
       SideRooms: 11
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 2
       SecretRooms: 4
@@ -108,6 +113,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Grassland - Built
@@ -136,9 +146,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 10
       SideRooms: 4
-      Floors: 3
+      Floors: 6
       Direction: 0
       LockedDoors: 1
       SecretRooms: 1
@@ -158,6 +168,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Grassland - Open
@@ -175,18 +190,75 @@ MonoBehaviour:
     - centaur
     Boss: harpy
     Uses: []
+  - Name: The Great Kurgan's Kurgan
+    About: Under the barrow was a barrow, and that one had been built for someone tall.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 6
+      Floors: 9
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 5
+      Loops: 3
+      Shortcuts: 4
+      Holes: 2
+      MiniBosses: 3
+      Vistas: 4
+      Traps: 0.4
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.7
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Grassland - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Grassland - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - hareling
+    - centaur
+    Boss: harpy
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: 'Brick, limewash and loess: cellars, kurgans and dugouts under a flat green sea.'
   - Entry: kits/Dungeons/Kit/Grassland - Built
-    Print: "Dungeons/Kit/Grassland - Built\xB7Limewashed Cellars\xB7Built\xB71\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Grassland - Built\xB7Limewashed Cellars\xB7Built\xB71\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Grassland - Cave
-    Print: "Dungeons/Kit/Grassland - Cave\xB7Loess Dugouts\xB7Cave\xB70.66\xB70.37\xB7Start"
+    Print: "Dungeons/Kit/Grassland - Cave\xB7Loess Dugouts\xB7Cave\xB70.75\xB70.46\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Grassland - Open
-    Print: "Dungeons/Kit/Grassland - Open\xB7Sod Rampart\xB7Open\xB70.33\xB70.6\xB7Start"
+    Print: "Dungeons/Kit/Grassland - Open\xB7Sod Rampart\xB7Open\xB70.25\xB70.6\xB7Start"
   - Entry: presets/Kurgan of the Rider
-    Print: "Kurgan of the Rider\xB7Horse, rider, and everybody who knew where they were buried.\xB7Small\xB71\xB7ghost knight\xB7skeleton\xB7Tomb,Armoury\xB77\xB74\xB72\xB7Down\xB72\xB73\xB71\xB72\xB70\xB71\xB70\xB70.7\xB70.9\xB70\xB70.15\xB70\xB70\xB70\xB71|style Monument|Dungeons/Kit/Grassland - Cave\xB70.55\xB7Start\xB7Cave|Dungeons/Kit/Grassland - Built\xB70.45\xB7End\xB7Built"
+    Print: "Kurgan of the Rider\xB7Horse, rider, and everybody who knew where they were buried.\xB7Normal\xB71\xB7ghost knight\xB7skeleton\xB7Tomb,Armoury\xB78\xB74\xB74\xB7Down\xB73\xB73\xB71\xB72\xB70\xB71\xB70\xB70.7\xB70.9\xB70\xB70.15\xB70\xB70\xB70\xB71|style Monument|lifts 1|Dungeons/Kit/Grassland - Cave\xB70.55\xB7Start\xB7Cave|Dungeons/Kit/Grassland - Built\xB70.45\xB7End\xB7Built"
   - Entry: presets/Ring in the Grass
-    Print: "Ring in the Grass\xB7Round the rampart, over it, and down the well in the middle.\xB7Normal\xB71\xB7harpy\xB7hareling,centaur\xB7\xB79\xB74\xB73\xB7Down\xB71\xB71\xB74\xB71\xB70\xB73\xB74\xB70.2\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB72|style Fortress|Dungeons/Kit/Grassland - Open\xB70.6\xB7Start\xB7Open|Dungeons/Kit/Grassland - Built\xB70.4\xB7End\xB7Built"
+    Print: "Ring in the Grass\xB7Round the rampart, over it, and down the well in the middle.\xB7Normal\xB71\xB7harpy\xB7hareling,centaur\xB7\xB710\xB74\xB76\xB7Down\xB71\xB71\xB74\xB71\xB70\xB73\xB74\xB70.2\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB72|style Fortress|Dungeons/Kit/Grassland - Open\xB70.6\xB7Start\xB7Open|Dungeons/Kit/Grassland - Built\xB70.4\xB7End\xB7Built"
   - Entry: presets/Smugglers' Vaults
-    Print: "Smugglers' Vaults\xB7Every inn on the plain has the same cellar. It is one cellar.\xB7Large\xB71\xB7doppelganger\xB7human,ratfolk\xB7Store,Store,Study\xB713\xB711\xB72\xB7Wander\xB72\xB74\xB75\xB74\xB71\xB73\xB70\xB70.25\xB71.05\xB70\xB70.45\xB70\xB70\xB70\xB72|style Undercroft|Dungeons/Kit/Grassland - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Grassland - Cave\xB70.2\xB7Secret\xB7Cave"
+    Print: "Smugglers' Vaults\xB7Every inn on the plain has the same cellar. It is one cellar.\xB7Large\xB71\xB7doppelganger\xB7human,ratfolk\xB7Store,Store,Study\xB713\xB711\xB74\xB7Wander\xB72\xB74\xB75\xB74\xB71\xB73\xB70\xB70.25\xB71.05\xB70\xB70.45\xB70\xB70\xB70\xB72|style Undercroft|lifts 3|Dungeons/Kit/Grassland - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Grassland - Cave\xB70.2\xB7Secret\xB7Cave"
+  - Entry: presets/The Great Kurgan's Kurgan
+    Print: "The Great Kurgan's Kurgan\xB7Under the barrow was a barrow, and that one had been built for someone tall.\xB7Normal\xB71\xB7harpy\xB7hareling,centaur\xB7Chapel,Store,Den\xB711\xB76\xB79\xB7Wander\xB72\xB75\xB73\xB74\xB72\xB73\xB74\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 2|areas 1\xB7|Dungeons/Kit/Grassland - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Grassland - Built\xB70.35\xB7Anywhere\xB7Built"

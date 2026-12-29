@@ -583,8 +583,8 @@ namespace FishMMO.Shared.Dungeons
 		{
 			Mason m = Begin(far, DungeonRole.Railing, variant == 0 ? "Railing Balusters" : "Railing Broken", variant == 0 ? 1f : 0.6f, variant == 0 ? -0.4f : 0.9f);
 			const float z0 = -0.26f, z1 = -0.04f, top = DungeonMesher.RailHeight;
-			const Mason.Faces on = Mason.Faces.All & ~(Mason.Faces.Below | Mason.Faces.Sides);
-			m.Block(Trim, new Vector3(-Half, -Joint, z0), new Vector3(Half, 0.12f, z1), 0.02f, on);
+			// Beside a short flight one stands over another: its underside is seen there.
+			m.Block(Trim, new Vector3(-Half, -Joint, z0), new Vector3(Half, 0.12f, z1), 0.02f, Mason.Faces.All & ~Mason.Faces.Sides);
 			m.Block(Trim, new Vector3(-Half, top - 0.13f, z0 - 0.02f), new Vector3(Half, top, z1 + 0.02f), 0.03f, Mason.Faces.All & ~Mason.Faces.Sides);
 			// The uprights stand out past the rails, so from the storey below one looks up at their undersides.
 			m.Block(Trim, new Vector3(-0.17f, 0.12f, z0 - 0.03f), new Vector3(0.17f, top - 0.13f, z1 + 0.03f), 0.025f);
@@ -592,7 +592,7 @@ namespace FishMMO.Shared.Dungeons
 			{
 				// Closed where a railing ends; where it runs on they stand inside each other.
 				float x = s * (Half - 0.09f);
-				m.Block(Trim, new Vector3(x - 0.09f, 0.12f, z0 - 0.02f), new Vector3(x + 0.09f, top - 0.13f, z1 + 0.02f), 0.02f, Mason.Faces.All & ~Mason.Faces.Over);
+				m.Block(Trim, new Vector3(x - 0.09f, 0.12f, z0 - 0.02f), new Vector3(x + 0.09f, top - 0.13f, z1 + 0.02f), 0.02f);
 				foreach ((float y0, float y1, float more, float bevel) in new[] { (-Joint, 0.12f, 0f, 0.02f), (top - 0.13f, top, 0.02f, 0.03f) })
 				{
 					// The rail's own outline, its cut edges too.

@@ -72,6 +72,13 @@ namespace FishMMO.Shared.Weather
 			bool TryGetSurface(float x, float y, float z, out float level, out bool lava);
 		}
 
+		/// <summary>Water that says whether everyone can breathe in it (<see cref="WaterBox"/>). Any other cannot be breathed.</summary>
+		public interface IBreathableSource
+		{
+			/// <summary>Nobody runs out of breath in it.</summary>
+			bool Breathable { get; }
+		}
+
 		/// <summary>
 		/// Area water some of which may be molten lava (a lava tube's river, a pit in its chamber): which the highest surface over a
 		/// place is, so what lives, wades, splashes or floats in water can leave lava alone.

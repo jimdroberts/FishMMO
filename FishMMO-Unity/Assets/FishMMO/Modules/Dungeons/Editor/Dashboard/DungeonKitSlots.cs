@@ -26,7 +26,7 @@ namespace FishMMO.Shared.Dungeons
 			}),
 			("Cover, windows and water", new[]
 			{
-				DungeonRole.Pier, DungeonRole.PierLow, DungeonRole.PierMid, DungeonRole.PierHigh, DungeonRole.PierShort, DungeonRole.LowWall, DungeonRole.Window, DungeonRole.Pool, DungeonRole.PoolRim,
+				DungeonRole.Pier, DungeonRole.PierLow, DungeonRole.PierMid, DungeonRole.PierHigh, DungeonRole.PierShort, DungeonRole.LowWall, DungeonRole.LowWallPost, DungeonRole.Window, DungeonRole.Pool, DungeonRole.PoolRim,
 			}),
 			("Doorways", new[]
 			{
@@ -97,6 +97,7 @@ namespace FishMMO.Shared.Dungeons
 				case DungeonRole.PierHigh: return ("Pier, top", high);
 				case DungeonRole.PierShort: return ("Stump", "A pier broken off at chest height.");
 				case DungeonRole.LowWall: return ("Low wall", "As high as one's waist, to take cover behind.");
+				case DungeonRole.LowWallPost: return ("Low wall post", "What a low wall ends in, and turns its corners round.");
 				case DungeonRole.Window: return ("Barred window", "A wall one can see through and not pass: the same from both sides.");
 				case DungeonRole.Pool: return ("Pool", "One square of shallow water, a little lower than the floor.");
 				case DungeonRole.PoolRim: return ("Pool edge", "Where the water meets the floor.");

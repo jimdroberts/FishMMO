@@ -91,8 +91,8 @@ Shader "FishMMO/Dungeon Air"
             float3 LightOn(float3 at, float3 toEye, int3 cell, uint4 sides, half4 grid)
             {
                 float fires = FishDungeonByDay(FishDungeonDay(grid.a));
-                float3 light = grid.rgb * 1.2 * fires + (FishTrilight(half3(0.0h, 1.0h, 0.0h)) + _MainLightColor.rgb * 0.25) * grid.a;
-                int2 list = int2(cell.y * (int)_FishDungeonSize.x + cell.x, cell.z * FISH_DUNGEON_LIST_ROWS + 1);
+                float3 light = grid.rgb * 1.2 * fires + (FishTrilight(half3(0.0h, 1.0h, 0.0h)) + _MainLightColor.rgb * 0.25) * saturate(grid.a);
+                int2 list = FishDungeonListOf(cell) + int2(0, 1);
                 [loop]
                 for (int i = 0; i < 8; i++)
                 {
@@ -126,7 +126,7 @@ Shader "FishMMO/Dungeon Air"
             /// a corner, from the one between north and east on.
             uint2 LowDown(int3 cell)
             {
-                return (uint2)(LOAD_TEXTURE2D_LOD(_FishDungeonLists, int2(cell.y * (int)_FishDungeonSize.x + cell.x, cell.z * FISH_DUNGEON_LIST_ROWS + 5), 0).xy * 255.0 + 0.5);
+                return (uint2)(LOAD_TEXTURE2D_LOD(_FishDungeonLists, FishDungeonListOf(cell) + int2(0, 5), 0).xy * 255.0 + 0.5);
             }
 
             Varyings Flame(Attributes input)
@@ -180,11 +180,45 @@ Shader "FishMMO/Dungeon Air"
                 return o;
             }
 
+            /// The shine round a lamp or a fire: never smaller than a few pixels, so that across the largest hall it is still a light.
+            Varyings Halo(Attributes input)
+            {
+                int number = (int)input.corner.z;
+                int2 from = int2(number % FISH_DUNGEON_LIGHTS_ACROSS, number / FISH_DUNGEON_LIGHTS_ACROSS * 2);
+                float4 colour = LOAD_TEXTURE2D_LOD(_FishDungeonLights, int2(from.x, from.y + 1), 0);
+                float bright = max(colour.r, max(colour.g, colour.b));
+                if (colour.w < 1000.0 || bright <= 0.0)
+                {
+                    return Gone();
+                }
+                float3 at = ToWorld(LOAD_TEXTURE2D_LOD(_FishDungeonLights, from, 0).xyz);
+                float3 toEye = _WorldSpaceCameraPos.xyz - at;
+                float distance = length(toEye);
+                toEye /= max(distance, 1e-3);
+                float size = _FishDungeonNow.y;
+                float wide = max(0.85 * size, distance * 7.0 / (abs(UNITY_MATRIX_P._m11) * _ScreenParams.y));
+                // Before whatever holds it.
+                at += toEye * min(0.45 * size, distance * 0.5);
+                at += (UNITY_MATRIX_V[0].xyz * input.corner.x + UNITY_MATRIX_V[1].xyz * input.corner.y) * wide;
+                // The haze takes a light more slowly than it takes a wall. Near by it is the flame itself that one sees.
+                float shown = exp(-_FishDungeonNow.w * distance * 0.55) * lerp(0.35, 1.0, saturate((distance / size - 4.0) / 16.0)) * FishDungeonFlicker(colour.w);
+                Varyings o = (Varyings)0;
+                o.positionCS = TransformWorldToHClip(at);
+                o.uv = float3(input.corner.xy, 0.0);
+                o.colour = half4((half3)(colour.rgb / bright * shown * 0.9), 0.0h);
+                o.kind = float2(11.0, 0.0);
+                return o;
+            }
+
             Varyings AirVertex(Attributes input)
             {
                 if (_FishDungeonSize.w < 0.75 || input.corner.z >= _AirBox.w)
                 {
                     return Gone();
+                }
+                if (_AirKind.x > 10.5)
+                {
+                    return Halo(input);
                 }
                 if (_AirKind.x > 9.5)
                 {
@@ -362,6 +396,12 @@ Shader "FishMMO/Dungeon Air"
                     // It covers some of what is behind it: before a bright wall a flame that only adds is lost.
                     half solid = (half)saturate(body * 1.6);
                     return half4(flame * solid, 0.75h * solid * input.colour.a);
+                }
+                if (shape == 11)
+                {
+                    // A small bright heart and a wide faint shine.
+                    float soft = saturate(1.0 - r), heart = saturate(1.0 - r * 4.0);
+                    return half4(lerp(input.colour.rgb, max(input.colour.r, max(input.colour.g, input.colour.b)), (half)(heart * 0.5)) * (half)(soft * soft * soft * 0.55 + heart), 0.0h);
                 }
                 float a;
                 if (shape == 1)

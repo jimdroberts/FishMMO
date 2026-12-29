@@ -27,8 +27,14 @@ namespace FishMMO.Shared.Dungeons
 				{
 					on.Add(look.On);
 				}
+				DungeonSectors sectors = layout.Sectors;
 				foreach (DungeonSpace space in plan.Spaces)
 				{
+					// What comes and goes in blocks is made where a player is: saved, it would be a download of a hundred megabytes.
+					if (sectors.Cut(space.Id))
+					{
+						continue;
+					}
 					foreach (int kit in DungeonSculpt.Kits(plan, space.Id, on))
 					{
 						SculptSkin made = DungeonSculpt.Make(plan, space.Id, kit, layout.Sculpts[kit]);

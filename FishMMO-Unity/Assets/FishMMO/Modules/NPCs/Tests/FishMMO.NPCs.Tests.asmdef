@@ -2,6 +2,7 @@
     "name": "FishMMO.NPCs.Tests",
     "rootNamespace": "FishMMO.UnitTests",
     "references": [
+        "Unity.Mathematics",
         "FishMMO.Core",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",

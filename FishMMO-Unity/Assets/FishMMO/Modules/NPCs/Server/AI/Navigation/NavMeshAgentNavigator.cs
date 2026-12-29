@@ -111,6 +111,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 		public NavMeshPathStatus PathStatus => agent.pathStatus;
 
+		// Moves on the frame, with nothing asked of the doors.
+		public bool HeldByDoor => false;
+
 		public float RemainingDistance => agent.remainingDistance;
 
 		public Vector3 Velocity => agent.velocity;

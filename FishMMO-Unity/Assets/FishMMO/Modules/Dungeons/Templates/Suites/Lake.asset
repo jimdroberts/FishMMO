@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Lake - Built
     Name: Pile Village Cellars
     Form: 0
-    Weight: 0.66
-    Share: 0.62
+    Weight: 0.75
+    Share: 0.53
     Where: 0
   - Kit: Dungeons/Kit/Lake - Cave
     Name: Honeycomb Shore
     Form: 1
-    Weight: 0.66
-    Share: 0.57
+    Weight: 0.75
+    Share: 0.6
     Where: 0
   - Kit: Dungeons/Kit/Lake - Open
     Name: Shingle Bay
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.3
     Where: 0
   Presets:
@@ -39,9 +39,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 8
+      MainRooms: 11
       SideRooms: 5
-      Floors: 4
+      Floors: 7
       Direction: 0
       LockedDoors: 2
       SecretRooms: 3
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Lake - Built
@@ -89,7 +94,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 8
       SideRooms: 7
-      Floors: 1
+      Floors: 3
       Direction: 2
       LockedDoors: 2
       SecretRooms: 6
@@ -109,6 +114,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Lake - Built
@@ -137,7 +147,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 10
       SideRooms: 4
-      Floors: 3
+      Floors: 6
       Direction: 1
       LockedDoors: 0
       SecretRooms: 3
@@ -157,6 +167,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 4
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Lake - Cave
@@ -174,18 +189,75 @@ MonoBehaviour:
     - birdfolk
     Boss: sea serpent
     Uses: []
+  - Name: The Lake's Other Floor
+    About: The first one gave way under a bell.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 6
+      Floors: 7
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 4
+      Loops: 6
+      Shortcuts: 2
+      Holes: 2
+      MiniBosses: 1
+      Vistas: 6
+      Traps: 0.2
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.3
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Lake - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Lake - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - reedfolk
+    - frogfolk
+    Boss: giant toad
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Stilt villages, limestone cellars and bells below the water line.
   - Entry: kits/Dungeons/Kit/Lake - Built
-    Print: "Dungeons/Kit/Lake - Built\xB7Pile Village Cellars\xB7Built\xB70.66\xB70.62\xB7Anywhere"
+    Print: "Dungeons/Kit/Lake - Built\xB7Pile Village Cellars\xB7Built\xB70.75\xB70.53\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Lake - Cave
-    Print: "Dungeons/Kit/Lake - Cave\xB7Honeycomb Shore\xB7Cave\xB70.66\xB70.57\xB7Anywhere"
+    Print: "Dungeons/Kit/Lake - Cave\xB7Honeycomb Shore\xB7Cave\xB70.75\xB70.6\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Lake - Open
-    Print: "Dungeons/Kit/Lake - Open\xB7Shingle Bay\xB7Open\xB70.66\xB70.3\xB7Anywhere"
+    Print: "Dungeons/Kit/Lake - Open\xB7Shingle Bay\xB7Open\xB70.5\xB70.3\xB7Anywhere"
   - Entry: presets/House on Legs
-    Print: "House on Legs\xB7Hut to hut along the boards, over a lake that is watching.\xB7Normal\xB71\xB7giant toad\xB7reedfolk,frogfolk\xB7Den,Store\xB78\xB77\xB71\xB7Wander\xB72\xB76\xB76\xB70\xB71\xB71\xB79\xB70.25\xB70.8\xB70\xB70.3\xB70\xB70\xB70\xB76|style Works|Dungeons/Kit/Lake - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Lake - Open\xB70.4\xB7Anywhere\xB7Open"
+    Print: "House on Legs\xB7Hut to hut along the boards, over a lake that is watching.\xB7Normal\xB71\xB7giant toad\xB7reedfolk,frogfolk\xB7Den,Store\xB78\xB77\xB73\xB7Wander\xB72\xB76\xB76\xB70\xB71\xB71\xB79\xB70.25\xB70.8\xB70\xB70.3\xB70\xB70\xB70\xB76|style Works|Dungeons/Kit/Lake - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Lake - Open\xB70.4\xB7Anywhere\xB7Open"
+  - Entry: presets/The Lake's Other Floor
+    Print: "The Lake's Other Floor\xB7The first one gave way under a bell.\xB7Normal\xB71\xB7giant toad\xB7reedfolk,frogfolk\xB7Chapel,Store,Den\xB710\xB76\xB77\xB7Down\xB71\xB74\xB76\xB72\xB72\xB71\xB76\xB70.2\xB71\xB70.3\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 1|areas 1\xB7|Dungeons/Kit/Lake - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Lake - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/The Sunken Bell
-    Print: "The Sunken Bell\xB7It rings for the drowned parish, and the parish comes.\xB7Normal\xB71\xB7sea hag\xB7drowned one,siren\xB7Chapel,Store\xB78\xB75\xB74\xB7Down\xB72\xB73\xB70\xB71\xB73\xB70\xB70\xB70.4\xB70.85\xB70\xB70.6\xB70\xB70\xB70\xB72|style Drowned|Dungeons/Kit/Lake - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Lake - Cave\xB70.35\xB7Start\xB7Cave"
+    Print: "The Sunken Bell\xB7It rings for the drowned parish, and the parish comes.\xB7Normal\xB71\xB7sea hag\xB7drowned one,siren\xB7Chapel,Store\xB711\xB75\xB77\xB7Down\xB72\xB73\xB70\xB71\xB73\xB70\xB70\xB70.4\xB70.85\xB70\xB70.6\xB70\xB70\xB70\xB72|style Drowned|Dungeons/Kit/Lake - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Lake - Cave\xB70.35\xB7Start\xB7Cave"
   - Entry: presets/Window Rock
-    Print: "Window Rock\xB7The cliff looks at the lake through a hundred eyes.\xB7Normal\xB71\xB7sea serpent\xB7nixie,birdfolk\xB7\xB710\xB74\xB73\xB7Up\xB70\xB73\xB71\xB73\xB72\xB72\xB715\xB70.2\xB70.95\xB70\xB70.4\xB70\xB70\xB73.3\xB71|style Shaft|Dungeons/Kit/Lake - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Lake - Open\xB70.2\xB7Start\xB7Open"
+    Print: "Window Rock\xB7The cliff looks at the lake through a hundred eyes.\xB7Normal\xB71\xB7sea serpent\xB7nixie,birdfolk\xB7\xB710\xB74\xB76\xB7Up\xB70\xB73\xB71\xB73\xB72\xB72\xB715\xB70.2\xB70.95\xB70\xB70.4\xB70\xB70\xB73.3\xB71|style Shaft|lifts 4|Dungeons/Kit/Lake - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Lake - Open\xB70.2\xB7Start\xB7Open"

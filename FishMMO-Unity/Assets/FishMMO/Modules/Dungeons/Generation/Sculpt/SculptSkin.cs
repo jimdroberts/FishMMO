@@ -31,7 +31,18 @@ namespace FishMMO.Shared.Dungeons
 		}
 	}
 
-	/// <summary>The ground, walls and roof of one space in one kit, sculpted as one skin.</summary>
+	/// <summary>What of a skin is wanted.</summary>
+	[System.Flags]
+	public enum SkinParts : byte
+	{
+		/// <summary>What is walked on.</summary>
+		Solid = 1,
+		/// <summary>What is seen from afar, and from near by.</summary>
+		Far = 2, Near = 4,
+		All = Solid | Far | Near,
+	}
+
+	/// <summary>The ground, walls and roof of one space, or of one block of a large one, in one kit, sculpted as one skin.</summary>
 	public sealed class SculptSkin
 	{
 		/// <summary>What the lists of <see cref="SculptMesh.Triangles"/> are made of.</summary>
@@ -40,7 +51,7 @@ namespace FishMMO.Shared.Dungeons
 		public const int Water = 3, Lists = 4;
 
 		public int Space, Kit;
-		/// <summary>From near by, and from afar. None on a server.</summary>
+		/// <summary>From near by, and from afar. None where they were not asked for.</summary>
 		public SculptMesh Near, Far;
 		/// <summary>What is walked on and stops a body: closed towards every room, open towards the rock.</summary>
 		public Vector3[] SolidPositions;

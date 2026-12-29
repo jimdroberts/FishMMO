@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/River - Built
     Name: Toll House
     Form: 0
-    Weight: 0.66
-    Share: 0.77
+    Weight: 0.75
+    Share: 0.63
     Where: 0
   - Kit: Dungeons/Kit/River - Cave
     Name: Undercut
     Form: 1
-    Weight: 0.66
-    Share: 0.45
+    Weight: 0.75
+    Share: 0.51
     Where: 0
   - Kit: Dungeons/Kit/River - Open
     Name: Gravel Bar
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.27
     Where: 1
   Presets:
@@ -39,9 +39,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 10
       SideRooms: 5
-      Floors: 3
+      Floors: 6
       Direction: 1
       LockedDoors: 3
       SecretRooms: 1
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/River - Built
@@ -89,9 +94,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 7
+      MainRooms: 10
       SideRooms: 5
-      Floors: 3
+      Floors: 6
       Direction: 0
       LockedDoors: 1
       SecretRooms: 3
@@ -111,6 +116,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/River - Open
@@ -135,7 +145,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 12
       SideRooms: 7
-      Floors: 4
+      Floors: 7
       Direction: 0
       LockedDoors: 4
       SecretRooms: 5
@@ -155,6 +165,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/River - Built
@@ -178,18 +193,75 @@ MonoBehaviour:
     - Study
     - Library
     - Store
+  - Name: The Customs House Downstairs
+    About: What was not declared.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 8
+      Floors: 7
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 5
+      Loops: 5
+      Shortcuts: 2
+      Holes: 2
+      MiniBosses: 2
+      Vistas: 2
+      Traps: 0.2
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.7
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/River - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/River - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - drowned one
+    - otterfolk
+    Boss: kelp lurker
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Greywacke narrows, basalt quays and customs houses with their feet wet.
   - Entry: kits/Dungeons/Kit/River - Built
-    Print: "Dungeons/Kit/River - Built\xB7Toll House\xB7Built\xB70.66\xB70.77\xB7Anywhere"
+    Print: "Dungeons/Kit/River - Built\xB7Toll House\xB7Built\xB70.75\xB70.63\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/River - Cave
-    Print: "Dungeons/Kit/River - Cave\xB7Undercut\xB7Cave\xB70.66\xB70.45\xB7Anywhere"
+    Print: "Dungeons/Kit/River - Cave\xB7Undercut\xB7Cave\xB70.75\xB70.51\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/River - Open
-    Print: "Dungeons/Kit/River - Open\xB7Gravel Bar\xB7Open\xB70.66\xB70.27\xB7Start"
+    Print: "Dungeons/Kit/River - Open\xB7Gravel Bar\xB7Open\xB70.5\xB70.27\xB7Start"
   - Entry: presets/Robbers' Toll
-    Print: "Robbers' Toll\xB7A chain across the river, a tower at each end of it.\xB7Normal\xB71\xB7troll\xB7human,hobgoblin\xB7Barracks,Store,Armoury\xB79\xB75\xB73\xB7Up\xB73\xB71\xB70\xB72\xB72\xB73\xB77\xB70.75\xB70.95\xB70\xB70.35\xB70\xB70\xB70\xB72|style Fortress|Dungeons/Kit/River - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/River - Open\xB70.25\xB7Middle\xB7Open"
+    Print: "Robbers' Toll\xB7A chain across the river, a tower at each end of it.\xB7Normal\xB71\xB7troll\xB7human,hobgoblin\xB7Barracks,Store,Armoury\xB710\xB75\xB76\xB7Up\xB73\xB71\xB70\xB72\xB72\xB73\xB77\xB70.75\xB70.95\xB70\xB70.35\xB70\xB70\xB70\xB72|style Fortress|Dungeons/Kit/River - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/River - Open\xB70.25\xB7Middle\xB7Open"
+  - Entry: presets/The Customs House Downstairs
+    Print: "The Customs House Downstairs\xB7What was not declared.\xB7Normal\xB71\xB7kelp lurker\xB7drowned one,otterfolk\xB7Chapel,Store,Den\xB711\xB78\xB77\xB7Wander\xB72\xB75\xB75\xB72\xB72\xB72\xB72\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 2|areas 1\xB7|Dungeons/Kit/River - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/River - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/The Drowned Ledger
-    Print: "The Drowned Ledger\xB7The customs house has eleven floors on paper and three above water.\xB7Normal\xB71\xB7kelp lurker\xB7drowned one,otterfolk\xB7Study,Library,Store\xB712\xB77\xB74\xB7Down\xB74\xB75\xB71\xB72\xB73\xB71\xB70\xB70.35\xB71\xB70\xB70.15\xB70\xB70\xB70\xB72|style Drowned|Dungeons/Kit/River - Built\xB70.8\xB7Start\xB7Built|Dungeons/Kit/River - Cave\xB70.2\xB7End\xB7Cave"
+    Print: "The Drowned Ledger\xB7The customs house has eleven floors on paper and three above water.\xB7Normal\xB71\xB7kelp lurker\xB7drowned one,otterfolk\xB7Study,Library,Store\xB712\xB77\xB77\xB7Down\xB74\xB75\xB71\xB72\xB73\xB71\xB70\xB70.35\xB71\xB70\xB70.15\xB70\xB70\xB70\xB72|style Drowned|lifts 1|Dungeons/Kit/River - Built\xB70.8\xB7Start\xB7Built|Dungeons/Kit/River - Cave\xB70.2\xB7End\xB7Cave"
   - Entry: presets/Where the Gold Went
-    Print: "Where the Gold Went\xB7It lies in the narrows, and she who sank it is still counting.\xB7Normal\xB71\xB7lindworm\xB7nixie,eelfolk\xB7\xB77\xB75\xB73\xB7Down\xB71\xB73\xB71\xB72\xB75\xB71\xB72\xB70.1\xB71.1\xB70\xB70.75\xB70\xB70\xB70\xB72|style Rift|Dungeons/Kit/River - Open\xB70.3\xB7Start\xB7Open|Dungeons/Kit/River - Cave\xB70.7\xB7Anywhere\xB7Cave"
+    Print: "Where the Gold Went\xB7It lies in the narrows, and she who sank it is still counting.\xB7Normal\xB71\xB7lindworm\xB7nixie,eelfolk\xB7\xB710\xB75\xB76\xB7Down\xB71\xB73\xB71\xB72\xB75\xB71\xB72\xB70.1\xB71.1\xB70\xB70.75\xB70\xB70\xB70\xB72|style Rift|Dungeons/Kit/River - Open\xB70.3\xB7Start\xB7Open|Dungeons/Kit/River - Cave\xB70.7\xB7Anywhere\xB7Cave"

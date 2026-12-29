@@ -18,30 +18,30 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Tidal Fracture - Built
     Name: Hinge Station
     Form: 0
-    Weight: 0.66
-    Share: 0.42
+    Weight: 0.75
+    Share: 0.4
     Where: 0
   - Kit: Dungeons/Kit/Tidal Fracture - Cave
     Name: Rust Veins
     Form: 1
     Weight: 1
-    Share: 0.53
+    Share: 0.56
     Where: 0
   - Kit: Dungeons/Kit/Tidal Fracture - Open
     Name: Open Crack
     Form: 2
-    Weight: 0.33
+    Weight: 0.25
     Share: 0.55
     Where: 0
   Presets:
   - Name: An Hour Apart
     About: In when it opens. Out before it does the other thing.
-    Size: 0
+    Size: 1
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 14
       SideRooms: 2
-      Floors: 6
+      Floors: 10
       Direction: 0
       LockedDoors: 0
       SecretRooms: 0
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Tidal Fracture - Open
@@ -85,7 +90,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 13
       SideRooms: 6
-      Floors: 4
+      Floors: 7
       Direction: 2
       LockedDoors: 2
       SecretRooms: 2
@@ -105,6 +110,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Tidal Fracture - Built
@@ -135,7 +145,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 14
       SideRooms: 5
-      Floors: 5
+      Floors: 9
       Direction: 0
       LockedDoors: 2
       SecretRooms: 2
@@ -155,6 +165,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Tidal Fracture - Cave
@@ -172,18 +187,75 @@ MonoBehaviour:
     - undine
     Boss: leviathan
     Uses: []
+  - Name: The Crack That Stays Open
+    About: Someone put a wedge in. It is a very big wedge.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 7
+      Floors: 7
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 5
+      Loops: 5
+      Shortcuts: 2
+      Holes: 4
+      MiniBosses: 1
+      Vistas: 5
+      Traps: 0.2
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 3.1
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.3
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Tidal Fracture - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Tidal Fracture - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - clockwork soldier
+    - ice golem
+    Boss: clockwork soldier
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: A world being kneaded. The cracks open and shut with the hours.
   - Entry: kits/Dungeons/Kit/Tidal Fracture - Built
-    Print: "Dungeons/Kit/Tidal Fracture - Built\xB7Hinge Station\xB7Built\xB70.66\xB70.42\xB7Anywhere"
+    Print: "Dungeons/Kit/Tidal Fracture - Built\xB7Hinge Station\xB7Built\xB70.75\xB70.4\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Tidal Fracture - Cave
-    Print: "Dungeons/Kit/Tidal Fracture - Cave\xB7Rust Veins\xB7Cave\xB71\xB70.53\xB7Anywhere"
+    Print: "Dungeons/Kit/Tidal Fracture - Cave\xB7Rust Veins\xB7Cave\xB71\xB70.56\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Tidal Fracture - Open
-    Print: "Dungeons/Kit/Tidal Fracture - Open\xB7Open Crack\xB7Open\xB70.33\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Tidal Fracture - Open\xB7Open Crack\xB7Open\xB70.25\xB70.55\xB7Anywhere"
   - Entry: presets/An Hour Apart
-    Print: "An Hour Apart\xB7In when it opens. Out before it does the other thing.\xB7Small\xB71\xB7lindworm\xB7undine,ice golem\xB7\xB79\xB72\xB76\xB7Down\xB70\xB70\xB71\xB74\xB77\xB72\xB79\xB70.35\xB71.1\xB70\xB70.75\xB73.1\xB70\xB70\xB75|style Rift|Dungeons/Kit/Tidal Fracture - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Tidal Fracture - Cave\xB70.45\xB7Deep\xB7Cave"
+    Print: "An Hour Apart\xB7In when it opens. Out before it does the other thing.\xB7Normal\xB71\xB7lindworm\xB7undine,ice golem\xB7\xB714\xB72\xB710\xB7Down\xB70\xB70\xB71\xB74\xB77\xB72\xB79\xB70.35\xB71.1\xB70\xB70.75\xB73.1\xB70\xB70\xB75|style Rift|Dungeons/Kit/Tidal Fracture - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Tidal Fracture - Cave\xB70.45\xB7Deep\xB7Cave"
   - Entry: presets/Red Line South
-    Print: "Red Line South\xB7Follow the salt, as it followed the water.\xB7Normal\xB71\xB7leviathan\xB7deepfin,undine\xB7\xB714\xB75\xB75\xB7Down\xB72\xB72\xB71\xB73\xB74\xB73\xB70\xB70.05\xB71.15\xB70\xB70.5\xB70\xB70\xB78.7\xB71|style Shaft|Dungeons/Kit/Tidal Fracture - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Tidal Fracture - Built\xB70.1\xB7Start\xB7Built"
+    Print: "Red Line South\xB7Follow the salt, as it followed the water.\xB7Normal\xB71\xB7leviathan\xB7deepfin,undine\xB7\xB714\xB75\xB79\xB7Down\xB72\xB72\xB71\xB73\xB74\xB73\xB70\xB70.05\xB71.15\xB70\xB70.5\xB70\xB70\xB78.7\xB71|style Shaft|lifts 3|Dungeons/Kit/Tidal Fracture - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Tidal Fracture - Built\xB70.1\xB7Start\xB7Built"
+  - Entry: presets/The Crack That Stays Open
+    Print: "The Crack That Stays Open\xB7Someone put a wedge in. It is a very big wedge.\xB7Normal\xB71\xB7clockwork soldier\xB7clockwork soldier,ice golem\xB7Chapel,Store,Den\xB711\xB77\xB77\xB7Down\xB71\xB75\xB75\xB72\xB74\xB71\xB75\xB70.2\xB71\xB70.3\xB70.7\xB73.1\xB70\xB70\xB73|style Rift|lifts 1|areas 1\xB7|Dungeons/Kit/Tidal Fracture - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Tidal Fracture - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/The Hinge
-    Print: "The Hinge\xB7Every sixth hour, up is a wall.\xB7Normal\xB71\xB7clockwork soldier\xB7clockwork soldier,ice golem\xB7Forge,Barracks,Study\xB713\xB76\xB74\xB7Wander\xB72\xB72\xB76\xB70\xB74\xB72\xB70\xB70.6\xB70.8\xB70\xB70.3\xB73.1\xB70\xB70\xB74|style Vault|Dungeons/Kit/Tidal Fracture - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Tidal Fracture - Cave\xB70.25\xB7Anywhere\xB7Cave"
+    Print: "The Hinge\xB7Every sixth hour, up is a wall.\xB7Normal\xB71\xB7clockwork soldier\xB7clockwork soldier,ice golem\xB7Forge,Barracks,Study\xB713\xB76\xB77\xB7Wander\xB72\xB72\xB76\xB70\xB74\xB72\xB70\xB70.6\xB70.8\xB70\xB70.3\xB73.1\xB70\xB70\xB74|style Vault|Dungeons/Kit/Tidal Fracture - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Tidal Fracture - Cave\xB70.25\xB7Anywhere\xB7Cave"

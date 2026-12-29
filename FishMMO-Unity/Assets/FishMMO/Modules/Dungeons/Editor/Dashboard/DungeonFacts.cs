@@ -11,7 +11,7 @@ namespace FishMMO.Shared.Dungeons
 		public readonly DungeonReport Report;
 		/// <summary>The visit, or null when it cannot be made.</summary>
 		public readonly DungeonTour Tour;
-		public readonly int Rooms, Floors, Locks, Secrets, Holes, Views, Traps, Stairs, OneWays;
+		public readonly int Rooms, Floors, Locks, Secrets, Holes, Views, Traps, Stairs, OneWays, Lifts;
 
 		public DungeonFacts(DungeonPlan plan)
 		{
@@ -23,6 +23,7 @@ namespace FishMMO.Shared.Dungeons
 			Holes = plan.Holes.Count;
 			Views = plan.Vistas.Count;
 			Traps = plan.Traps.Count;
+			Lifts = DungeonLifts.Of(plan).Count;
 			foreach (DungeonSpace space in plan.Spaces)
 			{
 				Secrets += space.IsRoom && space.Role == RoomRole.Secret ? 1 : 0;
@@ -51,6 +52,10 @@ namespace FishMMO.Shared.Dungeons
 			yield return (Holes.ToString(), Plural(Holes, "hole"));
 			yield return (Views.ToString(), Plural(Views, "view"));
 			yield return (Traps.ToString(), Plural(Traps, "trap"));
+			if (Lifts > 0)
+			{
+				yield return (Lifts.ToString(), Plural(Lifts, "lift"));
+			}
 			if (Tour != null)
 			{
 				yield return ($"{Metres(Tour.Metres)} m", "there and back");

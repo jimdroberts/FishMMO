@@ -126,7 +126,7 @@ namespace FishMMO.Shared.WorldDesign
 			var sources = new List<NavMeshBuildSource>(collected.Count);
 			foreach (NavMeshBuildSource source in collected)
 			{
-				if (source.component != null && source.component.gameObject.scene == scene && !UnderWay(source.component.transform)
+				if (source.component != null && source.component.gameObject.scene == scene && !UnderWay(source.component.transform) && source.component.GetComponentInParent<Lift>(true) == null
 					&& (!throughDoors || !IsDoorLeaf(source.component as Collider)))
 				{
 					sources.Add(source);
@@ -185,6 +185,21 @@ namespace FishMMO.Shared.WorldDesign
 						// A cave's pools too deep to wade (CaveStreamWater), likewise under the hillside.
 						waterBoxes += CaveStreamWater.DeepModifiers(bodies.Hydrology.Lakes, sources);
 					}
+				}
+			}
+
+			// A lift is no ground, and what it comes down on is no place to stand.
+			foreach (GameObject root in scene.GetRootGameObjects())
+			{
+				foreach (Lift lift in root.GetComponentsInChildren<Lift>(true))
+				{
+					Vector3 over = lift.Deck.size;
+					over.y = 0f;
+					sources.Add(new NavMeshBuildSource
+					{
+						shape = NavMeshBuildSourceShape.ModifierBox, area = NavMesh.GetAreaFromName("Not Walkable"),
+						transform = lift.transform.localToWorldMatrix * Matrix4x4.Translate(new Vector3(lift.Deck.center.x, lift.Deck.max.y, lift.Deck.center.z)), size = over + Vector3.up * 2f,
+					});
 				}
 			}
 

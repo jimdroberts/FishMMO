@@ -31,6 +31,7 @@ namespace FishMMO.Shared.Dungeons
 					Wet(made);
 					Sea(made);
 					Strange(made);
+					Vast(made);
 					made.Sort((a, b) => string.CompareOrdinal(a.Biome, b.Biome));
 					all = made;
 				}

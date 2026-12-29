@@ -7,12 +7,11 @@ namespace FishMMO.Shared
 	/// </summary>
 	/// <remarks>
 	/// <para>A structure standing on a plot is a database row, not an item, so it cannot sit in a bag.
-	/// When land is lost or given up its structures go to the owner's vault; buying them back out of
-	/// the vault turns each into this item, delivered to the bank (the vault is opened from the bank).
-	/// Nothing turns an item back into a vault entry: the vault only empties.</para>
+	/// When one is taken down, or its land is lost or given up, it goes to the owner's vault; buying it
+	/// back out of the vault turns it into this item, delivered to the bank (the vault is opened from
+	/// the bank).</para>
 	///
-	/// <para>The building tool is what places a kit back onto a plot. Until it exists a kit is
-	/// something to keep, sell, or trade.</para>
+	/// <para>The build window places a kit from the bags onto a plot in place of the structure's price.</para>
 	/// </remarks>
 	[CreateAssetMenu(fileName = "New Structure Kit", menuName = "FishMMO/Item/Structure Kit", order = 1)]
 	public class StructureKitTemplate : BaseItemTemplate
@@ -31,7 +30,7 @@ namespace FishMMO.Shared
 			if (Structure != null)
 			{
 				Vector2 footprint = Structure.SafeFootprint;
-				content.AddBody($"Builds {Structure.name}: {footprint.x:0.#} × {footprint.y:0.#} m, {Structure.SafeHeight:0.#} m tall.");
+				content.AddBody($"Builds {Structure.DisplayName}: {footprint.x:0.#} × {footprint.y:0.#} m, {Structure.SafeHeight:0.#} m tall.");
 			}
 			if (!string.IsNullOrWhiteSpace(Description))
 			{

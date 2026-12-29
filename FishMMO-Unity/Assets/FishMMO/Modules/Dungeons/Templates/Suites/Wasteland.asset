@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Wasteland - Built
     Name: Burnt Works
     Form: 0
-    Weight: 0.66
-    Share: 0.67
+    Weight: 0.75
+    Share: 0.56
     Where: 0
   - Kit: Dungeons/Kit/Wasteland - Cave
     Name: Slag Tunnels
     Form: 1
-    Weight: 0.66
-    Share: 0.47
+    Weight: 0.75
+    Share: 0.53
     Where: 0
   - Kit: Dungeons/Kit/Wasteland - Open
     Name: Cracked Pan
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.35
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 12
       SideRooms: 8
-      Floors: 3
+      Floors: 6
       Direction: 2
       LockedDoors: 4
       SecretRooms: 1
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Wasteland - Built
@@ -89,7 +94,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 10
       SideRooms: 12
-      Floors: 1
+      Floors: 3
       Direction: 2
       LockedDoors: 3
       SecretRooms: 4
@@ -109,6 +114,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Wasteland - Open
@@ -138,9 +148,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 6
+      MainRooms: 11
       SideRooms: 7
-      Floors: 4
+      Floors: 7
       Direction: 2
       LockedDoors: 0
       SecretRooms: 3
@@ -160,6 +170,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Wasteland - Cave
@@ -177,18 +192,75 @@ MonoBehaviour:
     - giant beetle
     Boss: lava elemental
     Uses: []
+  - Name: The Works' Works
+    About: What the smoke is a by-product of.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 7
+      Floors: 6
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 2
+      Loops: 3
+      Shortcuts: 1
+      Holes: 1
+      MiniBosses: 3
+      Vistas: 6
+      Traps: 0.1
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0.4
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Wasteland - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Wasteland - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - plague walker
+    - giant beetle
+    Boss: lava elemental
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Slag, cracked earth and works that still smoke.
   - Entry: kits/Dungeons/Kit/Wasteland - Built
-    Print: "Dungeons/Kit/Wasteland - Built\xB7Burnt Works\xB7Built\xB70.66\xB70.67\xB7Anywhere"
+    Print: "Dungeons/Kit/Wasteland - Built\xB7Burnt Works\xB7Built\xB70.75\xB70.56\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Wasteland - Cave
-    Print: "Dungeons/Kit/Wasteland - Cave\xB7Slag Tunnels\xB7Cave\xB70.66\xB70.47\xB7Anywhere"
+    Print: "Dungeons/Kit/Wasteland - Cave\xB7Slag Tunnels\xB7Cave\xB70.75\xB70.53\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Wasteland - Open
-    Print: "Dungeons/Kit/Wasteland - Open\xB7Cracked Pan\xB7Open\xB70.66\xB70.35\xB7Anywhere"
+    Print: "Dungeons/Kit/Wasteland - Open\xB7Cracked Pan\xB7Open\xB70.5\xB70.35\xB7Anywhere"
   - Entry: presets/Heap
-    Print: "Heap\xB7Tunnels through a hill of ash, and the hill is not dead.\xB7Normal\xB71\xB7lava elemental\xB7plague walker,giant beetle\xB7\xB76\xB77\xB74\xB7Wander\xB70\xB73\xB77\xB71\xB74\xB72\xB70\xB70.3\xB70.75\xB70\xB70.5\xB70\xB70\xB73.1\xB71|style Undercroft|Dungeons/Kit/Wasteland - Cave\xB70.75\xB7Anywhere\xB7Cave|Dungeons/Kit/Wasteland - Open\xB70.25\xB7Start\xB7Open"
+    Print: "Heap\xB7Tunnels through a hill of ash, and the hill is not dead.\xB7Normal\xB71\xB7lava elemental\xB7plague walker,giant beetle\xB7\xB711\xB77\xB77\xB7Wander\xB70\xB73\xB77\xB71\xB74\xB72\xB70\xB70.3\xB70.75\xB70\xB70.5\xB70\xB70\xB73.1\xB71|style Undercroft|Dungeons/Kit/Wasteland - Cave\xB70.75\xB7Anywhere\xB7Cave|Dungeons/Kit/Wasteland - Open\xB70.25\xB7Start\xB7Open"
   - Entry: presets/Scrap Town
-    Print: "Scrap Town\xB7Built of what the works left. Governed the same way.\xB7Large\xB71\xB7ogre\xB7orc,goblin,gremlin\xB7Den,Forge,Barracks\xB710\xB712\xB71\xB7Wander\xB73\xB74\xB78\xB74\xB70\xB73\xB75\xB70.25\xB71.05\xB70\xB70.8\xB70\xB70\xB70\xB78|style Court|Dungeons/Kit/Wasteland - Open\xB70.45\xB7Anywhere\xB7Open|Dungeons/Kit/Wasteland - Built\xB70.55\xB7Anywhere\xB7Built"
+    Print: "Scrap Town\xB7Built of what the works left. Governed the same way.\xB7Large\xB71\xB7ogre\xB7orc,goblin,gremlin\xB7Den,Forge,Barracks\xB710\xB712\xB73\xB7Wander\xB73\xB74\xB78\xB74\xB70\xB73\xB75\xB70.25\xB71.05\xB70\xB70.8\xB70\xB70\xB70\xB78|style Court|lifts 3|Dungeons/Kit/Wasteland - Open\xB70.45\xB7Anywhere\xB7Open|Dungeons/Kit/Wasteland - Built\xB70.55\xB7Anywhere\xB7Built"
   - Entry: presets/The Last Shift
-    Print: "The Last Shift\xB7Bells, heat, hammers. No one has told them it is over.\xB7Normal\xB71\xB7iron golem\xB7ashen dead,ghoul\xB7Forge,Store\xB712\xB78\xB73\xB7Wander\xB74\xB71\xB70\xB72\xB72\xB72\xB72\xB70.85\xB70.95\xB70\xB70.35\xB70\xB70\xB73.1\xB73|style Works|Dungeons/Kit/Wasteland - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Wasteland - Cave\xB70.2\xB7Middle\xB7Cave"
+    Print: "The Last Shift\xB7Bells, heat, hammers. No one has told them it is over.\xB7Normal\xB71\xB7iron golem\xB7ashen dead,ghoul\xB7Forge,Store\xB712\xB78\xB76\xB7Wander\xB74\xB71\xB70\xB72\xB72\xB72\xB72\xB70.85\xB70.95\xB70\xB70.35\xB70\xB70\xB73.1\xB73|style Works|Dungeons/Kit/Wasteland - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Wasteland - Cave\xB70.2\xB7Middle\xB7Cave"
+  - Entry: presets/The Works' Works
+    Print: "The Works' Works\xB7What the smoke is a by-product of.\xB7Normal\xB71\xB7lava elemental\xB7plague walker,giant beetle\xB7Chapel,Store,Den\xB78\xB77\xB76\xB7Down\xB72\xB72\xB73\xB71\xB71\xB73\xB76\xB70.1\xB71\xB70.4\xB70.7\xB70\xB70\xB73.1\xB73|style Cavern|lifts 2|areas 1\xB7|Dungeons/Kit/Wasteland - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Wasteland - Built\xB70.35\xB7Anywhere\xB7Built"

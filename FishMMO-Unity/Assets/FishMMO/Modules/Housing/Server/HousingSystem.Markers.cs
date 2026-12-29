@@ -40,7 +40,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 		private void OnServerPlotsForSaleRequest(Connection conn, HousingPlotsForSaleRequestBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.PlotsForSale) || !TryGetActingPlayer(conn, out IPlayerCharacter player))
+			/* The client asks once each time its character starts in a scene, which can be before the character may act, and
+			 * the list tells it nothing it could misuse: so anybody with a character is answered. A repeat inside the rate
+			 * limit is not. It has just been sent the list, and no window waits for this one. */
+			if (!TryDebounceHousingRequest(conn, HousingOperation.PlotsForSale) || !TryGetPlayer(conn, out IPlayerCharacter player))
 			{
 				return;
 			}

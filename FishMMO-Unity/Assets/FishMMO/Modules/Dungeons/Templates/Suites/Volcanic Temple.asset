@@ -19,18 +19,18 @@ MonoBehaviour:
     Name: Fire Sanctuary
     Form: 0
     Weight: 1
-    Share: 0.53
+    Share: 0.48
     Where: 0
   - Kit: Dungeons/Kit/Volcanic Temple - Cave
     Name: The Offering Shaft
     Form: 1
-    Weight: 0.33
+    Weight: 0.5
     Share: 0.65
-    Where: 1
+    Where: 0
   - Kit: Dungeons/Kit/Volcanic Temple - Open
     Name: Smoke Court
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.37
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 13
       SideRooms: 7
-      Floors: 5
+      Floors: 9
       Direction: 1
       LockedDoors: 4
       SecretRooms: 4
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic Temple - Open
@@ -87,9 +92,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 12
+      MainRooms: 13
       SideRooms: 2
-      Floors: 5
+      Floors: 9
       Direction: 0
       LockedDoors: 1
       SecretRooms: 1
@@ -109,6 +114,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic Temple - Cave
@@ -137,7 +147,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 11
       SideRooms: 6
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 4
       SecretRooms: 1
@@ -157,6 +167,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic Temple - Open
@@ -180,18 +195,75 @@ MonoBehaviour:
     - Chapel
     - Armoury
     - Barracks
+  - Name: Where the Channels Lead
+    About: All that fire went somewhere, for all those years.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 6
+      Floors: 9
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 6
+      Loops: 6
+      Shortcuts: 4
+      Holes: 1
+      MiniBosses: 2
+      Vistas: 6
+      Traps: 0.4
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.3
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Volcanic Temple - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Volcanic Temple - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - ashen dead
+    - salamander
+    Boss: pitborn
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Stairs, altars and channels built to lead the fire somewhere.
   - Entry: kits/Dungeons/Kit/Volcanic Temple - Built
-    Print: "Dungeons/Kit/Volcanic Temple - Built\xB7Fire Sanctuary\xB7Built\xB71\xB70.53\xB7Anywhere"
+    Print: "Dungeons/Kit/Volcanic Temple - Built\xB7Fire Sanctuary\xB7Built\xB71\xB70.48\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Volcanic Temple - Cave
-    Print: "Dungeons/Kit/Volcanic Temple - Cave\xB7The Offering Shaft\xB7Cave\xB70.33\xB70.65\xB7Start"
+    Print: "Dungeons/Kit/Volcanic Temple - Cave\xB7The Offering Shaft\xB7Cave\xB70.5\xB70.65\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Volcanic Temple - Open
-    Print: "Dungeons/Kit/Volcanic Temple - Open\xB7Smoke Court\xB7Open\xB70.66\xB70.37\xB7Anywhere"
+    Print: "Dungeons/Kit/Volcanic Temple - Open\xB7Smoke Court\xB7Open\xB70.5\xB70.37\xB7Anywhere"
   - Entry: presets/Day of Ash
-    Print: "Day of Ash\xB7The festival is on. The guests are part of it.\xB7Normal\xB71\xB7cambion\xB7cinderling,hellborn\xB7Chapel,Armoury,Barracks\xB711\xB76\xB72\xB7Wander\xB74\xB71\xB72\xB72\xB72\xB74\xB74\xB70.75\xB71.15\xB70\xB70.35\xB70\xB70\xB70\xB73|style Court|Dungeons/Kit/Volcanic Temple - Open\xB70.5\xB7Anywhere\xB7Open|Dungeons/Kit/Volcanic Temple - Built\xB70.5\xB7End\xB7Built"
+    Print: "Day of Ash\xB7The festival is on. The guests are part of it.\xB7Normal\xB71\xB7cambion\xB7cinderling,hellborn\xB7Chapel,Armoury,Barracks\xB711\xB76\xB74\xB7Wander\xB74\xB71\xB72\xB72\xB72\xB74\xB74\xB70.75\xB71.15\xB70\xB70.35\xB70\xB70\xB70\xB73|style Court|Dungeons/Kit/Volcanic Temple - Open\xB70.5\xB7Anywhere\xB7Open|Dungeons/Kit/Volcanic Temple - Built\xB70.5\xB7End\xB7Built"
   - Entry: presets/Given to the Fire
-    Print: "Given to the Fire\xB7In where the offerings went in.\xB7Normal\xB71\xB7pitborn\xB7ashen dead,salamander\xB7Ossuary,Chapel\xB712\xB72\xB75\xB7Down\xB71\xB71\xB70\xB71\xB76\xB70\xB70\xB70.55\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB71|style Shaft|Dungeons/Kit/Volcanic Temple - Cave\xB70.65\xB7Start\xB7Cave|Dungeons/Kit/Volcanic Temple - Built\xB70.35\xB7End\xB7Built"
+    Print: "Given to the Fire\xB7In where the offerings went in.\xB7Normal\xB71\xB7pitborn\xB7ashen dead,salamander\xB7Ossuary,Chapel\xB713\xB72\xB79\xB7Down\xB71\xB71\xB70\xB71\xB76\xB70\xB70\xB70.55\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB71|style Shaft|Dungeons/Kit/Volcanic Temple - Cave\xB70.65\xB7Start\xB7Cave|Dungeons/Kit/Volcanic Temple - Built\xB70.35\xB7End\xB7Built"
   - Entry: presets/The Ninth Altar
-    Print: "The Ninth Altar\xB7Eight are for show.\xB7Normal\xB71\xB7devil\xB7hellborn,imp\xB7Chapel,Library\xB713\xB77\xB75\xB7Up\xB74\xB74\xB70\xB71\xB70\xB74\xB72\xB70.5\xB71.45\xB70\xB70.1\xB70\xB70\xB70\xB72|style Monument|Dungeons/Kit/Volcanic Temple - Open\xB70.25\xB7Start\xB7Open|Dungeons/Kit/Volcanic Temple - Built\xB70.75\xB7Anywhere\xB7Built"
+    Print: "The Ninth Altar\xB7Eight are for show.\xB7Normal\xB71\xB7devil\xB7hellborn,imp\xB7Chapel,Library\xB713\xB77\xB79\xB7Up\xB74\xB74\xB70\xB71\xB70\xB74\xB72\xB70.5\xB71.45\xB70\xB70.1\xB70\xB70\xB70\xB72|style Monument|lifts 2|Dungeons/Kit/Volcanic Temple - Open\xB70.25\xB7Start\xB7Open|Dungeons/Kit/Volcanic Temple - Built\xB70.75\xB7Anywhere\xB7Built"
+  - Entry: presets/Where the Channels Lead
+    Print: "Where the Channels Lead\xB7All that fire went somewhere, for all those years.\xB7Normal\xB71\xB7pitborn\xB7ashen dead,salamander\xB7Chapel,Store,Den\xB712\xB76\xB79\xB7Down\xB71\xB76\xB76\xB74\xB71\xB72\xB76\xB70.4\xB71\xB70.3\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 1|areas 1\xB7|Dungeons/Kit/Volcanic Temple - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Volcanic Temple - Built\xB70.35\xB7Anywhere\xB7Built"

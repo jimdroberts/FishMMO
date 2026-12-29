@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Rille - Built
     Name: Bridge House
     Form: 0
-    Weight: 0.33
-    Share: 0.75
+    Weight: 0.5
+    Share: 0.55
     Where: 0
   - Kit: Dungeons/Kit/Rille - Cave
     Name: The Roofed Reach
     Form: 1
-    Weight: 0.66
-    Share: 0.7
+    Weight: 0.75
+    Share: 0.68
     Where: 0
   - Kit: Dungeons/Kit/Rille - Open
     Name: Trench Floor
     Form: 2
-    Weight: 1
+    Weight: 0.75
     Share: 0.28
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 13
       SideRooms: 5
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 1
       SecretRooms: 0
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rille - Open
@@ -83,9 +88,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 10
+      MainRooms: 11
       SideRooms: 5
-      Floors: 4
+      Floors: 7
       Direction: 1
       LockedDoors: 4
       SecretRooms: 1
@@ -105,6 +110,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rille - Built
@@ -133,7 +143,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 9
       SideRooms: 4
-      Floors: 2
+      Floors: 4
       Direction: 0
       LockedDoors: 0
       SecretRooms: 3
@@ -153,6 +163,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rille - Cave
@@ -170,18 +185,75 @@ MonoBehaviour:
     - void spawn
     Boss: crystal golem
     Uses: []
+  - Name: The River's Bed-chamber
+    About: Where the lava slept before it ran.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 7
+      Floors: 6
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 4
+      Loops: 5
+      Shortcuts: 1
+      Holes: 2
+      MiniBosses: 2
+      Vistas: 2
+      Traps: 0.1
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0.6
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Rille - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Rille - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - animated armor
+    - clockwork soldier
+    Boss: iron golem
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: A dead lava river's trench, roofed over in places, winding out of sight.
   - Entry: kits/Dungeons/Kit/Rille - Built
-    Print: "Dungeons/Kit/Rille - Built\xB7Bridge House\xB7Built\xB70.33\xB70.75\xB7Anywhere"
+    Print: "Dungeons/Kit/Rille - Built\xB7Bridge House\xB7Built\xB70.5\xB70.55\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Rille - Cave
-    Print: "Dungeons/Kit/Rille - Cave\xB7The Roofed Reach\xB7Cave\xB70.66\xB70.7\xB7Anywhere"
+    Print: "Dungeons/Kit/Rille - Cave\xB7The Roofed Reach\xB7Cave\xB70.75\xB70.68\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Rille - Open
-    Print: "Dungeons/Kit/Rille - Open\xB7Trench Floor\xB7Open\xB71\xB70.28\xB7Anywhere"
+    Print: "Dungeons/Kit/Rille - Open\xB7Trench Floor\xB7Open\xB70.75\xB70.28\xB7Anywhere"
   - Entry: presets/Glass Beads
-    Print: "Glass Beads\xB7They glitter all along the tunnel. They roll toward one, uphill.\xB7Normal\xB71\xB7crystal golem\xB7crystal golem,void spawn\xB7\xB79\xB74\xB72\xB7Down\xB70\xB73\xB75\xB71\xB73\xB72\xB70\xB70.05\xB71.3\xB70\xB70.7\xB73.1\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Rille - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Rille - Open\xB70.1\xB7End\xB7Open"
+    Print: "Glass Beads\xB7They glitter all along the tunnel. They roll toward one, uphill.\xB7Normal\xB71\xB7crystal golem\xB7crystal golem,void spawn\xB7\xB79\xB74\xB74\xB7Down\xB70\xB73\xB75\xB71\xB73\xB72\xB70\xB70.05\xB71.3\xB70\xB70.7\xB73.1\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Rille - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Rille - Open\xB70.1\xB7End\xB7Open"
+  - Entry: presets/The River's Bed-chamber
+    Print: "The River's Bed-chamber\xB7Where the lava slept before it ran.\xB7Normal\xB71\xB7iron golem\xB7animated armor,clockwork soldier\xB7Chapel,Store,Den\xB710\xB77\xB76\xB7Down\xB71\xB74\xB75\xB71\xB72\xB72\xB72\xB70.1\xB71\xB70.6\xB70.7\xB70\xB70\xB73.1\xB73|style Cavern|lifts 1|areas 1\xB7|Dungeons/Kit/Rille - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Rille - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/The Winding Trench
-    Print: "The Winding Trench\xB7In the open, under the roof, in the open; and it never runs straight.\xB7Normal\xB71\xB7lindworm\xB7gloomcrawler,crystal golem\xB7\xB713\xB75\xB72\xB7Wander\xB71\xB70\xB74\xB72\xB73\xB71\xB70\xB70.1\xB71.1\xB70\xB70.75\xB73.1\xB70\xB70\xB79|style Rift|Dungeons/Kit/Rille - Open\xB70.5\xB7Anywhere\xB7Open|Dungeons/Kit/Rille - Cave\xB70.5\xB7Anywhere\xB7Cave"
+    Print: "The Winding Trench\xB7In the open, under the roof, in the open; and it never runs straight.\xB7Normal\xB71\xB7lindworm\xB7gloomcrawler,crystal golem\xB7\xB713\xB75\xB74\xB7Wander\xB71\xB70\xB74\xB72\xB73\xB71\xB70\xB70.1\xB71.1\xB70\xB70.75\xB73.1\xB70\xB70\xB79|style Rift|Dungeons/Kit/Rille - Open\xB70.5\xB7Anywhere\xB7Open|Dungeons/Kit/Rille - Cave\xB70.5\xB7Anywhere\xB7Cave"
   - Entry: presets/Two Gates
-    Print: "Two Gates\xB7The house on the bridge has two gates and holds both against each other.\xB7Normal\xB71\xB7iron golem\xB7animated armor,clockwork soldier\xB7Barracks,Armoury\xB710\xB75\xB74\xB7Up\xB74\xB71\xB70\xB72\xB72\xB74\xB70\xB70.55\xB71.05\xB70\xB70.35\xB70\xB70\xB73.1\xB71|style Fortress|Dungeons/Kit/Rille - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Rille - Open\xB70.25\xB7Start\xB7Open"
+    Print: "Two Gates\xB7The house on the bridge has two gates and holds both against each other.\xB7Normal\xB71\xB7iron golem\xB7animated armor,clockwork soldier\xB7Barracks,Armoury\xB711\xB75\xB77\xB7Up\xB74\xB71\xB70\xB72\xB72\xB74\xB70\xB70.55\xB71.05\xB70\xB70.35\xB70\xB70\xB73.1\xB71|style Fortress|Dungeons/Kit/Rille - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Rille - Open\xB70.25\xB7Start\xB7Open"

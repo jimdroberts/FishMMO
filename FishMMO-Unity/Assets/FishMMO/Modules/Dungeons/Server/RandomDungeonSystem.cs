@@ -63,10 +63,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 		/// <summary>How long a frame may work on what is solid, for all dungeons being made together.</summary>
 		private const double StandMilliseconds = 2.0;
 
+		/// <summary>Seconds between looks for players who have fallen into the bottom of a great area.</summary>
+		private const float PitsEverySeconds = 0.25f;
+
+		[SerializeField, Tooltip("Falling into molten rock or the abyss is the end of whoever falls. Off: they are put back where they last stood.")]
+		private bool pitsKill;
+
+		private readonly DungeonPitWatch pits = new DungeonPitWatch();
 		private readonly List<Run> runs = new List<Run>();
 		private RandomDungeonSlots slots = new RandomDungeonSlots();
 		private ICharacterSystem<Connection, Scene> characterSystem;
-		private float sinceLost;
+		private float sinceLost, sincePits;
 
 		/// <summary>Random dungeons on this server, open or being made.</summary>
 		public int Count => runs.Count;
@@ -162,6 +169,16 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 			{
 				sinceLost = 0f;
 				FetchLost();
+			}
+			sincePits += deltaTime;
+			if (sincePits >= PitsEverySeconds)
+			{
+				sincePits = 0f;
+				if (Server.DataContainerRegistry.TryGet(out ICharacterMappingData<Connection> characters))
+				{
+					// In every dungeon, not only in those made here.
+					pits.Look(characters.ConnectionCharacters.Values, pitsKill);
+				}
 			}
 		}
 

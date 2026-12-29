@@ -123,5 +123,10 @@
 
 		/// <summary>Hiring a mercenary (the Mercenaries module). Paid once; returning a resting one is free.</summary>
 		MercenaryHire = 14,
+
+		/// <summary>
+		/// A structure built on a housing plot. Recorded once it stands: a price given back is never in the ledger.
+		/// </summary>
+		HouseStructure = 15,
 	}
 }

@@ -19,18 +19,18 @@ MonoBehaviour:
     Name: Rimebound Rooms
     Form: 0
     Weight: 1
-    Share: 0.58
+    Share: 0.52
     Where: 0
   - Kit: Dungeons/Kit/Ice Ruin - Cave
     Name: Heaved Cellars
     Form: 1
-    Weight: 0.33
-    Share: 0.55
-    Where: 4
+    Weight: 0.5
+    Share: 0.6
+    Where: 0
   - Kit: Dungeons/Kit/Ice Ruin - Open
     Name: Drifted Square
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.35
     Where: 1
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 11
       SideRooms: 7
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 1
       SecretRooms: 2
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Ruin - Built
@@ -88,9 +93,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 11
       SideRooms: 5
-      Floors: 4
+      Floors: 7
       Direction: 0
       LockedDoors: 3
       SecretRooms: 2
@@ -110,6 +115,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Ruin - Built
@@ -133,12 +143,12 @@ MonoBehaviour:
     - Forge
   - Name: Bell under Snow
     About: It still rings. Somebody climbs up to ring it.
-    Size: 0
+    Size: 1
     Weight: 1
     Settings:
-      MainRooms: 8
+      MainRooms: 11
       SideRooms: 3
-      Floors: 4
+      Floors: 7
       Direction: 1
       LockedDoors: 2
       SecretRooms: 1
@@ -158,6 +168,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 4
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Ruin - Built
@@ -179,18 +194,75 @@ MonoBehaviour:
     Uses:
     - Chapel
     - Library
+  - Name: The Lower Town
+    About: It froze from the bottom up. They had time to climb, and some did.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 5
+      Floors: 7
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 6
+      Loops: 4
+      Shortcuts: 2
+      Holes: 4
+      MiniBosses: 2
+      Vistas: 5
+      Traps: 0.2
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.7
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Ice Ruin - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Ice Ruin - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - ice wraith
+    - specter
+    Boss: hollow priest
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: A town the cold took in one night. Doors stand open; tables are set.
   - Entry: kits/Dungeons/Kit/Ice Ruin - Built
-    Print: "Dungeons/Kit/Ice Ruin - Built\xB7Rimebound Rooms\xB7Built\xB71\xB70.58\xB7Anywhere"
+    Print: "Dungeons/Kit/Ice Ruin - Built\xB7Rimebound Rooms\xB7Built\xB71\xB70.52\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ice Ruin - Cave
-    Print: "Dungeons/Kit/Ice Ruin - Cave\xB7Heaved Cellars\xB7Cave\xB70.33\xB70.55\xB7Deep"
+    Print: "Dungeons/Kit/Ice Ruin - Cave\xB7Heaved Cellars\xB7Cave\xB70.5\xB70.6\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ice Ruin - Open
-    Print: "Dungeons/Kit/Ice Ruin - Open\xB7Drifted Square\xB7Open\xB70.66\xB70.35\xB7Start"
+    Print: "Dungeons/Kit/Ice Ruin - Open\xB7Drifted Square\xB7Open\xB70.5\xB70.35\xB7Start"
   - Entry: presets/Bell under Snow
-    Print: "Bell under Snow\xB7It still rings. Somebody climbs up to ring it.\xB7Small\xB71\xB7hollow priest\xB7ice wraith,specter\xB7Chapel,Library\xB78\xB73\xB74\xB7Up\xB72\xB71\xB71\xB73\xB72\xB72\xB76\xB70.2\xB70.95\xB70\xB70.95\xB70\xB70\xB70\xB72|style Shaft|Dungeons/Kit/Ice Ruin - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Ruin - Open\xB70.25\xB7Start\xB7Open"
+    Print: "Bell under Snow\xB7It still rings. Somebody climbs up to ring it.\xB7Normal\xB71\xB7hollow priest\xB7ice wraith,specter\xB7Chapel,Library\xB711\xB73\xB77\xB7Up\xB72\xB71\xB71\xB73\xB72\xB72\xB76\xB70.2\xB70.95\xB70\xB70.95\xB70\xB70\xB70\xB72|style Shaft|lifts 4|Dungeons/Kit/Ice Ruin - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Ruin - Open\xB70.25\xB7Start\xB7Open"
+  - Entry: presets/The Lower Town
+    Print: "The Lower Town\xB7It froze from the bottom up. They had time to climb, and some did.\xB7Normal\xB71\xB7hollow priest\xB7ice wraith,specter\xB7Chapel,Store,Den\xB712\xB75\xB77\xB7Wander\xB72\xB76\xB74\xB72\xB74\xB72\xB75\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 2|areas 1\xB7|Dungeons/Kit/Ice Ruin - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Ice Ruin - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/The Night It Came
-    Print: "The Night It Came\xB7House to house across the drifts, the way they fled.\xB7Normal\xB71\xB7ice wraith\xB7frozen dead\xB7Store,Study,Den\xB711\xB77\xB72\xB7Wander\xB71\xB72\xB75\xB71\xB75\xB71\xB712\xB70.15\xB71.15\xB70\xB70.9\xB70\xB70\xB70\xB75|style Court|Dungeons/Kit/Ice Ruin - Built\xB70.55\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Ruin - Open\xB70.45\xB7Middle\xB7Open"
+    Print: "The Night It Came\xB7House to house across the drifts, the way they fled.\xB7Normal\xB71\xB7ice wraith\xB7frozen dead\xB7Store,Study,Den\xB711\xB77\xB74\xB7Wander\xB71\xB72\xB75\xB71\xB75\xB71\xB712\xB70.15\xB71.15\xB70\xB70.9\xB70\xB70\xB70\xB75|style Court|lifts 1|Dungeons/Kit/Ice Ruin - Built\xB70.55\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Ruin - Open\xB70.45\xB7Middle\xB7Open"
   - Entry: presets/The Warm Room
-    Print: "The Warm Room\xB7They dug down to get away from it. They nearly did.\xB7Normal\xB71\xB7wight\xB7frozen dead,frostling\xB7Store,Forge\xB79\xB75\xB74\xB7Down\xB73\xB72\xB71\xB73\xB73\xB72\xB70\xB70.3\xB70.95\xB70\xB70.5\xB70\xB70\xB70\xB72|style Undercroft|Dungeons/Kit/Ice Ruin - Built\xB70.45\xB7Start\xB7Built|Dungeons/Kit/Ice Ruin - Cave\xB70.55\xB7Deep\xB7Cave"
+    Print: "The Warm Room\xB7They dug down to get away from it. They nearly did.\xB7Normal\xB71\xB7wight\xB7frozen dead,frostling\xB7Store,Forge\xB711\xB75\xB77\xB7Down\xB73\xB72\xB71\xB73\xB73\xB72\xB70\xB70.3\xB70.95\xB70\xB70.5\xB70\xB70\xB70\xB72|style Undercroft|lifts 3|Dungeons/Kit/Ice Ruin - Built\xB70.45\xB7Start\xB7Built|Dungeons/Kit/Ice Ruin - Cave\xB70.55\xB7Deep\xB7Cave"

@@ -159,11 +159,6 @@ namespace FishMMO.Shared.Dungeons
 						result.Problem = land.Problem ?? "The land could not be cut.";
 						return result;
 					}
-					if (!string.IsNullOrEmpty(land.BackupFolder) && Directory.Exists(land.BackupFolder))
-					{
-						// The design makes the last one again exactly; what was laid by hand is in the new scene.
-						Directory.Delete(land.BackupFolder, true);
-					}
 					map = new SceneBiomeMapHolder { Map = land.BiomeMap, RadiusKm = (float)land.RadiusKm };
 				}
 				else

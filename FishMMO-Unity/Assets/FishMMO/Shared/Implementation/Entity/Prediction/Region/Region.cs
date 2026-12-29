@@ -12,6 +12,15 @@ using FishMMO.Shared.Core;
 
 namespace FishMMO.Shared
 {
+	/// <summary>What a <see cref="Region"/> is full of. Saved by number: append, never renumber.</summary>
+	public enum RegionArea : byte
+	{
+		/// <summary>Nothing: one walks.</summary>
+		Air = 0,
+		/// <summary>Water: one swims.</summary>
+		Water = 1,
+	}
+
 	/// <summary>
 	/// Represents a region in the game world. Handles region hierarchy, collider setup, and triggers region actions on player entry, stay, and exit.
 	/// <para>
@@ -71,6 +80,41 @@ namespace FishMMO.Shared
 		/// </summary>
 		[Tooltip("Add a terrain if you would like the region to span the entire map. (Requires BoxCollider)")]
 		public Terrain Terrain;
+
+		/// <summary>What the region is full of.</summary>
+		[Tooltip("Water: whoever is in the region swims, as in a flooded cave. Needs a BoxCollider.")]
+		public RegionArea Area = RegionArea.Air;
+
+		/// <summary>The water of a region of <see cref="RegionArea.Water"/>.</summary>
+		[Tooltip("Only for a region of water: how far it is filled, whether one can breathe in it, its current and its colour.")]
+		public FishMMO.Shared.Weather.WaterFill Water = new FishMMO.Shared.Weather.WaterFill { Colour = new Color(0.05f, 0.28f, 0.36f), SeeMetres = 22f };
+
+		/// <summary>What the water's surface is drawn with; empty for one that is not seen.</summary>
+		[Tooltip("Only for a region of water: what its surface is drawn with. Empty: its surface is not seen, as for a place filled to its roof.")]
+		public Material WaterLook;
+
+		private FishMMO.Shared.Weather.WaterBox water;
+
+		/// <summary>
+		/// Lets the region's water in, or out. Not by its enter and exit triggers: the swimming is worked out in every predicted
+		/// step, replayed ones too, where a region's events are not raised.
+		/// </summary>
+		private void Flood(bool full)
+		{
+			water?.Drain();
+			water = null;
+			if (!full || Area != RegionArea.Water)
+			{
+				return;
+			}
+			if (Collider is BoxCollider box)
+			{
+				water = FishMMO.Shared.Weather.WaterBox.Of(box, Water, WaterLook);
+				water.Stand(gameObject.scene);
+				return;
+			}
+			Log.Warning("Region", Name + " is a region of water, which needs a BoxCollider: it stays dry.");
+		}
 
 		/// <summary>
 		/// Triggers to invoke when a player enters the region.
@@ -207,6 +251,7 @@ namespace FishMMO.Shared
 			}
 			serverScene = gameObject.scene;
 			leftToSensor = false;
+			Flood(true);
 			TryTakeServerPass();
 		}
 
@@ -479,6 +524,7 @@ namespace FishMMO.Shared
 		/// </summary>
 		void OnDisable()
 		{
+			Flood(false);
 			// While the CoreManager is still known: releasing an attribute contribution asks whether this is the server.
 			ClearMembersWithExit();
 			// Everyone still inside is met again when the region is switched on.

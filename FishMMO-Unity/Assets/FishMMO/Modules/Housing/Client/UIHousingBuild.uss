@@ -1,0 +1,161 @@
+/*
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    UIHousingBuild.uss
+    House Build Window  —  Structure & Layout only
+    Unity UIToolkit  (Unity 6.x LTS)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    NO colors or fonts here — those live in FishMMO-Theme.uss.
+    Sized against the 1200x800 reference resolution declared by
+    Assets/UI Toolkit/PanelSettings.asset (matched on width, so a
+    16:9 window is 675 units tall: the panel stays well under it).
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+*/
+
+.build-panel {
+    position: absolute;
+    left: 24px; top: 50%; translate: 0 -50%;
+    width: 340px;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.build-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    height: 44px;
+    padding-left: 12px;
+    padding-right: 12px;
+    flex-shrink: 0;
+}
+
+.build-header__title {
+    flex: 1;
+    -unity-text-align: middle-left;
+}
+
+.build-header__purse {
+    margin-right: 10px;
+    -unity-text-align: middle-right;
+    flex-shrink: 0;
+}
+
+.build-body {
+    flex-direction: column;
+    padding: 12px;
+    flex-shrink: 0;
+}
+
+/* ── What can be built ─────────────────────────────────── */
+.build-list {
+    max-height: 190px;
+    flex-shrink: 0;
+}
+
+.build-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    height: 44px;
+    margin: 0 0 4px 0;
+    padding: 3px 8px;
+    flex-shrink: 0;
+}
+
+.build-row__name {
+    width: 170px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    -unity-text-align: middle-left;
+}
+
+.build-row__price {
+    position: absolute;
+    right: 8px;
+    top: 3px;
+    -unity-text-align: middle-right;
+}
+
+.build-row__size {
+    width: 100%;
+    -unity-text-align: middle-left;
+}
+
+/* ── The building at the pointer ───────────────────────── */
+.build-placing {
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+/* Wrapping lines. */
+.build-line {
+    margin-top: 8px;
+    white-space: normal;
+    -unity-text-align: upper-left;
+    flex-shrink: 0;
+}
+
+/* Two lines are kept free, so the buttons stay put while the reason changes. */
+.build-status {
+    min-height: 34px;
+}
+
+.build-buttons {
+    flex-direction: row;
+    margin-top: 8px;
+    height: 28px;
+    flex-shrink: 0;
+}
+
+.build-buttons__turn {
+    flex: 1;
+    height: 28px;
+    margin-left: 0;
+    margin-right: 8px;
+}
+
+.build-buttons__kit {
+    height: 28px;
+    margin-left: 0;
+    margin-right: 8px;
+    flex-shrink: 0;
+}
+
+.build-buttons__place {
+    flex: 1;
+    height: 28px;
+    margin-left: 0;
+}
+
+/* ── What stands here ──────────────────────────────────── */
+.build-standing {
+    max-height: 96px;
+    margin-top: 4px;
+    flex-shrink: 0;
+}
+
+.build-standing-row {
+    flex-direction: row;
+    align-items: center;
+    height: 28px;
+    flex-shrink: 0;
+}
+
+.build-standing-row__name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.build-standing-row__button {
+    min-width: 72px;
+    height: 24px;
+    flex-shrink: 0;
+}
+
+.build-hidden {
+    display: none;
+}

@@ -20,6 +20,8 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>The rooms dungeons are made of, and drawing one's own.</summary>
 		Rooms,
 		Random,
+		/// <summary>A camera's way through a dungeon, and films of it.</summary>
+		Films,
 		Setup,
 	}
 
@@ -35,6 +37,7 @@ namespace FishMMO.Shared.Dungeons
 			(DungeonsPart.Kits, "Kits", "The pieces dungeons are built from. Put your own prefabs in."),
 			(DungeonsPart.Rooms, "Rooms", "The rooms dungeons are laid out with: leave some out, use some more, draw your own."),
 			(DungeonsPart.Random, "Random dungeons", "Dungeons that are made anew as players enter them."),
+			(DungeonsPart.Films, "Films", "Flies through a dungeon by itself, and makes a film of it to share."),
 			(DungeonsPart.Setup, "Set up", "Makes the kits, the lands' dungeons and everything else that has to be there first."),
 		};
 
@@ -46,6 +49,7 @@ namespace FishMMO.Shared.Dungeons
 		private DungeonKitView kitView;
 		private DungeonRoomView rooms;
 		private DungeonRandomView random;
+		private DungeonFilmView films;
 		private DungeonSetupView setupView;
 
 		/// <summary>What the page asks of the rest of the module.</summary>
@@ -123,11 +127,23 @@ namespace FishMMO.Shared.Dungeons
 					partHost.Add(random ??= new DungeonRandomView(this));
 					random.Refresh();
 					break;
+				case DungeonsPart.Films:
+					partHost.Add(films ??= new DungeonFilmView(this));
+					films.Refresh();
+					break;
 				case DungeonsPart.Setup:
 					partHost.Add(setupView ??= new DungeonSetupView(this));
 					setupView.Refresh();
 					break;
 			}
+		}
+
+		/// <summary>Goes to the films, with a dungeon that is not the one open on the page.</summary>
+		public void Film(string title, Func<DungeonPreview> make)
+		{
+			films ??= new DungeonFilmView(this);
+			films.Take(title, make);
+			ShowPart(DungeonsPart.Films);
 		}
 
 		/// <summary>The land of a place, or null where nothing says or it has no dungeons of its own.</summary>

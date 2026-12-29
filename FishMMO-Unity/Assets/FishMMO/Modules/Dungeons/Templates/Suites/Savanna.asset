@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Savanna - Built
     Name: Great Enclosure
     Form: 0
-    Weight: 0.66
-    Share: 0.65
+    Weight: 0.75
+    Share: 0.55
     Where: 0
   - Kit: Dungeons/Kit/Savanna - Cave
     Name: Balancing Rocks
     Form: 1
-    Weight: 0.66
-    Share: 0.55
+    Weight: 0.75
+    Share: 0.58
     Where: 0
   - Kit: Dungeons/Kit/Savanna - Open
     Name: Kill Site
     Form: 2
-    Weight: 0.33
+    Weight: 0.25
     Share: 0.6
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 7
       SideRooms: 5
-      Floors: 1
+      Floors: 3
       Direction: 2
       LockedDoors: 2
       SecretRooms: 6
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Savanna - Built
@@ -87,7 +92,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 13
       SideRooms: 4
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 1
       SecretRooms: 1
@@ -107,6 +112,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Savanna - Open
@@ -129,9 +139,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 12
+      MainRooms: 13
       SideRooms: 2
-      Floors: 5
+      Floors: 9
       Direction: 0
       LockedDoors: 3
       SecretRooms: 2
@@ -151,6 +161,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Savanna - Cave
@@ -172,18 +187,75 @@ MonoBehaviour:
     Uses:
     - Mine
     - Forge
+  - Name: The Pan's Other Lid
+    About: The elephants walk round it. They have always walked round it.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 6
+      Floors: 8
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 5
+      Loops: 6
+      Shortcuts: 3
+      Holes: 4
+      MiniBosses: 3
+      Vistas: 3
+      Traps: 0.3
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.6
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Savanna - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Savanna - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - hyenafolk
+    - gnoll
+    Boss: manticore
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Stone enclosures on granite whalebacks, and the pans they watch over.
   - Entry: kits/Dungeons/Kit/Savanna - Built
-    Print: "Dungeons/Kit/Savanna - Built\xB7Great Enclosure\xB7Built\xB70.66\xB70.65\xB7Anywhere"
+    Print: "Dungeons/Kit/Savanna - Built\xB7Great Enclosure\xB7Built\xB70.75\xB70.55\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Savanna - Cave
-    Print: "Dungeons/Kit/Savanna - Cave\xB7Balancing Rocks\xB7Cave\xB70.66\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Savanna - Cave\xB7Balancing Rocks\xB7Cave\xB70.75\xB70.58\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Savanna - Open
-    Print: "Dungeons/Kit/Savanna - Open\xB7Kill Site\xB7Open\xB70.33\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Savanna - Open\xB7Kill Site\xB7Open\xB70.25\xB70.6\xB7Anywhere"
   - Entry: presets/Hyena Court
-    Print: "Hyena Court\xB7They hold it at night. Everyone is found guilty.\xB7Normal\xB71\xB7manticore\xB7hyenafolk,gnoll\xB7\xB713\xB74\xB72\xB7Wander\xB71\xB71\xB73\xB71\xB70\xB74\xB74\xB70.05\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB73|style Court|Dungeons/Kit/Savanna - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Savanna - Cave\xB70.4\xB7End\xB7Cave"
+    Print: "Hyena Court\xB7They hold it at night. Everyone is found guilty.\xB7Normal\xB71\xB7manticore\xB7hyenafolk,gnoll\xB7\xB713\xB74\xB74\xB7Wander\xB71\xB71\xB73\xB71\xB70\xB74\xB74\xB70.05\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB73|style Court|Dungeons/Kit/Savanna - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Savanna - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/Reef of Gold
-    Print: "Reef of Gold\xB7Old workings, thin and steep, that follow one yellow line.\xB7Normal\xB71\xB7earth elemental\xB7kobold,giant spider\xB7Mine,Forge\xB712\xB72\xB75\xB7Down\xB73\xB72\xB71\xB72\xB78\xB72\xB71\xB70.55\xB70.95\xB70\xB70.5\xB70\xB70\xB73.1\xB71|style Works|Dungeons/Kit/Savanna - Cave\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Savanna - Built\xB70.3\xB7Start\xB7Built"
+    Print: "Reef of Gold\xB7Old workings, thin and steep, that follow one yellow line.\xB7Normal\xB71\xB7earth elemental\xB7kobold,giant spider\xB7Mine,Forge\xB713\xB72\xB79\xB7Down\xB73\xB72\xB71\xB72\xB78\xB72\xB71\xB70.55\xB70.95\xB70\xB70.5\xB70\xB70\xB73.1\xB71|style Works|lifts 3|Dungeons/Kit/Savanna - Cave\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Savanna - Built\xB70.3\xB7Start\xB7Built"
+  - Entry: presets/The Pan's Other Lid
+    Print: "The Pan's Other Lid\xB7The elephants walk round it. They have always walked round it.\xB7Normal\xB71\xB7manticore\xB7hyenafolk,gnoll\xB7Chapel,Store,Den\xB711\xB76\xB78\xB7Down\xB71\xB75\xB76\xB73\xB74\xB73\xB73\xB70.3\xB71\xB70.6\xB70.7\xB70\xB70\xB70\xB73|style Shaft|lifts 1|areas 1\xB7|Dungeons/Kit/Savanna - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Savanna - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/The Walls without Corners
-    Print: "The Walls without Corners\xB7Passage within passage, winding in to a tower with no door.\xB7Normal\xB71\xB7rune guardian\xB7lionfolk,catfolk\xB7Chapel,Forge,Store\xB77\xB75\xB71\xB7Wander\xB72\xB76\xB73\xB70\xB71\xB71\xB75\xB70.3\xB71.2\xB70\xB70.3\xB70\xB70\xB73.3\xB70|style Undercroft|Dungeons/Kit/Savanna - Built\xB71\xB7Anywhere\xB7Built"
+    Print: "The Walls without Corners\xB7Passage within passage, winding in to a tower with no door.\xB7Normal\xB71\xB7rune guardian\xB7lionfolk,catfolk\xB7Chapel,Forge,Store\xB77\xB75\xB73\xB7Wander\xB72\xB76\xB73\xB70\xB71\xB71\xB75\xB70.3\xB71.2\xB70\xB70.3\xB70\xB70\xB73.3\xB70|style Undercroft|Dungeons/Kit/Savanna - Built\xB71\xB7Anywhere\xB7Built"

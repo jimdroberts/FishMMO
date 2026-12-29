@@ -18,30 +18,30 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Sulphur Flats - Built
     Name: Brimstone Works
     Form: 0
-    Weight: 0.33
-    Share: 0.8
+    Weight: 0.5
+    Share: 0.57
     Where: 0
   - Kit: Dungeons/Kit/Sulphur Flats - Cave
     Name: Yellow Throats
     Form: 1
     Weight: 1
-    Share: 0.43
+    Share: 0.48
     Where: 0
   - Kit: Dungeons/Kit/Sulphur Flats - Open
     Name: Fumarole Field
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.45
     Where: 0
   Presets:
   - Name: The Blue Fires
     About: At night the ground burns, quite quietly.
-    Size: 0
+    Size: 1
     Weight: 1
     Settings:
-      MainRooms: 6
+      MainRooms: 8
       SideRooms: 5
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 1
       SecretRooms: 1
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Sulphur Flats - Open
@@ -85,7 +90,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 11
       SideRooms: 9
-      Floors: 3
+      Floors: 6
       Direction: 0
       LockedDoors: 2
       SecretRooms: 5
@@ -105,6 +110,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Sulphur Flats - Built
@@ -130,12 +140,12 @@ MonoBehaviour:
     - Mine
   - Name: Breath of the Pit
     About: It breathes in for longer than it breathes out.
-    Size: 0
+    Size: 1
     Weight: 1
     Settings:
-      MainRooms: 8
+      MainRooms: 14
       SideRooms: 3
-      Floors: 6
+      Floors: 10
       Direction: 0
       LockedDoors: 2
       SecretRooms: 2
@@ -155,6 +165,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Sulphur Flats - Cave
@@ -172,18 +187,75 @@ MonoBehaviour:
     - giant bat
     Boss: demon
     Uses: []
+  - Name: The Yellow Stair
+    About: The miners go as far as the third landing. It pays enough.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 6
+      Floors: 7
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 2
+      Loops: 4
+      Shortcuts: 2
+      Holes: 1
+      MiniBosses: 2
+      Vistas: 4
+      Traps: 0.2
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 2.9
+      ShortWays: 0.7
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Sulphur Flats - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Sulphur Flats - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - imp
+    - giant bat
+    Boss: demon
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Yellow ground, bad air, and people who mine it all the same.
   - Entry: kits/Dungeons/Kit/Sulphur Flats - Built
-    Print: "Dungeons/Kit/Sulphur Flats - Built\xB7Brimstone Works\xB7Built\xB70.33\xB70.8\xB7Anywhere"
+    Print: "Dungeons/Kit/Sulphur Flats - Built\xB7Brimstone Works\xB7Built\xB70.5\xB70.57\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Sulphur Flats - Cave
-    Print: "Dungeons/Kit/Sulphur Flats - Cave\xB7Yellow Throats\xB7Cave\xB71\xB70.43\xB7Anywhere"
+    Print: "Dungeons/Kit/Sulphur Flats - Cave\xB7Yellow Throats\xB7Cave\xB71\xB70.48\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Sulphur Flats - Open
-    Print: "Dungeons/Kit/Sulphur Flats - Open\xB7Fumarole Field\xB7Open\xB70.66\xB70.45\xB7Anywhere"
+    Print: "Dungeons/Kit/Sulphur Flats - Open\xB7Fumarole Field\xB7Open\xB70.5\xB70.45\xB7Anywhere"
   - Entry: presets/Breath of the Pit
-    Print: "Breath of the Pit\xB7It breathes in for longer than it breathes out.\xB7Small\xB71\xB7demon\xB7imp,giant bat\xB7\xB78\xB73\xB76\xB7Down\xB72\xB72\xB71\xB73\xB75\xB72\xB71\xB70.15\xB71.2\xB70\xB70.5\xB70\xB70\xB72.9\xB71|style Shaft|Dungeons/Kit/Sulphur Flats - Cave\xB70.85\xB7Anywhere\xB7Cave|Dungeons/Kit/Sulphur Flats - Open\xB70.15\xB7Start\xB7Open"
+    Print: "Breath of the Pit\xB7It breathes in for longer than it breathes out.\xB7Normal\xB71\xB7demon\xB7imp,giant bat\xB7\xB714\xB73\xB710\xB7Down\xB72\xB72\xB71\xB73\xB75\xB72\xB71\xB70.15\xB71.2\xB70\xB70.5\xB70\xB70\xB72.9\xB71|style Shaft|lifts 3|Dungeons/Kit/Sulphur Flats - Cave\xB70.85\xB7Anywhere\xB7Cave|Dungeons/Kit/Sulphur Flats - Open\xB70.15\xB7Start\xB7Open"
   - Entry: presets/Mask Row
-    Print: "Mask Row\xB7One mask is missing from its hook.\xB7Normal\xB71\xB7flesh golem\xB7plague walker,zombie\xB7Forge,Store,Mine\xB711\xB79\xB73\xB7Down\xB72\xB75\xB72\xB72\xB71\xB71\xB70\xB70.5\xB71.1\xB70\xB70.6\xB70\xB70\xB70\xB71|style Works|Dungeons/Kit/Sulphur Flats - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Sulphur Flats - Cave\xB70.2\xB7Deep\xB7Cave"
+    Print: "Mask Row\xB7One mask is missing from its hook.\xB7Normal\xB71\xB7flesh golem\xB7plague walker,zombie\xB7Forge,Store,Mine\xB711\xB79\xB76\xB7Down\xB72\xB75\xB72\xB72\xB71\xB71\xB70\xB70.5\xB71.1\xB70\xB70.6\xB70\xB70\xB70\xB71|style Works|Dungeons/Kit/Sulphur Flats - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Sulphur Flats - Cave\xB70.2\xB7Deep\xB7Cave"
   - Entry: presets/The Blue Fires
-    Print: "The Blue Fires\xB7At night the ground burns, quite quietly.\xB7Small\xB71\xB7hellborn\xB7imp,salamander\xB7\xB76\xB75\xB72\xB7Wander\xB71\xB71\xB74\xB71\xB73\xB73\xB72\xB70.55\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB72|style Cavern|Dungeons/Kit/Sulphur Flats - Open\xB70.75\xB7Anywhere\xB7Open|Dungeons/Kit/Sulphur Flats - Cave\xB70.25\xB7End\xB7Cave"
+    Print: "The Blue Fires\xB7At night the ground burns, quite quietly.\xB7Normal\xB71\xB7hellborn\xB7imp,salamander\xB7\xB78\xB75\xB74\xB7Wander\xB71\xB71\xB74\xB71\xB73\xB73\xB72\xB70.55\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB72|style Cavern|Dungeons/Kit/Sulphur Flats - Open\xB70.75\xB7Anywhere\xB7Open|Dungeons/Kit/Sulphur Flats - Cave\xB70.25\xB7End\xB7Cave"
+  - Entry: presets/The Yellow Stair
+    Print: "The Yellow Stair\xB7The miners go as far as the third landing. It pays enough.\xB7Normal\xB71\xB7demon\xB7imp,giant bat\xB7Chapel,Store,Den\xB78\xB76\xB77\xB7Wander\xB72\xB72\xB74\xB72\xB71\xB72\xB74\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB72.9\xB73|style Rift|lifts 2|areas 1\xB7|Dungeons/Kit/Sulphur Flats - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Sulphur Flats - Built\xB70.35\xB7Anywhere\xB7Built"

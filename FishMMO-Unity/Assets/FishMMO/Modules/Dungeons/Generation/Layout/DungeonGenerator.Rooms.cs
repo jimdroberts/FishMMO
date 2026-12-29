@@ -144,8 +144,14 @@ namespace FishMMO.Shared.Dungeons
 		private readonly Dictionary<(string, int), RoomBlock> blocks = new Dictionary<(string, int), RoomBlock>();
 		private readonly Dictionary<int, List<RoomPreset>> lists = new Dictionary<int, List<RoomPreset>>();
 
-		public RoomShelf(DungeonSettings settings)
+		private readonly Dictionary<string, RoomPreset> areas = new Dictionary<string, RoomPreset>();
+
+		/// <summary>The dungeon's own number.</summary>
+		public readonly ulong Seed;
+
+		public RoomShelf(DungeonSettings settings, ulong seed)
 		{
+			Seed = seed;
 			library = RoomLibrary.Shared.With(settings.OwnRooms);
 			style = settings.Style;
 		}
@@ -164,9 +170,67 @@ namespace FishMMO.Shared.Dungeons
 			return list;
 		}
 
+		/// <summary>Whether the game has rooms of its own for a use in this dungeon.</summary>
+		public bool HasOwn(RoomRole role) => DungeonAddOn.HasOwn(library, role);
+
+		/// <summary>These rooms, or null.</summary>
+		public List<RoomPreset> Own(RoomRole role, SpaceForm form, List<string> used) => HasOwn(role) ? DungeonAddOn.Current.Rooms(library, role, form, used) : null;
+
+		/// <summary>How often the great areas have been laid anew.</summary>
+		private int version;
+
+		/// <summary>Has every great area asked for from now on laid differently.</summary>
+		public void NewAreas()
+		{
+			version++;
+			areas.Clear();
+		}
+
+		/// <summary>A great area of a kind and a size, or null when these numbers give none. Laid once.</summary>
+		public RoomPreset Area(AreaDesign design, in AreaWish wish, ulong seed)
+		{
+			seed = version == 0 ? seed : DungeonRandom.Mix(seed, (ulong)version);
+			string key = $"{design.PresetName} {wish.SizeX}x{wish.SizeZ}x{wish.Levels} {seed}";
+			if (!areas.TryGetValue(key, out RoomPreset area))
+			{
+				RoomLayout layout = AreaPlanner.Lay(design, wish, seed, out _);
+				areas[key] = area = layout != null ? RoomPreset.Of(design, key, layout) : null;
+			}
+			return area;
+		}
+
+		private readonly Dictionary<(bool, int, int, int), List<RoomPreset>> arenas = new Dictionary<(bool, int, int, int), List<RoomPreset>>();
+
+		/// <summary>How many rooms for bosses, or for champions, are laid for one dungeon to choose from.</summary>
+		private const int Arenas = 6;
+
+		/// <summary>Rooms for bosses or for champions that this dungeon alone has.</summary>
+		/// <param name="levels">How many storeys high they are at the most, and which storey their galleries are on at the most.</param>
+		/// <param name="room">How many cells across the one who waits there needs, 0 for as many as anybody.</param>
+		public List<RoomPreset> Fights(bool boss, int levels, int highest, int room)
+		{
+			(bool, int, int, int) key = (boss, levels, highest, room);
+			if (!arenas.TryGetValue(key, out List<RoomPreset> list))
+			{
+				arenas[key] = list = new List<RoomPreset>();
+				ulong own = DungeonRandom.Mix(Seed, boss ? 0xA4F0UL : 0xA4F1UL);
+				var numbers = new DungeonRandom(own);
+				for (int i = 0; i < Arenas * 5 && list.Count < Arenas; i++)
+				{
+					ArenaWish wish = ArenaWish.Of(boss, levels, highest, room, numbers);
+					RoomLayout layout = AreaPlanner.Lay(wish, DungeonRandom.Mix(own, (ulong)i));
+					if (layout != null && !list.Exists(other => other.Id == wish.Name))
+					{
+						list.Add(RoomPreset.Of(wish.Name, $"{wish.Name} {boss} {levels} {highest} {i}", layout));
+					}
+				}
+			}
+			return list;
+		}
+
 		public RoomBlock Block(RoomPreset preset, int turn, int extraX, int extraZ, bool open)
 		{
-			(string, int) key = (preset.Id, ((extraX * 64 + extraZ) * 8 + turn) * 2 + (open ? 1 : 0));
+			(string, int) key = (preset.Key, ((extraX * 64 + extraZ) * 8 + turn) * 2 + (open ? 1 : 0));
 			if (!blocks.TryGetValue(key, out RoomBlock block))
 			{
 				blocks[key] = block = new RoomBlock(preset, turn, extraX, extraZ, open);
@@ -226,8 +290,21 @@ namespace FishMMO.Shared.Dungeons
 		private void Choose(RoomRole role, DungeonSpace beside, List<RoomBlock> into)
 		{
 			into.Clear();
+			if (areaNow >= 0)
+			{
+				AreaBlocks(into);
+				return;
+			}
+			if ((role == RoomRole.Boss || role == RoomRole.MiniBoss) && !nowOpen)
+			{
+				Fights(role == RoomRole.Boss, into);
+				if (fighting)
+				{
+					return;
+				}
+			}
 			SpaceForm form = nowOpen ? SpaceForm.Open : now.Inside;
-			var left = new List<RoomPreset>(shelf.For(role, form));
+			List<RoomPreset> left = shelf.Own(role, form, usedPresets) ?? new List<RoomPreset>(shelf.For(role, form));
 			int before = beside != null && outlines.TryGetValue(beside.Id, out int outline) ? outline : -1;
 			for (int i = 0; i < Chosen && left.Count > 0; i++)
 			{
@@ -276,6 +353,30 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
+		/// <summary>Whether only rooms laid for this dungeon alone are looked at just now.</summary>
+		private bool fighting;
+
+		/// <summary>Whether bosses and champions wait in such rooms: always where there are great areas, else in every other dungeon.</summary>
+		private bool OwnFights => !shelf.HasOwn(RoomRole.Boss) && (settings.Areas > 0 || (shelf.Seed >> 7 & 1) == 0);
+
+		private void Fights(bool boss, List<RoomBlock> into)
+		{
+			if (!OwnFights)
+			{
+				return;
+			}
+			var left = new List<RoomPreset>(shelf.Fights(boss, Math.Min(13, settings.Floors + 2), settings.Floors - 1, boss ? bossCells : 0));
+			random.Shuffle(left);
+			foreach (RoomPreset preset in left)
+			{
+				RoomBlock block = shelf.Block(preset, random.Range(0, 7), 0, 0, false);
+				if (into.Count < Chosen / 2 && !usedPresets.Contains(preset.Id) && (!boss || bossCells == 0 || block.Across(bossStoreys) >= bossCells))
+				{
+					into.Add(block);
+				}
+			}
+		}
+
 		/// <summary>How many columns or rows more than it has at least: fewer in a cramped dungeon, more in a grand one.</summary>
 		private int Extra(int most)
 		{
@@ -299,6 +400,11 @@ namespace FishMMO.Shared.Dungeons
 
 		private bool FitsBlock(RoomBlock block, Cell at)
 		{
+			if (block.Preset.Area != null && at.Y != 0)
+			{
+				// It goes down as far as the dungeon does: nothing can lie under what one falls into.
+				return false;
+			}
 			if (at.Y < 0 || at.Y + block.Height > plan.SizeY || at.Y + block.TopFloor > Math.Max(1, settings.Floors)
 				|| at.X < 2 || at.Z < 2 || at.X + block.Layout.SizeX > plan.SizeX - 2 || at.Z + block.Layout.SizeZ > plan.SizeZ - 2)
 			{
@@ -346,12 +452,16 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
+		/// <summary>The doors one gets to only by leaping, and whether what is being laid may lie behind one: nothing on the way to the boss does.</summary>
+		private readonly HashSet<Cell> hard = new HashSet<Cell>();
+		private bool leaping;
+
 		private void AddFree(List<RouteEnd> from, List<RouteEnd> into)
 		{
 			foreach (RouteEnd end in from)
 			{
 				int along = (end.Side + 1) & 3;
-				if (plan.IsEmpty(end.Outside) && plan[end.Inside][end.Side] == EdgeKind.Undecided && plan[end.Inside].Use == CellUse.Floor
+				if ((leaping || !hard.Contains(end.Inside)) && plan.IsEmpty(end.Outside) && plan[end.Inside][end.Side] == EdgeKind.Undecided && plan[end.Inside].Use == CellUse.Floor
 					&& !Taken(end.Inside.Step(along), end.Side) && !Taken(end.Inside.Step(along, -1), end.Side))
 				{
 					// Through a tall room means up or down in it, when there is a way out on another storey.
@@ -407,12 +517,12 @@ namespace FishMMO.Shared.Dungeons
 				}
 				RoomBlock block = blocks[t % blocks.Count];
 				RouteEnd from = outs[random.Range(0, outs.Count - 1)];
-				List<Cell> doors = block.Doors[Sides.Back(from.Side)];
+				List<Cell> doors = Facing(block, from);
 				for (int k = 1; k < 4 && doors.Count == 0; k++)
 				{
 					// Turned so that one of its doors faces the way in.
 					RoomBlock turned = shelf.Block(block.Preset, block.Turn & 4 | block.Turn + k & 3, block.ExtraX, block.ExtraZ, nowOpen);
-					doors = turned.Doors[Sides.Back(from.Side)];
+					doors = Facing(turned, from);
 					block = doors.Count > 0 ? turned : block;
 				}
 				if (doors.Count == 0)
@@ -426,7 +536,7 @@ namespace FishMMO.Shared.Dungeons
 				if (!close)
 				{
 					int off = wish.Level - (from.Inside.Y - door.Y);
-					climb = nowTiered || random.Chance(0.6f) ? Math.Max(-1, Math.Min(1, off)) : 0;
+					climb = nowTiered || block.Preset.Area != null || random.Chance(0.6f) ? Math.Max(-1, Math.Min(1, off)) : 0;
 					gap = climb != 0 ? random.Range(4, 6) : random.Range(1, 4 + t * 4 / wish.Tries);
 					aside = random.Range(-4 - t * 4 / wish.Tries, 4 + t * 4 / wish.Tries);
 				}
@@ -438,8 +548,8 @@ namespace FishMMO.Shared.Dungeons
 				}
 				int score = Math.Abs(at.Y - wish.Level) * (nowTiered ? 45 : 10) + gap * 3 + random.Range(0, 7) + (Leads(parent, from.Inside.Y) ? 12 : 0);
 				// The first one drawn, if it can be: small rooms find a place more easily, and would be everywhere.
-				score += t % blocks.Count * (wish.Role == RoomRole.Boss || wish.Role == RoomRole.Hub ? 14 : 3);
-				if (wish.Role == RoomRole.Boss || wish.Role == RoomRole.Hub)
+				score += t % blocks.Count * (wish.Role == RoomRole.Boss || wish.Role == RoomRole.Hub || areaNow >= 0 ? 14 : 3);
+				if (wish.Role == RoomRole.Boss || wish.Role == RoomRole.Hub || block.Preset.Area != null)
 				{
 					// Into the greatest rooms from above, where they can be.
 					score += (block.TopFloor - door.Y) * 6;
@@ -465,6 +575,14 @@ namespace FishMMO.Shared.Dungeons
 				}
 			}
 			return null;
+		}
+
+		/// <summary>The doors of a room that a way out of another can lead to: for a great area, whose depth is settled, those near its height.</summary>
+		private static List<Cell> Facing(RoomBlock block, in RouteEnd from)
+		{
+			List<Cell> doors = block.Doors[Sides.Back(from.Side)];
+			int high = from.Inside.Y;
+			return block.Preset.Area == null ? doors : doors.FindAll(door => Math.Abs(door.Y - high) <= 1 && !block.Layout.At(door).Far);
 		}
 
 		/// <summary>Whether a room would lie wall to wall with one of the first half of the way, with a wall long enough for a window.</summary>
@@ -753,6 +871,10 @@ namespace FishMMO.Shared.Dungeons
 				foreach (Cell c in block.Doors[side])
 				{
 					doors.Add(new RouteEnd { Inside = In(c), Side = side });
+					if (layout.At(c).Far)
+					{
+						hard.Add(In(c));
+					}
 				}
 				for (int i = 0; i < drawn && block.Exits; i++)
 				{
@@ -780,6 +902,7 @@ namespace FishMMO.Shared.Dungeons
 			{
 				return;
 			}
+			hard.RemoveWhere(c => plan[c].Space == room.Id);
 			plan.Arcs.RemoveRange(arcsBefore, plan.Arcs.Count - arcsBefore);
 			plan.Piers.RemoveRange(piersBefore, plan.Piers.Count - piersBefore);
 			plan.Landmarks.RemoveRange(landmarksBefore, plan.Landmarks.Count - landmarksBefore);
@@ -804,6 +927,11 @@ namespace FishMMO.Shared.Dungeons
 					continue;
 				}
 				EdgeKind kind = plan.Decide(c, side);
+				if (kind == EdgeKind.Rail && open && plan.Bottomless(n))
+				{
+					plan.SetEdge(c, side, EdgeKind.Ledge);
+					continue;
+				}
 				if (kind != EdgeKind.Ledge && kind != EdgeKind.Rail || !plan.Under(n, out Cell landing) || landing.Y * 4 + plan[landing].Rise >= plan.Brink(c, side))
 				{
 					continue;

@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Rocky Terrain - Built
     Name: Caravan Fort
     Form: 0
-    Weight: 0.66
-    Share: 0.5
+    Weight: 0.75
+    Share: 0.45
     Where: 0
   - Kit: Dungeons/Kit/Rocky Terrain - Cave
     Name: Lajvard Diggings
     Form: 1
-    Weight: 0.66
-    Share: 0.57
+    Weight: 0.75
+    Share: 0.6
     Where: 0
   - Kit: Dungeons/Kit/Rocky Terrain - Open
     Name: Splinter Field
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.42
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 13
       SideRooms: 6
-      Floors: 4
+      Floors: 7
       Direction: 0
       LockedDoors: 3
       SecretRooms: 2
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rocky Terrain - Cave
@@ -91,7 +96,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 14
       SideRooms: 7
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 3
       SecretRooms: 4
@@ -111,6 +116,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rocky Terrain - Built
@@ -141,7 +151,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 10
       SideRooms: 3
-      Floors: 1
+      Floors: 3
       Direction: 2
       LockedDoors: 2
       SecretRooms: 1
@@ -161,6 +171,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rocky Terrain - Open
@@ -178,18 +193,75 @@ MonoBehaviour:
     - goatfolk
     Boss: stone giant
     Uses: []
+  - Name: The Blue Seam
+    About: They followed the lapis down until it was the walls.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 10
+      Floors: 9
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 2
+      Loops: 6
+      Shortcuts: 4
+      Holes: 3
+      MiniBosses: 2
+      Vistas: 2
+      Traps: 0.4
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 4.6
+      ShortWays: 0.3
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Rocky Terrain - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Rocky Terrain - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - gnoll
+    - hyenafolk
+    Boss: ettin
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Caravan forts and lapis diggings among splintered hornfels.
   - Entry: kits/Dungeons/Kit/Rocky Terrain - Built
-    Print: "Dungeons/Kit/Rocky Terrain - Built\xB7Caravan Fort\xB7Built\xB70.66\xB70.5\xB7Anywhere"
+    Print: "Dungeons/Kit/Rocky Terrain - Built\xB7Caravan Fort\xB7Built\xB70.75\xB70.45\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Rocky Terrain - Cave
-    Print: "Dungeons/Kit/Rocky Terrain - Cave\xB7Lajvard Diggings\xB7Cave\xB70.66\xB70.57\xB7Anywhere"
+    Print: "Dungeons/Kit/Rocky Terrain - Cave\xB7Lajvard Diggings\xB7Cave\xB70.75\xB70.6\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Rocky Terrain - Open
-    Print: "Dungeons/Kit/Rocky Terrain - Open\xB7Splinter Field\xB7Open\xB70.66\xB70.42\xB7Anywhere"
+    Print: "Dungeons/Kit/Rocky Terrain - Open\xB7Splinter Field\xB7Open\xB70.5\xB70.42\xB7Anywhere"
   - Entry: presets/Blue Seam
-    Print: "Blue Seam\xB7The richest working in the hills: down one side of the seam, up the other.\xB7Normal\xB71\xB7basilisk\xB7kobold,duergar\xB7Mine,Mine,Store\xB713\xB76\xB74\xB7Down\xB73\xB72\xB73\xB73\xB76\xB72\xB71\xB70.45\xB70.95\xB70\xB70.5\xB70\xB70\xB70\xB71|style Works|Dungeons/Kit/Rocky Terrain - Cave\xB70.75\xB7Anywhere\xB7Cave|Dungeons/Kit/Rocky Terrain - Built\xB70.25\xB7Start\xB7Built"
+    Print: "Blue Seam\xB7The richest working in the hills: down one side of the seam, up the other.\xB7Normal\xB71\xB7basilisk\xB7kobold,duergar\xB7Mine,Mine,Store\xB713\xB76\xB77\xB7Down\xB73\xB72\xB73\xB73\xB76\xB72\xB71\xB70.45\xB70.95\xB70\xB70.5\xB70\xB70\xB70\xB71|style Works|lifts 3|Dungeons/Kit/Rocky Terrain - Cave\xB70.75\xB7Anywhere\xB7Cave|Dungeons/Kit/Rocky Terrain - Built\xB70.25\xB7Start\xB7Built"
   - Entry: presets/Fort of Two Wells
-    Print: "Fort of Two Wells\xB7Whoever holds the second well holds the fort.\xB7Normal\xB71\xB7ettin\xB7gnoll,hyenafolk\xB7Store,Barracks,Armoury\xB714\xB77\xB72\xB7Wander\xB73\xB74\xB75\xB74\xB73\xB73\xB78\xB70.25\xB71.05\xB70\xB70.45\xB70\xB70\xB74.6\xB72|style Fortress|Dungeons/Kit/Rocky Terrain - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Rocky Terrain - Open\xB70.25\xB7Middle\xB7Open"
+    Print: "Fort of Two Wells\xB7Whoever holds the second well holds the fort.\xB7Normal\xB71\xB7ettin\xB7gnoll,hyenafolk\xB7Store,Barracks,Armoury\xB714\xB77\xB74\xB7Wander\xB73\xB74\xB75\xB74\xB73\xB73\xB78\xB70.25\xB71.05\xB70\xB70.45\xB70\xB70\xB74.6\xB72|style Fortress|lifts 3|Dungeons/Kit/Rocky Terrain - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Rocky Terrain - Open\xB70.25\xB7Middle\xB7Open"
   - Entry: presets/Knife Mile
-    Print: "Knife Mile\xB7A trail between edges; the ones above it throw them.\xB7Normal\xB71\xB7stone giant\xB7cragborn,goatfolk\xB7\xB710\xB73\xB71\xB7Wander\xB72\xB71\xB70\xB72\xB72\xB73\xB73\xB70.75\xB71.2\xB70\xB70.35\xB70\xB70\xB75.4\xB73|style Rift|Dungeons/Kit/Rocky Terrain - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Rocky Terrain - Cave\xB70.4\xB7End\xB7Cave"
+    Print: "Knife Mile\xB7A trail between edges; the ones above it throw them.\xB7Normal\xB71\xB7stone giant\xB7cragborn,goatfolk\xB7\xB710\xB73\xB73\xB7Wander\xB72\xB71\xB70\xB72\xB72\xB73\xB73\xB70.75\xB71.2\xB70\xB70.35\xB70\xB70\xB75.4\xB73|style Rift|Dungeons/Kit/Rocky Terrain - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Rocky Terrain - Cave\xB70.4\xB7End\xB7Cave"
+  - Entry: presets/The Blue Seam
+    Print: "The Blue Seam\xB7They followed the lapis down until it was the walls.\xB7Normal\xB71\xB7ettin\xB7gnoll,hyenafolk\xB7Chapel,Store,Den\xB78\xB710\xB79\xB7Down\xB71\xB72\xB76\xB74\xB73\xB72\xB72\xB70.4\xB71\xB70.3\xB70.7\xB70\xB70\xB74.6\xB73|style Monument|lifts 1|areas 1\xB7|Dungeons/Kit/Rocky Terrain - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Rocky Terrain - Built\xB70.35\xB7Anywhere\xB7Built"

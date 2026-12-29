@@ -83,6 +83,7 @@
         <ui:VisualElement name="panel-footer" class="fish-panel__footer plot-footer">
             <ui:Button name="plot-guests-toggle" class="fish-button fish-button--ghost plot-footer__button" text="Guests" />
             <ui:Button name="plot-release" class="fish-button fish-button--danger plot-footer__button" text="Give up land" />
+            <ui:Button name="plot-reopen" class="fish-button plot-footer__button" text="Close to guests" />
             <ui:Button name="plot-finish" class="fish-button plot-footer__button" text="Finish building" />
             <ui:Button name="plot-build" class="fish-button plot-footer__button" text="Build" />
             <ui:Button name="plot-buy" class="fish-button fish-button--primary plot-footer__button" text="Buy" />

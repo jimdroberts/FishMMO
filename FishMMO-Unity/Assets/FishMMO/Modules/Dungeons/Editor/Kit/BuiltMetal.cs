@@ -616,7 +616,7 @@ namespace FishMMO.Shared.Dungeons
 					m.Block(Trim, new Vector3(a, 0.16f, z - 0.015f), new Vector3(b, 0.86f, z + 0.015f), 0f);
 				}
 			}
-			m.Block(Iron, new Vector3(-Half, -BuiltFloors.Joint, z - 0.02f), new Vector3(Half, 0.1f, z + 0.02f), 0f, Mason.Faces.All & ~Mason.Faces.Below);
+			m.Block(Iron, new Vector3(-Half, -BuiltFloors.Joint, z - 0.02f), new Vector3(Half, 0.1f, z + 0.02f), 0f);
 			m.Solid(-Half, Half, 0f, top, z - 0.09f, z + 0.09f);
 			return m.Piece;
 		}

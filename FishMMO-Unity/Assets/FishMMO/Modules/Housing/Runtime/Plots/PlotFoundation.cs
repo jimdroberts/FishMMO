@@ -19,7 +19,8 @@ namespace FishMMO.Shared
 	/// discovered by a scene sweep, because a sweep would have to know when a scene had finished
 	/// loading and would find nothing in an additively-loaded one that arrives later.</para>
 	///
-	/// <para>Its replicated state (<see cref="State"/>, <see cref="BuilderCharacterID"/>) rides its sibling
+	/// <para>Its replicated state (<see cref="State"/>, <see cref="BuilderCharacterID"/>, <see cref="PlotID"/>,
+	/// <see cref="Structures"/>) rides its sibling
 	/// <see cref="PlotFoundationState"/>, since an <see cref="Interactable"/>'s component is fixed.</para>
 	/// </remarks>
 	[RequireComponent(typeof(SceneObjectNamer))]
@@ -54,6 +55,28 @@ namespace FishMMO.Shared
 			/// markers are pushed again on.
 			/// </summary>
 			public static event Action<PlotFoundation> OnStateApplied;
+
+			/// <summary>
+			/// Raised on every process when a structure's prefab has been stood up on a plot.
+			/// </summary>
+			public static event Action<PlotFoundation, HousingPlacedStructure, GameObject> OnStructureStood;
+
+			/// <summary>
+			/// Raised on every process when a structure has been taken down, by its plot and row.
+			/// </summary>
+			public static event Action<PlotFoundation, long> OnStructureGone;
+
+			/// <summary>Raises <see cref="OnStructureStood"/>.</summary>
+			internal static void RaiseStructureStood(PlotFoundation foundation, in HousingPlacedStructure placed, GameObject stood)
+			{
+				OnStructureStood?.Invoke(foundation, placed, stood);
+			}
+
+			/// <summary>Raises <see cref="OnStructureGone"/>.</summary>
+			internal static void RaiseStructureGone(PlotFoundation foundation, long structureID)
+			{
+				OnStructureGone?.Invoke(foundation, structureID);
+			}
 
 			/// <summary>Raises <see cref="OnStateApplied"/>.</summary>
 			internal static void RaiseStateApplied(PlotFoundation foundation)
@@ -446,6 +469,35 @@ namespace FishMMO.Shared
 		/// </summary>
 		public event Action<PlotState> OnStateChanged;
 
+		/// <summary>
+		/// Raised on every process when <see cref="Structures"/> has changed.
+		/// </summary>
+		public event Action<PlotFoundation> OnStructuresChanged;
+
+		/// <summary>
+		/// Everything built here, on the server as it was last read or changed, on a client as the server sent it.
+		/// </summary>
+		private readonly List<HousingPlacedStructure> structures = new List<HousingPlacedStructure>();
+
+		/// <summary>
+		/// Everything built here. Never null.
+		/// </summary>
+		public IReadOnlyList<HousingPlacedStructure> Structures => structures;
+
+		/// <summary>
+		/// Stands the prefabs of <see cref="Structures"/> up, on the server for their collision and on a client for their look
+		/// too.
+		/// </summary>
+		private PlotStructureStand stand;
+
+		/// <summary>
+		/// The standing prefab of one structure, or null when it does not stand (yet).
+		/// </summary>
+		public GameObject StandingObject(long structureID)
+		{
+			return stand != null ? stand.ObjectOf(structureID) : null;
+		}
+
 		/// <inheritdoc />
 		/// <summary>
 		/// A plot keeps its authored name. The namer is here only because every interactable of this kind carries one, and a
@@ -479,18 +531,20 @@ namespace FishMMO.Shared
 		/// <remarks>
 		/// A host's server already holds these, and its copy is the one its rules read: there it only raises.
 		/// </remarks>
-		internal void ReadState(PlotState state, long builderCharacterID)
+		internal void ReadState(PlotState state, long builderCharacterID, long plotID, IReadOnlyList<HousingPlacedStructure> placed)
 		{
 			if (!IsServerStarted)
 			{
 				plotState = state;
 				this.builderCharacterID = builderCharacterID;
+				PlotID = plotID;
+				TakeStructures(placed);
 			}
 			OnStateChanged?.Invoke(state);
 		}
 
 		/// <summary>
-		/// Server: writes <see cref="State"/> and <see cref="BuilderCharacterID"/> to the sibling that replicates them.
+		/// Server: writes the replicated values to the sibling that carries them.
 		/// </summary>
 		private void WriteState()
 		{
@@ -550,6 +604,7 @@ namespace FishMMO.Shared
 		/// The character currently editing this plot, or zero when nobody is.
 		/// </summary>
 		/// <remarks>
+		/// The owner, or a guest the owner lets place or remove things.
 		/// Replicated so every client can see that a plot is closed, not just the owner. Building
 		/// changes the shape of the world underneath people; a plot that is being edited has to look
 		/// shut from the outside or players will walk into geometry that is appearing and vanishing
@@ -605,13 +660,16 @@ namespace FishMMO.Shared
 		/// session without leaving <see cref="PlotState.Building"/>, and their friends should not be
 		/// let in the instant they stop placing things — the house is still a building site.</para>
 		///
+		/// <para>The owner passes the second gate too when a guest is the one building: nobody can shut an
+		/// owner out of their own house.</para>
+		///
 		/// <para>Access that has not loaded yet admits nobody but the owner. The alternative is
 		/// admitting everybody for the seconds between a scene loading and its grants arriving, and
 		/// an access rule that is off during startup is an access rule a player can wait out.</para>
 		/// </remarks>
 		public bool AllowsEntry(long characterID, long characterGuildID)
 		{
-			if (IsBeingBuilt && builderCharacterID != characterID)
+			if (IsBeingBuilt && builderCharacterID != characterID && !PlotAccess.IsOwner(Owner, characterID, characterGuildID))
 			{
 				return false;
 			}
@@ -706,6 +764,7 @@ namespace FishMMO.Shared
 		protected override void OnDestroy()
 		{
 			Registry.Unregister(this);
+			stand?.Clear();
 			base.OnDestroy();
 		}
 
@@ -730,6 +789,47 @@ namespace FishMMO.Shared
 			{
 				accessGrants = grants;
 			}
+		}
+
+		/// <summary>
+		/// Records what stands on the plot, as the database holds it, and stands it up. Server only.
+		/// </summary>
+		public void ApplyStructures(IReadOnlyList<HousingPlacedStructure> placed)
+		{
+			if (TakeStructures(placed))
+			{
+				WriteState();
+			}
+		}
+
+		/// <summary>
+		/// Takes a list of structures: keeps it, brings the standing prefabs in line with it, and tells whoever listens.
+		/// </summary>
+		/// <returns>False when nothing was different.</returns>
+		private bool TakeStructures(IReadOnlyList<HousingPlacedStructure> placed)
+		{
+			int count = placed != null ? placed.Count : 0;
+			bool same = count == structures.Count;
+			for (int i = 0; same && i < count; i++)
+			{
+				same = PlotStructureStand.IsSame(structures[i], placed[i]);
+			}
+			if (same)
+			{
+				stand?.Resume();
+				return false;
+			}
+
+			structures.Clear();
+			for (int i = 0; i < count; i++)
+			{
+				structures.Add(placed[i]);
+			}
+
+			stand ??= new PlotStructureStand(this);
+			stand.Show(structures);
+			OnStructuresChanged?.Invoke(this);
+			return true;
 		}
 
 		/// <summary>
@@ -809,6 +909,7 @@ namespace FishMMO.Shared
 			PlotID = 0;
 			Owner = PlotOwner.None;
 			accessGrants = null;
+			WriteState();
 		}
 	}
 }

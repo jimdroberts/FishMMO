@@ -200,7 +200,7 @@ namespace FishMMO.Shared.WorldDesign
 				}
 			}
 			notes.Add($"{sceneName}: re-cut to '{result.ScenePath}' ({result.Plan}, {result.ReliefMetres:0} m of relief; " +
-				$"{errors} error note(s); backup in '{result.BackupFolder}').");
+				$"{errors} error note(s)).");
 			return result.ScenePath;
 		}
 

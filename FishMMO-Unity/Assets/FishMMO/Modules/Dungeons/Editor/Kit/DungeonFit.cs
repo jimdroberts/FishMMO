@@ -253,7 +253,7 @@ namespace FishMMO.Shared.Dungeons
 					Small(b);
 					break;
 				default:
-					if (role >= DungeonRole.CutWall && role <= DungeonRole.Window)
+					if (role >= DungeonRole.CutWall && role <= DungeonRole.LowWallPost)
 					{
 						Room(b);
 					}

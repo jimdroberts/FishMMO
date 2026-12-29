@@ -50,6 +50,18 @@ namespace FishMMO.Shared.Modular
 		/// <summary>True to keep a mesh per group (rooms that are hidden and lit apart); false joins the whole building.</summary>
 		public virtual bool SplitGroups => false;
 
+		/// <summary>
+		/// The part a place of a group belongs to. Very large groups are cut into several, each with meshes and colliders of its
+		/// own; any other is one part, with the group's number.
+		/// </summary>
+		public virtual int PartOf(int group, Vector3 at) => group;
+
+		/// <summary>The group a part is of.</summary>
+		public virtual int GroupOf(int part) => part;
+
+		/// <summary>All its parts when it is so large that a client only holds what is near (<see cref="ModularStream"/>), else null.</summary>
+		public virtual IReadOnlyList<ModularPart> Parts => null;
+
 		/// <summary>The least part of the screen's height each level of detail is drawn at, nearest first.</summary>
 		public virtual float[] LevelHeights => new[] { 0.45f, 0.14f, 0.012f };
 

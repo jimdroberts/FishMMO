@@ -19,18 +19,18 @@ MonoBehaviour:
     Name: Sunken Quarter
     Form: 0
     Weight: 1
-    Share: 0.53
+    Share: 0.55
     Where: 0
   - Kit: Dungeons/Kit/Swamp Ruins - Cave
     Name: Flooded Cellars
     Form: 1
-    Weight: 0.33
-    Share: 0.25
-    Where: 3
+    Weight: 0.5
+    Share: 0.32
+    Where: 0
   - Kit: Dungeons/Kit/Swamp Ruins - Open
     Name: Roof-High Mud
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.57
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 11
       SideRooms: 10
-      Floors: 4
+      Floors: 7
       Direction: 0
       LockedDoors: 3
       SecretRooms: 2
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp Ruins - Built
@@ -89,9 +94,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 10
       SideRooms: 5
-      Floors: 3
+      Floors: 6
       Direction: 1
       LockedDoors: 1
       SecretRooms: 2
@@ -111,6 +116,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp Ruins - Open
@@ -135,7 +145,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 14
       SideRooms: 7
-      Floors: 1
+      Floors: 3
       Direction: 2
       LockedDoors: 3
       SecretRooms: 5
@@ -155,6 +165,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp Ruins - Open
@@ -176,18 +191,75 @@ MonoBehaviour:
     Uses:
     - Den
     - Tomb
+  - Name: The Town's Foundations
+    About: The town sank, and came to rest on another.
+    Size: 2
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 10
+      Floors: 7
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 6
+      Loops: 4
+      Shortcuts: 2
+      Holes: 3
+      MiniBosses: 3
+      Vistas: 4
+      Traps: 0.2
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.5
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Swamp Ruins - Built
+          Share: 0.6
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Swamp Ruins - Cave
+          Share: 0.4
+          Where: 0
+          Forms: 01y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - drowned one
+    - zombie
+    Boss: water elemental
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: 'A drowned town: roofs, chimneys and the tops of doors.'
   - Entry: kits/Dungeons/Kit/Swamp Ruins - Built
-    Print: "Dungeons/Kit/Swamp Ruins - Built\xB7Sunken Quarter\xB7Built\xB71\xB70.53\xB7Anywhere"
+    Print: "Dungeons/Kit/Swamp Ruins - Built\xB7Sunken Quarter\xB7Built\xB71\xB70.55\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Swamp Ruins - Cave
-    Print: "Dungeons/Kit/Swamp Ruins - Cave\xB7Flooded Cellars\xB7Cave\xB70.33\xB70.25\xB7End"
+    Print: "Dungeons/Kit/Swamp Ruins - Cave\xB7Flooded Cellars\xB7Cave\xB70.5\xB70.32\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Swamp Ruins - Open
-    Print: "Dungeons/Kit/Swamp Ruins - Open\xB7Roof-High Mud\xB7Open\xB70.66\xB70.57\xB7Anywhere"
+    Print: "Dungeons/Kit/Swamp Ruins - Open\xB7Roof-High Mud\xB7Open\xB70.5\xB70.57\xB7Anywhere"
   - Entry: presets/High Water
-    Print: "High Water\xB7In at the attic, down as far as there is air.\xB7Normal\xB71\xB7water elemental\xB7drowned one,zombie\xB7Study,Library,Store\xB711\xB710\xB74\xB7Down\xB73\xB72\xB71\xB73\xB74\xB72\xB73\xB70.15\xB70.95\xB70\xB70.95\xB70\xB70\xB70\xB72|style Drowned|Dungeons/Kit/Swamp Ruins - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Swamp Ruins - Cave\xB70.25\xB7End\xB7Cave"
+    Print: "High Water\xB7In at the attic, down as far as there is air.\xB7Normal\xB71\xB7water elemental\xB7drowned one,zombie\xB7Study,Library,Store\xB711\xB710\xB77\xB7Down\xB73\xB72\xB71\xB73\xB74\xB72\xB73\xB70.15\xB70.95\xB70\xB70.95\xB70\xB70\xB70\xB72|style Drowned|lifts 3|Dungeons/Kit/Swamp Ruins - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Swamp Ruins - Cave\xB70.25\xB7End\xB7Cave"
   - Entry: presets/Roofs of the Lower Town
-    Print: "Roofs of the Lower Town\xB7Ridge to ridge; the streets belong to someone else.\xB7Normal\xB71\xB7bog wyrm\xB7carrion crow,zombie\xB7\xB79\xB75\xB73\xB7Up\xB71\xB72\xB75\xB71\xB78\xB72\xB714\xB70.15\xB71.15\xB70\xB70.9\xB70\xB70\xB70\xB77|style Court|Dungeons/Kit/Swamp Ruins - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Swamp Ruins - Built\xB70.45\xB7Anywhere\xB7Built"
+    Print: "Roofs of the Lower Town\xB7Ridge to ridge; the streets belong to someone else.\xB7Normal\xB71\xB7bog wyrm\xB7carrion crow,zombie\xB7\xB710\xB75\xB76\xB7Up\xB71\xB72\xB75\xB71\xB78\xB72\xB714\xB70.15\xB71.15\xB70\xB70.9\xB70\xB70\xB70\xB77|style Court|lifts 1|Dungeons/Kit/Swamp Ruins - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Swamp Ruins - Built\xB70.45\xB7Anywhere\xB7Built"
   - Entry: presets/The Ferryman's Round
-    Print: "The Ferryman's Round\xB7He calls at every house, still, for whoever is ready.\xB7Normal\xB71\xB7revenant\xB7bog mummy,lantern ghost\xB7Den,Tomb\xB714\xB77\xB71\xB7Wander\xB73\xB75\xB72\xB71\xB70\xB71\xB74\xB70.1\xB71.1\xB70\xB70.6\xB70\xB70\xB70\xB74|style Rift|Dungeons/Kit/Swamp Ruins - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Swamp Ruins - Built\xB70.4\xB7Middle\xB7Built"
+    Print: "The Ferryman's Round\xB7He calls at every house, still, for whoever is ready.\xB7Normal\xB71\xB7revenant\xB7bog mummy,lantern ghost\xB7Den,Tomb\xB714\xB77\xB73\xB7Wander\xB73\xB75\xB72\xB71\xB70\xB71\xB74\xB70.1\xB71.1\xB70\xB70.6\xB70\xB70\xB70\xB74|style Rift|Dungeons/Kit/Swamp Ruins - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Swamp Ruins - Built\xB70.4\xB7Middle\xB7Built"
+  - Entry: presets/The Town's Foundations
+    Print: "The Town's Foundations\xB7The town sank, and came to rest on another.\xB7Large\xB71\xB7water elemental\xB7drowned one,zombie\xB7Chapel,Store,Den\xB712\xB710\xB77\xB7Down\xB70\xB76\xB74\xB72\xB73\xB73\xB74\xB70.2\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Rift|areas 1\xB7|Dungeons/Kit/Swamp Ruins - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Swamp Ruins - Cave\xB70.4\xB7Anywhere\xB7Cave"

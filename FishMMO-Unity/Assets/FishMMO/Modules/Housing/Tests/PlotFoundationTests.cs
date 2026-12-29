@@ -263,6 +263,24 @@ namespace FishMMO.UnitTests
 			Assert.IsTrue(foundation.AllowsEntry(42, 0), "The builder is the one person who must be in there.");
 		}
 
+		/// <summary>A guest may build in a finished house, and that must not shut its owner out of it.</summary>
+		[Test]
+		public void AGuestBuilding_ShutsOutTheOtherGuests_AndNotTheOwner()
+		{
+			PlotFoundation foundation = CreateFoundation("plot");
+			foundation.ApplyResolvedState(17, PlotOwner.ForCharacter(42), PlotState.Occupied, new Dictionary<long, PlotPermission>
+			{
+				{ 99, PlotPermission.Enter | PlotPermission.PlaceItems },
+				{ 98, PlotPermission.Enter },
+			});
+
+			foundation.SetBuilder(99);
+
+			Assert.IsTrue(foundation.AllowsEntry(99, 0));
+			Assert.IsFalse(foundation.AllowsEntry(98, 0));
+			Assert.IsTrue(foundation.AllowsEntry(42, 0));
+		}
+
 		[Test]
 		public void ClearResolvedState_PutsThePlotBackToUnclaimable()
 		{

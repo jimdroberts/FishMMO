@@ -401,6 +401,12 @@ MonoBehaviour:
       Weight: 1
       Made: 1
       Flat: 0
+  - Role: 140
+    Pieces:
+    - Prefab: {fileID: 5601794721996375607, guid: 135dc16d02a40ae645740a5d90a7ac89, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
   Surfaces:
   - Surface: 0
     Material: {fileID: 2100000, guid: 4216b6aeeabbb3134a795fd404caf960, type: 2}

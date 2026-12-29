@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Ice Sheet - Built
     Name: Frozen Halls
     Form: 0
-    Weight: 0.66
+    Weight: 0.75
     Share: 0.6
     Where: 0
   - Kit: Dungeons/Kit/Ice Sheet - Cave
     Name: Blue Veins
     Form: 1
     Weight: 1
-    Share: 0.53
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Ice Sheet - Open
     Name: Whiteout
     Form: 2
-    Weight: 0.33
+    Weight: 0.25
     Share: 0.2
     Where: 3
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 12
       SideRooms: 6
-      Floors: 3
+      Floors: 6
       Direction: 0
       LockedDoors: 2
       SecretRooms: 2
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Sheet - Built
@@ -86,9 +91,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 11
+      MainRooms: 14
       SideRooms: 2
-      Floors: 6
+      Floors: 10
       Direction: 0
       LockedDoors: 0
       SecretRooms: 0
@@ -108,6 +113,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Sheet - Cave
@@ -128,7 +138,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 14
       SideRooms: 8
-      Floors: 5
+      Floors: 9
       Direction: 0
       LockedDoors: 3
       SecretRooms: 4
@@ -148,6 +158,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Sheet - Built
@@ -171,18 +186,74 @@ MonoBehaviour:
     - Barracks
     - Armoury
     - Tomb
+  - Name: A Kilometre of Night
+    About: What the drill broke into, on the last day of the last season.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 6
+      Floors: 8
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 2
+      Loops: 5
+      Shortcuts: 3
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 5
+      Traps: 0.3
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 5.7
+      ShortWays: 0.2
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Ice Sheet - Built
+          Share: 0.6
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Ice Sheet - Cave
+          Share: 0.4
+          Where: 0
+          Forms: 01y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - frostkin
+    Boss: frost giant
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Halls cut into a kilometre of ice, and what stood here before the ice came.
   - Entry: kits/Dungeons/Kit/Ice Sheet - Built
-    Print: "Dungeons/Kit/Ice Sheet - Built\xB7Frozen Halls\xB7Built\xB70.66\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Ice Sheet - Built\xB7Frozen Halls\xB7Built\xB70.75\xB70.6\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ice Sheet - Cave
-    Print: "Dungeons/Kit/Ice Sheet - Cave\xB7Blue Veins\xB7Cave\xB71\xB70.53\xB7Anywhere"
+    Print: "Dungeons/Kit/Ice Sheet - Cave\xB7Blue Veins\xB7Cave\xB71\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ice Sheet - Open
-    Print: "Dungeons/Kit/Ice Sheet - Open\xB7Whiteout\xB7Open\xB70.33\xB70.2\xB7End"
+    Print: "Dungeons/Kit/Ice Sheet - Open\xB7Whiteout\xB7Open\xB70.25\xB70.2\xB7End"
+  - Entry: presets/A Kilometre of Night
+    Print: "A Kilometre of Night\xB7What the drill broke into, on the last day of the last season.\xB7Normal\xB71\xB7frost giant\xB7frostkin\xB7Chapel,Store,Den\xB78\xB76\xB78\xB7Down\xB70\xB72\xB75\xB73\xB70\xB72\xB75\xB70.3\xB71\xB70.2\xB70.7\xB70\xB70\xB75.7\xB73|style Shaft|areas 1\xB7|Dungeons/Kit/Ice Sheet - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Sheet - Cave\xB70.4\xB7Anywhere\xB7Cave"
   - Entry: presets/Buried Keep
-    Print: "Buried Keep\xB7A keep the ice closed over: walk in at the battlements, find the gate at the bottom.\xB7Large\xB71\xB7death knight\xB7frozen dead,ice wraith\xB7Barracks,Armoury,Tomb\xB714\xB78\xB75\xB7Down\xB73\xB74\xB71\xB73\xB76\xB72\xB70\xB70.3\xB70.95\xB70\xB70.5\xB70\xB70\xB70\xB74|style Fortress|Dungeons/Kit/Ice Sheet - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Sheet - Cave\xB70.3\xB7End\xB7Cave"
+    Print: "Buried Keep\xB7A keep the ice closed over: walk in at the battlements, find the gate at the bottom.\xB7Large\xB71\xB7death knight\xB7frozen dead,ice wraith\xB7Barracks,Armoury,Tomb\xB714\xB78\xB79\xB7Down\xB73\xB74\xB71\xB73\xB76\xB72\xB70\xB70.3\xB70.95\xB70\xB70.5\xB70\xB70\xB70\xB74|style Fortress|lifts 3|Dungeons/Kit/Ice Sheet - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Sheet - Cave\xB70.3\xB7End\xB7Cave"
   - Entry: presets/Frozen Halls
-    Print: "Frozen Halls\xB7Through the hold, down into the ice below it and out onto the sheet.\xB7Normal\xB71\xB7frost giant\xB7frostkin\xB7\xB712\xB76\xB73\xB7Down\xB72\xB72\xB72\xB72\xB71\xB71\xB72\xB70.25\xB71.1\xB70\xB70.3\xB70\xB70\xB75.7\xB73|style Vault|Dungeons/Kit/Ice Sheet - Built\xB70.5\xB7Start\xB7Built|Dungeons/Kit/Ice Sheet - Cave\xB70.3\xB7Middle\xB7Cave|Dungeons/Kit/Ice Sheet - Open\xB70.2\xB7End\xB7Open"
+    Print: "Frozen Halls\xB7Through the hold, down into the ice below it and out onto the sheet.\xB7Normal\xB71\xB7frost giant\xB7frostkin\xB7\xB712\xB76\xB76\xB7Down\xB72\xB72\xB72\xB72\xB71\xB71\xB72\xB70.25\xB71.1\xB70\xB70.3\xB70\xB70\xB75.7\xB73|style Vault|Dungeons/Kit/Ice Sheet - Built\xB70.5\xB7Start\xB7Built|Dungeons/Kit/Ice Sheet - Cave\xB70.3\xB7Middle\xB7Cave|Dungeons/Kit/Ice Sheet - Open\xB70.2\xB7End\xB7Open"
   - Entry: presets/Glacier Rift
-    Print: "Glacier Rift\xB7One long crack, falling floor under floor into the blue.\xB7Normal\xB71\xB7frost drake\xB7ice wraith,frost wolf\xB7\xB711\xB72\xB76\xB7Down\xB70\xB70\xB71\xB72\xB78\xB71\xB76\xB70.1\xB71.1\xB70\xB70.75\xB70\xB70\xB70\xB70|style Rift|Dungeons/Kit/Ice Sheet - Cave\xB71\xB7Anywhere\xB7Cave"
+    Print: "Glacier Rift\xB7One long crack, falling floor under floor into the blue.\xB7Normal\xB71\xB7frost drake\xB7ice wraith,frost wolf\xB7\xB714\xB72\xB710\xB7Down\xB70\xB70\xB71\xB72\xB78\xB71\xB76\xB70.1\xB71.1\xB70\xB70.75\xB70\xB70\xB70\xB70|style Rift|Dungeons/Kit/Ice Sheet - Cave\xB71\xB7Anywhere\xB7Cave"

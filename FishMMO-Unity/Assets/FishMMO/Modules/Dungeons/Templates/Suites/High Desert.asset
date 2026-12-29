@@ -19,29 +19,29 @@ MonoBehaviour:
     Name: Cliff Town
     Form: 0
     Weight: 1
-    Share: 0.51
+    Share: 0.53
     Where: 0
   - Kit: Dungeons/Kit/High Desert - Cave
     Name: Mesa Hollows
     Form: 1
-    Weight: 0.66
-    Share: 0.35
-    Where: 1
+    Weight: 0.75
+    Share: 0.36
+    Where: 0
   - Kit: Dungeons/Kit/High Desert - Open
     Name: Mesa Top
     Form: 2
-    Weight: 0.33
+    Weight: 0.25
     Share: 0.75
     Where: 0
   Presets:
   - Name: The Empty Houses
     About: They pulled the ladders up. Nobody ever pulled them down.
-    Size: 1
+    Size: 2
     Weight: 1
     Settings:
-      MainRooms: 10
+      MainRooms: 13
       SideRooms: 10
-      Floors: 5
+      Floors: 9
       Direction: 1
       LockedDoors: 2
       SecretRooms: 1
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 4
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/High Desert - Built
@@ -75,7 +80,6 @@ MonoBehaviour:
       Uses:
       - Den
       - Store
-      - Chapel
     Races:
     - birdfolk
     - harpy
@@ -83,15 +87,14 @@ MonoBehaviour:
     Uses:
     - Den
     - Store
-    - Chapel
   - Name: Mesa to Mesa
     About: Rock bridge, mesa, rock bridge. Mind the wind.
-    Size: 0
+    Size: 1
     Weight: 1
     Settings:
-      MainRooms: 8
+      MainRooms: 10
       SideRooms: 2
-      Floors: 3
+      Floors: 6
       Direction: 1
       LockedDoors: 1
       SecretRooms: 1
@@ -111,6 +114,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/High Desert - Open
@@ -123,21 +131,23 @@ MonoBehaviour:
           Forms: 00y
         Changes: 2
       Uses:
-      - Den
+      - Barracks
+      - Forge
     Races:
     - gnoll
     - sand elemental
     Boss: thunder lizard
     Uses:
-    - Den
+    - Barracks
+    - Forge
   - Name: The Ladder Rooms
     About: Each round room has a hole in its floor. Each hole has a ladder.
-    Size: 0
+    Size: 1
     Weight: 1
     Settings:
-      MainRooms: 6
+      MainRooms: 11
       SideRooms: 4
-      Floors: 4
+      Floors: 7
       Direction: 0
       LockedDoors: 1
       SecretRooms: 2
@@ -157,6 +167,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/High Desert - Built
@@ -169,27 +184,84 @@ MonoBehaviour:
           Forms: 01y
         Changes: 2
       Uses:
-      - Chapel
+      - Tomb
       - Study
     Races:
     - spirit
     - shade
     Boss: duskherald
     Uses:
-    - Chapel
+    - Tomb
     - Study
+  - Name: The Mesa Is Hollow
+    About: The cliff people knew it. All their doors are on the outside.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 7
+      Floors: 6
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 6
+      Loops: 3
+      Shortcuts: 1
+      Holes: 3
+      MiniBosses: 1
+      Vistas: 4
+      Traps: 0.1
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.2
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/High Desert - Built
+          Share: 0.6
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/High Desert - Cave
+          Share: 0.4
+          Where: 0
+          Forms: 01y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - birdfolk
+    - harpy
+    Boss: cockatrice
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: 'Cliff houses and juniper mesas: cold nights, long views, no water.'
   - Entry: kits/Dungeons/Kit/High Desert - Built
-    Print: "Dungeons/Kit/High Desert - Built\xB7Cliff Town\xB7Built\xB71\xB70.51\xB7Anywhere"
+    Print: "Dungeons/Kit/High Desert - Built\xB7Cliff Town\xB7Built\xB71\xB70.53\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/High Desert - Cave
-    Print: "Dungeons/Kit/High Desert - Cave\xB7Mesa Hollows\xB7Cave\xB70.66\xB70.35\xB7Start"
+    Print: "Dungeons/Kit/High Desert - Cave\xB7Mesa Hollows\xB7Cave\xB70.75\xB70.36\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/High Desert - Open
-    Print: "Dungeons/Kit/High Desert - Open\xB7Mesa Top\xB7Open\xB70.33\xB70.75\xB7Anywhere"
+    Print: "Dungeons/Kit/High Desert - Open\xB7Mesa Top\xB7Open\xB70.25\xB70.75\xB7Anywhere"
   - Entry: presets/Mesa to Mesa
-    Print: "Mesa to Mesa\xB7Rock bridge, mesa, rock bridge. Mind the wind.\xB7Small\xB71\xB7thunder lizard\xB7gnoll,sand elemental\xB7Den\xB78\xB72\xB73\xB7Up\xB71\xB71\xB74\xB71\xB72\xB73\xB716\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB73.3\xB72|style Rift|Dungeons/Kit/High Desert - Open\xB70.75\xB7Anywhere\xB7Open|Dungeons/Kit/High Desert - Built\xB70.25\xB7End\xB7Built"
+    Print: "Mesa to Mesa\xB7Rock bridge, mesa, rock bridge. Mind the wind.\xB7Normal\xB71\xB7thunder lizard\xB7gnoll,sand elemental\xB7Barracks,Forge\xB710\xB72\xB76\xB7Up\xB71\xB71\xB74\xB71\xB72\xB73\xB716\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB73.3\xB72|style Rift|Dungeons/Kit/High Desert - Open\xB70.75\xB7Anywhere\xB7Open|Dungeons/Kit/High Desert - Built\xB70.25\xB7End\xB7Built"
   - Entry: presets/The Empty Houses
-    Print: "The Empty Houses\xB7They pulled the ladders up. Nobody ever pulled them down.\xB7Normal\xB71\xB7cockatrice\xB7birdfolk,harpy\xB7Den,Store,Chapel\xB710\xB710\xB75\xB7Up\xB72\xB71\xB72\xB73\xB72\xB72\xB715\xB70.05\xB70.95\xB70\xB70.4\xB70\xB70\xB70\xB71|style Shaft|Dungeons/Kit/High Desert - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/High Desert - Cave\xB70.3\xB7Start\xB7Cave"
+    Print: "The Empty Houses\xB7They pulled the ladders up. Nobody ever pulled them down.\xB7Large\xB71\xB7cockatrice\xB7birdfolk,harpy\xB7Den,Store\xB713\xB710\xB79\xB7Up\xB72\xB71\xB72\xB73\xB72\xB72\xB715\xB70.05\xB70.95\xB70\xB70.4\xB70\xB70\xB70\xB71|style Shaft|lifts 4|Dungeons/Kit/High Desert - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/High Desert - Cave\xB70.3\xB7Start\xB7Cave"
   - Entry: presets/The Ladder Rooms
-    Print: "The Ladder Rooms\xB7Each round room has a hole in its floor. Each hole has a ladder.\xB7Small\xB71\xB7duskherald\xB7spirit,shade\xB7Chapel,Study\xB76\xB74\xB74\xB7Down\xB71\xB72\xB71\xB73\xB76\xB72\xB71\xB70.2\xB71.15\xB70\xB70.5\xB70\xB70\xB70\xB72|style Vault|Dungeons/Kit/High Desert - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/High Desert - Cave\xB70.4\xB7End\xB7Cave"
+    Print: "The Ladder Rooms\xB7Each round room has a hole in its floor. Each hole has a ladder.\xB7Normal\xB71\xB7duskherald\xB7spirit,shade\xB7Tomb,Study\xB711\xB74\xB77\xB7Down\xB71\xB72\xB71\xB73\xB76\xB72\xB71\xB70.2\xB71.15\xB70\xB70.5\xB70\xB70\xB70\xB72|style Vault|lifts 3|Dungeons/Kit/High Desert - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/High Desert - Cave\xB70.4\xB7End\xB7Cave"
+  - Entry: presets/The Mesa Is Hollow
+    Print: "The Mesa Is Hollow\xB7The cliff people knew it. All their doors are on the outside.\xB7Normal\xB71\xB7cockatrice\xB7birdfolk,harpy\xB7Chapel,Store,Den\xB712\xB77\xB76\xB7Down\xB70\xB76\xB73\xB71\xB73\xB71\xB74\xB70.1\xB71\xB70.2\xB70.7\xB70\xB70\xB70\xB73|style Cavern|areas 1\xB7|Dungeons/Kit/High Desert - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/High Desert - Cave\xB70.4\xB7Anywhere\xB7Cave"

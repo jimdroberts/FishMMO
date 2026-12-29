@@ -42,6 +42,7 @@ namespace FishMMO.Shared.Dungeons
 		private readonly DungeonBuild build;
 		private readonly DungeonShapes shapes;
 		private readonly float ruin;
+		private readonly Dictionary<int, int> bottoms = new Dictionary<int, int>();
 		private DungeonDressing dressing;
 
 		private DungeonPlacer(DungeonPlan plan, IDungeonPieceSet set)
@@ -59,12 +60,14 @@ namespace FishMMO.Shared.Dungeons
 			placer.Windows();
 			placer.Pillars();
 			placer.Flames();
+			placer.Glows();
 			placer.Traps();
 			placer.dressing = DungeonDressing.Dress(placer.build, set, placer.shapes);
 			placer.Cells();
 			placer.Edges();
 			placer.Corners();
 			placer.Piers();
+			placer.LowWallPosts();
 			placer.Seams();
 			placer.Vistas();
 			placer.WayIn();
@@ -238,6 +241,10 @@ namespace FishMMO.Shared.Dungeons
 				{
 					Put(c, kit, DungeonRole.BrokenFloor, at, 0);
 				}
+				else if (AreaSurface.IsShelf(plan, c) && c.Y > Bottom(s.Space))
+				{
+					Put(c, kit, DungeonRole.Floor, at, 0);
+				}
 				if (Sky(c))
 				{
 					continue;
@@ -251,6 +258,32 @@ namespace FishMMO.Shared.Dungeons
 					Put(c, kit, DungeonRole.Ceiling, at, 0);
 				}
 			}
+		}
+
+		/// <summary>The lowest storey of a great area, where what lies below is drawn instead of a floor.</summary>
+		private int Bottom(int space)
+		{
+			if (!bottoms.TryGetValue(space, out int low))
+			{
+				low = int.MaxValue;
+				if (AreaDesign.OfPreset(plan.Spaces[space].Preset) != null)
+				{
+					foreach (Cell c in plan.AllCells())
+					{
+						if (c.Y < low && plan[c].Space == space && plan[c].Use != CellUse.Empty)
+						{
+							low = c.Y;
+						}
+					}
+				}
+				else if (plan.Spaces[space].Role == RoomRole.Boss || plan.Spaces[space].Role == RoomRole.MiniBoss)
+				{
+					// What stands behind a boss stands on something.
+					low = -1;
+				}
+				bottoms.Add(space, low);
+			}
+			return low;
 		}
 
 		/// <summary>Whether a cell's floor is laid lower, with water on it. Not under a slanting wall, whose foot would hang over it.</summary>
@@ -343,6 +376,11 @@ namespace FishMMO.Shared.Dungeons
 			Cell stand = here ? c : n;
 			int facing = here ? side : Sides.Back(side), kit = plan.KitAt(stand);
 			CellState s = plan[stand];
+			if (shapes.Sculpted(stand) && SculptField.Parapet(AreaDesign.OfPreset(plan.Spaces[s.Space].Preset)))
+			{
+				// A rib of its own rock.
+				return;
+			}
 			Vector3 at = Middle(stand, facing) + Vector3.up * (shapes.Lowest(stand, facing) * DungeonPlan.Quarter);
 			if (s.Use == CellUse.Step && ((facing ^ s.StepSide) & 1) != 0)
 			{
@@ -421,7 +459,7 @@ namespace FishMMO.Shared.Dungeons
 					}
 				}
 			}
-			else if (kind == EdgeKind.Rail && first && s.Use != CellUse.Stair && t.Use != CellUse.Stair)
+			else if (kind == EdgeKind.Rail && first && s.Use != CellUse.Stair && t.Use != CellUse.Stair && !shapes.Gate(c, side))
 			{
 				// On the floor's side of the drop.
 				Rail(c, n, side);
@@ -798,6 +836,56 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
+		/// <summary>
+		/// A post at every end and corner of the low walls that nothing else closes. One stands only where the floor is as high
+		/// all round it: beside a step it would hang over the lower side.
+		/// </summary>
+		private void LowWallPosts()
+		{
+			foreach (Cell c in plan.AllCells())
+			{
+				if (!LowWallEnds(plan, c) || PostAt(DungeonShapes.Foot(c), c.Y) || plan.Piers.Exists(p => p.Corner == c))
+				{
+					continue;
+				}
+				Cell stand = c;
+				bool even = true, any = false;
+				for (int k = 0; k < 4 && even; k++)
+				{
+					Cell round = DungeonShapes.Round(c, k);
+					if (!plan.Inside(round) || !DungeonPlan.IsFloor(plan[round].Use) || plan[round].Use == CellUse.Step)
+					{
+						even = false;
+					}
+					else if (!any)
+					{
+						any = true;
+						stand = round;
+					}
+					else
+					{
+						even = plan[round].Rise == plan[stand].Rise;
+					}
+				}
+				int kit = any ? plan.KitAt(stand) : 0;
+				if (even && Has(kit, DungeonRole.LowWallPost))
+				{
+					Put(stand, kit, DungeonRole.LowWallPost, DungeonShapes.Foot(c) + Vector3.up * (plan[stand].Rise * DungeonPlan.Quarter), 0);
+				}
+			}
+		}
+
+		/// <summary>Whether low walls end, turn or meet on the low corner of a cell; one that runs straight on does not.</summary>
+		public static bool LowWallEnds(DungeonPlan plan, Cell c)
+		{
+			// The sides that run north, east, south and west from the corner.
+			bool Low(Cell cell, int side) => plan.Inside(cell) && plan[cell][side] == EdgeKind.Low;
+			Cell west = c.Step(3), south = c.Step(2);
+			bool n = Low(c, 3) || Low(west, 1), e = Low(c, 2) || Low(south, 0), s = Low(south, 3) || Low(south.Step(3), 1), w = Low(west, 2) || Low(south.Step(3), 0);
+			int count = (n ? 1 : 0) + (e ? 1 : 0) + (s ? 1 : 0) + (w ? 1 : 0);
+			return count > 0 && !(count == 2 && (n && s || e && w));
+		}
+
 		// ── Slanting and round walls ──────────────────────────────────
 
 		/// <summary>The walls that cut a room's corners off, a storey at a time.</summary>
@@ -957,6 +1045,15 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
+		/// <summary>The light of what is no fire: what lies at the bottom of a great area, and what is under its roof.</summary>
+		private void Glows()
+		{
+			foreach (AreaSurface surface in AreaSurface.Furnished(plan))
+			{
+				surface.Glows(build.Flames);
+			}
+		}
+
 		/// <summary>How high a torch hangs, and how far beside the middle of an opening.</summary>
 		private const float TorchHeight = 2.15f, TorchAside = 1.8f;
 
@@ -1031,6 +1128,10 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>A fire at either hand of a landmark, on the floor before it; or its own, when it is one.</summary>
 		private void Before(DungeonLandmark landmark, int tall, List<Vector3> fires)
 		{
+			if (DungeonLifts.Is(landmark) || DungeonAddOn.IsOwned(plan, landmark))
+			{
+				return;
+			}
 			float burns = DungeonDressing.Burns(landmark.Piece);
 			if (burns > 0f)
 			{

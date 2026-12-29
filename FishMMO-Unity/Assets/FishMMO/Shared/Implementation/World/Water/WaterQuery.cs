@@ -27,6 +27,9 @@ namespace FishMMO.Shared.Weather
 		/// <summary>The water's horizontal velocity, m/s: a river's current; zero on a lake or the sea.</summary>
 		public Vector2 Current;
 
+		/// <summary>True for water everyone can breathe in (<see cref="SurfaceWater.IBreathableSource"/>).</summary>
+		public bool Breathable;
+
 		/// <summary>True where any water stands over the place (though the ground may still stand above it: compare).</summary>
 		public bool Present => Body != WaterBody.None;
 
@@ -195,6 +198,7 @@ namespace FishMMO.Shared.Weather
 					sample.Body = lava ? WaterBody.Lava : current.sqrMagnitude > 1e-8f ? WaterBody.River : WaterBody.Lake;
 					sample.Surface = level;
 					sample.Current = current;
+					sample.Breathable = inland is SurfaceWater.IBreathableSource breathed && breathed.Breathable;
 				}
 			}
 			return sample;

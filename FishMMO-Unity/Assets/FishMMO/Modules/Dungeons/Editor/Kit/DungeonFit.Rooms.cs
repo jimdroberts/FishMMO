@@ -91,8 +91,20 @@ namespace FishMMO.Shared.Dungeons
 					break;
 				case DungeonRole.LowWall:
 					Size(b, V(-Half, -0.3f, -0.5f), V(Half, 1.7f, 0.5f), true, false, false);
-					Bodied(b, V(-Half + 0.05f, 0.05f, -0.05f), V(Half - 0.05f, 0.85f, 0.05f), "the low wall");
-					Barred(b);
+					Bodied(b, V(-Half + 0.05f, 0.05f, -0.05f), V(Half - 0.05f, 0.55f, 0.05f), "the low wall");
+					for (int i = 0; i <= 20; i++)
+					{
+						// Nobody steps over it, not even where a part of it has fallen.
+						float x = Mathf.Lerp(-Half + 0.01f, Half - 0.01f, i / 20f);
+						if (!b.Solid.Look(V(x, 0.3f, -2f), Vector3.forward).Any || !b.Solid.Look(V(x, 0.55f, -2f), Vector3.forward).Any)
+						{
+							b.Say("solid", $"it does not hold anybody back {M(x)} from its middle: its collider has to reach from the floor to {M(0.6f)} at least.");
+						}
+					}
+					break;
+				case DungeonRole.LowWallPost:
+					Size(b, V(-0.6f, -0.3f, -0.6f), V(0.6f, 1.4f, 0.6f), false, false, false);
+					Bodied(b, V(-0.2f, 0.05f, -0.2f), V(0.2f, 0.9f, 0.2f), "the post");
 					break;
 				case DungeonRole.Pool:
 					Size(b, V(-Half, -0.5f, -Half), V(Half, 0f, Half), true, false, true);
@@ -704,9 +716,14 @@ namespace FishMMO.Shared.Dungeons
 				g.Put(DungeonRole.LowWall, pick, Vector3.zero, 0);
 				g.Put(DungeonRole.LowWall, pick, V(-C, 0f, 0f), 2);
 				g.Put(DungeonRole.LowWall, pick, V(Half, 0f, Half), 1);
+				if (Has(kit, DungeonRole.LowWallPost))
+				{
+					g.Put(DungeonRole.LowWallPost, pick, V(Half, 0f, 0f), 0);
+					g.Put(DungeonRole.LowWallPost, pick, V(-Half - C, 0f, 0f), 0);
+				}
 				Vector3[] eyes = { V(4f, 1.7f, 4f), V(4.4f, 1.6f, -2f), V(-2f, 1.7f, -3f), V(0.5f, 0.6f, 2.5f), V(4f, 0.4f, 0.1f) };
-				Sweep(g, fine, V(-Half - 0.6f, 0f, 0f), V(Half - 0.02f, 0f, 0f), 0f, 0.85f, eyes);
-				Sweep(g, fine, V(Half, 0f, 0.02f), V(Half, 0f, 3f), 0f, 0.85f, eyes);
+				Sweep(g, fine, V(-Half - 0.6f, 0f, 0f), V(Half - 0.02f, 0f, 0f), 0f, 0.55f, eyes);
+				Sweep(g, fine, V(Half, 0f, 0.02f), V(Half, 0f, 3f), 0f, 0.55f, eyes);
 			}
 		}
 

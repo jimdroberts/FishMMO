@@ -1690,6 +1690,13 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: c28156ca02244ff5a447fa851fbe3adf
+    m_Address: UIHousingBuild
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ClientWorldGUI_Panels
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: c2a6151aa52f58138d0a7a31cb838a40
     m_Address: World Sound/Rungs
     m_ReadOnly: 0

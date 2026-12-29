@@ -147,11 +147,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// <param name="holdOwn">Rooted, stunned or knocked back: the walk is set aside this tick.</param>
 		/// <param name="mayTurn">The heading follows the walk (no look target owns it).</param>
 		/// <param name="minBodyY">A surface swimmer's floor, or negative infinity.</param>
-		public void Submit(Vector3 bodyPosition, Vector3 extraVelocity, bool holdOwn, bool mayTurn, float minBodyY)
+		public void Submit(Vector3 bodyPosition, Vector3 extraVelocity, bool holdOwn, bool mayTurn, float minBodyY, bool passesDoors = false)
 		{
 			if (TryIndex(out int d))
 			{
-				system.Submit(d, handle, bodyPosition, extraVelocity, holdOwn, mayTurn, minBodyY);
+				system.Submit(d, handle, bodyPosition, extraVelocity, holdOwn, mayTurn, minBodyY, passesDoors);
 			}
 		}
 
@@ -341,6 +341,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		public bool HasPath => TryIndex(out int d) && system.GetState(d).Has(NpcAgentFlags.HasPath);
 
 		public NavMeshPathStatus PathStatus => TryIndex(out int d) ? (NavMeshPathStatus)system.GetState(d).PathStatus : NavMeshPathStatus.PathInvalid;
+
+		public bool HeldByDoor => TryIndex(out int d) && system.GetState(d).Has(NpcAgentFlags.HeldByDoor);
 
 		public float RemainingDistance => TryIndex(out int d) ? system.RemainingDistance(d) : 0f;
 

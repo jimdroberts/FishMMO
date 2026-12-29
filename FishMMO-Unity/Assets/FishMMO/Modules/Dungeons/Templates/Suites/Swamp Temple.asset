@@ -19,18 +19,18 @@ MonoBehaviour:
     Name: Coiled Temple
     Form: 0
     Weight: 1
-    Share: 0.5
+    Share: 0.46
     Where: 0
   - Kit: Dungeons/Kit/Swamp Temple - Cave
     Name: Hatchery
     Form: 1
-    Weight: 0.33
-    Share: 0.75
+    Weight: 0.5
+    Share: 0.7
     Where: 0
   - Kit: Dungeons/Kit/Swamp Temple - Open
     Name: Lily Court
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.37
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 11
       SideRooms: 9
-      Floors: 4
+      Floors: 7
       Direction: 0
       LockedDoors: 2
       SecretRooms: 4
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp Temple - Built
@@ -87,9 +92,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 7
+      MainRooms: 10
       SideRooms: 5
-      Floors: 3
+      Floors: 6
       Direction: 2
       LockedDoors: 0
       SecretRooms: 3
@@ -109,6 +114,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp Temple - Cave
@@ -133,7 +143,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 9
       SideRooms: 8
-      Floors: 1
+      Floors: 3
       Direction: 2
       LockedDoors: 2
       SecretRooms: 6
@@ -153,6 +163,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp Temple - Open
@@ -174,18 +189,75 @@ MonoBehaviour:
     Uses:
     - Chapel
     - Ossuary
+  - Name: What Likes the Damp
+    About: The temple above is its front door.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 4
+      Floors: 8
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 2
+      Loops: 5
+      Shortcuts: 3
+      Holes: 3
+      MiniBosses: 3
+      Vistas: 5
+      Traps: 0.3
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.5
+      ShortWays: 0.6
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Swamp Temple - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Swamp Temple - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - lizardfolk
+    - giant serpent
+    Boss: hydra
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: A temple to something that likes the damp.
   - Entry: kits/Dungeons/Kit/Swamp Temple - Built
-    Print: "Dungeons/Kit/Swamp Temple - Built\xB7Coiled Temple\xB7Built\xB71\xB70.5\xB7Anywhere"
+    Print: "Dungeons/Kit/Swamp Temple - Built\xB7Coiled Temple\xB7Built\xB71\xB70.46\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Swamp Temple - Cave
-    Print: "Dungeons/Kit/Swamp Temple - Cave\xB7Hatchery\xB7Cave\xB70.33\xB70.75\xB7Anywhere"
+    Print: "Dungeons/Kit/Swamp Temple - Cave\xB7Hatchery\xB7Cave\xB70.5\xB70.7\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Swamp Temple - Open
-    Print: "Dungeons/Kit/Swamp Temple - Open\xB7Lily Court\xB7Open\xB70.66\xB70.37\xB7Anywhere"
+    Print: "Dungeons/Kit/Swamp Temple - Open\xB7Lily Court\xB7Open\xB70.5\xB70.37\xB7Anywhere"
   - Entry: presets/Chin-Deep Gods
-    Print: "Chin-Deep Gods\xB7Idol to idol over the lilies. They were not facing this way before.\xB7Normal\xB71\xB7gorgon\xB7bog goblin,living statue\xB7Chapel,Ossuary\xB79\xB78\xB71\xB7Wander\xB72\xB76\xB74\xB70\xB71\xB71\xB72\xB70.65\xB71.15\xB70\xB70.3\xB70\xB70\xB70\xB73|style Monument|Dungeons/Kit/Swamp Temple - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Swamp Temple - Built\xB70.45\xB7End\xB7Built"
+    Print: "Chin-Deep Gods\xB7Idol to idol over the lilies. They were not facing this way before.\xB7Normal\xB71\xB7gorgon\xB7bog goblin,living statue\xB7Chapel,Ossuary\xB79\xB78\xB73\xB7Wander\xB72\xB76\xB74\xB70\xB71\xB71\xB72\xB70.65\xB71.15\xB70\xB70.3\xB70\xB70\xB70\xB73|style Monument|Dungeons/Kit/Swamp Temple - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Swamp Temple - Built\xB70.45\xB7End\xB7Built"
   - Entry: presets/Clutch
-    Print: "Clutch\xB7The eggs are warm. The mother is near. Both are bad news.\xB7Normal\xB71\xB7hydra\xB7lizardfolk,giant serpent\xB7\xB77\xB75\xB73\xB7Wander\xB70\xB73\xB77\xB72\xB73\xB73\xB70\xB70.25\xB70.75\xB70\xB70.5\xB70\xB70\xB73.5\xB71|style Cavern|Dungeons/Kit/Swamp Temple - Cave\xB70.75\xB7Anywhere\xB7Cave|Dungeons/Kit/Swamp Temple - Built\xB70.25\xB7Start\xB7Built"
+    Print: "Clutch\xB7The eggs are warm. The mother is near. Both are bad news.\xB7Normal\xB71\xB7hydra\xB7lizardfolk,giant serpent\xB7\xB710\xB75\xB76\xB7Wander\xB70\xB73\xB77\xB72\xB73\xB73\xB70\xB70.25\xB70.75\xB70\xB70.5\xB70\xB70\xB73.5\xB71|style Cavern|Dungeons/Kit/Swamp Temple - Cave\xB70.75\xB7Anywhere\xB7Cave|Dungeons/Kit/Swamp Temple - Built\xB70.25\xB7Start\xB7Built"
   - Entry: presets/The Coil
-    Print: "The Coil\xB7The way in winds left, always left, always down.\xB7Normal\xB71\xB7basilisk\xB7lizardfolk,naga\xB7Chapel,Library\xB711\xB79\xB74\xB7Down\xB72\xB74\xB70\xB71\xB71\xB73\xB72\xB70.55\xB71.45\xB70\xB70.1\xB70\xB70\xB70\xB71|style Vault|Dungeons/Kit/Swamp Temple - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Swamp Temple - Open\xB70.2\xB7Start\xB7Open"
+    Print: "The Coil\xB7The way in winds left, always left, always down.\xB7Normal\xB71\xB7basilisk\xB7lizardfolk,naga\xB7Chapel,Library\xB711\xB79\xB77\xB7Down\xB72\xB74\xB70\xB71\xB71\xB73\xB72\xB70.55\xB71.45\xB70\xB70.1\xB70\xB70\xB70\xB71|style Vault|lifts 2|Dungeons/Kit/Swamp Temple - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Swamp Temple - Open\xB70.2\xB7Start\xB7Open"
+  - Entry: presets/What Likes the Damp
+    Print: "What Likes the Damp\xB7The temple above is its front door.\xB7Normal\xB71\xB7hydra\xB7lizardfolk,giant serpent\xB7Chapel,Store,Den\xB78\xB74\xB78\xB7Down\xB71\xB72\xB75\xB73\xB73\xB73\xB75\xB70.3\xB71\xB70.6\xB70.7\xB70\xB70\xB73.5\xB73|style Shaft|lifts 1|areas 1\xB7|Dungeons/Kit/Swamp Temple - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Swamp Temple - Built\xB70.35\xB7Anywhere\xB7Built"

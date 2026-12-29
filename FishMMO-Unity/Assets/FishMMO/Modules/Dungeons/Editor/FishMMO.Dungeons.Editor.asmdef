@@ -12,6 +12,7 @@
         "Nucleus.Integrations.Unity",
         "Nucleus.Integrations.Unity.Editor",
         "Unity.Mathematics",
+        "Unity.Splines",
         "Unity.Addressables",
         "Unity.Addressables.Editor",
         "Unity.AI.Navigation",

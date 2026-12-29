@@ -380,6 +380,38 @@ namespace FishMMO.UnitTests
 		// ── The land of its entrance ──────────────────────────────────
 
 		[Test]
+		public void AGreatArea_IsPicked_AndTakenOutAgain_AndGoodSeedsAreKept()
+		{
+			var design = ScriptableObject.CreateInstance<DungeonDesign>();
+			try
+			{
+				design.Settings.Floors = 2;
+				design.Settings.Presets = 0f;
+				DungeonsPage.Vast(design.Settings, true);
+				Assert.AreEqual(1, design.Settings.Areas);
+				Assert.GreaterOrEqual(design.Settings.Floors, DungeonSettings.AreaFloors);
+				Assert.AreEqual("Any that suits its land", DungeonsPage.AreaWords(design.Settings));
+				List<DungeonPicker.Entry> entries = DungeonsPage.AreaEntries(design, number => { if (number == 0) design.Settings.AreaKinds.Clear(); else DungeonsPage.Toggle(design.Settings, number); });
+				CollectionAssert.AreEqual(new[] { "Any that suits its land", "Labyrinths only" }, entries.Where(entry => entry.Group == null).Select(entry => entry.Name));
+				Assert.AreEqual(AreaDesigns.All.Count + 2, entries.Count);
+				entries.First(entry => entry.Name == "Ghast Abyss").Pick();
+				Assert.AreEqual("Ghast Abyss", DungeonsPage.AreaWords(design.Settings));
+				Assert.IsTrue(DungeonsPage.AreaEntries(design, null).Any(entry => entry.Name == "Ghast Abyss (in it)"));
+				entries.First(entry => entry.Name == "Ghast Abyss").Pick();
+				Assert.IsEmpty(design.Settings.AreaKinds);
+				DungeonsPage.Keep(design, 7);
+				DungeonsPage.Keep(design, 7);
+				CollectionAssert.AreEqual(new long[] { 7 }, design.KeptSeeds);
+				DungeonsPage.Vast(design.Settings, false);
+				Assert.AreEqual(0, design.Settings.Areas);
+			}
+			finally
+			{
+				Object.DestroyImmediate(design);
+			}
+		}
+
+		[Test]
 		public void AnEntrance_GivesTheDungeonOfItsLand_AndTheNextEntranceAnother()
 		{
 			DungeonsPage page = Page();
@@ -773,6 +805,7 @@ namespace FishMMO.UnitTests
 			taken.LeadsTo = "Elsewhere";
 			services.Entrances = () => new List<DungeonPlace> { other, taken, open };
 			services.Choose = p => p == other ? LandOf("Desert", 0, 0) : LandOf("Swamp", 1, 77);
+			services.Presets = land => BiomeSuites.Find(land).Presets;
 			DungeonDesign built = null;
 			services.Build = (d, p) =>
 			{

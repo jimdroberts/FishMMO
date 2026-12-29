@@ -27,7 +27,7 @@ namespace FishMMO.Shared.Dungeons
 			var done = new List<(int, int)>();
 			foreach (SculptField.Mouth mouth in field.Mouths)
 			{
-				if (!mouth.Ends)
+				if (!mouth.Ends || !Holds(mouth))
 				{
 					continue;
 				}
@@ -70,12 +70,12 @@ namespace FishMMO.Shared.Dungeons
 		{
 			bool alongX = (side & 1) == 0, ahead = side < 2;
 			Cell first = cells[0];
-			int cell = alongX ? first.Z - field.Low.Z : first.X - field.Low.X;
+			int cell = alongX ? first.Z - origin.Z : first.X - origin.X;
 			int plane = cell * n + (ahead ? n : 1), cube = ahead ? plane - 1 : plane, before = ahead ? plane : plane - 1;
 			var inside = new HashSet<(int, int)>();
 			foreach (Cell c in cells)
 			{
-				int from = (alongX ? c.X - field.Low.X : c.Z - field.Low.Z) * n, foot = (c.Y - field.Low.Y) * n;
+				int from = (alongX ? c.X - origin.X : c.Z - origin.Z) * n, foot = (c.Y - origin.Y) * n;
 				for (int u = from + 1; u <= from + n; u++)
 				{
 					for (int v = foot + 1; v <= foot + n; v++)
@@ -85,7 +85,7 @@ namespace FishMMO.Shared.Dungeons
 				}
 			}
 			int At3(int u, int v, int deep) => alongX ? At(u, v, deep) : At(deep, v, u);
-			int startU = (alongX ? first.X - field.Low.X : first.Z - field.Low.Z) * n + n / 2, startV = (first.Y - field.Low.Y) * n + n / 4 + 1;
+			int startU = (alongX ? first.X - origin.X : first.Z - origin.Z) * n + n / 2, startV = (first.Y - origin.Y) * n + n / 4 + 1;
 			Fill(rim, inside, (u, v) => At3(u, v, plane), (u, v) => At3(u, v, cube), (u, v) => At3(u, v, before), alongX ? 1 : 4, 2, alongX ? 4 : 1, startU, startV);
 		}
 
@@ -93,8 +93,8 @@ namespace FishMMO.Shared.Dungeons
 		private void Round(Rim rim, SculptField.Mouth mouth)
 		{
 			bool under = mouth.Kind == SculptField.MouthKind.Shaft;
-			int fromX = (mouth.Cell.X - field.Low.X) * n, fromZ = (mouth.Cell.Z - field.Low.Z) * n;
-			int plane = under ? (mouth.Cell.Y - field.Low.Y) * n : (mouth.Cell.Y - field.Low.Y + 1) * n, cube = under ? plane : plane - 1;
+			int fromX = (mouth.Cell.X - origin.X) * n, fromZ = (mouth.Cell.Z - origin.Z) * n;
+			int plane = under ? (mouth.Cell.Y - origin.Y) * n : (mouth.Cell.Y - origin.Y + 1) * n, cube = under ? plane : plane - 1;
 			var inside = new HashSet<(int, int)>();
 			for (int k = fromZ + 1; k <= fromZ + n; k++)
 			{

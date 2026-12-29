@@ -591,6 +591,23 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
+		/// Puts a player somewhere else at once, standing still.
+		/// </summary>
+		/// <returns>False when they cannot be moved now.</returns>
+		private static bool MoveTo(IPlayerCharacter player, Vector3 position)
+		{
+			/* Not while a teleport is already in flight. The teleport is about to decide where this
+			 * character is, and writing a position underneath it would either be discarded or land
+			 * them outside a plot in a scene they are no longer in. */
+			if (player == null || player.Motor == null || player.IsTeleporting)
+			{
+				return false;
+			}
+			player.Motor.SetPositionAndRotationAndVelocity(position, player.Transform.rotation, Vector3.zero);
+			return true;
+		}
+
+		/// <summary>
 		/// Moves one player to the nearest point outside a plot.
 		/// </summary>
 		/// <returns>True when the player was moved, with <paramref name="exit"/> where to.</returns>
@@ -601,28 +618,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private static bool Evict(IPlayerCharacter player, PlotFoundation foundation, Bounds bounds, Vector3 position, out Vector3 exit)
 		{
-			exit = position;
-
-			if (player.Motor == null)
-			{
-				return false;
-			}
-
-			/* Not while a teleport is already in flight. The teleport is about to decide where this
-			 * character is, and writing a position underneath it would either be discarded or land
-			 * them outside a plot in a scene they are no longer in. */
-			if (player.IsTeleporting)
-			{
-				return false;
-			}
-
 			exit = PlotEviction.NearestExit(bounds, position);
-			if (exit == position)
+			if (exit == position || !MoveTo(player, exit))
 			{
+				exit = position;
 				return false;
 			}
-
-			player.Motor.SetPositionAndRotationAndVelocity(exit, player.Transform.rotation, Vector3.zero);
 
 			Log.Debug("HousingSystem",
 				$"CharID={player.ID} was evicted from plot {foundation.PlotID} ('{foundation.PlotKey}', {foundation.State}).");

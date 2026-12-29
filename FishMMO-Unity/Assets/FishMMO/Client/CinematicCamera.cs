@@ -1,4 +1,5 @@
 using UnityEngine;
+using FishMMO.Shared;
 using UnityEngine.InputSystem;
 using UnityEngine.Splines;
 using System;
@@ -15,6 +16,8 @@ namespace FishMMO.Client
 	/// <remarks>
 	/// The spline is only the low part of the flight (the road and the street). The way down onto it is worked out when it
 	/// leaves, from wherever on the circle it is (<see cref="BirdFlight"/>), so nothing jumps.
+	/// With <see cref="WayOnly"/> there is no circle and no bird: it goes along the spline alone, as somebody walks through a
+	/// place (<see cref="CinematicWay"/>). The Dungeons page of the FishMMO Dashboard sets one up through any dungeon.
 	/// </remarks>
 	public class CinematicCamera : MonoBehaviour
 	{
@@ -49,6 +52,18 @@ namespace FishMMO.Client
 		/// <summary>Wingbeats: metres up and down, beats a second, and seconds from one flurry of them to the next.</summary>
 		private const float BeatMetres = 0.05f, BeatsPerSecond = 2.3f, BetweenFlurries = 3.4f;
 
+		[Header("Only the way")]
+		[Tooltip("No circle in the sky and no bird: from the start of the spline to its end, at SpeedInUnitsPerSecond, looking where it goes.")]
+		public bool WayOnly;
+		[Tooltip("How many times larger than usual the place is built.")]
+		[Min(0.1f)] public float WaySize = 1f;
+		[Tooltip("The most seconds the way may take: it hurries to keep to it. 0 for as long as it takes.")]
+		[Min(0f)] public float WayLongest;
+		[Tooltip("Degrees it turns round at the end to see the place; negative to the left.")]
+		public float WayEndTurn = 200f;
+		[Tooltip("Sets off by itself as its scene starts.")]
+		public bool WayFromStart;
+
 		[Header("The bird")]
 		[Tooltip("Whether the bird is seen flying on as the camera comes to rest.")]
 		public bool BirdFliesOn = true;
@@ -75,6 +90,10 @@ namespace FishMMO.Client
 		private BirdFlight rehearsed;
 		private readonly List<Vector3> route = new List<Vector3>();
 
+		/// <summary>The way it goes along with <see cref="WayOnly"/>, or null while it does not, and how many seconds along it is.</summary>
+		public CinematicWay Way { get; private set; }
+		public float WaySeconds { get; private set; }
+
 		/// <summary>Whether it is soaring in its circle, and so moves the camera each frame (<see cref="Soar"/>).</summary>
 		public bool Soaring { get; private set; }
 
@@ -83,7 +102,7 @@ namespace FishMMO.Client
 		/// <summary>Starts soaring where the circle looks at the start of the way; already soaring, it carries on.</summary>
 		public void StartSoaring()
 		{
-			if (Soaring)
+			if (Soaring || WayOnly)
 			{
 				return;
 			}
@@ -131,6 +150,12 @@ namespace FishMMO.Client
 		{
 			position = default;
 			rotation = Quaternion.identity;
+			if (WayOnly)
+			{
+				CinematicWay way = Way ?? PlanWay();
+				way?.Pose(Mathf.Clamp01(progress) * way.Seconds, out position, out rotation);
+				return way != null;
+			}
 			if (rehearsed == null)
 			{
 				rehearsed = Plan();
@@ -156,6 +181,53 @@ namespace FishMMO.Client
 				route.Add(SplineContainer.EvaluatePosition(i / (float)count));
 			}
 			return true;
+		}
+
+		private CinematicWay PlanWay() => Route() ? new CinematicWay(route, SpeedInUnitsPerSecond, WaySize, WayLongest, WayEndTurn) : null;
+
+		private IEnumerator Start()
+		{
+			if (!WayOnly || !WayFromStart)
+			{
+				yield break;
+			}
+			while (Camera.main == null)
+			{
+				yield return null;
+			}
+			yield return MoveToNextWaypoint(null, true);
+		}
+
+		/// <summary>Takes the main camera along the way, whatever else moves it held still meanwhile.</summary>
+		private IEnumerator GoTheWay(Action onComplete, bool allowInputSkip)
+		{
+			Way = Camera.main != null ? PlanWay() : null;
+			if (Way == null)
+			{
+				Log.Error("CinematicCamera", "Camera or SplineContainer is missing.");
+				yield break;
+			}
+			Transform view = Camera.main.transform;
+			KCCCamera follows = view.GetComponentInParent<KCCCamera>();
+			bool followed = follows != null && follows.enabled;
+			if (followed)
+			{
+				follows.enabled = false;
+			}
+			WaySeconds = 0f;
+			while (view != null && WaySeconds < Way.Seconds)
+			{
+				Way.Pose(WaySeconds, out Vector3 position, out Quaternion rotation);
+				view.SetPositionAndRotation(position, rotation);
+				yield return null;
+				WaySeconds = allowInputSkip && AnyInputPressedThisFrame() ? Way.Seconds : WaySeconds + Mathf.Min(Time.deltaTime, LongestFrame);
+			}
+			if (followed && follows != null)
+			{
+				follows.enabled = true;
+			}
+			Way = null;
+			onComplete?.Invoke();
 		}
 
 		private BirdFlight Plan() => Route() ? new BirdFlight(Circle, turn, route, DiveSpeed, SpeedInUnitsPerSecond) : null;
@@ -204,6 +276,11 @@ namespace FishMMO.Client
 		/// <param name="allowInputSkip">Whether a key or a click takes it straight to the end.</param>
 		public IEnumerator MoveToNextWaypoint(Action onComplete, bool allowInputSkip = false)
 		{
+			if (WayOnly)
+			{
+				yield return GoTheWay(onComplete, allowInputSkip);
+				yield break;
+			}
 			BirdFlight flight = Camera.main != null ? Plan() : null;
 			Soaring = false;
 			rehearsed = null;
@@ -267,7 +344,11 @@ namespace FishMMO.Client
 			StagedBird.Show(bird.At(birdAlong), bird.RotationAt(birdAlong), BirdMetres, birdPhase, beating);
 		}
 
-		private void OnDisable() => HideBird();
+		private void OnDisable()
+		{
+			HideBird();
+			Way = null;
+		}
 
 		private void HideBird()
 		{

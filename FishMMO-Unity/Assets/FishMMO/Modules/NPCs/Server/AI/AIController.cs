@@ -4393,7 +4393,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				 * brain is a tick behind its own body, which the tick-sampled NetworkTransform cannot see. */
 				measuredTickSpeedSqr = navWorld.MeasuredTickSpeedSqr;
 				navWorld.Submit(before, separationVelocity + push, held,
-					mayTurn: LookTarget == null && !incapacitated, SwimFloorY(before));
+					mayTurn: LookTarget == null && !incapacitated, SwimFloorY(before), PassesDoors);
 				return;
 			}
 

@@ -16,4 +16,4 @@ MonoBehaviour:
   Footprint: {x: 11.5, y: 11.3}
   Height: 9.1
   Price: 12000
-  Kit: {fileID: 0}
+  Kit: {fileID: 11400000, guid: e70ac6a36f294e4ca247cdce7ed00293, type: 2}

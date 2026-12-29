@@ -5,10 +5,10 @@
     ╔══════════════════════════════════════════════════════════════╗
     ║  UIHousingVault.uxml   —   FishMMO House Vault                ║
     ║                                                              ║
-    ║  What stood on land its owner lost or gave up. Opened from    ║
-    ║  the bank (a button that shows only when the vault holds      ║
-    ║  something). Things come OUT only: retrieve (pay the fee,     ║
-    ║  kits go to the bank) or give up. Nothing goes back in.       ║
+    ║  Buildings taken down, and what stood on land its owner lost  ║
+    ║  or gave up. Opened from the bank (a button that shows only   ║
+    ║  when the vault holds something). Things come OUT only:       ║
+    ║  retrieve (pay the fee, kits go to the bank) or give up.      ║
     ║                                                              ║
     ║  Stylesheet load order (MUST be first-to-last):              ║
     ║    1. FishMMO-Theme.uss  — colors, fonts, transitions        ║
@@ -27,7 +27,7 @@
         </ui:VisualElement>
 
         <ui:Label class="fish-label fish-label--secondary vault-intro"
-                  text="What stood on land you lost or gave up. Retrieve it into your bank for the fee shown; the fee grows each day it waits." />
+                  text="Buildings you took down, and what stood on land you lost or gave up. Retrieve it into your bank for the fee shown; the fee grows each day it waits." />
 
         <ui:ScrollView name="vault-list" class="fish-scroll vault-list"
                        vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden" mode="Vertical" />

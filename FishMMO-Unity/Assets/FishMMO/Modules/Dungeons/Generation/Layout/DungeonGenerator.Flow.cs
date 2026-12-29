@@ -59,7 +59,11 @@ namespace FishMMO.Shared.Dungeons
 			}
 			AfterTheBoss();
 			Begin(Stage.Sides);
+			leaping = true;
 			SideWays();
+			Missing += areas.Count > 0 && areasLaid == 0 ? NoArea : 0;
+			AreaDoors();
+			FightDoors();
 			Begin(Stage.Loops);
 			Homes();
 			Rings();
@@ -85,6 +89,7 @@ namespace FishMMO.Shared.Dungeons
 			Depths();
 			CheckMix();
 			CheckBoss();
+			Lifts();
 			return Crop();
 		}
 
@@ -136,6 +141,8 @@ namespace FishMMO.Shared.Dungeons
 					branch[zone + 1] = true;
 				}
 			}
+			// More than used to be possible stand all along the way, not only on its second half.
+			bool many = settings.MiniBosses > 4;
 			for (int i = 0; i < count; i++)
 			{
 				int zone = zoneOf[i];
@@ -155,12 +162,19 @@ namespace FishMMO.Shared.Dungeons
 						: RoomRole.Normal,
 				};
 				node.Key = last && i < count - 1 ? zone : -1;
-				if (node.Role == RoomRole.Normal && minisLeft > 0 && i * 2 >= count - minisLeft)
+				if (!many && node.Role == RoomRole.Normal && minisLeft > 0 && i * 2 >= count - minisLeft)
 				{
 					node.Role = RoomRole.MiniBoss;
 					minisLeft--;
 				}
 				nodes.Add(node);
+			}
+			for (int k = 0; many && k < settings.MiniBosses; k++)
+			{
+				// As evenly as can be, the last of them before the boss's own door.
+				FlowNode guarded = nodes[Math.Max(1, (2 * (k + 1) * (count - 2) + settings.MiniBosses) / (2 * settings.MiniBosses))];
+				minisLeft -= guarded.Role == RoomRole.MiniBoss ? 0 : 1;
+				guarded.Role = RoomRole.MiniBoss;
 			}
 			for (int i = count - 2; i > 0 && minisLeft > 0; i--)
 			{
@@ -171,6 +185,7 @@ namespace FishMMO.Shared.Dungeons
 					minisLeft--;
 				}
 			}
+			ChooseAreas();
 		}
 
 		// ── Where it is ───────────────────────────────────────────────
@@ -271,6 +286,20 @@ namespace FishMMO.Shared.Dungeons
 				// Open ground is wide and finds few places: behind the passage first, or it would lead nowhere.
 				room = Attach(new Wish { Role = node.Role, Level = levels[i], Zone = zone, Lock = behind, Parents = new List<DungeonSpace> { parents[0] }, Toward = Toward(i), Pull = Pull(i), Tries = node.Role == RoomRole.Boss ? 260 : 70 });
 			}
+			if (room == null && areas.Contains(i))
+			{
+				areaNow = i;
+				KitStretch before = now;
+				now = Hollowed(areaKinds[areas.IndexOf(i)].Form, i);
+				for (areaSize = 0; areaSize < 3 && room == null; areaSize++)
+				{
+					room = Attach(new Wish { Role = node.Role, Level = 0, Zone = zone, Lock = behind, Parents = parents, Toward = Toward(i), Pull = 1, Tries = 300 });
+				}
+				areaNow = -1;
+				now = before;
+				Missing += room == null ? 3 : 0;
+				areasLaid += room == null ? 0 : 1;
+			}
 			room = room ?? Any(node.Role, levels[i], zone, parents, behind, Toward(i), Pull(i), drawn);
 			if (room != null && parents.Count > 1 && !node.First && parents[0].Role == RoomRole.Passage && !joins.Contains((parents[0].Id, room.Id)) && Apart(parents[0].Id, room.Id) > 2)
 			{
@@ -283,12 +312,26 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>A room from a preset, or a plain one when none fits.</summary>
 		private DungeonSpace Any(RoomRole role, int level, int zone, List<DungeonSpace> parents, int lockIndex, Cell toward, int pull, bool drawn)
 		{
-			DungeonSpace room = drawn ? Attach(new Wish { Role = role, Level = level, Zone = zone, Lock = lockIndex, Parents = parents, Toward = toward, Pull = pull, Tries = role == RoomRole.Boss || role == RoomRole.Hub ? 260 : 70 }) : null;
+			var wish = new Wish { Role = role, Level = level, Zone = zone, Lock = lockIndex, Parents = parents, Toward = toward, Pull = pull, Tries = role == RoomRole.Boss || role == RoomRole.Hub ? 260 : 70 };
+			DungeonSpace room = null;
+			if (drawn && OwnFights && !nowOpen && (role == RoomRole.Boss || role == RoomRole.MiniBoss))
+			{
+				fighting = true;
+				wish.Tries = 260;
+				room = Attach(wish);
+				fighting = false;
+				wish.Tries = role == RoomRole.Boss ? 260 : 70;
+				// After great areas a small old room would be a poor end: rather another way of laying it all.
+				Missing += room == null && settings.Areas > 0 ? role == RoomRole.Boss ? 2 : 1 : 0;
+			}
+			room = room ?? (drawn ? Attach(wish) : null);
 			if (drawn && room == null && role == RoomRole.Boss && shelf.For(role, now.Inside).Count > 0)
 			{
 				// The room everything leads up to had better not be a plain hall.
 				Missing += 2;
 			}
+			// Nor one that the game has rooms of its own for.
+			Missing += room == null && shelf.HasOwn(role) ? 4 : 0;
 			RoomRole plain = role == RoomRole.Passage ? RoomRole.Rest : role;
 			for (int retry = 0; retry < 3 && room == null; retry++)
 			{
@@ -696,6 +739,11 @@ namespace FishMMO.Shared.Dungeons
 					}
 				}
 				random.Shuffle(parents);
+				if (areas.Count > 0 && random.Chance(0.6f))
+				{
+					// A great area has more doors than any room, and every one that leads somewhere is worth climbing to.
+					AreasFirst(parents);
+				}
 				if (parents.Count > 5)
 				{
 					parents.RemoveRange(5, parents.Count - 5);
@@ -706,8 +754,10 @@ namespace FishMMO.Shared.Dungeons
 				{
 					SideLook(kit, parent, ref role);
 					var one = new List<DungeonSpace> { parent };
-					int level = parent.Level + (random.Chance(0.4f) ? random.Range(-1, 1) : 0);
-					DungeonSpace room = random.Chance(settings.Presets) ? Attach(new Wish { Role = role, Level = level, Zone = parent.Zone, Parents = one, Toward = Middle(parent), Pull = 1, Tries = 40 }) : null;
+					bool great = AreaDesign.OfPreset(parent.Preset) != null;
+					// Off a great area at any height it has gates.
+					int level = parent.Level + (great ? random.Range(0, parent.Height * 3 / 4) : random.Chance(0.4f) ? random.Range(-1, 1) : 0);
+					DungeonSpace room = random.Chance(settings.Presets) ? Attach(new Wish { Role = role, Level = level, Zone = parent.Zone, Parents = one, Toward = Middle(parent), Pull = 1, Tries = great ? 120 : 40 }) : null;
 					if (room == null)
 					{
 						Shape(role, true, parent.Level, out RoomShape shape, out int sizeX, out int sizeZ, out int height);

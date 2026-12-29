@@ -22,10 +22,10 @@ namespace FishMMO.Shared
 		/// <summary>The structure template could not be identified.</summary>
 		UnknownStructure = 2,
 
-		/// <summary>The character does not own the plot.</summary>
+		/// <summary>The plot is not the character's, and what its owner has granted them does not cover this.</summary>
 		NotTheOwner = 3,
 
-		/// <summary>The plot is not in building mode.</summary>
+		/// <summary>The plot is in no state to be built on, or the character holds no build session on it.</summary>
 		NotBuilding = 4,
 
 		/// <summary>Some part of the structure would fall outside the plot.</summary>
@@ -33,6 +33,24 @@ namespace FishMMO.Shared
 
 		/// <summary>The structure would intersect something already built here.</summary>
 		Occupied = 6,
+
+		/// <summary>The position is not a number, or not one anybody could stand at.</summary>
+		InvalidPosition = 7,
+
+		/// <summary>The structure is not turned by one of the allowed steps.</summary>
+		InvalidTurn = 8,
+
+		/// <summary>The ground under the structure is missing or too uneven.</summary>
+		NotLevel = 9,
+
+		/// <summary>The character is too far from the plot.</summary>
+		TooFar = 10,
+
+		/// <summary>The structure would stand on, or against, the plot's deed post.</summary>
+		CoversPost = 11,
+
+		/// <summary>The plot already holds as many structures as it may.</summary>
+		PlotFull = 12,
 	}
 
 	/// <summary>

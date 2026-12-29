@@ -19,18 +19,18 @@ MonoBehaviour:
     Name: Serpent Pyramid
     Form: 0
     Weight: 1
-    Share: 0.5
+    Share: 0.46
     Where: 0
   - Kit: Dungeons/Kit/Jungle Temple - Cave
     Name: Sacred Well
     Form: 1
-    Weight: 0.33
-    Share: 0.8
+    Weight: 0.5
+    Share: 0.72
     Where: 0
   - Kit: Dungeons/Kit/Jungle Temple - Open
     Name: Pyramid Steps
     Form: 2
-    Weight: 0.33
+    Weight: 0.25
     Share: 0.7
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 15
       SideRooms: 6
-      Floors: 6
+      Floors: 10
       Direction: 1
       LockedDoors: 4
       SecretRooms: 6
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle Temple - Built
@@ -82,12 +87,12 @@ MonoBehaviour:
     - Library
   - Name: Steps of the Sun
     About: Up the outside, with everyone watching.
-    Size: 0
+    Size: 1
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 13
       SideRooms: 2
-      Floors: 5
+      Floors: 9
       Direction: 1
       LockedDoors: 2
       SecretRooms: 0
@@ -107,6 +112,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 4
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle Temple - Open
@@ -129,9 +139,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 11
       SideRooms: 5
-      Floors: 4
+      Floors: 7
       Direction: 0
       LockedDoors: 0
       SecretRooms: 5
@@ -151,6 +161,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle Temple - Built
@@ -172,18 +187,75 @@ MonoBehaviour:
     Uses:
     - Ossuary
     - Chapel
+  - Name: The Pyramid's Shadow
+    About: They built it downward too, as deep as it is high.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 4
+      Floors: 9
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 2
+      Loops: 6
+      Shortcuts: 4
+      Holes: 1
+      MiniBosses: 3
+      Vistas: 6
+      Traps: 0.4
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.7
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Jungle Temple - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Jungle Temple - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - eelfolk
+    - lizardfolk
+    Boss: giant serpent
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: A stepped pyramid and the older one inside it.
   - Entry: kits/Dungeons/Kit/Jungle Temple - Built
-    Print: "Dungeons/Kit/Jungle Temple - Built\xB7Serpent Pyramid\xB7Built\xB71\xB70.5\xB7Anywhere"
+    Print: "Dungeons/Kit/Jungle Temple - Built\xB7Serpent Pyramid\xB7Built\xB71\xB70.46\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Jungle Temple - Cave
-    Print: "Dungeons/Kit/Jungle Temple - Cave\xB7Sacred Well\xB7Cave\xB70.33\xB70.8\xB7Anywhere"
+    Print: "Dungeons/Kit/Jungle Temple - Cave\xB7Sacred Well\xB7Cave\xB70.5\xB70.72\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Jungle Temple - Open
-    Print: "Dungeons/Kit/Jungle Temple - Open\xB7Pyramid Steps\xB7Open\xB70.33\xB70.7\xB7Anywhere"
+    Print: "Dungeons/Kit/Jungle Temple - Open\xB7Pyramid Steps\xB7Open\xB70.25\xB70.7\xB7Anywhere"
   - Entry: presets/Gold for the Rain
-    Print: "Gold for the Rain\xB7What they threw into the well did not all sink.\xB7Normal\xB71\xB7giant serpent\xB7eelfolk,lizardfolk\xB7Ossuary,Chapel\xB79\xB75\xB74\xB7Down\xB70\xB75\xB75\xB71\xB75\xB71\xB72\xB70.2\xB71.2\xB70\xB70.7\xB70\xB70\xB70\xB71|style Drowned|Dungeons/Kit/Jungle Temple - Built\xB70.2\xB7Start\xB7Built|Dungeons/Kit/Jungle Temple - Cave\xB70.8\xB7Anywhere\xB7Cave"
+    Print: "Gold for the Rain\xB7What they threw into the well did not all sink.\xB7Normal\xB71\xB7giant serpent\xB7eelfolk,lizardfolk\xB7Ossuary,Chapel\xB711\xB75\xB77\xB7Down\xB70\xB75\xB75\xB71\xB75\xB71\xB72\xB70.2\xB71.2\xB70\xB70.7\xB70\xB70\xB70\xB71|style Drowned|Dungeons/Kit/Jungle Temple - Built\xB70.2\xB7Start\xB7Built|Dungeons/Kit/Jungle Temple - Cave\xB70.8\xB7Anywhere\xB7Cave"
   - Entry: presets/Steps of the Sun
-    Print: "Steps of the Sun\xB7Up the outside, with everyone watching.\xB7Small\xB71\xB7chimera\xB7lizardfolk,serpentfolk\xB7\xB79\xB72\xB75\xB7Up\xB72\xB70\xB71\xB73\xB70\xB73\xB716\xB70.5\xB70.95\xB70\xB70.4\xB70\xB70\xB70\xB75|style Monument|Dungeons/Kit/Jungle Temple - Open\xB70.7\xB7Anywhere\xB7Open|Dungeons/Kit/Jungle Temple - Built\xB70.3\xB7End\xB7Built"
+    Print: "Steps of the Sun\xB7Up the outside, with everyone watching.\xB7Normal\xB71\xB7chimera\xB7lizardfolk,serpentfolk\xB7\xB713\xB72\xB79\xB7Up\xB72\xB70\xB71\xB73\xB70\xB73\xB716\xB70.5\xB70.95\xB70\xB70.4\xB70\xB70\xB70\xB75|style Monument|lifts 4|Dungeons/Kit/Jungle Temple - Open\xB70.7\xB7Anywhere\xB7Open|Dungeons/Kit/Jungle Temple - Built\xB70.3\xB7End\xB7Built"
   - Entry: presets/The Pyramid Inside
-    Print: "The Pyramid Inside\xB7Each king built over the last one's. Go in through five kings.\xB7Normal\xB71\xB7naga\xB7serpentfolk,mummy\xB7Chapel,Tomb,Library\xB715\xB76\xB76\xB7Up\xB74\xB76\xB71\xB72\xB70\xB71\xB70\xB70.9\xB70.8\xB70\xB70.15\xB70\xB70\xB70\xB70|style Monument|Dungeons/Kit/Jungle Temple - Built\xB71\xB7Anywhere\xB7Built"
+    Print: "The Pyramid Inside\xB7Each king built over the last one's. Go in through five kings.\xB7Normal\xB71\xB7naga\xB7serpentfolk,mummy\xB7Chapel,Tomb,Library\xB715\xB76\xB710\xB7Up\xB74\xB76\xB71\xB72\xB70\xB71\xB70\xB70.9\xB70.8\xB70\xB70.15\xB70\xB70\xB70\xB70|style Monument|lifts 1|Dungeons/Kit/Jungle Temple - Built\xB71\xB7Anywhere\xB7Built"
+  - Entry: presets/The Pyramid's Shadow
+    Print: "The Pyramid's Shadow\xB7They built it downward too, as deep as it is high.\xB7Normal\xB71\xB7giant serpent\xB7eelfolk,lizardfolk\xB7Chapel,Store,Den\xB78\xB74\xB79\xB7Wander\xB72\xB72\xB76\xB74\xB71\xB73\xB76\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 2|areas 1\xB7|Dungeons/Kit/Jungle Temple - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Jungle Temple - Built\xB70.35\xB7Anywhere\xB7Built"

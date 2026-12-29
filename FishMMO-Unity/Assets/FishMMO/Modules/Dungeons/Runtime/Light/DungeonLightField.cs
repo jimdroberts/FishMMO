@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Unity.Collections;
 using UnityEngine;
 
 namespace FishMMO.Shared.Dungeons
@@ -66,28 +67,51 @@ namespace FishMMO.Shared.Dungeons
 			public Vector3 Colour;
 			/// <summary>Where in its flicker it is, radians, and how much it wavers.</summary>
 			public float Phase, Flicker;
+			/// <summary>Whether it is seen itself from afar, and not only what it falls on.</summary>
+			public bool Seen;
 			public bool On;
 		}
 
-		private struct Entry
+		/// <summary>One light of a cell's, in four bytes: a great cavern has some hundred thousand cells with twenty each.</summary>
+		private readonly struct Entry
 		{
-			public short Light;
-			public bool Whole;
-			public float Score;
+			private readonly short light;
+			/// <summary>How much of it the cell gets: grows with it, and no more than that.</summary>
+			public readonly ushort Score;
+
+			public Entry(int light, bool whole, ushort score)
+			{
+				this.light = (short)(whole ? light : ~light);
+				Score = score;
+			}
+
+			public int Light => light < 0 ? ~light : light;
+			/// <summary>Whether all of the cell sees it.</summary>
+			public bool Whole => light >= 0;
 		}
 
 		public readonly DungeonPlan Plan;
 		public readonly int SizeX, SizeY, SizeZ;
 		private readonly Light[] lights;
 		private readonly DungeonGlow[] glows;
+		private readonly DungeonGlow?[] own;
 		private readonly DungeonShapes shapes;
 		private readonly byte[] sides;
+		/// <summary>For every cell of the grid its number among those that are any use, or -1 for rock; and the other way about. All that follows is kept for the first only.</summary>
+		private readonly int[] numbers, places;
 		private readonly Entry[] entries;
 		private readonly byte[] counts;
 		private readonly bool[] stale;
-		private readonly Vector3[] direct, tail;
-		private Vector3[] glow, spare;
-		private readonly float[] sky;
+		private readonly List<int> gone = new List<int>();
+		// Light in four bytes (Packed), eight nodes to a cell: what falls there, what the lists had no room for, and all of it with what the walls throw back.
+		private readonly uint[] direct, tail, glow;
+		/// <summary>How much of the light of a cell comes from below, over that from above: 0 for no telling, else 1 for all from above to 255 for all from below.</summary>
+		private readonly byte[] lean;
+		/// <summary>The open sky at every node, or null where there is none.</summary>
+		private byte[] sky;
+		private readonly AreaWash[] washes;
+		/// <summary>The cells changed since <see cref="Clean"/>.</summary>
+		private Cell low, high;
 		private readonly bool[] canSeeSky;
 		private readonly Vector3[] sphere = new Vector3[SkyRays];
 
@@ -107,11 +131,25 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>True when the arrays read by the shader have changed since <see cref="Clean"/>.</summary>
 		public bool Changed { get; private set; }
 
-		public void Clean() => Changed = false;
+		public void Clean()
+		{
+			Changed = false;
+			low = new Cell(SizeX, SizeY, SizeZ);
+			high = new Cell(-1, -1, -1);
+		}
+
+		private void Change(Cell from, Cell to)
+		{
+			Changed = true;
+			low = new Cell(Math.Min(low.X, from.X), Math.Min(low.Y, from.Y), Math.Min(low.Z, from.Z));
+			high = new Cell(Math.Max(high.X, to.X), Math.Max(high.Y, to.Y), Math.Max(high.Z, to.Z));
+		}
 
 		public IReadOnlyList<Light> Lights => lights;
 
-		public DungeonLightField(DungeonPlan plan, IReadOnlyList<DungeonFlame> flames, Func<int, DungeonGlow> kitGlow)
+		/// <param name="spaceGlow">For a space that takes light in its own way, whatever its kit.</param>
+		/// <param name="spaceWash">For a great area, the light through the whole of it.</param>
+		public DungeonLightField(DungeonPlan plan, IReadOnlyList<DungeonFlame> flames, Func<int, DungeonGlow> kitGlow, Func<int, DungeonGlow?> spaceGlow = null, Func<int, AreaWash> spaceWash = null)
 		{
 			Plan = plan;
 			shapes = new DungeonShapes(plan);
@@ -132,16 +170,40 @@ namespace FishMMO.Shared.Dungeons
 			{
 				glows[i] = kitGlow != null ? kitGlow(i) : Plain;
 			}
+			own = new DungeonGlow?[plan.Spaces.Count];
+			for (int i = 0; i < own.Length && spaceGlow != null; i++)
+			{
+				own[i] = spaceGlow(i);
+			}
 			sides = new byte[cells * 4];
-			entries = new Entry[cells * Kept];
-			counts = new byte[cells];
-			stale = new bool[cells];
-			direct = new Vector3[cells * 8];
-			tail = new Vector3[cells * 8];
-			glow = new Vector3[cells * 8];
-			spare = new Vector3[cells * 8];
-			sky = new float[cells * 8];
+			numbers = new int[cells];
+			int used = 0;
+			for (int i = 0; i < cells; i++)
+			{
+				numbers[i] = Used(CellAt(i)) ? used++ : -1;
+			}
+			places = new int[used];
+			for (int i = 0; i < cells; i++)
+			{
+				if (numbers[i] >= 0)
+				{
+					places[numbers[i]] = i;
+				}
+			}
+			entries = new Entry[used * Kept];
+			counts = new byte[used];
+			stale = new bool[used];
+			direct = new uint[used * 8];
+			tail = new uint[used * 8];
+			glow = new uint[used * 8];
+			lean = new byte[used];
 			canSeeSky = new bool[Math.Max(1, plan.Spaces.Count)];
+			washes = new AreaWash[plan.Spaces.Count];
+			for (int i = 0; i < washes.Length && spaceWash != null; i++)
+			{
+				washes[i] = spaceWash(i);
+			}
+			Clean();
 			lights = new Light[Math.Min(MaxLights, flames.Count)];
 			for (int i = 0; i < lights.Length; i++)
 			{
@@ -154,7 +216,9 @@ namespace FishMMO.Shared.Dungeons
 					Colour = new Vector3(flame.Colour.r, flame.Colour.g, flame.Colour.b) * strength,
 					// Its own by its place, so no two neighbours waver together and every client sees the same.
 					Phase = Frac(flame.Position.x * 0.377f + flame.Position.y * 0.713f + flame.Position.z * 0.531f + i * 0.618034f) * 6.2831853f,
-					Flicker = glows[Math.Min(kits - 1, Math.Max(0, plan.KitAt(CellOf(flame.Position))))].Flicker,
+					// What glows heaves; it does not waver.
+					Seen = !flame.Glow || flame.Lamp,
+					Flicker = flame.Glow ? 0.12f : GlowOf(CellOf(flame.Position)).Flicker,
 					On = true,
 				};
 			}
@@ -163,6 +227,12 @@ namespace FishMMO.Shared.Dungeons
 				float y = 1f - 2f * (i + 0.5f) / SkyRays, r = (float)Math.Sqrt(1f - y * y), t = i * 2.39996323f;
 				sphere[i] = new Vector3((float)Math.Cos(t) * r, y, (float)Math.Sin(t) * r);
 			}
+		}
+
+		private DungeonGlow GlowOf(Cell c)
+		{
+			int space = Plan[c].Space;
+			return space >= 0 && space < own.Length && own[space] is DungeonGlow its ? its : glows[Math.Max(0, Math.Min(glows.Length - 1, Plan.KitAt(c)))];
 		}
 
 		/// <summary>A plain stone kit's.</summary>
@@ -193,31 +263,43 @@ namespace FishMMO.Shared.Dungeons
 					yield return 1;
 				}
 			}
-			for (int z = 0; z < SizeZ; z++)
+			gone.Clear();
+			for (int number = 0; number < places.Length; number++)
 			{
-				for (int y = 0; y < SizeY; y++)
+				Gather(number);
+				if ((number & 255) == 255)
 				{
-					for (int x = 0; x < SizeX; x++)
+					yield return 2;
+				}
+			}
+			if (Array.IndexOf(canSeeSky, true) >= 0)
+			{
+				sky = new byte[places.Length * 8];
+				for (int number = 0; number < places.Length; number++)
+				{
+					Sky(number);
+					if ((number & 255) == 255)
 					{
-						Gather(new Cell(x, y, z));
+						yield return 3;
 					}
 				}
-				yield return 2;
 			}
-			for (int z = 0; z < SizeZ; z++)
+			// Block by block: the numbers that are worked with are three times as large as those that are kept.
+			for (int y = 0; y < SizeY; y += Block)
 			{
-				for (int y = 0; y < SizeY; y++)
+				for (int z = 0; z < SizeZ; z += Block)
 				{
-					for (int x = 0; x < SizeX; x++)
+					for (int x = 0; x < SizeX; x += Block)
 					{
-						Sky(new Cell(x, y, z));
+						Spread(new Cell(x, y, z), new Cell(x + Block - 1, y + Block - 1, z + Block - 1));
+						yield return 4;
 					}
 				}
-				yield return 3;
 			}
-			Spread();
-			Changed = true;
+			worked = workedInto = null;
 		}
+
+		private const int Block = 24;
 
 		/// <summary>All of it at once.</summary>
 		public void BuildNow()
@@ -237,13 +319,41 @@ namespace FishMMO.Shared.Dungeons
 			lights[index].On = on;
 			ForCells(lights[index], c =>
 			{
-				if (Holds(Index(c), index))
+				if (Holds(numbers[Index(c)], index))
 				{
-					Gather(c);
+					Spoil(numbers[Index(c)]);
 				}
 			});
-			Spread();
-			Changed = true;
+			Again();
+		}
+
+		private void Spoil(int number)
+		{
+			if (!stale[number])
+			{
+				stale[number] = true;
+				gone.Add(number);
+			}
+		}
+
+		/// <summary>Works out again what was spoilt, and the light round it.</summary>
+		private void Again()
+		{
+			if (gone.Count == 0)
+			{
+				return;
+			}
+			Cell from = CellAt(places[gone[0]]), to = from;
+			foreach (int number in gone)
+			{
+				Cell c = CellAt(places[number]);
+				from = new Cell(Math.Min(from.X, c.X), Math.Min(from.Y, c.Y), Math.Min(from.Z, c.Z));
+				to = new Cell(Math.Max(to.X, c.X), Math.Max(to.Y, c.Y), Math.Max(to.Z, c.Z));
+				Gather(number);
+			}
+			gone.Clear();
+			Spread(from.Offset(-Reaches, -Reaches, -Reaches), to.Offset(Reaches, Reaches, Reaches));
+			worked = workedInto = null;
 		}
 
 		/// <summary>Opens or shuts the door on a side. Only the cells its light falls in are worked out again.</summary>
@@ -265,15 +375,9 @@ namespace FishMMO.Shared.Dungeons
 					Cast(i);
 				}
 			}
-			for (int i = 0; i < stale.Length; i++)
-			{
-				if (stale[i])
-				{
-					Gather(CellAt(i));
-				}
-			}
-			Spread();
-			Changed = true;
+			// The door itself, whether any light went through it or not.
+			Spoil(numbers[Index(cell)]);
+			Again();
 		}
 
 		// ── The sides ─────────────────────────────────────────────────
@@ -368,7 +472,8 @@ namespace FishMMO.Shared.Dungeons
 				sides[at + side] = (byte)value;
 			}
 			sides[at] |= (byte)((up ? FlagA : 0) | (up && Plan[c.Up()].Use == CellUse.Hole ? FlagB : 0));
-			bool down = s.Use == CellUse.Air || s.Use == CellUse.StairAir || s.Use == CellUse.Hole;
+			// Under the air of an abyss there is nothing, and no light goes there.
+			bool down = (s.Use == CellUse.Air || s.Use == CellUse.StairAir || s.Use == CellUse.Hole) && Used(c.Up(-1));
 			sides[at + 1] |= (byte)((down ? FlagA : 0) | (s.Use == CellUse.Hole ? FlagB : 0));
 			sides[at + 2] |= (byte)((UnderSky(c) ? FlagA : 0) | FlagB);
 			// A short flight counts from its low end: it must not stand in its own light.
@@ -415,6 +520,8 @@ namespace FishMMO.Shared.Dungeons
 
 		private static readonly float[] Across = { 0.02f, 1.25f, 2.5f, 3.75f, 4.98f };
 		private static readonly float[] Heights = { 0.1f, 2.2f, 4.4f };
+		/// <summary>One that reaches farther than this is wide and soft, and is tried from fewer places of a cell.</summary>
+		private const float Wide = 19f;
 
 		private int casting;
 		private Action<Cell> castInto;
@@ -433,13 +540,14 @@ namespace FishMMO.Shared.Dungeons
 			bool whole = true;
 			bool tall = (sides[Index(c) * 4] & FlagA) != 0;
 			float raised = Raised(Index(c) * 4);
-			for (int h = 0; h < Heights.Length; h++)
+			int every = light.Reach > Wide ? 2 : 1;
+			for (int h = 0; h < Heights.Length; h += every)
 			{
 				// From its own floor up.
 				float y = c.Y * Size + (h == 2 ? tall ? 4.98f : Heights[2] : Heights[h] + raised * (h == 0 ? 1f : 0.5f));
-				for (int j = 0; j < Across.Length; j++)
+				for (int j = 0; j < Across.Length; j += every)
 				{
-					for (int i = 0; i < Across.Length; i++)
+					for (int i = 0; i < Across.Length; i += every)
 					{
 						var p = new Vector3(c.X * Size + Across[i], y, c.Z * Size + Across[j]);
 						float seen = Clear(p, light.Position);
@@ -453,7 +561,7 @@ namespace FishMMO.Shared.Dungeons
 			}
 			// The nearest point of the cell may lie between the samples.
 			best = whole ? Math.Max(best, Falloff(light, Nearest(c, light.Position))) : best;
-			Enter(Index(c), casting, whole, best * (light.Colour.x + light.Colour.y + light.Colour.z));
+			Enter(numbers[Index(c)], casting, whole, best * (light.Colour.x + light.Colour.y + light.Colour.z));
 		}
 
 		private bool Holds(int cell, int light)
@@ -468,8 +576,10 @@ namespace FishMMO.Shared.Dungeons
 			return false;
 		}
 
-		private void Enter(int cell, int light, bool whole, float score)
+		private void Enter(int cell, int light, bool whole, float strength)
 		{
+			// The upper bits of a number without a sign grow as it does.
+			var score = (ushort)(strength > 1e-4f ? BitConverter.SingleToInt32Bits(strength) >> 15 : 0);
 			int first = cell * Kept, count = counts[cell], at = 0;
 			while (at < count && entries[first + at].Light != light)
 			{
@@ -486,11 +596,11 @@ namespace FishMMO.Shared.Dungeons
 					entries[first + k] = entries[first + k + 1];
 				}
 				count--;
-				stale[cell] = true;
+				Spoil(cell);
 			}
-			if (score > 1e-4f)
+			if (score > 0)
 			{
-				stale[cell] = true;
+				Spoil(cell);
 				// Strongest first; the lower number first between equals, so the order never depends on the order they came in.
 				int to = 0;
 				while (to < count && (entries[first + to].Score > score || entries[first + to].Score == score && entries[first + to].Light < light))
@@ -504,7 +614,7 @@ namespace FishMMO.Shared.Dungeons
 					{
 						entries[first + k] = entries[first + k - 1];
 					}
-					entries[first + to] = new Entry { Light = (short)light, Whole = whole, Score = score };
+					entries[first + to] = new Entry(light, whole, score);
 				}
 			}
 			counts[cell] = (byte)count;
@@ -543,21 +653,17 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>How far a cell's floor lies over its storey's, metres. <paramref name="at"/>: its first side.</summary>
 		private float Raised(int at) => (((sides[at + 3] & FlagA) != 0 ? 1f : 0f) + ((sides[at + 3] & FlagB) != 0 ? 2f : 0f)) * DungeonPlan.Quarter;
 
-		private void Gather(Cell c)
+		private void Gather(int number)
 		{
-			int cell = Index(c);
-			stale[cell] = false;
-			if (!Used(c))
-			{
-				return;
-			}
-			int count = counts[cell];
+			stale[number] = false;
+			Cell c = CellAt(places[number]);
+			int count = counts[number];
 			for (int k = 0; k < 8; k++)
 			{
 				Vector3 at = EyeAt(c, k), sum = Vector3.zero, faint = Vector3.zero;
 				for (int e = 0; e < count; e++)
 				{
-					Entry entry = entries[cell * Kept + e];
+					Entry entry = entries[number * Kept + e];
 					Light light = lights[entry.Light];
 					if (!light.On)
 					{
@@ -571,68 +677,150 @@ namespace FishMMO.Shared.Dungeons
 					sum += light.Colour * strength;
 					faint += e >= PerCell ? light.Colour * strength : Vector3.zero;
 				}
-				direct[cell * 8 + k] = sum;
-				tail[cell * 8 + k] = faint;
+				direct[number * 8 + k] = Packed(sum);
+				tail[number * 8 + k] = Packed(faint);
 			}
 		}
 
-		/// <summary>The light the walls throw back, let on from node to node wherever nothing stands between.</summary>
-		private void Spread()
-		{
-			Array.Copy(direct, glow, glow.Length);
-			for (int pass = 0; pass < 5; pass++)
-			{
-				for (int cell = 0; cell < counts.Length; cell++)
-				{
-					if ((sides[cell * 4 + 2] & FlagB) == 0)
-					{
-						continue;
-					}
-					int up = sides[cell * 4], down = sides[cell * 4 + 1];
-					float over = (up & FlagA) == 0 ? 0f : (up & FlagB) != 0 ? 0.35f : 0.9f, under = (down & FlagA) == 0 ? 0f : (down & FlagB) != 0 ? 0.35f : 0.9f;
-					for (int k = 0; k < 8; k++)
-					{
-						int at = cell * 8 + k;
-						Vector3 sum = glow[at] * 1.5f + glow[at ^ 1] + glow[at ^ 2] + glow[at ^ 4];
-						float weight = 4.5f;
-						Take((k & 1) != 0 ? 1 : 3, (k & 1) != 0 ? 1 : -1, 1);
-						Take((k & 4) != 0 ? 0 : 2, (k & 4) != 0 ? SizeX : -SizeX, 4);
-						float through = (k & 2) != 0 ? over : under;
-						if (through > 0f)
-						{
-							int floors = (k & 2) != 0 ? SizeX * SizeZ : -SizeX * SizeZ;
-							sum += glow[(cell + floors) * 8 + (k ^ 2)] * through;
-							weight += through;
-						}
-						spare[at] = sum * (1f / weight);
+		/// <summary>How many times light is let on to the next node, and how many cells that is.</summary>
+		private const int Passes = 5, Reaches = 3;
+		private Vector3[] worked, workedInto;
 
-						void Take(int side, int step, int bit)
+		/// <summary>
+		/// The light the walls throw back, let on from node to node wherever nothing stands between: for a block of cells, with as
+		/// many round it as its light can come from.
+		/// </summary>
+		private void Spread(Cell from, Cell to)
+		{
+			from = new Cell(Math.Max(0, from.X), Math.Max(0, from.Y), Math.Max(0, from.Z));
+			to = new Cell(Math.Min(SizeX - 1, to.X), Math.Min(SizeY - 1, to.Y), Math.Min(SizeZ - 1, to.Z));
+			int x0 = Math.Max(0, from.X - Reaches), y0 = Math.Max(0, from.Y - Reaches), z0 = Math.Max(0, from.Z - Reaches);
+			int wide = Math.Min(SizeX - 1, to.X + Reaches) - x0 + 1, high = Math.Min(SizeY - 1, to.Y + Reaches) - y0 + 1, deep = Math.Min(SizeZ - 1, to.Z + Reaches) - z0 + 1;
+			int layer = wide * deep, count = layer * high * 8;
+			if (worked == null || worked.Length < count)
+			{
+				worked = new Vector3[count];
+				workedInto = new Vector3[count];
+			}
+			bool any = false;
+			for (int i = 0; i < count; i += 8)
+			{
+				int number = numbers[Whole(i >> 3)];
+				any |= number >= 0;
+				for (int k = 0; k < 8; k++)
+				{
+					worked[i + k] = number >= 0 ? Loose(direct[number * 8 + k]) : Vector3.zero;
+				}
+			}
+			if (!any)
+			{
+				return;
+			}
+			int Whole(int part) => ((part / layer + y0) * SizeZ + part / wide % deep + z0) * SizeX + part % wide + x0;
+			for (int pass = 0; pass < Passes; pass++)
+			{
+				int part = 0;
+				for (int y = 0; y < high; y++)
+				{
+					for (int z = 0; z < deep; z++)
+					{
+						int cell = ((y + y0) * SizeZ + z + z0) * SizeX + x0;
+						for (int x = 0; x < wide; x++, cell++, part++)
 						{
-							int kind = sides[cell * 4 + side] & KindMask;
-							float share = IsOpen(kind) ? 1f : kind == Arch ? 0.35f : kind == Door ? 0.25f : 0f;
-							if (share > 0f)
+							if (numbers[cell] < 0)
 							{
-								sum += glow[(cell + step) * 8 + (k ^ bit)] * share;
-								weight += share;
+								continue;
+							}
+							int up = sides[cell * 4], down = sides[cell * 4 + 1];
+							float over = y == high - 1 || (up & FlagA) == 0 ? 0f : (up & FlagB) != 0 ? 0.35f : 0.9f, under = y == 0 || (down & FlagA) == 0 ? 0f : (down & FlagB) != 0 ? 0.35f : 0.9f;
+							float north = z == deep - 1 ? 0f : Lets(up), east = x == wide - 1 ? 0f : Lets(down), south = z == 0 ? 0f : Lets(sides[cell * 4 + 2]), west = x == 0 ? 0f : Lets(sides[cell * 4 + 3]);
+							for (int k = 0; k < 8; k++)
+							{
+								int at = part * 8 + k;
+								Vector3 sum = worked[at] * 1.5f + worked[at ^ 1] + worked[at ^ 2] + worked[at ^ 4];
+								float along = (k & 1) != 0 ? east : west, across = (k & 4) != 0 ? north : south, through = (k & 2) != 0 ? over : under;
+								if (along > 0f)
+								{
+									sum += worked[(at ^ 1) + ((k & 1) != 0 ? 8 : -8)] * along;
+								}
+								if (across > 0f)
+								{
+									sum += worked[(at ^ 4) + ((k & 4) != 0 ? wide * 8 : wide * -8)] * across;
+								}
+								if (through > 0f)
+								{
+									sum += worked[(at ^ 2) + ((k & 2) != 0 ? layer * 8 : layer * -8)] * through;
+								}
+								workedInto[at] = sum * (1f / (4.5f + along + across + through));
 							}
 						}
 					}
 				}
-				(glow, spare) = (spare, glow);
+				(worked, workedInto) = (workedInto, worked);
 			}
-			for (int cell = 0; cell < counts.Length; cell++)
+			for (int i = 0; i < count; i += 8)
 			{
-				if ((sides[cell * 4 + 2] & FlagB) == 0)
+				int cell = Whole(i >> 3), number = numbers[cell];
+				Cell c = CellAt(cell);
+				if (number < 0 || c.X < from.X || c.Y < from.Y || c.Z < from.Z || c.X > to.X || c.Y > to.Y || c.Z > to.Z)
 				{
 					continue;
 				}
-				DungeonGlow kit = glows[Math.Max(0, Math.Min(glows.Length - 1, Plan.KitAt(CellAt(cell))))];
-				for (int k = cell * 8; k < cell * 8 + 8; k++)
+				DungeonGlow kit = GlowOf(c);
+				Vector3 always = kit.Ambient;
+				float rising = 0f, sinking = 0f, own = 0f;
+				if (washes[Plan[c].Space] is AreaWash wash)
 				{
-					glow[k] = glow[k] * kit.Bounce + tail[k] + kit.Ambient;
+					wash.At(c, out float rises, out float sinks, out float returns);
+					always += wash.Under * (rises + returns) + wash.Over * sinks;
+					rising = Bright(wash.Under) * rises;
+					sinking = Bright(wash.Under) * returns + Bright(wash.Over) * sinks;
 				}
+				for (int k = 0; k < 8; k++)
+				{
+					Vector3 light = worked[i + k] * kit.Bounce;
+					own += Bright(light) * 0.125f;
+					glow[number * 8 + k] = Packed(light + Loose(tail[number * 8 + k]) + always);
+				}
+				lean[number] = rising + sinking > 1e-4f ? (byte)(128f + 127f * (rising - sinking) / (rising + sinking + own + Bright(kit.Ambient))) : (byte)0;
 			}
+			Change(from, to);
 		}
+
+		/// <summary>How much light goes past a side.</summary>
+		private static float Lets(int side)
+		{
+			int kind = side & KindMask;
+			return IsOpen(kind) ? 1f : kind == Arch ? 0.35f : kind == Door ? 0.25f : 0f;
+		}
+
+		private static float Bright(Vector3 light) => light.x * 0.2126f + light.y * 0.7152f + light.z * 0.0722f;
+
+		/// <summary>Three numbers of zero or more with one exponent between them, nine bits each.</summary>
+		private static uint Packed(Vector3 light)
+		{
+			float most = Math.Max(light.x, Math.Max(light.y, light.z));
+			if (!(most > 1e-5f))
+			{
+				return 0;
+			}
+			int exponent = Math.Max(0, (BitConverter.SingleToInt32Bits(Math.Min(most, 60000f)) >> 23) - 111);
+			float scale = Power(24 - exponent);
+			if (most * scale >= 511.5f)
+			{
+				exponent++;
+				scale *= 0.5f;
+			}
+			return (uint)exponent << 27 | (uint)(Math.Max(0f, light.z) * scale + 0.5f) << 18 | (uint)(Math.Max(0f, light.y) * scale + 0.5f) << 9 | (uint)(Math.Max(0f, light.x) * scale + 0.5f);
+		}
+
+		private static Vector3 Loose(uint packed)
+		{
+			float scale = Power((int)(packed >> 27) - 24);
+			return packed == 0 ? Vector3.zero : new Vector3((packed & 511) * scale, (packed >> 9 & 511) * scale, (packed >> 18 & 511) * scale);
+		}
+
+		private static float Power(int two) => BitConverter.Int32BitsToSingle(two + 127 << 23);
 
 		// ── The sky ───────────────────────────────────────────────────
 
@@ -659,14 +847,14 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
-		private void Sky(Cell c)
+		private void Sky(int number)
 		{
+			Cell c = CellAt(places[number]);
 			int space = Plan[c].Space;
-			if (!Used(c) || space < 0 || !canSeeSky[space])
+			if (space < 0 || !canSeeSky[space])
 			{
 				return;
 			}
-			int cell = Index(c);
 			for (int k = 0; k < 8; k++)
 			{
 				Vector3 at = EyeAt(c, k);
@@ -680,7 +868,7 @@ namespace FishMMO.Shared.Dungeons
 					Clear(at, at + way * SkyReach, out bool escaped);
 					seen += escaped ? weight : 0f;
 				}
-				sky[cell * 8 + k] = Math.Min(1f, seen / all * 1.6f);
+				sky[number * 8 + k] = (byte)(Math.Min(1f, seen / all * 1.6f) * 255f + 0.5f);
 			}
 		}
 
@@ -845,7 +1033,7 @@ namespace FishMMO.Shared.Dungeons
 				open = 0.75f;
 				return Vector3.zero;
 			}
-			int cell = Index(c), count = Math.Min(PerCell, (int)counts[cell]);
+			int cell = numbers[Index(c)], count = Math.Min(PerCell, (int)counts[cell]);
 			Vector3 sum = Vector3.zero;
 			for (int e = 0; e < count; e++)
 			{
@@ -856,8 +1044,8 @@ namespace FishMMO.Shared.Dungeons
 				sum += strength > 0f ? light.Colour * (strength * (entry.Whole ? 1f : Clear(p, light.Position))) : Vector3.zero;
 			}
 			Vector4 ground = GridAt(p + normal * GridLift, c);
-			open = ground.w;
-			return sum + new Vector3(ground.x, ground.y, ground.z);
+			open = Math.Max(0f, ground.w);
+			return sum + new Vector3(ground.x, ground.y, ground.z) * Shaped(ground.w, normal.y);
 		}
 
 		/// <summary>
@@ -879,13 +1067,35 @@ namespace FishMMO.Shared.Dungeons
 					holds = true;
 				}
 			}
+			if (!holds)
+			{
+				// Grown rock lies by a hand's breadth outside its cell where that ends in the middle of a cliff: it is that cell's all the same.
+				Vector3 out_ = at + normal * 0.7f;
+				Cell near = CellOf(out_);
+				if (Used(near))
+				{
+					at = out_;
+					c = near;
+					holds = true;
+				}
+			}
 			return holds;
 		}
 
 		/// <summary>How far off a surface its light is looked up, and how much further the grid is, metres.</summary>
 		public const float Lift = 0.15f, GridLift = 0.6f;
 
-		/// <summary>The grid at a point of a cell, blended with the next nodes, across a side only where it is open.</summary>
+		/// <summary>How much of the light from all round a face takes by which way it looks: most of a great area's comes from below, or from above. FishDungeonShaped's twin.</summary>
+		public static float Shaped(float w, float up)
+		{
+			float below = Math.Max(-1f, Math.Min(1f, (-w - 1.5f) * 2f));
+			return 1f - Math.Max(0f, Math.Min(1f, -w)) * below * up * 0.85f;
+		}
+
+		/// <summary>
+		/// The grid at a point of a cell, blended with the next nodes, across a side only where it is open. Its last number is the open
+		/// sky; under 0 it tells where the light comes from (<see cref="Shaped"/>).
+		/// </summary>
 		public Vector4 GridAt(Vector3 p, Cell c)
 		{
 			float x = p.x / Size - c.X, y = p.y / Size - c.Y, z = p.z / Size - c.Z;
@@ -919,8 +1129,15 @@ namespace FishMMO.Shared.Dungeons
 			{
 				return Vector4.zero;
 			}
-			int at = ((cy * SizeZ + cz) * SizeX + cx) * 8 + (x & 1) + (y & 1) * 2 + (z & 1) * 4;
-			return new Vector4(glow[at].x, glow[at].y, glow[at].z, sky[at]);
+			int number = numbers[(cy * SizeZ + cz) * SizeX + cx];
+			if (number < 0)
+			{
+				return Vector4.zero;
+			}
+			int at = number * 8 + (x & 1) + (y & 1) * 2 + (z & 1) * 4;
+			Vector3 light = Loose(glow[at]);
+			float day = sky != null ? sky[at] * (1f / 255f) : 0f;
+			return new Vector4(light.x, light.y, light.z, day > 0f || lean[number] == 0 ? day : -1f - (lean[number] - 1) * (1f / 254f));
 		}
 
 		/// <summary>A place across a cell, kept on this side of the last node where a wall stands beyond it.</summary>
@@ -966,12 +1183,18 @@ namespace FishMMO.Shared.Dungeons
 				into[b] = light.On ? light.Colour.x : 0f;
 				into[b + 1] = light.On ? light.Colour.y : 0f;
 				into[b + 2] = light.On ? light.Colour.z : 0f;
-				into[b + 3] = (float)Math.Floor(light.Phase * 100f) + Math.Min(0.99f, light.Flicker);
+				into[b + 3] = (float)Math.Floor(light.Phase * 100f) + (light.Seen ? 1000f : 0f) + Math.Min(0.99f, light.Flicker);
 			}
 		}
 
-		public int ListWidth => SizeX * SizeY;
-		public int ListHeight => SizeZ * ListRows;
+		/// <summary>The largest a texture may be: a high dungeon's storeys go on in further rows, or columns, from there. FishDungeonField.hlsl has the same.</summary>
+		private const int Widest = 8192;
+		/// <summary>How many storeys of cells lie beside one another, and how many storeys of nodes over one another.</summary>
+		private int ListAcross => Math.Max(1, Widest / SizeX);
+		private int GridDown => Math.Max(1, Widest / (SizeZ * 2));
+
+		public int ListWidth => SizeX * Math.Min(SizeY, ListAcross);
+		public int ListHeight => SizeZ * ListRows * ((SizeY + ListAcross - 1) / ListAcross);
 		private const int ListRows = 6;
 
 		/// <summary>
@@ -979,27 +1202,47 @@ namespace FishMMO.Shared.Dungeons
 		/// number from 1 with 0 for none: low byte, then the high bits and in the top one whether all of the cell sees it.
 		/// The last texel says what stands there low down (<see cref="Low"/>), for the mist on the floor.
 		/// </summary>
-		public void WriteLists(byte[] into)
+		public void WriteLists(NativeArray<byte> texels)
 		{
-			Array.Clear(into, 0, into.Length);
+			Span<byte> into = texels.AsSpan();
 			int width = ListWidth;
-			for (int cell = 0; cell < counts.Length; cell++)
+			foreach (Cell c in Fresh())
 			{
-				Cell c = CellAt(cell);
-				int column = c.Y * SizeX + c.X, row = c.Z * ListRows;
-				Array.Copy(sides, cell * 4, into, (row * width + column) * 4, 4);
-				for (int e = 0; e < Math.Min(PerCell, (int)counts[cell]); e++)
+				int cell = Index(c), number = numbers[cell];
+				int column = c.Y % ListAcross * SizeX + c.X, row = (c.Y / ListAcross * SizeZ + c.Z) * ListRows;
+				for (int i = 0; i < ListRows; i++)
 				{
-					Entry entry = entries[cell * Kept + e];
-					int at = ((row + 1 + e / 2) * width + column) * 4 + e % 2 * 2, number = entry.Light + 1;
-					into[at] = (byte)number;
-					into[at + 1] = (byte)(number >> 8 | (entry.Whole ? 128 : 0));
+					into.Slice(((row + i) * width + column) * 4, 4).Clear();
 				}
-				if (Used(c))
+				if (number < 0)
 				{
-					int low = Low(c), last = ((row + 5) * width + column) * 4;
-					into[last] = (byte)low;
-					into[last + 1] = (byte)(low >> 8);
+					continue;
+				}
+				sides.AsSpan(cell * 4, 4).CopyTo(into.Slice((row * width + column) * 4, 4));
+				for (int e = 0; e < Math.Min(PerCell, (int)counts[number]); e++)
+				{
+					Entry entry = entries[number * Kept + e];
+					int at = ((row + 1 + e / 2) * width + column) * 4 + e % 2 * 2, lightNumber = entry.Light + 1;
+					into[at] = (byte)lightNumber;
+					into[at + 1] = (byte)(lightNumber >> 8 | (entry.Whole ? 128 : 0));
+				}
+				int lies = Low(c), last = ((row + 5) * width + column) * 4;
+				into[last] = (byte)lies;
+				into[last + 1] = (byte)(lies >> 8);
+			}
+		}
+
+		/// <summary>The cells to be written again. What a door changes on its own sides is among them.</summary>
+		private IEnumerable<Cell> Fresh()
+		{
+			for (int y = Math.Max(0, low.Y); y <= Math.Min(SizeY - 1, high.Y); y++)
+			{
+				for (int z = Math.Max(0, low.Z); z <= Math.Min(SizeZ - 1, high.Z); z++)
+				{
+					for (int x = Math.Max(0, low.X); x <= Math.Min(SizeX - 1, high.X); x++)
+					{
+						yield return new Cell(x, y, z);
+					}
 				}
 			}
 		}
@@ -1034,25 +1277,25 @@ namespace FishMMO.Shared.Dungeons
 				|| DungeonPlan.IsFloor(beyond.Use) && beyond.Rise > (DungeonPlan.IsFloor(s.Use) ? s.Rise : 0);
 		}
 
-		public int GridWidth => SizeX * 2;
-		public int GridHeight => SizeY * 2 * SizeZ * 2;
+		public int GridWidth => SizeX * 2 * ((SizeY * 2 + GridDown - 1) / GridDown);
+		public int GridHeight => Math.Min(SizeY * 2, GridDown) * SizeZ * 2;
 
-		/// <summary>The grid as half floats, its storeys one over another: light, and in alpha the open sky.</summary>
-		public void WriteGrid(ushort[] into)
+		/// <summary>The grid as half floats, its storeys one over another: light, and in alpha the open sky, or where the light comes from. Only what has changed since <see cref="Clean"/>.</summary>
+		public void WriteGrid(NativeArray<ushort> texels)
 		{
-			for (int y = 0; y < SizeY * 2; y++)
+			Span<ushort> into = texels.AsSpan();
+			int width = GridWidth, down = GridDown;
+			foreach (Cell c in Fresh())
 			{
-				for (int z = 0; z < SizeZ * 2; z++)
+				for (int k = 0; k < 8; k++)
 				{
-					for (int x = 0; x < SizeX * 2; x++)
-					{
-						int at = ((y * SizeZ * 2 + z) * SizeX * 2 + x) * 4;
-						Vector4 v = NodeValue(x, y, z);
-						into[at] = Halved(v.x);
-						into[at + 1] = Halved(v.y);
-						into[at + 2] = Halved(v.z);
-						into[at + 3] = Halved(v.w);
-					}
+					int x = c.X * 2 + (k & 1), y = c.Y * 2 + (k >> 1 & 1), z = c.Z * 2 + (k >> 2);
+					int at = ((y % down * SizeZ * 2 + z) * width + y / down * SizeX * 2 + x) * 4;
+					Vector4 v = NodeValue(x, y, z);
+					into[at] = Halved(v.x);
+					into[at + 1] = Halved(v.y);
+					into[at + 2] = Halved(v.z);
+					into[at + 3] = v.w < 0f ? (ushort)(Halved(-v.w) | 0x8000) : Halved(v.w);
 				}
 			}
 		}

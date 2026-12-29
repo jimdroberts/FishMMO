@@ -443,7 +443,12 @@ namespace FishMMO.Shared.Dungeons
 
 		private static string ShortName(DungeonSpace space, out bool important)
 		{
-			important = space.Role == RoomRole.Start || space.Role == RoomRole.Boss;
+			AreaDesign area = AreaDesign.OfPreset(space.Preset);
+			important = area != null || space.Role == RoomRole.Start || space.Role == RoomRole.Boss;
+			if (area != null)
+			{
+				return area.Name;
+			}
 			switch (space.Role)
 			{
 				case RoomRole.Start: return "Entrance";

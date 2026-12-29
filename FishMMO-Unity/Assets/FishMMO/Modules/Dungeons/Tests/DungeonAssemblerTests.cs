@@ -58,6 +58,8 @@ namespace FishMMO.UnitTests
 		{
 			DungeonBuilding building = root.GetComponent<DungeonBuilding>();
 			Assert.IsNotNull(building.Layout);
+			// A large one keeps only what is near the camera: here all of it has to stand.
+			building.SettleAll();
 			Renderer[] seen = root.GetComponentsInChildren<Renderer>().Where(r => (r.gameObject.hideFlags & HideFlags.DontSaveInEditor) != 0).ToArray();
 			Assert.GreaterOrEqual(seen.Length, plan.Spaces.Count(s => s.IsRoom), "every room is drawn");
 			foreach (Renderer renderer in seen)

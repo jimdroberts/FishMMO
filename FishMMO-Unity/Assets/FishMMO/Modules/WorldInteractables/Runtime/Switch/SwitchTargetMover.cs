@@ -150,8 +150,27 @@ namespace FishMMO.Shared
 			return IsAtRest(IsActivated, TravelAt(tick, tickDelta), solidWhenOpenToo, solidTick);
 		}
 
-		private void Awake()
+		private bool posesRead;
+
+		/// <summary>What it moves.</summary>
+		public Transform Moved => movedTransform != null ? movedTransform : transform;
+
+		/// <summary>Where it stands, in its parent's space, when it is so far open, 0 to 1. In the editor as well, while the scene does not run.</summary>
+		public void PoseAt(float open, out Vector3 position, out Quaternion rotation)
 		{
+			ReadPoses();
+			position = Vector3.Lerp(closedPosition, openPosition, open);
+			rotation = Quaternion.Slerp(closedRotation, openRotation, open);
+		}
+
+		private void ReadPoses()
+		{
+			// While the scene does not run it may be placed anew at any time, and nothing has opened it.
+			if (posesRead)
+			{
+				return;
+			}
+			posesRead = Application.isPlaying;
 			if (movedTransform == null)
 			{
 				movedTransform = transform;
@@ -171,7 +190,12 @@ namespace FishMMO.Shared
 				openPosition = closedPosition + openPositionOffset;
 				openRotation = closedRotation * Quaternion.Euler(openRotationOffset);
 			}
+		}
 
+		private void Awake()
+		{
+			posesRead = false;
+			ReadPoses();
 			IsActivated = startActivated;
 			travel = startActivated ? 1.0f : 0.0f;
 			changeTick = 0u;
@@ -283,11 +307,7 @@ namespace FishMMO.Shared
 			{
 				return false;
 			}
-			Transform parent = movedTransform.parent;
-			Vector3 localPosition = activated ? openPosition : closedPosition;
-			Quaternion localRotation = activated ? openRotation : closedRotation;
-			Vector3 posePosition = parent != null ? parent.TransformPoint(localPosition) : localPosition;
-			Quaternion poseRotation = parent != null ? parent.rotation * localRotation : localRotation;
+			PoseInWorld(activated, out Vector3 posePosition, out Quaternion poseRotation);
 			// From where the moved transform stands now to the pose; everything under it is carried rigidly.
 			Quaternion turn = poseRotation * Quaternion.Inverse(movedTransform.rotation);
 			Vector3 pivot = movedTransform.position;
@@ -512,7 +532,70 @@ namespace FishMMO.Shared
 		/// <summary>Makes the <see cref="solidWhenClosed"/> colliders block, or turns them into triggers; only when it changes.</summary>
 		private void ApplySolid(bool blocks)
 		{
-			if (solidWhenClosed == null || solidWhenClosed.Length == 0 || (solidApplied && blocks == solid))
+			if (solidWhenClosed == null || solidWhenClosed.Length == 0)
+			{
+				return;
+			}
+			TurnSolid(blocks);
+#if UNITY_SERVER || UNITY_EDITOR
+			// A bridge is in nobody's way only while it lies there; a door, whenever it is not shut.
+			TellCreatures(solidWhenOpenToo ? !(IsActivated && blocks) : blocks);
+#endif
+		}
+
+#if UNITY_SERVER || UNITY_EDITOR
+		/// <summary>How high over a bridge its way is taken to reach, metres.</summary>
+		private const float WayOver = 3.0f;
+
+		/// <summary>Whether creatures were last told it is shut (<see cref="ShutDoors"/>).</summary>
+		private bool toldShut;
+
+		/// <summary>Has creatures stopped by it, and blind through it, or not any more.</summary>
+		private void TellCreatures(bool shut)
+		{
+			if (shut == toldShut)
+			{
+				return;
+			}
+			toldShut = shut;
+			if (!shut)
+			{
+				ShutDoors.Open(this);
+				return;
+			}
+			// Where it stands shut; for a bridge, where it lies when it is down: that way is gone while it is up.
+			PoseInWorld(solidWhenOpenToo, out Vector3 position, out Quaternion rotation);
+			Quaternion turn = rotation * Quaternion.Inverse(movedTransform.rotation);
+			PhysicsScene physicsScene = gameObject.scene.IsValid() ? gameObject.scene.GetPhysicsScene() : Physics.defaultPhysicsScene;
+			var leaves = new System.Collections.Generic.List<DoorLeaf>(solidWhenClosed.Length);
+			foreach (Collider leaf in solidWhenClosed)
+			{
+				if (leaf != null)
+				{
+					leaves.Add(DoorLeaf.Of(leaf, position + turn * (leaf.transform.position - movedTransform.position), turn * leaf.transform.rotation,
+						physicsScene, !solidWhenOpenToo, solidWhenOpenToo ? WayOver : 0.0f));
+				}
+			}
+			ShutDoors.Shut(this, leaves.ToArray());
+		}
+
+		// Not when it is parked: a door nobody is near is as shut as before.
+		private void OnDestroy() => ShutDoors.Open(this);
+#endif
+
+		/// <summary>One of its two poses, in the world.</summary>
+		private void PoseInWorld(bool open, out Vector3 position, out Quaternion rotation)
+		{
+			Transform parent = movedTransform.parent;
+			Vector3 localPosition = open ? openPosition : closedPosition;
+			Quaternion localRotation = open ? openRotation : closedRotation;
+			position = parent != null ? parent.TransformPoint(localPosition) : localPosition;
+			rotation = parent != null ? parent.rotation * localRotation : localRotation;
+		}
+
+		private void TurnSolid(bool blocks)
+		{
+			if (solidApplied && blocks == solid)
 			{
 				return;
 			}

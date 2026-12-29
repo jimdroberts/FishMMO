@@ -258,7 +258,7 @@ namespace FishMMO.UnitTests.WorldDesign
 				Assert.That(beams, Does.Not.Contain("Pyre"), "a beacon's pyre has no mirrors");
 			}
 			string site = ProjectFiles.ReadAllText("Assets/FishMMO/Modules/WorldDesign/Editor/PointsOfInterest/PointOfInterestSiteContext.cs");
-			Assert.That(site, Does.Contain("ScenePyre.WithLook(seed, atDusk, blue)"));
+			Assert.That(site, Does.Contain("ScenePyre.WithLook(seed, fittings.PyreAtDusk, fittings.PyreBlue)"));
 		}
 
 		// ── The kit ───────────────────────────────────────────────────

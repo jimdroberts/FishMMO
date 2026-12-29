@@ -18,25 +18,25 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Volcanic Cave - Built
     Name: Fire-Keepers' Cells
     Form: 0
-    Weight: 0.33
-    Share: 0.3
-    Where: 1
+    Weight: 0.5
+    Share: 0.45
+    Where: 0
   - Kit: Dungeons/Kit/Volcanic Cave - Cave
     Name: Drained Chamber
     Form: 1
-    Weight: 0.66
-    Share: 0.57
+    Weight: 0.75
+    Share: 0.51
     Where: 0
   - Kit: Dungeons/Kit/Volcanic Cave - Glass
     Name: Glass Vents
     Form: 1
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.47
     Where: 0
   - Kit: Dungeons/Kit/Volcanic Cave - Open
     Name: Caldera Floor
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.3
     Where: 0
   Presets:
@@ -45,9 +45,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 13
+      MainRooms: 14
       SideRooms: 3
-      Floors: 6
+      Floors: 10
       Direction: 0
       LockedDoors: 1
       SecretRooms: 2
@@ -67,6 +67,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic Cave - Cave
@@ -93,9 +98,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 8
+      MainRooms: 10
       SideRooms: 9
-      Floors: 3
+      Floors: 6
       Direction: 2
       LockedDoors: 2
       SecretRooms: 4
@@ -115,6 +120,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic Cave - Glass
@@ -141,9 +151,9 @@ MonoBehaviour:
     Size: 0
     Weight: 1
     Settings:
-      MainRooms: 7
+      MainRooms: 8
       SideRooms: 2
-      Floors: 2
+      Floors: 4
       Direction: 0
       LockedDoors: 0
       SecretRooms: 1
@@ -163,6 +173,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic Cave - Open
@@ -180,20 +195,77 @@ MonoBehaviour:
     - imp
     Boss: ember drake
     Uses: []
+  - Name: The Second Chamber
+    About: The first one is empty. Something has to have emptied it.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 5
+      Floors: 8
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 5
+      Loops: 6
+      Shortcuts: 3
+      Holes: 1
+      MiniBosses: 2
+      Vistas: 6
+      Traps: 0.3
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0.2
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Volcanic Cave - Built
+          Share: 0.6
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Volcanic Cave - Cave
+          Share: 0.4
+          Where: 0
+          Forms: 01y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - fire elemental
+    - magma hound
+    Boss: lava elemental
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Magma's own plumbing, not wholly cold.
   - Entry: kits/Dungeons/Kit/Volcanic Cave - Built
-    Print: "Dungeons/Kit/Volcanic Cave - Built\xB7Fire-Keepers' Cells\xB7Built\xB70.33\xB70.3\xB7Start"
+    Print: "Dungeons/Kit/Volcanic Cave - Built\xB7Fire-Keepers' Cells\xB7Built\xB70.5\xB70.45\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Volcanic Cave - Cave
-    Print: "Dungeons/Kit/Volcanic Cave - Cave\xB7Drained Chamber\xB7Cave\xB70.66\xB70.57\xB7Anywhere"
+    Print: "Dungeons/Kit/Volcanic Cave - Cave\xB7Drained Chamber\xB7Cave\xB70.75\xB70.51\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Volcanic Cave - Glass
-    Print: "Dungeons/Kit/Volcanic Cave - Glass\xB7Glass Vents\xB7Cave\xB70.66\xB70.47\xB7Anywhere"
+    Print: "Dungeons/Kit/Volcanic Cave - Glass\xB7Glass Vents\xB7Cave\xB70.5\xB70.47\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Volcanic Cave - Open
-    Print: "Dungeons/Kit/Volcanic Cave - Open\xB7Caldera Floor\xB7Open\xB70.66\xB70.3\xB7Anywhere"
+    Print: "Dungeons/Kit/Volcanic Cave - Open\xB7Caldera Floor\xB7Open\xB70.5\xB70.3\xB7Anywhere"
   - Entry: presets/Crust Walk
-    Print: "Crust Walk\xB7It holds if one keeps moving.\xB7Small\xB71\xB7ember drake\xB7cinderling,imp\xB7\xB77\xB72\xB72\xB7Down\xB70\xB71\xB76\xB71\xB76\xB73\xB72\xB70.05\xB71.4\xB70\xB70.7\xB70\xB70\xB70\xB74|style Rift|Dungeons/Kit/Volcanic Cave - Open\xB70.45\xB7Anywhere\xB7Open|Dungeons/Kit/Volcanic Cave - Cave\xB70.55\xB7Anywhere\xB7Cave"
+    Print: "Crust Walk\xB7It holds if one keeps moving.\xB7Small\xB71\xB7ember drake\xB7cinderling,imp\xB7\xB78\xB72\xB74\xB7Down\xB70\xB71\xB76\xB71\xB76\xB73\xB72\xB70.05\xB71.4\xB70\xB70.7\xB70\xB70\xB70\xB74|style Rift|Dungeons/Kit/Volcanic Cave - Open\xB70.45\xB7Anywhere\xB7Open|Dungeons/Kit/Volcanic Cave - Cave\xB70.55\xB7Anywhere\xB7Cave"
   - Entry: presets/Knapper's Vein
-    Print: "Knapper's Vein\xB7The best black glass in the world. Bring gloves.\xB7Normal\xB71\xB7gorgon\xB7kobold,salamander\xB7Mine,Den\xB78\xB79\xB73\xB7Wander\xB72\xB74\xB78\xB70\xB71\xB71\xB70\xB70.4\xB70.8\xB70\xB70.3\xB70\xB70\xB70\xB72|style Works|Dungeons/Kit/Volcanic Cave - Glass\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Volcanic Cave - Built\xB70.3\xB7Start\xB7Built"
+    Print: "Knapper's Vein\xB7The best black glass in the world. Bring gloves.\xB7Normal\xB71\xB7gorgon\xB7kobold,salamander\xB7Mine,Den\xB710\xB79\xB76\xB7Wander\xB72\xB74\xB78\xB70\xB71\xB71\xB70\xB70.4\xB70.8\xB70\xB70.3\xB70\xB70\xB70\xB72|style Works|Dungeons/Kit/Volcanic Cave - Glass\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Volcanic Cave - Built\xB70.3\xB7Start\xB7Built"
   - Entry: presets/The Mountain's Throat
-    Print: "The Mountain's Throat\xB7Down, and warmer, and down.\xB7Normal\xB71\xB7lava elemental\xB7fire elemental,magma hound\xB7\xB713\xB73\xB76\xB7Down\xB71\xB72\xB71\xB73\xB77\xB72\xB70\xB70.4\xB70.95\xB70\xB70.5\xB70\xB70\xB73.1\xB73|style Shaft|Dungeons/Kit/Volcanic Cave - Cave\xB70.6\xB7Anywhere\xB7Cave|Dungeons/Kit/Volcanic Cave - Glass\xB70.25\xB7Middle\xB7Cave|Dungeons/Kit/Volcanic Cave - Open\xB70.15\xB7End\xB7Open"
+    Print: "The Mountain's Throat\xB7Down, and warmer, and down.\xB7Normal\xB71\xB7lava elemental\xB7fire elemental,magma hound\xB7\xB714\xB73\xB710\xB7Down\xB71\xB72\xB71\xB73\xB77\xB72\xB70\xB70.4\xB70.95\xB70\xB70.5\xB70\xB70\xB73.1\xB73|style Shaft|lifts 3|Dungeons/Kit/Volcanic Cave - Cave\xB70.6\xB7Anywhere\xB7Cave|Dungeons/Kit/Volcanic Cave - Glass\xB70.25\xB7Middle\xB7Cave|Dungeons/Kit/Volcanic Cave - Open\xB70.15\xB7End\xB7Open"
+  - Entry: presets/The Second Chamber
+    Print: "The Second Chamber\xB7The first one is empty. Something has to have emptied it.\xB7Normal\xB71\xB7lava elemental\xB7fire elemental,magma hound\xB7Chapel,Store,Den\xB711\xB75\xB78\xB7Down\xB70\xB75\xB76\xB73\xB71\xB72\xB76\xB70.3\xB71\xB70.2\xB70.7\xB70\xB70\xB73.1\xB73|style Shaft|areas 1\xB7|Dungeons/Kit/Volcanic Cave - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Volcanic Cave - Cave\xB70.4\xB7Anywhere\xB7Cave"

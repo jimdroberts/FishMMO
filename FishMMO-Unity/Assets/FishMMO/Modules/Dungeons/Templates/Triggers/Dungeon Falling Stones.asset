@@ -15,9 +15,9 @@ MonoBehaviour:
   TargetSelector:
     rid: -2
   Conditions:
-  - rid: 1287296749140180995
+  - rid: 1287296756735541252
   OnConditionsMetActions:
-  - rid: 1287296749140180996
+  - rid: 1287296756735541253
   OnConditionsNotMetActions: []
   Verbose: 0
   references:
@@ -25,7 +25,7 @@ MonoBehaviour:
     RefIds:
     - rid: -2
       type: {class: , ns: , asm: }
-    - rid: 1287296749140180995
+    - rid: 1287296756735541252
       type: {class: TickIntervalCondition, ns: FishMMO.Shared, asm: FishMMO.Shared}
       data:
         TargetSelector:
@@ -34,7 +34,7 @@ MonoBehaviour:
         Invert: 0
         IntervalSeconds: 1.5
         IntervalTicks: 0
-    - rid: 1287296749140180996
+    - rid: 1287296756735541253
       type: {class: ApplyRegionDamageAction, ns: FishMMO.Shared, asm: FishMMO.Shared}
       data:
         TargetSelector:

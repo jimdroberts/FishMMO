@@ -142,6 +142,20 @@ namespace FishMMO.Shared.Dungeons
 			{
 				return;
 			}
+			if (building.ShowParts(part => part.Box.min.y < (level + 1) * DungeonPlan.StoreyHeight - 0.1f))
+			{
+				// What hangs loose is all that has no part of its own.
+				foreach (Transform child in look)
+				{
+					if (!child.name.StartsWith(ModularStream.PartName, System.StringComparison.Ordinal))
+					{
+						child.gameObject.SetActive(child.localPosition.y + 0.1f < (level + 1) * DungeonPlan.StoreyHeight);
+					}
+				}
+				shown.ShowFigures(level);
+				AskDraw();
+				return;
+			}
 			// The building stands a child for every mesh it has, in their order, and what hangs loose after them.
 			List<DungeonSpace> spaces = shown.Plan.Spaces;
 			for (int i = 0; i < look.childCount; i++)

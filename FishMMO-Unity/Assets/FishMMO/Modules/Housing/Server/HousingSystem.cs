@@ -74,6 +74,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				$"(player: {this.AllowsPlayerOwnership}, guild: {this.AllowsGuildOwnership}).");
 
 			RandomiseSweepPhases();
+			housingNavigation.Subscribe();
 			SubscribeToPlots();
 			RegisterHousingBroadcasts();
 			InstallHomes();
@@ -96,8 +97,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			UnregisterHousingBroadcasts();
 			UninstallHomes();
 			housingIngressGuard.Clear();
+			housingRefusalGuard.Clear();
 			UnsubscribeFromCharacterLifecycle();
 			UnsubscribeFromPlots();
+			housingNavigation.Clear();
 			ResetSweepState();
 		}
 
@@ -117,6 +120,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			plotSyncWatermarkUtc.Clear();
 			plotSyncEpochs.Clear();
 			occupantBuffer.Clear();
+			plotChanges.Clear();
+			structuresByPlot.Clear();
+			reservedPlacements.Clear();
+			buildSessions.Clear();
 		}
 
 		/// <summary>

@@ -7,9 +7,9 @@
 // A tangent whose w is 0 has no side: grown rock and ground (SculptNet), whose pattern lies by its place in the dungeon,
 // laid on from the two sides it faces most and blended where it turns from one to the other.
 
-#if defined(FISH_DUNGEON_PASS_FORWARD)
 #include "Assets/FishMMO/Shaders/Surface/FishAmbient.hlsl"
 #include "Assets/FishMMO/Shaders/Surface/FishDungeonField.hlsl"
+#if defined(FISH_DUNGEON_PASS_FORWARD)
 // The weather's cover, one number for the whole land (FishWeather.hlsl's first lines): x snow, y wet.
 float4 _FishWeatherCover;
 #endif
@@ -70,7 +70,7 @@ DungeonVaryings DungeonVertex(DungeonAttributes input)
 {
     DungeonVaryings o = (DungeonVaryings)0;
     o.positionWS = TransformObjectToWorld(input.positionOS.xyz);
-    o.positionCS = TransformWorldToHClip(o.positionWS);
+    o.positionCS = FishDungeonTremble(TransformWorldToHClip(o.positionWS), o.positionWS);
     o.normalWS = (half3)TransformObjectToWorldNormal(input.normalOS);
     o.tangentWS = half4((half3)TransformObjectToWorldDir(input.tangentOS.xyz), (half)(input.tangentOS.w * GetOddNegativeScale()));
     float2 uv = input.uv;
@@ -254,15 +254,59 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
         mask = lerp(mask, otherMask, less);
         n = lerp(n, otherTS.x * other.along + otherTS.y * other.up + otherTS.z * plain, less);
     }
+    [branch] if (abs(input.tangentWS.w) < 0.5h)
+    {
+        // Grown rock is large: near by the same pattern again, much finer, so that no face of it is smooth; and over the whole of it beds
+        // and stains, so that no two stretches look alike.
+        half close = (half)saturate(1.4 - length(GetWorldSpaceViewDir(input.positionWS)) * 0.045);
+        [branch] if (close > 0.0h)
+        {
+            DungeonLaid fine = laid;
+            fine.uv = laid.uv * 3.7 + 0.37;
+            fine.across *= 3.7;
+            fine.down *= 3.7;
+            half4 fineMask;
+            half3 fineTS;
+            half3 fineColour = DungeonPattern(fine, slices, bumps, fineMask, fineTS);
+            n += (fineTS.x * laid.along + fineTS.y * laid.up) * (0.75h * close);
+            albedo = lerp(albedo, albedo * 0.55h + fineColour * 0.45h, close) * lerp(1.0h, 0.62h + 0.45h * fineMask.g, close);
+        }
+        float3 q = place + 1.7 * sin(place.zxy * 0.23 + 1.3);
+        float stain = sin(q.x * 0.31 + q.y * 0.17) * sin(q.z * 0.27 - q.y * 0.21) + 0.5 * sin(q.x * 0.83 - q.z * 0.61) * sin(q.y * 0.74 + q.z * 0.35);
+        // Beds of harder and softer stone, each of its own thickness and hardness: a hard one ends in an edge that catches the light, with
+        // its shade under it. In patches, and nowhere that a bed is smaller than a pixel or two.
+        float lies = q.y * 0.95 + 0.8 * sin(q.x * 0.19 + 0.6) + 0.7 * sin(q.z * 0.17) + 0.22 * sin(q.x * 0.9 + q.z * 0.7) + 0.35 * sin(q.y * 0.41);
+        float layer = floor(lies), across = lies - layer;
+        float3 hard = frac(sin(float3(layer - 1.0, layer, layer + 1.0) * 12.9898) * 437.585);
+        float edge = 0.10 + 0.12 * hard.y, foot = saturate(1.0 - across / edge), turn = foot * foot * (3.0 - 2.0 * foot);
+        float upright = saturate(1.25 - 1.6 * abs(plain.y)) * saturate(1.5 - fwidth(lies) * 5.0) * saturate(0.75 + 0.8 * stain);
+        float step_ = (hard.x - hard.y) * upright, tone = lerp(hard.y, hard.x, turn) - 0.5;
+        albedo *= (half)((1.0 + 0.28 * stain + 0.26 * tone * upright) * (1.0 - 0.55 * saturate(step_) * foot * (1.0 - foot) * 4.0));
+        half3 upward = standing ? (half3)normalize(_FishDungeonToGrid[1].xyz) : half3(0.0h, 1.0h, 0.0h);
+        n += upward * (half)(1.5 * step_ * foot * (1.0 - foot) * 4.0 * -1.0);
+    }
     n = normalize(n);
     albedo *= tint;
+    // ── A great area's own stone, and the moss, ash or frost on it: one number of the renderer's (AreaDesign.Painted). ──
+    uint painted = unity_RendererUserValue;
+    half matted = 0.0h;
+    [branch] if (painted != 0u)
+    {
+        albedo *= half3(painted & 31u, painted >> 5 & 31u, painted >> 10 & 31u) / 31.0h;
+        half3 cover = half3(painted >> 15 & 15u, painted >> 19 & 15u, painted >> 23 & 15u) / 15.0h;
+        half covered = half(painted >> 27) / 31.0h;
+        half patches = (half)(sin(place.x * 0.71 + 1.3 * sin(place.z * 0.37)) * sin(place.z * 0.63 + 1.1 * sin(place.y * 0.45 + place.x * 0.29)));
+        // On what faces up, in patches, and first in the hollows of the stone.
+        matted = smoothstep(1.0h - covered, 1.45h - covered, saturate(n.y * 0.55h + plain.y * 0.45h) + 0.22h * patches + 0.3h * (0.5h - mask.g)) * step(0.01h, covered);
+        albedo = lerp(albedo, cover * cover * (0.65h + 0.7h * mask.g), matted);
+    }
     half3 emission = _EmissionColor.rgb;
     if (_FishLookEmissionSlice >= 0.0)
     {
         emission *= SAMPLE_TEXTURE2D_ARRAY_GRAD(_FishLookColour, sampler_FishLookColour, laid.uv, _FishLookEmissionSlice, laid.across, laid.down).rgb;
     }
     half occlusion = lerp(1.0h, mask.g, _OcclusionStrength);
-    half smoothness = mask.a * gloss;
+    half smoothness = mask.a * gloss * (1.0h - 0.8h * matted);
     float3 toEye = GetWorldSpaceViewDir(input.positionWS);
     float distance = length(toEye);
     half3 eye = (half3)(toEye / max(distance, 1e-3));
@@ -283,7 +327,7 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
         half4 grid = FishDungeonGridAt(p + (half3)FishDungeonTurned(n) * (FISH_DUNGEON_LIFT + FISH_DUNGEON_GRID_LIFT), cell, sides);
         bare = saturate(grid.a);
         open = FishDungeonDay(bare);
-        around = grid.rgb;
+        around = grid.rgb * FishDungeonShaped(grid.a, (half)FishDungeonTurned(n).y);
         occlusion *= lerp(1.0h, DungeonContact(p - (float3)cell * FISH_DUNGEON_CELL, face.plain, sides), _DungeonContact);
     }
 
@@ -375,7 +419,7 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
     colour = lerp(colour, (half3)MixFog(colour, input.uvFog.z), standing ? open : 1.0h);
     if (standing)
     {
-        colour = FishDungeonHazed(colour, distance);
+        colour = FishDungeonHazedAt(colour, distance, input.positionWS);
     }
     return half4(colour, 1.0h);
 }
@@ -410,7 +454,7 @@ DungeonDepthVaryings DungeonDepthVertex(DungeonAttributes input)
     #endif
     o.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirectionWS)));
 #else
-    o.positionCS = TransformWorldToHClip(positionWS);
+    o.positionCS = FishDungeonTremble(TransformWorldToHClip(positionWS), positionWS);
 #endif
 #if defined(FISH_DUNGEON_PASS_DEPTHNORMALS)
     o.normalWS = (half3)normalWS;

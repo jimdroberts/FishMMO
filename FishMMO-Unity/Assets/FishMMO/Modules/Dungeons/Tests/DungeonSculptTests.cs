@@ -164,7 +164,7 @@ namespace FishMMO.UnitTests
 			DungeonPlan plan = Plan(DungeonShapesTests.Tiers, 1, SpaceForm.Cave);
 			SculptLook look = SculptLook.Of(SculptStyle.Rock);
 			SculptSkin one = DungeonSculpt.Make(plan, 0, look), other = null;
-			IEnumerator<int> work = DungeonSculpt.Steps(plan, 0, plan.Spaces[0].Kit, look, made => other = made);
+			IEnumerator<int> work = DungeonSculpt.Steps(DungeonSculpt.Field(plan, 0, plan.Spaces[0].Kit, look), new DungeonSectors(plan)[0], SkinParts.All, made => other = made);
 			while (work.MoveNext())
 			{
 			}
@@ -237,8 +237,11 @@ namespace FishMMO.UnitTests
 		private static List<ModularGrowth.Part> Seen(ModularGrowth growth, int index)
 		{
 			var parts = new List<ModularGrowth.Part>();
-			for (IEnumerator<int> work = growth.Look(index, parts); work.MoveNext();)
+			for (int level = 0; level < growth.LevelCount; level++)
 			{
+				for (IEnumerator<int> work = growth.Look(index, level, parts); work.MoveNext();)
+				{
+				}
 			}
 			return parts;
 		}

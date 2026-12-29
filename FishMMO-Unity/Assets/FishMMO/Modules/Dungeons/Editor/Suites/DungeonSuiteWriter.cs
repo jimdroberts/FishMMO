@@ -89,6 +89,18 @@ namespace FishMMO.Shared.Dungeons
 			{
 				text.Append("|rooms ").Append(Line(s.Presets, s.Passages));
 			}
+			if (s.Flood != usual.Flood)
+			{
+				text.Append("|flood ").Append(Line(s.Flood, s.FloodBreathable));
+			}
+			if (s.Lifts != usual.Lifts)
+			{
+				text.Append("|lifts ").Append(Line(s.Lifts));
+			}
+			if (s.Areas != usual.Areas)
+			{
+				text.Append("|areas ").Append(Line(s.Areas, Join(s.AreaKinds)));
+			}
 			foreach (string room in s.OwnRooms ?? new List<string>())
 			{
 				text.Append("|room ").Append(room);

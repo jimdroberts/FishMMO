@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Jungle - Built
     Name: Earth Palace
     Form: 0
-    Weight: 0.33
-    Share: 0.65
+    Weight: 0.5
+    Share: 0.62
     Where: 0
   - Kit: Dungeons/Kit/Jungle - Cave
     Name: Buttress Roots
     Form: 1
-    Weight: 0.66
-    Share: 0.65
+    Weight: 0.75
+    Share: 0.56
     Where: 0
   - Kit: Dungeons/Kit/Jungle - Open
     Name: River Ravine
     Form: 2
-    Weight: 1
+    Weight: 0.75
     Share: 0.35
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 14
       SideRooms: 8
-      Floors: 2
+      Floors: 4
       Direction: 0
       LockedDoors: 2
       SecretRooms: 2
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle - Built
@@ -89,9 +94,9 @@ MonoBehaviour:
     Size: 2
     Weight: 1
     Settings:
-      MainRooms: 12
+      MainRooms: 14
       SideRooms: 11
-      Floors: 6
+      Floors: 10
       Direction: 1
       LockedDoors: 2
       SecretRooms: 1
@@ -111,6 +116,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 4
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle - Cave
@@ -133,9 +143,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 10
+      MainRooms: 11
       SideRooms: 6
-      Floors: 4
+      Floors: 7
       Direction: 0
       LockedDoors: 1
       SecretRooms: 0
@@ -155,6 +165,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle - Open
@@ -172,18 +187,75 @@ MonoBehaviour:
     - serpentfolk
     Boss: wyvern
     Uses: []
+  - Name: The Green Throat
+    About: Rain falls in it for an hour after the rain has stopped.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 9
+      Floors: 7
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 5
+      Loops: 5
+      Shortcuts: 2
+      Holes: 1
+      MiniBosses: 3
+      Vistas: 5
+      Traps: 0.2
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.5
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Jungle - Built
+          Share: 0.6
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Jungle - Cave
+          Share: 0.4
+          Where: 0
+          Forms: 01y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - catfolk
+    - serpentfolk
+    Boss: catfolk
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Red earth, red walls and green over all of it.
   - Entry: kits/Dungeons/Kit/Jungle - Built
-    Print: "Dungeons/Kit/Jungle - Built\xB7Earth Palace\xB7Built\xB70.33\xB70.65\xB7Anywhere"
+    Print: "Dungeons/Kit/Jungle - Built\xB7Earth Palace\xB7Built\xB70.5\xB70.62\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Jungle - Cave
-    Print: "Dungeons/Kit/Jungle - Cave\xB7Buttress Roots\xB7Cave\xB70.66\xB70.65\xB7Anywhere"
+    Print: "Dungeons/Kit/Jungle - Cave\xB7Buttress Roots\xB7Cave\xB70.75\xB70.56\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Jungle - Open
-    Print: "Dungeons/Kit/Jungle - Open\xB7River Ravine\xB7Open\xB71\xB70.35\xB7Anywhere"
+    Print: "Dungeons/Kit/Jungle - Open\xB7River Ravine\xB7Open\xB70.75\xB70.35\xB7Anywhere"
   - Entry: presets/Gorge Path
-    Print: "Gorge Path\xB7Along the wet ledge, behind the fall, across the rope.\xB7Normal\xB71\xB7wyvern\xB7poison frogfolk,serpentfolk\xB7\xB710\xB76\xB74\xB7Down\xB71\xB70\xB71\xB72\xB74\xB71\xB713\xB70.4\xB71.1\xB70\xB70.75\xB70\xB70\xB76.3\xB77|style Rift|Dungeons/Kit/Jungle - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Jungle - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "Gorge Path\xB7Along the wet ledge, behind the fall, across the rope.\xB7Normal\xB71\xB7wyvern\xB7poison frogfolk,serpentfolk\xB7\xB711\xB76\xB77\xB7Down\xB71\xB70\xB71\xB72\xB74\xB71\xB713\xB70.4\xB71.1\xB70\xB70.75\xB70\xB70\xB76.3\xB77|style Rift|Dungeons/Kit/Jungle - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Jungle - Cave\xB70.4\xB7Anywhere\xB7Cave"
   - Entry: presets/Inside the Fig
-    Print: "Inside the Fig\xB7It strangled a tree, then a temple, then a hill.\xB7Large\xB71\xB7spider queen\xB7giant spider,wasp swarm\xB7\xB712\xB711\xB76\xB7Up\xB72\xB71\xB75\xB73\xB72\xB72\xB76\xB70.1\xB70.8\xB70\xB70.4\xB70\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Jungle - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Jungle - Open\xB70.1\xB7High\xB7Open"
+    Print: "Inside the Fig\xB7It strangled a tree, then a temple, then a hill.\xB7Large\xB71\xB7spider queen\xB7giant spider,wasp swarm\xB7\xB714\xB711\xB710\xB7Up\xB72\xB71\xB75\xB73\xB72\xB72\xB76\xB70.1\xB70.8\xB70\xB70.4\xB70\xB70\xB70\xB71|style Cavern|lifts 4|Dungeons/Kit/Jungle - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Jungle - Open\xB70.1\xB7High\xB7Open"
   - Entry: presets/Leopard King's House
-    Print: "Leopard King's House\xB7Courts within courts; the leopards are not decoration.\xB7Large\xB71\xB7catfolk\xB7catfolk,serpentfolk\xB7Chapel,Chapel,Armoury\xB714\xB78\xB72\xB7Down\xB72\xB72\xB75\xB72\xB71\xB73\xB73\xB70.35\xB71.1\xB70\xB70.3\xB70\xB70\xB70\xB75|style Court|Dungeons/Kit/Jungle - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Jungle - Open\xB70.35\xB7Middle\xB7Open"
+    Print: "Leopard King's House\xB7Courts within courts; the leopards are not decoration.\xB7Large\xB71\xB7catfolk\xB7catfolk,serpentfolk\xB7Chapel,Chapel,Armoury\xB714\xB78\xB74\xB7Down\xB72\xB72\xB75\xB72\xB71\xB73\xB73\xB70.35\xB71.1\xB70\xB70.3\xB70\xB70\xB70\xB75|style Court|Dungeons/Kit/Jungle - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Jungle - Open\xB70.35\xB7Middle\xB7Open"
+  - Entry: presets/The Green Throat
+    Print: "The Green Throat\xB7Rain falls in it for an hour after the rain has stopped.\xB7Normal\xB71\xB7catfolk\xB7catfolk,serpentfolk\xB7Chapel,Store,Den\xB711\xB79\xB77\xB7Down\xB70\xB75\xB75\xB72\xB71\xB73\xB75\xB70.2\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Rift|areas 1\xB7|Dungeons/Kit/Jungle - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Jungle - Cave\xB70.4\xB7Anywhere\xB7Cave"

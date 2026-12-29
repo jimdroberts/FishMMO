@@ -20,6 +20,15 @@ namespace FishMMO.Shared.Dungeons
 		private const int MixChoices = 12;
 		/// <summary>The same for dungeons made of room presets; from the second number on their stretches are plain ones.</summary>
 		private const int FlowAttempts = 24, FlowPlain = 14, FlowChoices = 5;
+		/// <summary>After how many dungeons that came to nothing the great areas are laid anew.</summary>
+		private const int SameAreas = 5;
+
+		/// <summary>Whether a plan can be played. A lift is only ever a second way: one that is in the way of something goes, and not the dungeon.</summary>
+		private static DungeonReport Checked(DungeonPlan plan)
+		{
+			DungeonReport report = DungeonValidator.Check(plan);
+			return !report.Ok && plan.Landmarks.RemoveAll(DungeonLifts.Is) > 0 ? DungeonValidator.Check(plan) : report;
+		}
 
 		/// <summary>The dungeon for these settings and this seed; always the same one, and always one that can be played.</summary>
 		/// <exception cref="InvalidOperationException">No playable dungeon was found, which no tested settings do.</exception>
@@ -29,11 +38,18 @@ namespace FishMMO.Shared.Dungeons
 			string last = null;
 			DungeonPlan best = null;
 			int bestMissing = int.MaxValue, seen = 0;
-			RoomShelf shelf = wanted.Presets > 0f ? new RoomShelf(wanted) : null;
+			RoomShelf shelf = wanted.Presets > 0f ? new RoomShelf(wanted, seed) : null;
 			List<DungeonFlow> flows = DungeonFlow.For(wanted.Style);
 			int from = (int)(DungeonRandom.Mix(seed, 0x466C6F77) % (ulong)flows.Count);
+			int refused = 0;
 			for (int attempt = 0; attempt < FlowAttempts && shelf != null && shelf.Any; attempt++)
 			{
+				if (refused >= SameAreas)
+				{
+					// It may be the great areas themselves that nothing can be built round.
+					shelf.NewAreas();
+					refused = 0;
+				}
 				DungeonSettings s = wanted.Clone();
 				if (attempt >= FlowPlain)
 				{
@@ -44,11 +60,13 @@ namespace FishMMO.Shared.Dungeons
 				if (plan == null)
 				{
 					last = builder.Failure;
+					refused++;
 					continue;
 				}
 				plan.Seed = seed;
 				plan.Settings = wanted;
-				DungeonReport report = DungeonValidator.Check(plan);
+				DungeonReport report = Checked(plan);
+				refused += !report.Ok || builder.Missing >= DungeonBuilder.NoArea ? 1 : 0;
 				if (!report.Ok)
 				{
 					last = report.Errors[0];
@@ -59,7 +77,8 @@ namespace FishMMO.Shared.Dungeons
 					best = plan;
 					bestMissing = builder.Missing;
 				}
-				if (bestMissing == 0 || ++seen >= FlowChoices)
+				// A dungeon of great areas without any is none: rather look on.
+				if (bestMissing == 0 || ++seen >= FlowChoices && bestMissing < DungeonBuilder.NoArea)
 				{
 					return best;
 				}
@@ -86,7 +105,7 @@ namespace FishMMO.Shared.Dungeons
 				}
 				plan.Seed = seed;
 				plan.Settings = wanted;
-				DungeonReport report = DungeonValidator.Check(plan);
+				DungeonReport report = Checked(plan);
 				if (report.Ok)
 				{
 					if (builder.Missing < bestMissing)
@@ -135,16 +154,31 @@ namespace FishMMO.Shared.Dungeons
 			this.flow = flow;
 			this.straight = straight;
 			random = new DungeonRandom(seed);
+			ownFloors = settings.Floors;
+			AreaHeights();
 			MainStretches(DungeonRandom.Mix(seed, 0x4D6978));
 			BossSize();
 			if (shelf != null)
 			{
 				// Rooms wall to wall and over one another, each about eight cells square.
 				int rooms = settings.MainRooms + settings.SideRooms + settings.SecretRooms / 2 + (int)((float)(settings.MainRooms * settings.Passages)) + 1;
-				float ground = (float)((float)((float)(rooms * 78f) * settings.RoomScale) / (float)Mathf.Max(1f, (float)(settings.Floors * 0.6f)));
+				float ground = (float)((float)((float)(rooms * 78f) * settings.RoomScale) / (float)Mathf.Max(1f, (float)(ownFloors * 0.6f)));
 				ground = (float)(ground + (float)(openRooms * 60f));
-				int edge = Mathf.Clamp(Mathf.CeilToInt((float)(Mathf.Sqrt(ground) * 1.25f)) + 12, 30, 76);
-				plan = new DungeonPlan(edge, settings.Floors + 3, edge);
+				foreach (int storeys in areaHeights)
+				{
+					ground = (float)(ground + AreaGround(settings, storeys));
+				}
+				if (OwnFights)
+				{
+					ground = (float)(ground + (float)(260f + (float)(settings.MiniBosses * 90f)));
+				}
+				int edge = Mathf.Clamp(Mathf.CeilToInt((float)(Mathf.Sqrt(ground) * 1.25f)) + 12, 30, 76 + settings.Areas * 16);
+				int high = settings.Floors + 3;
+				foreach (int storeys in areaHeights)
+				{
+					high = Math.Max(high, storeys);
+				}
+				plan = new DungeonPlan(edge, high, edge);
 				router = new DungeonRouter(plan, settings.Floors);
 				return;
 			}
@@ -182,6 +216,7 @@ namespace FishMMO.Shared.Dungeons
 			Depths();
 			CheckMix();
 			CheckBoss();
+			Lifts();
 			return Crop();
 		}
 
@@ -1308,6 +1343,38 @@ namespace FishMMO.Shared.Dungeons
 			return seen == 0 ? DungeonCost.One : clear * 2 < seen ? 0 : DungeonCost.Share(clear, seen);
 		}
 
+		/// <summary>Whether a space of a dungeon with great areas lies under the ground, where no wall opens on the sky: all but what is as high up as its way in.</summary>
+		private bool Deep(DungeonSpace space)
+		{
+			if (areasLaid == 0)
+			{
+				return false;
+			}
+			if (space.Role == RoomRole.Boss || space.Role == RoomRole.MiniBoss)
+			{
+				return true;
+			}
+			int entry = int.MaxValue;
+			foreach (DungeonSpace other in plan.Spaces)
+			{
+				if (other.Role == RoomRole.Start && other.IsRoom)
+				{
+					foreach (Cell c in other.Floors)
+					{
+						entry = Math.Min(entry, c.Y);
+					}
+				}
+			}
+			foreach (Cell c in space.Floors)
+			{
+				if (c.Y < entry)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
 		private void Vistas()
 		{
 			int left = settings.Vistas;
@@ -1319,8 +1386,9 @@ namespace FishMMO.Shared.Dungeons
 			var runs = new List<(DungeonVista vista, long score)>();
 			foreach (DungeonSpace space in plan.Spaces)
 			{
-				if (space.Role == RoomRole.Secret && space.IsRoom || space.Form == SpaceForm.Open)
+				if (space.Role == RoomRole.Secret && space.IsRoom || space.Form == SpaceForm.Open || AreaDesign.OfPreset(space.Preset) != null || Deep(space))
 				{
+					// A great area is deep under the ground: it has views of its own.
 					continue;
 				}
 				for (int side = 0; side < 4; side++)
@@ -1441,6 +1509,77 @@ namespace FishMMO.Shared.Dungeons
 					}
 					plan.Traps.Add(new DungeonTrap { Kind = kind, Cell = c, Side = Math.Max(0, side) });
 				}
+			}
+		}
+
+		/// <summary>Pillars that rise to a gallery, where a room has one and nothing else is in the way: spread over the rooms before one gets a second.</summary>
+		private void Lifts()
+		{
+			if (settings.Lifts <= 0)
+			{
+				return;
+			}
+			// Numbers of its own: asking for a lift changes nothing else about a dungeon.
+			var dice = new DungeonRandom(DungeonRandom.Mix(seed, 0x4C696674));
+			var taken = new HashSet<Cell>();
+			foreach (DungeonTrap trap in plan.Traps)
+			{
+				taken.Add(trap.Cell);
+			}
+			foreach (DungeonHole hole in plan.Holes)
+			{
+				taken.Add(hole.Landing);
+			}
+			foreach (DungeonRoomMark mark in plan.RoomMarks)
+			{
+				taken.Add(mark.Cell);
+			}
+			var rooms = new List<List<(Cell foot, int side)>>();
+			foreach (DungeonSpace space in plan.Spaces)
+			{
+				if (!space.IsRoom || space.Role == RoomRole.Start || space.Role == RoomRole.Boss)
+				{
+					continue;
+				}
+				var places = new List<(Cell, int)>();
+				foreach (Cell c in space.Floors)
+				{
+					for (int side = 0; side < 4; side++)
+					{
+						if (DungeonLifts.TryRead(plan, c, side, out DungeonLift lift, out _) && Bare(c) && Bare(lift.Head) && !HasDoor(c) && StaysWhole(space, c))
+						{
+							places.Add((c, side));
+						}
+					}
+				}
+				if (places.Count > 0)
+				{
+					dice.Shuffle(places);
+					rooms.Add(places);
+				}
+			}
+			bool Bare(Cell c) => !taken.Contains(c) && !Stands(c) && !IsFlightEnd(c) && !plan[c].Wet && !plan[c].Rubble;
+			dice.Shuffle(rooms);
+			int left = settings.Lifts;
+			for (int turn = 0; left > 0 && rooms.Count > 0; turn++)
+			{
+				int at = turn % rooms.Count;
+				List<(Cell foot, int side)> places = rooms[at];
+				(Cell foot, int side) = places[places.Count - 1];
+				places.RemoveAt(places.Count - 1);
+				DungeonLifts.TryRead(plan, foot, side, out DungeonLift lift, out _);
+				if (Bare(foot) && Bare(lift.Head) && StaysWhole(plan.SpaceAt(foot), foot))
+				{
+					plan.Landmarks.Add(new DungeonLandmark { Space = plan[foot].Space, Cell = foot, Side = side, Piece = DungeonLifts.Piece });
+					// Neither another lift nor anything else where one steps off.
+					taken.Add(lift.Head);
+					left--;
+				}
+				rooms.RemoveAll(all => all.Count == 0);
+			}
+			if (left > 0)
+			{
+				plan.Notes.Add($"{settings.Lifts - left} of {settings.Lifts} lifts have a gallery to rise to.");
 			}
 		}
 

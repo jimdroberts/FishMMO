@@ -35,6 +35,7 @@ namespace FishMMO.Client
 		private const string BUY_NAME = "plot-buy";
 		private const string FINISH_NAME = "plot-finish";
 		private const string BUILD_NAME = "plot-build";
+		private const string REOPEN_NAME = "plot-reopen";
 		private const string RELEASE_NAME = "plot-release";
 		private const string GATE_RETURN_NAME = "plot-gate-return";
 		private const string GUESTS_TOGGLE_NAME = "plot-guests-toggle";
@@ -74,6 +75,15 @@ namespace FishMMO.Client
 		private HousingController housingController;
 		private bool clearGuestNameOnSuccess;
 
+		/// <summary>Seconds before a refresh the server refused as too fast is asked for again.</summary>
+		private const float RefreshAgainSeconds = 0.6f;
+
+		/// <summary>True while the window itself has asked for the plot again and nothing has come back: its refusal is not news.</summary>
+		private bool refreshing;
+
+		/// <summary>Seconds until that refresh is sent again; 0 when it is not to be.</summary>
+		private float refreshAgainIn;
+
 		/// <inheritdoc />
 		public override void OnStarting()
 		{
@@ -98,6 +108,7 @@ namespace FishMMO.Client
 				finish.clicked += OnFinishClicked;
 			}
 			Wire(root, BUILD_NAME, OnBuildClicked);
+			Wire(root, REOPEN_NAME, OnReopenClicked);
 			Wire(root, GATE_RETURN_NAME, OnGateReturnClicked);
 			Button release = root.Q<Button>(RELEASE_NAME);
 			if (release != null)
@@ -187,6 +198,8 @@ namespace FishMMO.Client
 			bool samePlot = hasInfo && info.PlotID == msg.PlotID;
 			info = msg;
 			hasInfo = true;
+			refreshing = false;
+			refreshAgainIn = 0f;
 			gateReturnUntil = msg.GateReturnSeconds > 0f ? Time.realtimeSinceStartupAsDouble + msg.GateReturnSeconds : 0.0;
 			if (!samePlot)
 			{
@@ -208,6 +221,11 @@ namespace FishMMO.Client
 
 		private void OnHousingResult(in MessageContext context, HousingResultBroadcast msg)
 		{
+			// What the build window asked for is its own to show.
+			if (msg.Request != HousingRequest.Other)
+			{
+				return;
+			}
 			// A deed post's refusal carries plot -1; vault answers carry 0 and belong to the vault window.
 			const long PostRefusal = -1;
 			bool aboutThisPlot = hasInfo && msg.PlotID == info.PlotID;
@@ -236,6 +254,12 @@ namespace FishMMO.Client
 			{
 				return;
 			}
+			if (refreshing && HousingWords.IsRefusedUnread(msg.Result))
+			{
+				// The player did nothing here: what their last press came to stays on show, and the plot is asked for a little later.
+				refreshAgainIn = RefreshAgainSeconds;
+				return;
+			}
 			message = Describe(msg.Result);
 			if (msg.Result == HousingResult.Success && clearGuestNameOnSuccess)
 			{
@@ -248,10 +272,18 @@ namespace FishMMO.Client
 			clearGuestNameOnSuccess = false;
 			ApplyContent();
 			// Whatever happened may have changed the plot; ask again (the server also re-sends after a purchase).
-			if (hasInfo && msg.Result != HousingResult.Disabled && msg.Result != HousingResult.UnknownPlot)
+			if (hasInfo && msg.Result != HousingResult.Disabled && msg.Result != HousingResult.UnknownPlot && !HousingWords.IsRefusedUnread(msg.Result))
 			{
-				Client.Broadcast(new HousingPlotInfoRequestBroadcast { PlotID = info.PlotID }, Channel.Reliable);
+				Refresh();
 			}
+		}
+
+		/// <summary>Asks the server to describe the plot again.</summary>
+		private void Refresh()
+		{
+			refreshing = true;
+			refreshAgainIn = 0f;
+			Client.Broadcast(new HousingPlotInfoRequestBroadcast { PlotID = info.PlotID }, Channel.Reliable);
 		}
 
 		/// <summary>The guest list arrived or changed (<see cref="HousingController.AccessListEntries"/>): drawn again when open.</summary>
@@ -369,14 +401,37 @@ namespace FishMMO.Client
 			Client.Broadcast(new HousingFinishBuildingBroadcast { PlotID = info.PlotID }, Channel.Reliable);
 		}
 
-		/// <summary>A finished house back to a building site; the server puts any guests out.</summary>
+		/// <summary>Over to the build window, which asks the server for the building session.</summary>
 		private void OnBuildClicked()
 		{
 			if (!hasInfo)
 			{
 				return;
 			}
-			message = "Opening the building site...";
+			PlotFoundation foundation = null;
+			foreach (PlotFoundation candidate in PlotFoundation.Registry.ForPlot(info.PlotID))
+			{
+				foundation = candidate;
+				break;
+			}
+			if (foundation == null || !UIManager.TryGetTK(UITKHousingBuild.ControlName, out UITKHousingBuild build))
+			{
+				message = Describe(HousingResult.UnknownPlot);
+				ApplyContent();
+				return;
+			}
+			Hide();
+			build.Open(foundation, (PlotPermission)info.Permissions, info.CurrencyTemplateID);
+		}
+
+		/// <summary>A finished house back to a building site; the server puts any guests out.</summary>
+		private void OnReopenClicked()
+		{
+			if (!hasInfo)
+			{
+				return;
+			}
+			message = "Closing the house to your guests...";
 			ApplyContent();
 			Client.Broadcast(new HousingReopenBuildingBroadcast { PlotID = info.PlotID }, Channel.Reliable);
 		}
@@ -420,6 +475,14 @@ namespace FishMMO.Client
 				gateReturnUntil = 0.0;
 				ApplyContent();
 			}
+			if (Visible && refreshAgainIn > 0f)
+			{
+				refreshAgainIn -= Time.unscaledDeltaTime;
+				if (refreshAgainIn <= 0f && hasInfo)
+				{
+					Refresh();
+				}
+			}
 			if (!Visible || releaseArmedFor <= 0f)
 			{
 				return;
@@ -459,7 +522,10 @@ namespace FishMMO.Client
 
 			Show(root, BUY_NAME, forSale && !info.OwnsLand);
 			Show(root, FINISH_NAME, owner && state == PlotState.Building);
-			Show(root, BUILD_NAME, owner && state == PlotState.Occupied);
+			// The owner in either state; a guest who may place or remove things only in a finished house, as the server has it.
+			bool mayBuild = hasInfo && ((PlotPermission)info.Permissions & (PlotPermission.PlaceItems | PlotPermission.RemoveItems)) != 0;
+			Show(root, BUILD_NAME, owned && (owner || (mayBuild && state == PlotState.Occupied)));
+			Show(root, REOPEN_NAME, owner && state == PlotState.Occupied);
 			Show(root, RELEASE_NAME, owner && owned);
 			Show(root, GATE_RETURN_NAME, hasInfo && gateReturnUntil > 0.0);
 			Button release = root.Q<Button>(RELEASE_NAME);
@@ -590,8 +656,8 @@ namespace FishMMO.Client
 					? $"Rent is taken from your purse in {Duration(Math.Max(0.0, info.RentDueInSeconds))}."
 					: string.Empty;
 				string building = state == PlotState.Building
-					? "This is a building site, closed to your guests. Press Finish building to let them in."
-					: "Press Build to open it as a building site again. Your guests wait outside until you finish.";
+					? "This is a building site, closed to your guests. Press Build to put a house on it, and Finish building to let them in."
+					: "Press Build to add a building or take one down. Close to guests keeps them out until you finish again.";
 				return (building + " " + due).Trim();
 			}
 			if (forSale && info.OwnsLand)
@@ -613,11 +679,7 @@ namespace FishMMO.Client
 
 		private string CurrencyName()
 		{
-			CharacterAttributeTemplate template = hasInfo && info.CurrencyTemplateID != 0
-				? CharacterAttributeTemplate.Get<CharacterAttributeTemplate>(info.CurrencyTemplateID)
-				: null;
-			// The shipped currency attribute is named "Currency", which reads as a label rather than a coin.
-			return template == null || string.IsNullOrEmpty(template.Name) || template.Name == "Currency" ? "gold" : template.Name;
+			return HousingWords.Currency(hasInfo ? info.CurrencyTemplateID : 0);
 		}
 
 		/// <summary>A duration the way a player reads one: the largest two units.</summary>
@@ -643,22 +705,9 @@ namespace FishMMO.Client
 		{
 			switch (result)
 			{
-				case HousingResult.Success: return "Done.";
-				case HousingResult.Disabled: return "Housing is not open on this server.";
-				case HousingResult.UnknownPlot: return "This plot is still being surveyed. Try again in a moment.";
-				case HousingResult.NotTheOwner: return "Only the owner can do that.";
-				case HousingResult.NotPermitted: return "You are not allowed to do that here.";
-				case HousingResult.WrongState: return "The plot has changed since you looked. Look again.";
-				case HousingResult.CannotAfford: return "You cannot afford it.";
-				case HousingResult.AlreadyClaimed: return "Somebody else owns this plot now.";
-				case HousingResult.AlreadyOwnsLand: return "You already own land. One house each.";
 				case HousingResult.PriceChanged: return "The price has changed. Check it and buy again.";
 				case HousingResult.TooFar: return "Stand by the deed post to buy.";
-				case HousingResult.NoSuchCharacter: return "No character of that name lives on this world.";
-				case HousingResult.NoRoom: return "There is no room in your bank or bags.";
-				case HousingResult.GateClosed: return "The gate that brought you here has closed.";
-				case HousingResult.NotRetrievable: return "That cannot be taken out of the vault yet.";
-				default: return "Something went wrong. Nothing was changed.";
+				default: return HousingWords.Describe(result);
 			}
 		}
 

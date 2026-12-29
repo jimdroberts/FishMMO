@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Alpine Meadow - Built
     Name: Drovers' Cellars
     Form: 0
-    Weight: 0.33
+    Weight: 0.5
     Share: 0.6
-    Where: 1
+    Where: 0
   - Kit: Dungeons/Kit/Alpine Meadow - Cave
     Name: Sheep Hole
     Form: 1
     Weight: 1
-    Share: 0.43
+    Share: 0.42
     Where: 0
   - Kit: Dungeons/Kit/Alpine Meadow - Open
     Name: Flower Basin
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.55
     Where: 0
   Presets:
@@ -39,9 +39,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 7
+      MainRooms: 10
       SideRooms: 6
-      Floors: 3
+      Floors: 6
       Direction: 0
       LockedDoors: 1
       SecretRooms: 3
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Alpine Meadow - Built
@@ -91,7 +96,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 10
       SideRooms: 5
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 0
       SecretRooms: 1
@@ -111,6 +116,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Alpine Meadow - Open
@@ -137,9 +147,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 8
+      MainRooms: 10
       SideRooms: 7
-      Floors: 3
+      Floors: 6
       Direction: 0
       LockedDoors: 0
       SecretRooms: 1
@@ -159,6 +169,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Alpine Meadow - Cave
@@ -178,18 +193,75 @@ MonoBehaviour:
     Boss: earth elemental
     Uses:
     - Den
+  - Name: Under the Summer Farms
+    About: Every sheep that was ever lost up here fell the same way.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 7
+      Floors: 9
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 5
+      Loops: 3
+      Shortcuts: 4
+      Holes: 1
+      MiniBosses: 1
+      Vistas: 1
+      Traps: 0.4
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.5
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Alpine Meadow - Built
+          Share: 0.6
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Alpine Meadow - Cave
+          Share: 0.4
+          Where: 0
+          Forms: 01y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - goatfolk
+    - kobold
+    Boss: ghoul
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Summer farms, sheep holes and pale ribs of dolomite over flowers.
   - Entry: kits/Dungeons/Kit/Alpine Meadow - Built
-    Print: "Dungeons/Kit/Alpine Meadow - Built\xB7Drovers' Cellars\xB7Built\xB70.33\xB70.6\xB7Start"
+    Print: "Dungeons/Kit/Alpine Meadow - Built\xB7Drovers' Cellars\xB7Built\xB70.5\xB70.6\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Alpine Meadow - Cave
-    Print: "Dungeons/Kit/Alpine Meadow - Cave\xB7Sheep Hole\xB7Cave\xB71\xB70.43\xB7Anywhere"
+    Print: "Dungeons/Kit/Alpine Meadow - Cave\xB7Sheep Hole\xB7Cave\xB71\xB70.42\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Alpine Meadow - Open
-    Print: "Dungeons/Kit/Alpine Meadow - Open\xB7Flower Basin\xB7Open\xB70.66\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Alpine Meadow - Open\xB7Flower Basin\xB7Open\xB70.5\xB70.55\xB7Anywhere"
   - Entry: presets/Bell Cow's Round
-    Print: "Bell Cow's Round\xB7Meadow to meadow after a bell that never gets nearer.\xB7Normal\xB71\xB7fae\xB7thistlekin,satyr\xB7Chapel,Library\xB710\xB75\xB72\xB7Wander\xB70\xB71\xB74\xB71\xB70\xB71\xB711\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB74|style Court|Dungeons/Kit/Alpine Meadow - Open\xB70.75\xB7Anywhere\xB7Open|Dungeons/Kit/Alpine Meadow - Cave\xB70.25\xB7Middle\xB7Cave"
+    Print: "Bell Cow's Round\xB7Meadow to meadow after a bell that never gets nearer.\xB7Normal\xB71\xB7fae\xB7thistlekin,satyr\xB7Chapel,Library\xB710\xB75\xB74\xB7Wander\xB70\xB71\xB74\xB71\xB70\xB71\xB711\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB74|style Court|Dungeons/Kit/Alpine Meadow - Open\xB70.75\xB7Anywhere\xB7Open|Dungeons/Kit/Alpine Meadow - Cave\xB70.25\xB7Middle\xB7Cave"
   - Entry: presets/Cheese and Bones
-    Print: "Cheese and Bones\xB7The best cellar in the mountains, if one stops at the second door.\xB7Normal\xB71\xB7ghoul\xB7goatfolk,kobold\xB7Store,Store,Den\xB77\xB76\xB73\xB7Down\xB71\xB73\xB70\xB71\xB72\xB70\xB70\xB70.15\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Alpine Meadow - Built\xB70.6\xB7Start\xB7Built|Dungeons/Kit/Alpine Meadow - Cave\xB70.4\xB7Deep\xB7Cave"
+    Print: "Cheese and Bones\xB7The best cellar in the mountains, if one stops at the second door.\xB7Normal\xB71\xB7ghoul\xB7goatfolk,kobold\xB7Store,Store,Den\xB710\xB76\xB76\xB7Down\xB71\xB73\xB70\xB71\xB72\xB70\xB70\xB70.15\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Alpine Meadow - Built\xB70.6\xB7Start\xB7Built|Dungeons/Kit/Alpine Meadow - Cave\xB70.4\xB7Deep\xB7Cave"
   - Entry: presets/The Sinking Pasture
-    Print: "The Sinking Pasture\xB7The turf goes in rings, and then it goes.\xB7Normal\xB71\xB7earth elemental\xB7molefolk,giant spider\xB7Den\xB78\xB77\xB73\xB7Down\xB70\xB71\xB75\xB71\xB78\xB71\xB72\xB70.05\xB71.15\xB70\xB70.7\xB70\xB70\xB73.1\xB72|style Cavern|Dungeons/Kit/Alpine Meadow - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Alpine Meadow - Open\xB70.35\xB7Start\xB7Open"
+    Print: "The Sinking Pasture\xB7The turf goes in rings, and then it goes.\xB7Normal\xB71\xB7earth elemental\xB7molefolk,giant spider\xB7Den\xB710\xB77\xB76\xB7Down\xB70\xB71\xB75\xB71\xB78\xB71\xB72\xB70.05\xB71.15\xB70\xB70.7\xB70\xB70\xB73.1\xB72|style Cavern|Dungeons/Kit/Alpine Meadow - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Alpine Meadow - Open\xB70.35\xB7Start\xB7Open"
+  - Entry: presets/Under the Summer Farms
+    Print: "Under the Summer Farms\xB7Every sheep that was ever lost up here fell the same way.\xB7Normal\xB71\xB7ghoul\xB7goatfolk,kobold\xB7Chapel,Store,Den\xB711\xB77\xB79\xB7Down\xB70\xB75\xB73\xB74\xB71\xB71\xB71\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Monument|areas 1\xB7|Dungeons/Kit/Alpine Meadow - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Alpine Meadow - Cave\xB70.4\xB7Anywhere\xB7Cave"

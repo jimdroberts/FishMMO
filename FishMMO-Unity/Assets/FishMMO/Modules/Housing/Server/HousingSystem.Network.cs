@@ -84,6 +84,55 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
+		/// Limits the "too fast" answers themselves: one per kind of request in this many milliseconds.
+		/// </summary>
+		private const int TooFastAnswerMilliseconds = 1000;
+
+		/// <summary>
+		/// Per-connection, per-operation limit on the answers to refused requests, so that a client flooding the server is
+		/// not sent a message for every one it sends.
+		/// </summary>
+		private readonly IngressGuard housingRefusalGuard = new IngressGuard();
+
+		/// <summary>
+		/// What every housing request goes through first: the rate limit, and finding a character that can act.
+		/// </summary>
+		/// <remarks>
+		/// Both refusals are answered. A window that hears nothing cannot tell a refused request from a lost one, and leaves
+		/// its button greyed out for good.
+		/// </remarks>
+		/// <param name="conn">Who asks.</param>
+		/// <param name="operation">What for, for the rate limit.</param>
+		/// <param name="plotID">The plot the request names, for the answer; zero for the vault.</param>
+		/// <param name="player">The character behind the connection.</param>
+		/// <param name="request">Which request this is, for the answer.</param>
+		/// <param name="mustAct">False for the one thing a dead or travelling character may still do: let go.</param>
+		/// <returns>False when the request was refused, and answered.</returns>
+		private bool TryBeginHousingRequest(Connection conn, HousingOperation operation, long plotID, out IPlayerCharacter player, HousingRequest request = HousingRequest.Other, bool mustAct = true)
+		{
+			player = null;
+			if (conn == null)
+			{
+				return false;
+			}
+			if (!TryDebounceHousingRequest(conn, operation))
+			{
+				if (housingRefusalGuard.TryBegin(conn.Key(), (byte)operation, TooFastAnswerMilliseconds, out long guardKey))
+				{
+					housingRefusalGuard.End(guardKey);
+					SendHousingResult(conn, plotID, HousingResult.TooFast, request);
+				}
+				return false;
+			}
+			if (!(mustAct ? TryGetActingPlayer(conn, out player) : TryGetPlayer(conn, out player)))
+			{
+				SendHousingResult(conn, plotID, HousingResult.CannotAct, request);
+				return false;
+			}
+			return true;
+		}
+
+		/// <summary>
 		/// Registers the client-facing housing broadcasts.
 		/// </summary>
 		private void RegisterHousingBroadcasts()
@@ -140,6 +189,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
+		/// Finds the character behind a connection, whatever it is doing.
+		/// </summary>
+		private static bool TryGetPlayer(Connection conn, out IPlayerCharacter player)
+		{
+			player = conn != null && conn.FirstObject() != null ? conn.FirstObject().GetComponent<IPlayerCharacter>() : null;
+			return player != null;
+		}
+
+		/// <summary>
 		/// Finds the character behind a connection, if it is in a state to act.
 		/// </summary>
 		/// <remarks>
@@ -149,15 +207,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </remarks>
 		private static bool TryGetActingPlayer(Connection conn, out IPlayerCharacter player)
 		{
-			player = null;
-
-			if (conn == null || conn.FirstObject() == null)
-			{
-				return false;
-			}
-
-			player = conn.FirstObject().GetComponent<IPlayerCharacter>();
-			if (player == null || !CharacterStateValidation.CanAct(player))
+			if (!TryGetPlayer(conn, out player) || !CharacterStateValidation.CanAct(player))
 			{
 				player = null;
 				return false;
@@ -173,14 +223,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		private static bool TryGetHousingController(Connection conn, out HousingController housingController)
 		{
 			housingController = null;
-
-			if (conn == null || conn.FirstObject() == null)
-			{
-				return false;
-			}
-
-			IPlayerCharacter player = conn.FirstObject().GetComponent<IPlayerCharacter>();
-			return player != null && player.TryGet(out housingController);
+			return TryGetPlayer(conn, out IPlayerCharacter player) && player.TryGet(out housingController);
 		}
 
 		/// <summary>
@@ -229,7 +272,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>
 		/// Tells one client how a request went.
 		/// </summary>
-		private void SendHousingResult(Connection conn, long plotID, HousingResult result)
+		private void SendHousingResult(Connection conn, long plotID, HousingResult result, HousingRequest request = HousingRequest.Other)
 		{
 			if (conn == null || !conn.IsUsable || Server?.NetworkWrapper == null)
 			{
@@ -240,6 +283,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			{
 				PlotID = plotID,
 				Result = result,
+				Request = request,
 			}, Channel.Reliable);
 		}
 
@@ -251,9 +295,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// is answered like any other refusal; a client that hears nothing sends it again, and for a
 		/// request that did half its work locally the second copy is the one that goes wrong.
 		/// </remarks>
-		private void SendHousingResultOnMainThread(Connection conn, long plotID, HousingResult result)
+		private void SendHousingResultOnMainThread(Connection conn, long plotID, HousingResult result, HousingRequest request = HousingRequest.Other)
 		{
-			if (!TryEnqueueHousingMainThread(() => SendHousingResult(conn, plotID, result)))
+			if (!TryEnqueueHousingMainThread(() => SendHousingResult(conn, plotID, result, request)))
 			{
 				Log.Warning("HousingSystem", $"Could not send the {result} answer for plot {plotID}.");
 			}
@@ -264,23 +308,23 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <paramref name="connId"/> it had when the request arrived: connections are pooled, and a changed Id means
 		/// the object now belongs to another client.
 		/// </summary>
-		private void SendHousingResult(Connection conn, uint connId, long plotID, HousingResult result)
+		private void SendHousingResult(Connection conn, uint connId, long plotID, HousingResult result, HousingRequest request = HousingRequest.Other)
 		{
 			if (conn == null || !conn.IsUsable || conn.Key() != connId)
 			{
 				return;
 			}
 
-			SendHousingResult(conn, plotID, result);
+			SendHousingResult(conn, plotID, result, request);
 		}
 
 		/// <summary>
 		/// Tells one client how a request went, from the worker, unless <paramref name="conn"/> has since passed to
-		/// another client; see <see cref="SendHousingResult(Connection, uint, long, HousingResult)"/>.
+		/// another client; see <see cref="SendHousingResult(Connection, uint, long, HousingResult, HousingRequest)"/>.
 		/// </summary>
-		private void SendHousingResultOnMainThread(Connection conn, uint connId, long plotID, HousingResult result)
+		private void SendHousingResultOnMainThread(Connection conn, uint connId, long plotID, HousingResult result, HousingRequest request = HousingRequest.Other)
 		{
-			if (!TryEnqueueHousingMainThread(() => SendHousingResult(conn, connId, plotID, result)))
+			if (!TryEnqueueHousingMainThread(() => SendHousingResult(conn, connId, plotID, result, request)))
 			{
 				Log.Warning("HousingSystem", $"Could not send the {result} answer for plot {plotID}.");
 			}
@@ -291,27 +335,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void OnServerHousingBeginBuilding(Connection conn, HousingBeginBuildingBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.BeginBuilding))
-			{
-				return;
-			}
-			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.BeginBuilding, msg.PlotID, out IPlayerCharacter player, HousingRequest.BeginBuilding))
 			{
 				return;
 			}
 			if (!IsHousingEnabled)
 			{
-				SendHousingResult(conn, msg.PlotID, HousingResult.Disabled);
+				SendHousingResult(conn, msg.PlotID, HousingResult.Disabled, HousingRequest.BeginBuilding);
 				return;
 			}
 			if (!TryResolveRequestedPlot(player, msg.PlotID, out PlotFoundation foundation))
 			{
-				SendHousingResult(conn, msg.PlotID, HousingResult.UnknownPlot);
+				SendHousingResult(conn, msg.PlotID, HousingResult.UnknownPlot, HousingRequest.BeginBuilding);
 				return;
 			}
 
-			SendHousingResult(conn, msg.PlotID,
-				TryBeginBuilding(player, foundation) ? HousingResult.Success : HousingResult.NotTheOwner);
+			SendHousingResult(conn, msg.PlotID, BeginBuilding(player, foundation), HousingRequest.BeginBuilding);
 		}
 
 		/// <summary>
@@ -319,22 +358,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void OnServerHousingEndBuilding(Connection conn, HousingEndBuildingBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.EndBuilding))
-			{
-				return;
-			}
-			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.EndBuilding, msg.PlotID, out IPlayerCharacter player, HousingRequest.EndBuilding, mustAct: false))
 			{
 				return;
 			}
 			if (!TryResolveRequestedPlot(player, msg.PlotID, out PlotFoundation foundation))
 			{
-				SendHousingResult(conn, msg.PlotID, HousingResult.UnknownPlot);
+				SendHousingResult(conn, msg.PlotID, HousingResult.UnknownPlot, HousingRequest.EndBuilding);
 				return;
 			}
 
-			SendHousingResult(conn, msg.PlotID,
-				TryEndBuilding(player, foundation) ? HousingResult.Success : HousingResult.NotTheOwner);
+			/* A session that has already closed, on its own or because the owner took over, is as ended as one closed now: the
+			 * window that asks is shutting, and has nothing to retry. */
+			TryEndBuilding(player, foundation);
+			SendHousingResult(conn, msg.PlotID, HousingResult.Success, HousingRequest.EndBuilding);
 		}
 
 		/// <summary>
@@ -342,11 +379,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void OnServerHousingFinishBuilding(Connection conn, HousingFinishBuildingBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.FinishBuilding))
-			{
-				return;
-			}
-			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.FinishBuilding, msg.PlotID, out IPlayerCharacter player))
 			{
 				return;
 			}
@@ -379,11 +412,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void OnServerHousingReopenBuilding(Connection conn, HousingReopenBuildingBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.ReopenBuilding))
-			{
-				return;
-			}
-			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.ReopenBuilding, msg.PlotID, out IPlayerCharacter player))
 			{
 				return;
 			}
@@ -416,26 +445,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void OnServerHousingPlaceStructure(Connection conn, HousingPlaceStructureBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.PlaceStructure))
-			{
-				return;
-			}
-			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.PlaceStructure, msg.PlotID, out IPlayerCharacter player, HousingRequest.PlaceStructure))
 			{
 				return;
 			}
 			if (!IsHousingEnabled)
 			{
-				SendHousingResult(conn, msg.PlotID, HousingResult.Disabled);
+				SendHousingResult(conn, msg.PlotID, HousingResult.Disabled, HousingRequest.PlaceStructure);
 				return;
 			}
 			if (!TryResolveRequestedPlot(player, msg.PlotID, out PlotFoundation foundation))
 			{
-				SendHousingResult(conn, msg.PlotID, HousingResult.UnknownPlot);
+				SendHousingResult(conn, msg.PlotID, HousingResult.UnknownPlot, HousingRequest.PlaceStructure);
 				return;
 			}
 
-			PlaceStructure(conn, player, foundation, msg.TemplateID, msg.LocalPosition, msg.Yaw);
+			PlaceStructure(conn, player, foundation, msg);
 		}
 
 		/// <summary>
@@ -443,22 +468,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void OnServerHousingRemoveStructure(Connection conn, HousingRemoveStructureBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.RemoveStructure))
-			{
-				return;
-			}
-			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.RemoveStructure, msg.PlotID, out IPlayerCharacter player, HousingRequest.RemoveStructure))
 			{
 				return;
 			}
 			if (!IsHousingEnabled)
 			{
-				SendHousingResult(conn, msg.PlotID, HousingResult.Disabled);
+				SendHousingResult(conn, msg.PlotID, HousingResult.Disabled, HousingRequest.RemoveStructure);
 				return;
 			}
 			if (!TryResolveRequestedPlot(player, msg.PlotID, out PlotFoundation foundation))
 			{
-				SendHousingResult(conn, msg.PlotID, HousingResult.UnknownPlot);
+				SendHousingResult(conn, msg.PlotID, HousingResult.UnknownPlot, HousingRequest.RemoveStructure);
 				return;
 			}
 
@@ -470,11 +491,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void OnServerHousingGrantAccess(Connection conn, HousingGrantAccessBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.GrantAccess))
-			{
-				return;
-			}
-			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.GrantAccess, msg.PlotID, out IPlayerCharacter player))
 			{
 				return;
 			}
@@ -512,11 +529,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void OnServerHousingRevokeAccess(Connection conn, HousingRevokeAccessBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.RevokeAccess))
-			{
-				return;
-			}
-			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.RevokeAccess, msg.PlotID, out IPlayerCharacter player))
 			{
 				return;
 			}
@@ -643,11 +656,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void OnServerHousingAccessListRequest(Connection conn, HousingAccessListRequestBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.AccessList))
-			{
-				return;
-			}
-			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.AccessList, msg.PlotID, out IPlayerCharacter player))
 			{
 				return;
 			}
@@ -674,11 +683,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void OnServerHousingVaultRequest(Connection conn, HousingVaultRequestBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.VaultRequest))
-			{
-				return;
-			}
-			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.VaultRequest, 0, out IPlayerCharacter player))
 			{
 				return;
 			}
@@ -732,11 +737,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void OnServerHousingVaultRetrieve(Connection conn, HousingVaultRetrieveBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.VaultRetrieve))
-			{
-				return;
-			}
-			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.VaultRetrieve, 0, out IPlayerCharacter player))
 			{
 				return;
 			}
@@ -754,11 +755,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// </summary>
 		private void OnServerHousingVaultForfeit(Connection conn, HousingVaultForfeitBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.VaultForfeit))
-			{
-				return;
-			}
-			if (!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.VaultForfeit, 0, out IPlayerCharacter player))
 			{
 				return;
 			}

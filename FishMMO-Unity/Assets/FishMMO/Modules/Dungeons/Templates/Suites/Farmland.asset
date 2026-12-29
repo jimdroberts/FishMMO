@@ -19,18 +19,18 @@ MonoBehaviour:
     Name: Tithe Cellars
     Form: 0
     Weight: 1
-    Share: 0.56
+    Share: 0.51
     Where: 0
   - Kit: Dungeons/Kit/Farmland - Cave
     Name: Turned Earth
     Form: 1
-    Weight: 0.66
-    Share: 0.47
+    Weight: 0.75
+    Share: 0.53
     Where: 0
   - Kit: Dungeons/Kit/Farmland - Open
     Name: Fallow Yard
     Form: 2
-    Weight: 0.33
+    Weight: 0.25
     Share: 0.35
     Where: 2
   Presets:
@@ -39,9 +39,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 10
+      MainRooms: 11
       SideRooms: 3
-      Floors: 4
+      Floors: 7
       Direction: 0
       LockedDoors: 1
       SecretRooms: 3
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Farmland - Cave
@@ -87,9 +92,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 7
+      MainRooms: 8
       SideRooms: 10
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 0
       SecretRooms: 4
@@ -109,6 +114,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Farmland - Built
@@ -135,7 +145,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 11
       SideRooms: 10
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 3
       SecretRooms: 4
@@ -155,6 +165,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Farmland - Built
@@ -179,18 +194,76 @@ MonoBehaviour:
     - Store
     - Chapel
     - Library
+  - Name: Under the Tithe Barn
+    About: A tenth of everything, for six hundred years, and it is still down there.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 7
+      Floors: 7
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 4
+      Loops: 6
+      Shortcuts: 2
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 3
+      Traps: 0.2
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.7
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Farmland - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Farmland - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - scarecrow
+    - carrion crow
+    - human
+    Boss: hollow priest
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Root cellars, tithe barns and what the plough turned up.
   - Entry: kits/Dungeons/Kit/Farmland - Built
-    Print: "Dungeons/Kit/Farmland - Built\xB7Tithe Cellars\xB7Built\xB71\xB70.56\xB7Anywhere"
+    Print: "Dungeons/Kit/Farmland - Built\xB7Tithe Cellars\xB7Built\xB71\xB70.51\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Farmland - Cave
-    Print: "Dungeons/Kit/Farmland - Cave\xB7Turned Earth\xB7Cave\xB70.66\xB70.47\xB7Anywhere"
+    Print: "Dungeons/Kit/Farmland - Cave\xB7Turned Earth\xB7Cave\xB70.75\xB70.53\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Farmland - Open
-    Print: "Dungeons/Kit/Farmland - Open\xB7Fallow Yard\xB7Open\xB70.33\xB70.35\xB7Middle"
+    Print: "Dungeons/Kit/Farmland - Open\xB7Fallow Yard\xB7Open\xB70.25\xB70.35\xB7Middle"
   - Entry: presets/Rat Year
-    Print: "Rat Year\xB7The granary is empty and very, very loud.\xB7Normal\xB71\xB7rat king\xB7giant rat,ratfolk\xB7Store\xB77\xB710\xB72\xB7Wander\xB70\xB74\xB77\xB71\xB73\xB71\xB70\xB70.05\xB70.75\xB70\xB70.5\xB70\xB70\xB70\xB75|style Works|Dungeons/Kit/Farmland - Built\xB70.45\xB7Anywhere\xB7Built|Dungeons/Kit/Farmland - Cave\xB70.55\xB7Anywhere\xB7Cave"
+    Print: "Rat Year\xB7The granary is empty and very, very loud.\xB7Normal\xB71\xB7rat king\xB7giant rat,ratfolk\xB7Store\xB78\xB710\xB74\xB7Wander\xB70\xB74\xB77\xB71\xB73\xB71\xB70\xB70.05\xB70.75\xB70\xB70.5\xB70\xB70\xB70\xB75|style Works|Dungeons/Kit/Farmland - Built\xB70.45\xB7Anywhere\xB7Built|Dungeons/Kit/Farmland - Cave\xB70.55\xB7Anywhere\xB7Cave"
   - Entry: presets/The Tenth Sheaf
-    Print: "The Tenth Sheaf\xB7Barns, yards and cellars of an abbey that took its tenth and more.\xB7Normal\xB71\xB7hollow priest\xB7scarecrow,carrion crow,human\xB7Store,Chapel,Library\xB711\xB710\xB72\xB7Wander\xB73\xB74\xB75\xB72\xB73\xB71\xB76\xB70.25\xB71.05\xB70\xB70.45\xB70\xB70\xB70\xB75|style Court|Dungeons/Kit/Farmland - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Farmland - Open\xB70.35\xB7Middle\xB7Open"
+    Print: "The Tenth Sheaf\xB7Barns, yards and cellars of an abbey that took its tenth and more.\xB7Normal\xB71\xB7hollow priest\xB7scarecrow,carrion crow,human\xB7Store,Chapel,Library\xB711\xB710\xB74\xB7Wander\xB73\xB74\xB75\xB72\xB73\xB71\xB76\xB70.25\xB71.05\xB70\xB70.45\xB70\xB70\xB70\xB75|style Court|lifts 3|Dungeons/Kit/Farmland - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Farmland - Open\xB70.35\xB7Middle\xB7Open"
+  - Entry: presets/Under the Tithe Barn
+    Print: "Under the Tithe Barn\xB7A tenth of everything, for six hundred years, and it is still down there.\xB7Normal\xB71\xB7hollow priest\xB7scarecrow,carrion crow,human\xB7Chapel,Store,Den\xB710\xB77\xB77\xB7Wander\xB72\xB74\xB76\xB72\xB70\xB72\xB73\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 2|areas 1\xB7|Dungeons/Kit/Farmland - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Farmland - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/What the Plough Found
-    Print: "What the Plough Found\xB7A stair, in the middle of the barley.\xB7Normal\xB71\xB7gravewalker\xB7ghoul,skeleton\xB7Tomb,Ossuary\xB710\xB73\xB74\xB7Down\xB71\xB73\xB71\xB71\xB72\xB70\xB70\xB70.4\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB72|style Undercroft|Dungeons/Kit/Farmland - Cave\xB70.4\xB7Start\xB7Cave|Dungeons/Kit/Farmland - Built\xB70.6\xB7Deep\xB7Built"
+    Print: "What the Plough Found\xB7A stair, in the middle of the barley.\xB7Normal\xB71\xB7gravewalker\xB7ghoul,skeleton\xB7Tomb,Ossuary\xB711\xB73\xB77\xB7Down\xB71\xB73\xB71\xB71\xB72\xB70\xB70\xB70.4\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB72|style Undercroft|Dungeons/Kit/Farmland - Cave\xB70.4\xB7Start\xB7Cave|Dungeons/Kit/Farmland - Built\xB70.6\xB7Deep\xB7Built"

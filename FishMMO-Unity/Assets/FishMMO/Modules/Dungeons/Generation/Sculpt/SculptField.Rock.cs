@@ -156,6 +156,13 @@ namespace FishMMO.Shared.Dungeons
 			// A cliff leans back, from a broad foot.
 			deep += Sky ? 0.55f - 0.09f * over : 0f;
 			float least = thin ? 0.7f : 0.14f;
+			if (area != null && !thin)
+			{
+				// A cliff of the height of a tower breaks in larger pieces, and out over the walk at its foot.
+				float large = SculptNoise.Solid(p.X * 0.085f, over * 0.05f, p.Z * 0.085f, seed + 56), buttress = SculptNoise.Flat(p.X * 0.23f, p.Z * 0.23f, seed + 57);
+				deep += rock.Out * 0.5f + (1.9f * (large - 0.35f) + 1.5f * buttress * buttress) * (0.45f + 0.55f * SculptNoise.Smooth(2.4f, 5f, over));
+				return deep < 0.2f ? 0.2f : deep > 3.5f ? 3.5f : deep;
+			}
 			return deep < least ? least : deep > 2.3f ? 2.3f : deep;
 		}
 

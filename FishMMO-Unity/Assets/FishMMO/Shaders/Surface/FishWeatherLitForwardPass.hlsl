@@ -613,7 +613,7 @@ void LitPassFragment(
     UNITY_BRANCH
     if (fishInDungeon)
     {
-        color.rgb = FishDungeonHazed(color.rgb + fishDungeonLight, length(GetWorldSpaceViewDir(inputData.positionWS)));
+        color.rgb = FishDungeonHazedAt(color.rgb + fishDungeonLight, length(GetWorldSpaceViewDir(inputData.positionWS)), inputData.positionWS);
     }
 #endif
     color.a = OutputAlpha(color.a, IsSurfaceTypeTransparent(_Surface));

@@ -459,7 +459,7 @@ namespace FishMMO.UnitTests
 				Assert.AreEqual(DungeonPlanCodec.Hash(plan), DungeonPlanCodec.Hash(back));
 				if (seed % 3 == 0)
 				{
-					Assert.Less(bytes.Length, 4096);
+					Assert.Less(bytes.Length, 5120);
 				}
 			}
 		}
@@ -695,7 +695,7 @@ namespace FishMMO.UnitTests
 			var hash = 0UL;
 			for (ulong seed = 0; seed < 10; seed++)
 			{
-				DungeonPlan plan = DungeonGenerator.Generate(new DungeonSettings { Presets = 0f, Style = styles[seed] }, seed);
+				DungeonPlan plan = DungeonGenerator.Generate(new DungeonSettings { Presets = 0f, Floors = 3, Style = styles[seed] }, seed);
 				Assert.IsTrue(plan.Spaces.All(s => s.Preset == null));
 				Assert.AreEqual(0, plan.Arcs.Count + plan.Piers.Count + plan.Landmarks.Count + plan.RoomMarks.Count);
 				foreach (Cell c in plan.AllCells())
@@ -720,7 +720,8 @@ namespace FishMMO.UnitTests
 				Assert.IsTrue(DungeonValidator.Check(plan).Ok);
 				mine += plan.Spaces[plan.BossSpace].Preset == "My Hall" ? 1 : 0;
 			}
-			Assert.Greater(mine, 7);
+			// The rooms laid for this dungeon alone take their share as well.
+			Assert.Greater(mine, 5);
 		}
 
 		[Test]
@@ -954,7 +955,9 @@ namespace FishMMO.UnitTests
 		{
 			DungeonPace usual = DungeonPace.Estimate(new DungeonSettings()), large = DungeonPace.Estimate(new DungeonSettings { Fits = 6f });
 			Assert.AreEqual(DungeonScale.For(6f), large.Metres / usual.Metres, 0.01f);
-			Assert.Less(DungeonPace.Estimate(new DungeonSettings { ShortWays = 1f }).Metres, usual.Metres);
+			// Rooms differ more than corridors do: only over many dungeons does it show.
+			const int many = 60;
+			Assert.Less(DungeonPace.Estimate(new DungeonSettings { ShortWays = 1f }, 1, many).Metres, DungeonPace.Estimate(new DungeonSettings(), 1, many).Metres * 0.96f);
 			float wanted = large.Minutes * 0.5f;
 			DungeonSettings cut = DungeonPace.Adjust(new DungeonSettings { Fits = 6f }, wanted, 1, out DungeonPace pace);
 			Assert.AreEqual(wanted, pace.Minutes, wanted * 0.15f);

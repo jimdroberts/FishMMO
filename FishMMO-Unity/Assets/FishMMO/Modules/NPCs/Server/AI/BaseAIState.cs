@@ -202,6 +202,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				target.Collider,
 				AIAimPoint.Center);
 
+			// Whatever its layer and whatever this asset looks for, nobody sees through a shut door.
+			if (ShutDoors.Between(controller.PhysicsScene, rayOrigin, targetPoint))
+			{
+				return false;
+			}
+
 			Vector3 direction = (targetPoint - rayOrigin).normalized;
 			float distance = Vector3.Distance(rayOrigin, targetPoint);
 
@@ -210,7 +216,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			float colliderRadius = 0.1f;
 
 			// Raycast to check if anything blocks line of sight before reaching the target.
-			if (controller.PhysicsScene.Raycast(rayOrigin + direction * colliderRadius, direction, out hit, distance - colliderRadius, LineOfSightBlockingLayers))
+			if (controller.PhysicsScene.Raycast(rayOrigin + direction * colliderRadius, direction, out hit, distance - colliderRadius, LineOfSightBlockingLayers, QueryTriggerInteraction.Ignore))
 			{
 				// If the raycast hit something, check if it was the target itself.
 				// If it hit something else before the target, line of sight is blocked.

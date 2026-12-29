@@ -18,30 +18,30 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Cryovolcanic Plain - Built
     Name: Brine Pump Hall
     Form: 0
-    Weight: 0.33
-    Share: 0.85
+    Weight: 0.5
+    Share: 0.72
     Where: 0
   - Kit: Dungeons/Kit/Cryovolcanic Plain - Cave
     Name: Slush Pipes
     Form: 1
     Weight: 1
-    Share: 0.58
+    Share: 0.53
     Where: 0
   - Kit: Dungeons/Kit/Cryovolcanic Plain - Open
     Name: Frost Fallout
     Form: 2
-    Weight: 0.33
+    Weight: 0.25
     Share: 0.4
     Where: 3
   Presets:
   - Name: Cold Eruption
     About: The mountain is filling. One can hear it from inside.
-    Size: 1
+    Size: 2
     Weight: 1
     Settings:
-      MainRooms: 10
+      MainRooms: 13
       SideRooms: 9
-      Floors: 5
+      Floors: 9
       Direction: 1
       LockedDoors: 2
       SecretRooms: 1
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 4
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Cryovolcanic Plain - Cave
@@ -83,9 +88,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 8
+      MainRooms: 10
       SideRooms: 4
-      Floors: 3
+      Floors: 6
       Direction: 0
       LockedDoors: 1
       SecretRooms: 2
@@ -105,6 +110,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Cryovolcanic Plain - Built
@@ -135,7 +145,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 16
       SideRooms: 5
-      Floors: 5
+      Floors: 9
       Direction: 2
       LockedDoors: 2
       SecretRooms: 3
@@ -155,6 +165,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Cryovolcanic Plain - Cave
@@ -168,18 +183,75 @@ MonoBehaviour:
     - ice wraith
     Boss: ice golem
     Uses: []
+  - Name: The Slush Works
+    About: The pipes all lead up from one place, and it is not empty.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 9
+      Floors: 6
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 4
+      Loops: 5
+      Shortcuts: 1
+      Holes: 4
+      MiniBosses: 1
+      Vistas: 2
+      Traps: 0.1
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 2.9
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.2
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Cryovolcanic Plain - Built
+          Share: 0.6
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Cryovolcanic Plain - Cave
+          Share: 0.4
+          Where: 0
+          Forms: 01y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - ice elemental
+    - frostsprite
+    Boss: frost drake
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Volcanoes of slush, and pipes of ice they left behind.
   - Entry: kits/Dungeons/Kit/Cryovolcanic Plain - Built
-    Print: "Dungeons/Kit/Cryovolcanic Plain - Built\xB7Brine Pump Hall\xB7Built\xB70.33\xB70.85\xB7Anywhere"
+    Print: "Dungeons/Kit/Cryovolcanic Plain - Built\xB7Brine Pump Hall\xB7Built\xB70.5\xB70.72\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Cryovolcanic Plain - Cave
-    Print: "Dungeons/Kit/Cryovolcanic Plain - Cave\xB7Slush Pipes\xB7Cave\xB71\xB70.58\xB7Anywhere"
+    Print: "Dungeons/Kit/Cryovolcanic Plain - Cave\xB7Slush Pipes\xB7Cave\xB71\xB70.53\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Cryovolcanic Plain - Open
-    Print: "Dungeons/Kit/Cryovolcanic Plain - Open\xB7Frost Fallout\xB7Open\xB70.33\xB70.4\xB7End"
+    Print: "Dungeons/Kit/Cryovolcanic Plain - Open\xB7Frost Fallout\xB7Open\xB70.25\xB70.4\xB7End"
   - Entry: presets/Cold Eruption
-    Print: "Cold Eruption\xB7The mountain is filling. One can hear it from inside.\xB7Normal\xB71\xB7frost drake\xB7ice elemental,frostsprite\xB7\xB710\xB79\xB75\xB7Up\xB72\xB71\xB71\xB73\xB75\xB73\xB75\xB70.35\xB70.95\xB70\xB70.4\xB72.9\xB70\xB70\xB75|style Shaft|Dungeons/Kit/Cryovolcanic Plain - Cave\xB70.6\xB7Anywhere\xB7Cave|Dungeons/Kit/Cryovolcanic Plain - Open\xB70.4\xB7End\xB7Open"
+    Print: "Cold Eruption\xB7The mountain is filling. One can hear it from inside.\xB7Large\xB71\xB7frost drake\xB7ice elemental,frostsprite\xB7\xB713\xB79\xB79\xB7Up\xB72\xB71\xB71\xB73\xB75\xB73\xB75\xB70.35\xB70.95\xB70\xB70.4\xB72.9\xB70\xB70\xB75|style Shaft|lifts 4|Dungeons/Kit/Cryovolcanic Plain - Cave\xB70.6\xB7Anywhere\xB7Cave|Dungeons/Kit/Cryovolcanic Plain - Open\xB70.4\xB7End\xB7Open"
   - Entry: presets/Pipes under Pipes
-    Print: "Pipes under Pipes\xB7Whichever way it once flowed, that is not the way out.\xB7Normal\xB71\xB7ice golem\xB7ice elemental,ice wraith\xB7\xB716\xB75\xB75\xB7Wander\xB72\xB73\xB75\xB70\xB77\xB71\xB70\xB70.1\xB70.9\xB70\xB70.3\xB72.9\xB70\xB73.1\xB70|style Rift|Dungeons/Kit/Cryovolcanic Plain - Cave\xB71\xB7Anywhere\xB7Cave"
+    Print: "Pipes under Pipes\xB7Whichever way it once flowed, that is not the way out.\xB7Normal\xB71\xB7ice golem\xB7ice elemental,ice wraith\xB7\xB716\xB75\xB79\xB7Wander\xB72\xB73\xB75\xB70\xB77\xB71\xB70\xB70.1\xB70.9\xB70\xB70.3\xB72.9\xB70\xB73.1\xB70|style Rift|Dungeons/Kit/Cryovolcanic Plain - Cave\xB71\xB7Anywhere\xB7Cave"
   - Entry: presets/The Frozen Swallow
-    Print: "The Frozen Swallow\xB7The pumps stopped on the stroke. So did the crew.\xB7Normal\xB71\xB7ice golem\xB7frozen dead,clockwork soldier\xB7Forge,Store,Study\xB78\xB74\xB73\xB7Down\xB71\xB72\xB72\xB72\xB71\xB72\xB70\xB70.6\xB71.1\xB70\xB70.45\xB70\xB70\xB73.1\xB71|style Works|Dungeons/Kit/Cryovolcanic Plain - Built\xB70.85\xB7Anywhere\xB7Built|Dungeons/Kit/Cryovolcanic Plain - Cave\xB70.15\xB7Deep\xB7Cave"
+    Print: "The Frozen Swallow\xB7The pumps stopped on the stroke. So did the crew.\xB7Normal\xB71\xB7ice golem\xB7frozen dead,clockwork soldier\xB7Forge,Store,Study\xB710\xB74\xB76\xB7Down\xB71\xB72\xB72\xB72\xB71\xB72\xB70\xB70.6\xB71.1\xB70\xB70.45\xB70\xB70\xB73.1\xB71|style Works|Dungeons/Kit/Cryovolcanic Plain - Built\xB70.85\xB7Anywhere\xB7Built|Dungeons/Kit/Cryovolcanic Plain - Cave\xB70.15\xB7Deep\xB7Cave"
+  - Entry: presets/The Slush Works
+    Print: "The Slush Works\xB7The pipes all lead up from one place, and it is not empty.\xB7Normal\xB71\xB7frost drake\xB7ice elemental,frostsprite\xB7Chapel,Store,Den\xB710\xB79\xB76\xB7Down\xB70\xB74\xB75\xB71\xB74\xB71\xB72\xB70.1\xB71\xB70.2\xB70.7\xB72.9\xB70\xB70\xB73|style Cavern|areas 1\xB7|Dungeons/Kit/Cryovolcanic Plain - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Cryovolcanic Plain - Cave\xB70.4\xB7Anywhere\xB7Cave"

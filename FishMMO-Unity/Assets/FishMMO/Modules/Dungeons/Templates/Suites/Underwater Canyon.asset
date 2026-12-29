@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Underwater Canyon - Built
     Name: Canyon Wall Cells
     Form: 0
-    Weight: 0.66
-    Share: 0.42
+    Weight: 0.75
+    Share: 0.48
     Where: 0
   - Kit: Dungeons/Kit/Underwater Canyon - Cave
     Name: Scour Holes
     Form: 1
     Weight: 1
-    Share: 0.53
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Underwater Canyon - Open
     Name: Canyon Bed
     Form: 2
-    Weight: 0.33
+    Weight: 0.25
     Share: 0.55
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 16
       SideRooms: 3
-      Floors: 5
+      Floors: 9
       Direction: 0
       LockedDoors: 2
       SecretRooms: 0
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Underwater Canyon - Open
@@ -85,7 +90,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 13
       SideRooms: 6
-      Floors: 5
+      Floors: 9
       Direction: 1
       LockedDoors: 1
       SecretRooms: 3
@@ -105,6 +110,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Underwater Canyon - Built
@@ -130,12 +140,12 @@ MonoBehaviour:
     - Ossuary
   - Name: Kettle and Chain
     About: A hole, a pool, a hole.
-    Size: 0
+    Size: 1
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 14
       SideRooms: 2
-      Floors: 6
+      Floors: 10
       Direction: 0
       LockedDoors: 1
       SecretRooms: 1
@@ -155,6 +165,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Underwater Canyon - Cave
@@ -172,18 +187,75 @@ MonoBehaviour:
     - giant eel
     Boss: hydra
     Uses: []
+  - Name: The River's Mouth
+    About: It has teeth of a sort.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 9
+      Floors: 9
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 2
+      Loops: 6
+      Shortcuts: 4
+      Holes: 0
+      MiniBosses: 1
+      Vistas: 5
+      Traps: 0.4
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.3
+      ShortWays: 0.5
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Underwater Canyon - Built
+          Share: 0.6
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Underwater Canyon - Cave
+          Share: 0.4
+          Where: 0
+          Forms: 01y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - eelfolk
+    - sharkfolk
+    Boss: sea serpent
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: 'A river''s bed with no river in it: the sea keeps the shape.'
   - Entry: kits/Dungeons/Kit/Underwater Canyon - Built
-    Print: "Dungeons/Kit/Underwater Canyon - Built\xB7Canyon Wall Cells\xB7Built\xB70.66\xB70.42\xB7Anywhere"
+    Print: "Dungeons/Kit/Underwater Canyon - Built\xB7Canyon Wall Cells\xB7Built\xB70.75\xB70.48\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Underwater Canyon - Cave
-    Print: "Dungeons/Kit/Underwater Canyon - Cave\xB7Scour Holes\xB7Cave\xB71\xB70.53\xB7Anywhere"
+    Print: "Dungeons/Kit/Underwater Canyon - Cave\xB7Scour Holes\xB7Cave\xB71\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Underwater Canyon - Open
-    Print: "Dungeons/Kit/Underwater Canyon - Open\xB7Canyon Bed\xB7Open\xB70.33\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Underwater Canyon - Open\xB7Canyon Bed\xB7Open\xB70.25\xB70.55\xB7Anywhere"
   - Entry: presets/Doors in the Wall
-    Print: "Doors in the Wall\xB7The canyon people buried their dead where the current would talk to them.\xB7Normal\xB71\xB7wraith\xB7drowned one,specter\xB7Tomb,Chapel,Ossuary\xB713\xB76\xB75\xB7Up\xB71\xB73\xB72\xB71\xB71\xB72\xB70\xB70.3\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB72|style Undercroft|Dungeons/Kit/Underwater Canyon - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Underwater Canyon - Cave\xB70.25\xB7Start\xB7Cave"
+    Print: "Doors in the Wall\xB7The canyon people buried their dead where the current would talk to them.\xB7Normal\xB71\xB7wraith\xB7drowned one,specter\xB7Tomb,Chapel,Ossuary\xB713\xB76\xB79\xB7Up\xB71\xB73\xB72\xB71\xB71\xB72\xB70\xB70.3\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB72|style Undercroft|Dungeons/Kit/Underwater Canyon - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Underwater Canyon - Cave\xB70.25\xB7Start\xB7Cave"
   - Entry: presets/Kettle and Chain
-    Print: "Kettle and Chain\xB7A hole, a pool, a hole.\xB7Small\xB71\xB7hydra\xB7eelfolk,giant eel\xB7\xB79\xB72\xB76\xB7Down\xB71\xB71\xB71\xB73\xB78\xB72\xB70\xB70.3\xB71.05\xB70\xB70.5\xB70\xB70\xB73.5\xB71|style Drowned|Dungeons/Kit/Underwater Canyon - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Underwater Canyon - Built\xB70.1\xB7End\xB7Built"
+    Print: "Kettle and Chain\xB7A hole, a pool, a hole.\xB7Normal\xB71\xB7hydra\xB7eelfolk,giant eel\xB7\xB714\xB72\xB710\xB7Down\xB71\xB71\xB71\xB73\xB78\xB72\xB70\xB70.3\xB71.05\xB70\xB70.5\xB70\xB70\xB73.5\xB71|style Drowned|lifts 3|Dungeons/Kit/Underwater Canyon - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Underwater Canyon - Built\xB70.1\xB7End\xB7Built"
   - Entry: presets/The Mud River
-    Print: "The Mud River\xB7It comes down once an age, all at once. It is late.\xB7Normal\xB71\xB7sea serpent\xB7eelfolk,sharkfolk\xB7\xB716\xB73\xB75\xB7Down\xB72\xB70\xB71\xB72\xB76\xB73\xB70\xB70.1\xB71.25\xB70\xB70.75\xB70\xB70\xB73.3\xB78|style Rift|Dungeons/Kit/Underwater Canyon - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Underwater Canyon - Cave\xB70.45\xB7Anywhere\xB7Cave"
+    Print: "The Mud River\xB7It comes down once an age, all at once. It is late.\xB7Normal\xB71\xB7sea serpent\xB7eelfolk,sharkfolk\xB7\xB716\xB73\xB79\xB7Down\xB72\xB70\xB71\xB72\xB76\xB73\xB70\xB70.1\xB71.25\xB70\xB70.75\xB70\xB70\xB73.3\xB78|style Rift|Dungeons/Kit/Underwater Canyon - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Underwater Canyon - Cave\xB70.45\xB7Anywhere\xB7Cave"
+  - Entry: presets/The River's Mouth
+    Print: "The River's Mouth\xB7It has teeth of a sort.\xB7Normal\xB71\xB7sea serpent\xB7eelfolk,sharkfolk\xB7Chapel,Store,Den\xB78\xB79\xB79\xB7Down\xB70\xB72\xB76\xB74\xB70\xB71\xB75\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB73.3\xB73|style Monument|areas 1\xB7|Dungeons/Kit/Underwater Canyon - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Underwater Canyon - Cave\xB70.4\xB7Anywhere\xB7Cave"

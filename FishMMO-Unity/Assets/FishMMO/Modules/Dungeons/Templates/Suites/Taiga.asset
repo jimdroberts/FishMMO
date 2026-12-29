@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Taiga - Built
     Name: Log Fort
     Form: 0
-    Weight: 0.33
-    Share: 0.75
+    Weight: 0.5
+    Share: 0.55
     Where: 0
   - Kit: Dungeons/Kit/Taiga - Cave
     Name: Under the Spruces
     Form: 1
-    Weight: 0.66
-    Share: 0.55
+    Weight: 0.75
+    Share: 0.58
     Where: 0
   - Kit: Dungeons/Kit/Taiga - Open
     Name: Needle Floor
     Form: 2
-    Weight: 1
+    Weight: 0.75
     Share: 0.38
     Where: 1
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 12
       SideRooms: 6
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 3
       SecretRooms: 1
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Taiga - Built
@@ -89,9 +94,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 11
       SideRooms: 5
-      Floors: 4
+      Floors: 7
       Direction: 2
       LockedDoors: 0
       SecretRooms: 5
@@ -111,6 +116,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Taiga - Cave
@@ -135,7 +145,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 10
       SideRooms: 6
-      Floors: 1
+      Floors: 3
       Direction: 2
       LockedDoors: 2
       SecretRooms: 2
@@ -155,6 +165,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Taiga - Open
@@ -172,18 +187,75 @@ MonoBehaviour:
     - thistlekin
     Boss: briarwitch
     Uses: []
+  - Name: The Fort's Dry Moat
+    About: They dug it to keep something in.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 5
+      Floors: 9
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 3
+      Loops: 5
+      Shortcuts: 4
+      Holes: 3
+      MiniBosses: 3
+      Vistas: 5
+      Traps: 0.4
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.7
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Taiga - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Taiga - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - werewolf
+    - thistlekin
+    Boss: briarwitch
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Spruce, moss and log forts that the forest has begun to eat.
   - Entry: kits/Dungeons/Kit/Taiga - Built
-    Print: "Dungeons/Kit/Taiga - Built\xB7Log Fort\xB7Built\xB70.33\xB70.75\xB7Anywhere"
+    Print: "Dungeons/Kit/Taiga - Built\xB7Log Fort\xB7Built\xB70.5\xB70.55\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Taiga - Cave
-    Print: "Dungeons/Kit/Taiga - Cave\xB7Under the Spruces\xB7Cave\xB70.66\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Taiga - Cave\xB7Under the Spruces\xB7Cave\xB70.75\xB70.58\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Taiga - Open
-    Print: "Dungeons/Kit/Taiga - Open\xB7Needle Floor\xB7Open\xB71\xB70.38\xB7Start"
+    Print: "Dungeons/Kit/Taiga - Open\xB7Needle Floor\xB7Open\xB70.75\xB70.38\xB7Start"
   - Entry: presets/Palisade Nine
-    Print: "Palisade Nine\xB7The last fort north. The garrison's orders were never changed.\xB7Normal\xB71\xB7hobgoblin\xB7human,wolffolk\xB7Barracks,Armoury,Store\xB712\xB76\xB72\xB7Wander\xB73\xB71\xB70\xB72\xB72\xB73\xB75\xB70.75\xB70.95\xB70\xB70.35\xB70\xB70\xB70\xB73|style Fortress|Dungeons/Kit/Taiga - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Taiga - Open\xB70.25\xB7Start\xB7Open"
+    Print: "Palisade Nine\xB7The last fort north. The garrison's orders were never changed.\xB7Normal\xB71\xB7hobgoblin\xB7human,wolffolk\xB7Barracks,Armoury,Store\xB712\xB76\xB74\xB7Wander\xB73\xB71\xB70\xB72\xB72\xB73\xB75\xB70.75\xB70.95\xB70\xB70.35\xB70\xB70\xB70\xB73|style Fortress|Dungeons/Kit/Taiga - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Taiga - Open\xB70.25\xB7Start\xB7Open"
   - Entry: presets/Roots Below
-    Print: "Roots Below\xB7The trees lean together here because of what is holding them.\xB7Normal\xB71\xB7bramble beast\xB7rootwalker,mosskin\xB7\xB79\xB75\xB74\xB7Wander\xB70\xB75\xB77\xB71\xB73\xB71\xB70\xB70.1\xB70.75\xB70\xB70.5\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Taiga - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Taiga - Open\xB70.2\xB7Start\xB7Open"
+    Print: "Roots Below\xB7The trees lean together here because of what is holding them.\xB7Normal\xB71\xB7bramble beast\xB7rootwalker,mosskin\xB7\xB711\xB75\xB77\xB7Wander\xB70\xB75\xB77\xB71\xB73\xB71\xB70\xB70.1\xB70.75\xB70\xB70.5\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Taiga - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Taiga - Open\xB70.2\xB7Start\xB7Open"
+  - Entry: presets/The Fort's Dry Moat
+    Print: "The Fort's Dry Moat\xB7They dug it to keep something in.\xB7Normal\xB71\xB7briarwitch\xB7werewolf,thistlekin\xB7Chapel,Store,Den\xB79\xB75\xB79\xB7Wander\xB72\xB73\xB75\xB74\xB73\xB73\xB75\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 2|areas 1\xB7|Dungeons/Kit/Taiga - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Taiga - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/The Moving Mile
-    Print: "The Moving Mile\xB7One path through the wood. It moves.\xB7Normal\xB71\xB7briarwitch\xB7werewolf,thistlekin\xB7\xB710\xB76\xB71\xB7Wander\xB72\xB72\xB77\xB70\xB71\xB71\xB70\xB70.5\xB71.1\xB70\xB70.3\xB70\xB70\xB70\xB75|style Rift|Dungeons/Kit/Taiga - Open\xB70.7\xB7Middle\xB7Open|Dungeons/Kit/Taiga - Cave\xB70.3\xB7Anywhere\xB7Cave"
+    Print: "The Moving Mile\xB7One path through the wood. It moves.\xB7Normal\xB71\xB7briarwitch\xB7werewolf,thistlekin\xB7\xB710\xB76\xB73\xB7Wander\xB72\xB72\xB77\xB70\xB71\xB71\xB70\xB70.5\xB71.1\xB70\xB70.3\xB70\xB70\xB70\xB75|style Rift|Dungeons/Kit/Taiga - Open\xB70.7\xB7Middle\xB7Open|Dungeons/Kit/Taiga - Cave\xB70.3\xB7Anywhere\xB7Cave"

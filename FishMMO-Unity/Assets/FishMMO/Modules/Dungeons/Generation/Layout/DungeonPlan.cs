@@ -145,6 +145,7 @@ namespace FishMMO.Shared.Dungeons
 
 		public Cell Step(int side, int count = 1) => new Cell(X + Sides.X[side] * count, Y, Z + Sides.Z[side] * count);
 		public Cell Up(int count = 1) => new Cell(X, Y + count, Z);
+		public Cell Offset(int x, int y, int z) => new Cell(X + x, Y + y, Z + z);
 		public bool Equals(Cell other) => X == other.X && Y == other.Y && Z == other.Z;
 		public override bool Equals(object obj) => obj is Cell other && Equals(other);
 		public override int GetHashCode() => X * 73856093 ^ Y * 19349663 ^ Z * 83492791;
@@ -490,6 +491,52 @@ namespace FishMMO.Shared.Dungeons
 			return false;
 		}
 
+		/// <summary>
+		/// Whether one can leap from an open edge over one cell of nothing to the floor beyond it: as high as this one, or a
+		/// little lower. Only in great areas, where the broken ends are built out towards each other for it.
+		/// </summary>
+		public bool Leap(Cell c, int side, out Cell to)
+		{
+			CellState s = this[c];
+			Cell gap = c.Step(side);
+			to = gap.Step(side);
+			if (s.Use != CellUse.Floor || s[side] != EdgeKind.Ledge || this[gap].Use != CellUse.Air || this[gap].Space != s.Space || AreaDesign.OfPreset(Spaces[s.Space].Preset) == null)
+			{
+				return false;
+			}
+			for (int down = 0; down <= 1; down++)
+			{
+				Cell low = to.Up(-down);
+				CellState there = this[low];
+				if (there.Use == CellUse.Floor)
+				{
+					int drop = c.Y * 4 + s.Rise - low.Y * 4 - there.Rise;
+					to = low;
+					return drop >= 0 && drop <= AreaPlanner.Drop && there.Space == s.Space && there[Sides.Back(side)] == EdgeKind.Ledge && this[gap.Up(-down)].Use == CellUse.Air;
+				}
+				if (there.Use != CellUse.Air)
+				{
+					return false;
+				}
+			}
+			return false;
+		}
+
+		/// <summary>Whether there is nothing under a cell of air as far down as its space goes, nor anything after that: whoever falls there lands on nothing.</summary>
+		public bool Bottomless(Cell air)
+		{
+			for (int space = this[air].Space; this[air].Use == CellUse.Air && this[air].Space == space; air = air.Up(-1))
+			{
+				Cell below = air.Up(-1);
+				// Rock, or the rock over some other room.
+				if (this[below].Use == CellUse.Empty || this[below].Space != space)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
 		public bool IsEmpty(Cell c) => Inside(c) && cells[Index(c)].Use == CellUse.Empty;
 
 		public DungeonSpace SpaceAt(Cell c)
@@ -662,6 +709,12 @@ namespace FishMMO.Shared.Dungeons
 			for (int i = 0; i < labels.Length; i++)
 			{
 				DungeonSpace space = Spaces[i];
+				AreaDesign area = AreaDesign.OfPreset(space.Preset);
+				if (area != null)
+				{
+					labels[i] = area.Name;
+					continue;
+				}
 				int count = ++counts[space.IsRoom ? (int)space.Role : counts.Length - 1];
 				bool only = space.IsRoom && (space.Role == RoomRole.Start || space.Role == RoomRole.Boss || space.Role == RoomRole.Hub);
 				labels[i] = (space.IsRoom ? Name(space.Role) : "Corridor") + (only ? "" : " " + count);

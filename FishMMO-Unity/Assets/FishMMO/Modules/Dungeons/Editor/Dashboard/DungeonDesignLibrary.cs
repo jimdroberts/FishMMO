@@ -138,7 +138,7 @@ namespace FishMMO.Shared.Dungeons
 				design.Description = string.Empty;
 			}
 			DungeonSettings had = design.Settings;
-			bool whole = follows || DungeonPresets.Classic.Matches(had);
+			bool whole = follows || DungeonPresets.Classic.Matches(had) || Same(had, new DungeonSettings());
 			Take(design, preset, whole);
 			if (whole && land.Seed != 0)
 			{

@@ -17,6 +17,8 @@ namespace FishMMO.Shared.Dungeons
 		public bool Open;
 		/// <summary>Whether a door may be on its outer sides (<see cref="RoomLayout.DoorSide"/>). Already worked out for presets that name no places for doors.</summary>
 		public bool Door;
+		/// <summary>That door is come to by leaping, and no other way: never one of the way to the boss.</summary>
+		public bool Far;
 		/// <summary>Whether the way out after the boss goes through its outer side. Such a cell is not a <see cref="Door"/> as well: nobody should come in there.</summary>
 		public bool Exit;
 		/// <summary>A pile of rubble lies on it.</summary>

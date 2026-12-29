@@ -72,6 +72,58 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>A mesh for each space: rooms out of sight are not drawn.</summary>
 		public override bool SplitGroups => true;
 
+		[System.NonSerialized] private DungeonSectors sectors;
+		[System.NonSerialized] private byte[] sectorsOf;
+		[System.NonSerialized] private List<ModularPart> parts;
+
+		/// <summary>The blocks its spaces are cut into. Main thread first: it is read from the plan once.</summary>
+		public DungeonSectors Sectors
+		{
+			get
+			{
+				if (sectorsOf != plan)
+				{
+					sectorsOf = plan;
+					sectors = plan != null && plan.Length > 0 ? new DungeonSectors(DungeonPlanCodec.Read(plan)) : null;
+					parts = null;
+				}
+				return sectors;
+			}
+		}
+
+		[System.NonSerialized] private uint[] painted;
+		[System.NonSerialized] private byte[] paintedOf;
+
+		/// <summary>The colour and cover of the rock of one of its spaces (<see cref="AreaDesign.Painted"/>), 0 for a room's.</summary>
+		public uint PaintedOf(int space)
+		{
+			if (paintedOf != plan)
+			{
+				paintedOf = plan;
+				painted = plan != null && plan.Length > 0 ? PaintedIn(DungeonPlanCodec.Read(plan)) : null;
+			}
+			return painted != null && space >= 0 && space < painted.Length ? painted[space] : 0u;
+		}
+
+		private static uint[] PaintedIn(DungeonPlan plan) => plan.Spaces.ConvertAll(space => AreaDesign.Of(plan, space)?.Painted ?? 0u).ToArray();
+
+		public override int PartOf(int group, Vector3 at) => Sectors != null ? Sectors.Of(group, at) : group;
+
+		public override int GroupOf(int part) => Sectors != null && part < Sectors.Count ? Sectors[part].Space : part;
+
+		/// <summary>One with a great area comes and goes with the player.</summary>
+		public override IReadOnlyList<ModularPart> Parts
+		{
+			get
+			{
+				if (Sectors == null || !Sectors.Any)
+				{
+					return null;
+				}
+				return parts ??= Sectors.Parts();
+			}
+		}
+
 		/// <summary>
 		/// A room four cells across is drawn light from about 28 m off, whatever the quality's own bias would make of it: what a
 		/// light room leaves out is smaller than a few pixels there on any screen. The last height is nothing, so a far room never

@@ -12,7 +12,7 @@ namespace FishMMO.Shared.Dungeons
 		/// </summary>
 		public RoomLayout Lay(int turn, int extraX, int extraZ)
 		{
-			RoomLayout layout = Build(Math.Max(0, Math.Min(extraX, MostX)), Math.Max(0, Math.Min(extraZ, MostZ)), out _);
+			RoomLayout layout = whole ?? Build(Math.Max(0, Math.Min(extraX, MostX)), Math.Max(0, Math.Min(extraZ, MostZ)), out _);
 			return (turn & 7) == 0 ? layout : Turned(layout, turn & 7);
 		}
 
@@ -27,7 +27,7 @@ namespace FishMMO.Shared.Dungeons
 					continue;
 				}
 				RoomLayout layout = Build(x, z, out string why);
-				why = why ?? CheckWays(layout, x, z);
+				why = why ?? CheckWays(layout, x, z) ?? CheckLifts(layout, x, z);
 				if (why != null)
 				{
 					return way == 0 ? why : $"stretched by {x} columns and {z} rows: {why}";
@@ -670,6 +670,38 @@ namespace FishMMO.Shared.Dungeons
 			drawing.Layout = layout;
 			string at = drawing.Name(ground.Floors[stray]);
 			return noWayBack ? $"{at}: there is a way to this floor and none back on foot." : $"{at}: this floor cannot be come to on foot from the doors.";
+		}
+
+		/// <summary>Whether each lift that is drawn has a gallery to rise to. What it is built of is only known in a dungeon (<see cref="DungeonLifts.TryRead"/>).</summary>
+		private string CheckLifts(RoomLayout layout, int extraX, int extraZ)
+		{
+			foreach (DungeonLandmark landmark in layout.Landmarks)
+			{
+				if (!DungeonLifts.Is(landmark))
+				{
+					continue;
+				}
+				string why = null;
+				RoomCell foot = layout.At(landmark.Cell);
+				if (foot.Use != CellUse.Floor || foot.Rise != 0 || foot.Cut != CellCut.None)
+				{
+					why = "a lift rises from a level floor that is neither raised nor cut";
+				}
+				bool gallery = false;
+				for (int up = 1; up <= DungeonLifts.MostStoreys && !gallery && layout.Use(landmark.Cell.Up(up)) == CellUse.Air; up++)
+				{
+					Cell at = landmark.Cell.Up(up).Step(landmark.Side & 3);
+					gallery = layout.Use(at) == CellUse.Floor && layout.At(at).Rise == 0 && !layout.At(landmark.Cell.Up(up)).Open;
+				}
+				why = why ?? (gallery ? null : "there is no floor with a railing on the side it looks to, one to four storeys up, for the lift to rise to");
+				if (why != null)
+				{
+					Drawing drawing = Draw(extraX, extraZ);
+					drawing.Layout = layout;
+					return $"{drawing.Name(landmark.Cell)}: {why}.";
+				}
+			}
+			return null;
 		}
 
 		/// <summary>The layout mirrored first when <paramref name="turn"/> has 4 in it, then turned so many quarters to the right.</summary>

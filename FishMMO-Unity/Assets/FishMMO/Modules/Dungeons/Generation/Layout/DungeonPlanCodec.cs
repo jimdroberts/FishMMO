@@ -179,11 +179,16 @@ namespace FishMMO.Shared.Dungeons
 
 		// ── Settings ──────────────────────────────────────────────────
 
+		/// <summary>What the settings' first byte, less one, says is written of them besides what always is.</summary>
+		private const int Sized = 1, Flooded = 2, Lifted = 4, Vast = 8;
+
 		private static void WriteSettings(Writer w, DungeonSettings s)
 		{
 			// The sizes are written only when one is asked for: most dungeons are of the usual size.
 			bool sized = s != null && (s.Fits != 0f || s.FitsWide != 0f || s.BossFits != 0f || s.ShortWays != 0f);
-			w.Byte((byte)(s == null ? 0 : sized ? 2 : 1));
+			// So are the water, the lifts and the great areas: a dungeon without them has the bytes it had before there were any.
+			bool flooded = s != null && s.Flood > 0f, lifted = s != null && s.Lifts != 0, vast = s != null && s.Areas != 0;
+			w.Byte((byte)(s == null ? 0 : 1 + (sized ? Sized : 0) + (flooded ? Flooded : 0) + (lifted ? Lifted : 0) + (vast ? Vast : 0)));
 			if (s == null)
 			{
 				return;
@@ -228,6 +233,24 @@ namespace FishMMO.Shared.Dungeons
 			w.Float(s.Presets);
 			w.Float(s.Passages);
 			WriteTexts(w, s.OwnRooms);
+			if (flooded)
+			{
+				w.Float(s.Flood);
+				w.Byte((byte)(s.FloodBreathable ? 1 : 0));
+			}
+			if (lifted)
+			{
+				w.Signed(s.Lifts);
+			}
+			if (vast)
+			{
+				w.Signed(s.Areas);
+				w.Int(s.AreaKinds?.Count ?? 0);
+				for (int i = 0; i < (s.AreaKinds?.Count ?? 0); i++)
+				{
+					w.Signed(s.AreaKinds[i]);
+				}
+			}
 		}
 
 		private static void WriteTexts(Writer w, List<string> texts)
@@ -254,7 +277,8 @@ namespace FishMMO.Shared.Dungeons
 			{
 				return null;
 			}
-			if (kind > 2)
+			int parts = kind - 1;
+			if (parts > (Sized | Flooded | Lifted | Vast))
 			{
 				throw new FormatException("The dungeon plan's settings are of no known kind.");
 			}
@@ -275,7 +299,7 @@ namespace FishMMO.Shared.Dungeons
 				}
 				s.Mix.Kits.Add(kit);
 			}
-			if (kind == 2)
+			if ((parts & Sized) != 0)
 			{
 				s.Fits = r.Float();
 				s.FitsWide = r.Float();
@@ -291,6 +315,23 @@ namespace FishMMO.Shared.Dungeons
 			s.Presets = r.Float();
 			s.Passages = r.Float();
 			ReadTexts(r, s.OwnRooms);
+			if ((parts & Flooded) != 0)
+			{
+				s.Flood = r.Float();
+				s.FloodBreathable = r.Byte() != 0;
+			}
+			if ((parts & Lifted) != 0)
+			{
+				s.Lifts = r.Signed();
+			}
+			if ((parts & Vast) != 0)
+			{
+				s.Areas = r.Signed();
+				for (int i = 0, count = r.Count(); i < count; i++)
+				{
+					s.AreaKinds.Add(r.Signed());
+				}
+			}
 			return s;
 		}
 

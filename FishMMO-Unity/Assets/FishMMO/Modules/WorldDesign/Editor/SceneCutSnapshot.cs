@@ -291,7 +291,7 @@ namespace FishMMO.Shared.WorldDesign
 				}
 				Debug.Log($"[Cut snapshot] Re-cut '{sceneName}': {result.Plan}, {result.ReliefMetres:0} m of relief, floor at {result.GroundAltitudeMetres:0} m, " +
 					$"radius {result.RadiusKm:0.##} km, vertical scale {result.VerticalScale:0.####}, " +
-					$"backdrop {result.BackdropReachMetres:0} m past the edge ({result.BackdropVertices} vertices), backup in '{result.BackupFolder}'.");
+					$"backdrop {result.BackdropReachMetres:0} m past the edge ({result.BackdropVertices} vertices).");
 				entry = Reload(entryPath, bodyPath);
 			}
 			if (Environment.GetEnvironmentVariable("FISHMMO_SNAPSHOT") == "0")

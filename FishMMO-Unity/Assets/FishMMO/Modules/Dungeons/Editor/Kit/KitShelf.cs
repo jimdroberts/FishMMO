@@ -48,6 +48,7 @@ namespace FishMMO.Shared.Dungeons
 			List<KitPiece> near = All(Cut(form, false)), far = All(Cut(form, true));
 			Bend(form, near, false);
 			Bend(form, far, true);
+			System.Threading.Tasks.Parallel.ForEach(far, KitThin.Thin);
 			for (int i = 0; i < near.Count; i++)
 			{
 				if (near[i].Name != far[i].Name)

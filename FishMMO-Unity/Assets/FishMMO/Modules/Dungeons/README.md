@@ -11,6 +11,8 @@ Open the **FishMMO Dashboard**, group **World Building**, page **Dungeons**.
 3. To change it, open it under **My dungeons**. **Another one** draws a new layout from the same settings; the map and the 3D view show it before it is built.
 4. **Build scene** builds it again. The scene is saved, placed in the World Atlas's dungeon layer, linked to its entrance and registered in Addressables.
 
+**Layout** under *2 Shape* chooses between **Rooms and corridors** and **Great areas**: a few huge chambers with ledges, bridges and ways down, and the rooms built off them. With great areas you can pick which kinds it may have. **New version** lays the same kind anew, and **Keep this one** remembers a version you like.
+
 The first time on a machine the pieces have to be made: the page's **Make them** button and its list of steps do that. They are generated art and are not in the repository.
 
 Building again replaces only what the builder made. Whatever you put under the scene's **Exterior (yours)** object is kept.
@@ -52,8 +54,24 @@ A random design holds one or more dungeons it can turn into. A run gets a seed; 
 | Broken floors | A drop into the room below. There is always a way back up. |
 | Traps | Take the middle of a corridor and leave a way past along the wall. Their damage is in `Templates/Triggers`. |
 | Views | Outer walls broken open. An invisible edge stops anyone falling out. |
+| Low walls | Waist-high walls to look and shoot over. They end in posts and follow raised floors. |
+| Lifts | A pillar that rises to a gallery, waits and sinks again. It goes by the server's clock, so nothing is sent for it. Creatures walk round it. |
+| Water | **Flooded** sets how much of a dungeon stands under water, and whether one can breathe in it. One swims there. |
+| Air | Mist, haze and motes come from the kit and vary with the seed. |
+| Doors | A shut door stops creatures and their sight. |
 | Creatures | From the design, or fitting the theme. The boss's death completes the run. |
 | Way out | An arch in the first room and one behind the boss. |
+
+## Films
+
+The part **Films** of the page flies through a dungeon by itself and saves it as a WebM. Pick the dungeon, press **Find the way**, look at it with **Play**, then **Make a film…**. The film is made as good as **Most megabytes** allows. FFmpeg has to be installed. **Put the camera in the scene** puts the game's own cinematic camera on the same way in the dungeon's scene, where its spline can be changed by hand.
+
+## Lifts and water elsewhere
+
+Both work in any scene, not only in dungeons:
+
+- **Lift** on an object with a collider: set where it goes and how fast, and whether it goes by itself or by a switch. Its deck has to be the top of the collider.
+- A **Region** whose **Area** is *Water* is swum in, as long as it has a box collider. **Water Volume** does the same without a region.
 
 ## Views outside
 

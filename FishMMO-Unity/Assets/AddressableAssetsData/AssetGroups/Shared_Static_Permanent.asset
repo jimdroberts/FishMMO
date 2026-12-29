@@ -71,6 +71,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 0215d9fc5a1146f586d228bf78ce2dfb
+    m_Address: Log Cabin Kit
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 02221a040b7644968e383c98f8b447fa
     m_Address: Great Elk
     m_ReadOnly: 0
@@ -5531,6 +5538,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 4b38c2f1a129627b4a51c43a81744787
+    m_Address: Structure/Village Cottage Plot Structure
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 4b391298b25cf88ba974e2a9a4ab5551
     m_Address: Gesho Leaves
     m_ReadOnly: 0
@@ -5876,6 +5890,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 4fc73b2e2791ccc57bd9b1e4d8e95626
     m_Address: Drain Life Projectile
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 4fcc9cb8d713455f8985dc199cfae9ff
+    m_Address: Stone Cottage Kit
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -10879,6 +10900,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 9725f0ba3763a17c3b6d76dd91130108
+    m_Address: Structure/Family House Plot Structure
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 9728fa77e16620b09ba0fef52f343e9a
     m_Address: Faction/Lantern Ghost
     m_ReadOnly: 0
@@ -15624,6 +15652,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: dd3606c4906aaadcb8cf23614f1ddb16
+    m_Address: Structure/Log Cabin Plot Structure
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: dd4222c0da1a934f986eab23d71e3a29
     m_Address: Ant-gold Sand
     m_ReadOnly: 0
@@ -16429,6 +16464,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: e70ac6a36f294e4ca247cdce7ed00293
+    m_Address: Village Cottage Kit
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: e748d5fb66e53e3f89be35bc4ee302dd
     m_Address: Necropolis - Plundered (Medium)
     m_ReadOnly: 0
@@ -16627,6 +16669,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: ea7066c2cb5cd9d36a7a4a1dd7eb71d4
     m_Address: a lionfolk townsperson
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: ea7453720c7c53897ab451dc51d2b116
+    m_Address: Structure/Stone Cottage Plot Structure
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -17327,6 +17376,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: f22e220bbe790559bb5c5429bc9410d9
     m_Address: a dire bear
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f233c7fc77544810ae04a66fa07ed839
+    m_Address: Family House Kit
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent

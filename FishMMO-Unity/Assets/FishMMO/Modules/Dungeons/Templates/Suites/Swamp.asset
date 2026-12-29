@@ -18,30 +18,30 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Swamp - Built
     Name: Stilt Warren
     Form: 0
-    Weight: 0.66
-    Share: 0.7
+    Weight: 0.75
+    Share: 0.58
     Where: 0
   - Kit: Dungeons/Kit/Swamp - Cave
     Name: Sucking Holes
     Form: 1
-    Weight: 0.33
-    Share: 0.8
+    Weight: 0.5
+    Share: 0.72
     Where: 0
   - Kit: Dungeons/Kit/Swamp - Open
     Name: Black Pools
     Form: 2
-    Weight: 1
+    Weight: 0.75
     Share: 0.26
     Where: 1
   Presets:
   - Name: Hag's Larder
     About: Jars on jars. Some of them knock back.
-    Size: 0
+    Size: 1
     Weight: 1
     Settings:
-      MainRooms: 5
+      MainRooms: 7
       SideRooms: 6
-      Floors: 1
+      Floors: 3
       Direction: 0
       LockedDoors: 1
       SecretRooms: 4
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp - Open
@@ -91,7 +96,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 12
       SideRooms: 8
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 2
       SecretRooms: 4
@@ -111,6 +116,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp - Built
@@ -139,9 +149,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 7
+      MainRooms: 10
       SideRooms: 5
-      Floors: 3
+      Floors: 6
       Direction: 0
       LockedDoors: 0
       SecretRooms: 3
@@ -161,6 +171,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp - Cave
@@ -178,18 +193,75 @@ MonoBehaviour:
     - marsh leech
     Boss: mire shambler
     Uses: []
+  - Name: The Dry Place
+    About: Everybody in the swamp knows of it, and nobody lives there.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 8
+      Floors: 9
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 4
+      Loops: 4
+      Shortcuts: 4
+      Holes: 2
+      MiniBosses: 2
+      Vistas: 4
+      Traps: 0.4
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 2.9
+      ShortWays: 0.3
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Swamp - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Swamp - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - bog goblin
+    - frogfolk
+    Boss: bog troll
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Black water, leaning walls, lights that are not lamps.
   - Entry: kits/Dungeons/Kit/Swamp - Built
-    Print: "Dungeons/Kit/Swamp - Built\xB7Stilt Warren\xB7Built\xB70.66\xB70.7\xB7Anywhere"
+    Print: "Dungeons/Kit/Swamp - Built\xB7Stilt Warren\xB7Built\xB70.75\xB70.58\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Swamp - Cave
-    Print: "Dungeons/Kit/Swamp - Cave\xB7Sucking Holes\xB7Cave\xB70.33\xB70.8\xB7Anywhere"
+    Print: "Dungeons/Kit/Swamp - Cave\xB7Sucking Holes\xB7Cave\xB70.5\xB70.72\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Swamp - Open
-    Print: "Dungeons/Kit/Swamp - Open\xB7Black Pools\xB7Open\xB71\xB70.26\xB7Start"
+    Print: "Dungeons/Kit/Swamp - Open\xB7Black Pools\xB7Open\xB70.75\xB70.26\xB7Start"
   - Entry: presets/Goblin Causeway
-    Print: "Goblin Causeway\xB7Three villages on one row of posts, all at war.\xB7Normal\xB71\xB7bog troll\xB7bog goblin,frogfolk\xB7Barracks,Barracks,Den\xB712\xB78\xB72\xB7Wander\xB72\xB74\xB75\xB74\xB73\xB74\xB73\xB70.45\xB71.05\xB70\xB70.45\xB70\xB70\xB72.9\xB76|style Works|Dungeons/Kit/Swamp - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/Swamp - Open\xB70.3\xB7Anywhere\xB7Open"
+    Print: "Goblin Causeway\xB7Three villages on one row of posts, all at war.\xB7Normal\xB71\xB7bog troll\xB7bog goblin,frogfolk\xB7Barracks,Barracks,Den\xB712\xB78\xB74\xB7Wander\xB72\xB74\xB75\xB74\xB73\xB74\xB73\xB70.45\xB71.05\xB70\xB70.45\xB70\xB70\xB72.9\xB76|style Works|lifts 3|Dungeons/Kit/Swamp - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/Swamp - Open\xB70.3\xB7Anywhere\xB7Open"
   - Entry: presets/Hag's Larder
-    Print: "Hag's Larder\xB7Jars on jars. Some of them knock back.\xB7Small\xB71\xB7hag\xB7hag,boggart\xB7Store,Study,Study\xB75\xB76\xB71\xB7Down\xB71\xB74\xB71\xB71\xB70\xB70\xB70\xB70.5\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Swamp - Open\xB70.3\xB7Start\xB7Open|Dungeons/Kit/Swamp - Built\xB70.7\xB7Anywhere\xB7Built"
+    Print: "Hag's Larder\xB7Jars on jars. Some of them knock back.\xB7Normal\xB71\xB7hag\xB7hag,boggart\xB7Store,Study,Study\xB77\xB76\xB73\xB7Down\xB71\xB74\xB71\xB71\xB70\xB70\xB70\xB70.5\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Swamp - Open\xB70.3\xB7Start\xB7Open|Dungeons/Kit/Swamp - Built\xB70.7\xB7Anywhere\xB7Built"
+  - Entry: presets/The Dry Place
+    Print: "The Dry Place\xB7Everybody in the swamp knows of it, and nobody lives there.\xB7Normal\xB71\xB7bog troll\xB7bog goblin,frogfolk\xB7Chapel,Store,Den\xB710\xB78\xB79\xB7Down\xB71\xB74\xB74\xB74\xB72\xB72\xB74\xB70.4\xB71\xB70.3\xB70.7\xB70\xB70\xB72.9\xB73|style Monument|lifts 1|areas 1\xB7|Dungeons/Kit/Swamp - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Swamp - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/What the Mud Keeps
-    Print: "What the Mud Keeps\xB7It gives back a little at a time.\xB7Normal\xB71\xB7mire shambler\xB7bog mummy,marsh leech\xB7\xB77\xB75\xB73\xB7Down\xB70\xB73\xB71\xB73\xB78\xB72\xB71\xB70.05\xB70.95\xB70\xB70.5\xB70\xB70\xB70\xB71|style Drowned|Dungeons/Kit/Swamp - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Swamp - Open\xB70.2\xB7Start\xB7Open"
+    Print: "What the Mud Keeps\xB7It gives back a little at a time.\xB7Normal\xB71\xB7mire shambler\xB7bog mummy,marsh leech\xB7\xB710\xB75\xB76\xB7Down\xB70\xB73\xB71\xB73\xB78\xB72\xB71\xB70.05\xB70.95\xB70\xB70.5\xB70\xB70\xB70\xB71|style Drowned|lifts 3|Dungeons/Kit/Swamp - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Swamp - Open\xB70.2\xB7Start\xB7Open"

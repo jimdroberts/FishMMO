@@ -1,3 +1,4 @@
+using FishMMO.Shared;
 using Unity.AI.Navigation.LowLevel;
 using Unity.Burst;
 using Unity.Collections;
@@ -212,6 +213,54 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			}
 			Counts[0] = moves;
 			Counts[1] = replans;
+		}
+	}
+
+	/// <summary>Stops each step at the shut doors of the body's own scene copy (<see cref="ShutDoors"/>), before the NavMesh takes it.</summary>
+	[BurstCompile]
+	internal struct NpcDoorJob : IJobParallelFor
+	{
+		/// <summary>Every shut leaf, those of one scene copy side by side, and where each copy's begin and how many they are.</summary>
+		[ReadOnly] public NativeArray<DoorLeaf> Leaves;
+		[ReadOnly] public NativeArray<int2> Scenes;
+		public int SceneCount;
+		[ReadOnly] public NativeArray<int> MoveAgents;
+		[ReadOnly] public NativeArray<NavLocation> MoveLocations;
+		[ReadOnly] public NativeArray<NpcAgentInput> Inputs;
+		public NativeArray<Vector3> MoveTargets;
+		[NativeDisableParallelForRestriction] public NativeArray<NpcAgentState> States;
+
+		public void Execute(int j)
+		{
+			int d = MoveAgents[j];
+			NpcAgentState s = States[d];
+			bool held = false;
+			if ((Inputs[d].Control & NpcAgentInput.PassesDoors) == 0)
+			{
+				float3 from = MoveLocations[j].position, to = MoveTargets[j];
+				for (int c = 0; c < SceneCount; c++)
+				{
+					int2 range = Scenes[c];
+					if (!Leaves[range.x].Scene.Equals(s.Physics))
+					{
+						continue;
+					}
+					for (int i = range.x; i < range.x + range.y; i++)
+					{
+						held |= Leaves[i].Holds(from, ref to, s.Radius, s.Height);
+					}
+					break;
+				}
+				if (held)
+				{
+					MoveTargets[j] = to;
+				}
+			}
+			if (held != s.Has(NpcAgentFlags.HeldByDoor))
+			{
+				s.Set(NpcAgentFlags.HeldByDoor, held);
+				States[d] = s;
+			}
 		}
 	}
 

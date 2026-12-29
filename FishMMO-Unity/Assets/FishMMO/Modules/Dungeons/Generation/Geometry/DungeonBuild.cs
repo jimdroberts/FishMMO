@@ -121,9 +121,11 @@ namespace FishMMO.Shared.Dungeons
 		Pool = 137, PoolRim = 138,
 		/// <summary>A cell's width of wall with a barred opening from the waist up (<see cref="EdgeKind.Window"/>), the same from both sides.</summary>
 		Window = 139,
+		/// <summary>What a low wall ends in and turns its corners round, on a corner of the grid where no wall, post or pier stands.</summary>
+		LowWallPost = 140,
 
 		/// <summary>One more than the highest.</summary>
-		Count = 140,
+		Count = 141,
 	}
 
 	/// <summary>What the placer needs to know of a dungeon's kits, free of any asset. Read from several threads at once: it must not change.</summary>

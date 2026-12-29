@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Woodland - Built
     Name: Flint and Oak
     Form: 0
-    Weight: 0.66
-    Share: 0.57
+    Weight: 0.75
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Woodland - Cave
     Name: Flint Mine
     Form: 1
     Weight: 1
-    Share: 0.43
+    Share: 0.48
     Where: 0
   - Kit: Dungeons/Kit/Woodland - Open
     Name: Bluebell Ride
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.27
     Where: 1
   Presets:
@@ -39,9 +39,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 6
+      MainRooms: 8
       SideRooms: 6
-      Floors: 2
+      Floors: 4
       Direction: 0
       LockedDoors: 2
       SecretRooms: 6
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Woodland - Built
@@ -110,6 +115,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Woodland - Cave
@@ -136,7 +146,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 13
       SideRooms: 3
-      Floors: 4
+      Floors: 7
       Direction: 2
       LockedDoors: 2
       SecretRooms: 2
@@ -156,6 +166,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Woodland - Open
@@ -177,18 +192,75 @@ MonoBehaviour:
     - brownie
     Boss: headless rider
     Uses: []
+  - Name: The Way under the Way
+    About: So deep the trees close over it, and then the ground does.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 9
+      Floors: 8
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 4
+      Loops: 3
+      Shortcuts: 3
+      Holes: 2
+      MiniBosses: 3
+      Vistas: 6
+      Traps: 0.3
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0.6
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Woodland - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Woodland - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - foxfolk
+    - kobold
+    Boss: earth elemental
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: 'Chalk under bluebells: flint mines, hollow ways and barrows with good doors.'
   - Entry: kits/Dungeons/Kit/Woodland - Built
-    Print: "Dungeons/Kit/Woodland - Built\xB7Flint and Oak\xB7Built\xB70.66\xB70.57\xB7Anywhere"
+    Print: "Dungeons/Kit/Woodland - Built\xB7Flint and Oak\xB7Built\xB70.75\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Woodland - Cave
-    Print: "Dungeons/Kit/Woodland - Cave\xB7Flint Mine\xB7Cave\xB71\xB70.43\xB7Anywhere"
+    Print: "Dungeons/Kit/Woodland - Cave\xB7Flint Mine\xB7Cave\xB71\xB70.48\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Woodland - Open
-    Print: "Dungeons/Kit/Woodland - Open\xB7Bluebell Ride\xB7Open\xB70.66\xB70.27\xB7Start"
+    Print: "Dungeons/Kit/Woodland - Open\xB7Bluebell Ride\xB7Open\xB70.5\xB70.27\xB7Start"
   - Entry: presets/Barrow of the Good Door
-    Print: "Barrow of the Good Door\xB7Someone still oils the hinges.\xB7Normal\xB71\xB7ghost knight\xB7wight\xB7Tomb,Library,Chapel\xB76\xB76\xB72\xB7Down\xB72\xB76\xB70\xB71\xB71\xB70\xB70\xB70.4\xB70.85\xB70\xB70.2\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Woodland - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Woodland - Cave\xB70.25\xB7Secret\xB7Cave"
+    Print: "Barrow of the Good Door\xB7Someone still oils the hinges.\xB7Normal\xB71\xB7ghost knight\xB7wight\xB7Tomb,Library,Chapel\xB78\xB76\xB74\xB7Down\xB72\xB76\xB70\xB71\xB71\xB70\xB70\xB70.4\xB70.85\xB70\xB70.2\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Woodland - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Woodland - Cave\xB70.25\xB7Secret\xB7Cave"
   - Entry: presets/The Hollow Way
-    Print: "The Hollow Way\xB7Down the lane, through the gatehouse, under the hill.\xB7Normal\xB71\xB7headless rider\xB7thistlekin,brownie\xB7\xB713\xB73\xB74\xB7Wander\xB72\xB72\xB71\xB72\xB73\xB71\xB73\xB70.25\xB71.1\xB70\xB70.3\xB70\xB70\xB70\xB72|style Rift|Dungeons/Kit/Woodland - Open\xB70.35\xB7Start\xB7Open|Dungeons/Kit/Woodland - Built\xB70.4\xB7Middle\xB7Built|Dungeons/Kit/Woodland - Cave\xB70.25\xB7End\xB7Cave"
+    Print: "The Hollow Way\xB7Down the lane, through the gatehouse, under the hill.\xB7Normal\xB71\xB7headless rider\xB7thistlekin,brownie\xB7\xB713\xB73\xB77\xB7Wander\xB72\xB72\xB71\xB72\xB73\xB71\xB73\xB70.25\xB71.1\xB70\xB70.3\xB70\xB70\xB70\xB72|style Rift|Dungeons/Kit/Woodland - Open\xB70.35\xB7Start\xB7Open|Dungeons/Kit/Woodland - Built\xB70.4\xB7Middle\xB7Built|Dungeons/Kit/Woodland - Cave\xB70.25\xB7End\xB7Cave"
+  - Entry: presets/The Way under the Way
+    Print: "The Way under the Way\xB7So deep the trees close over it, and then the ground does.\xB7Normal\xB71\xB7earth elemental\xB7foxfolk,kobold\xB7Chapel,Store,Den\xB710\xB79\xB78\xB7Down\xB71\xB74\xB73\xB73\xB72\xB73\xB76\xB70.3\xB71\xB70.6\xB70.7\xB70\xB70\xB73.1\xB73|style Shaft|lifts 1|areas 1\xB7|Dungeons/Kit/Woodland - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Woodland - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/White Galleries
     Print: "White Galleries\xB7A mine as wide as a parish and never more than one floor from the grass.\xB7Normal\xB71\xB7earth elemental\xB7foxfolk,kobold\xB7Mine\xB712\xB78\xB72\xB7Wander\xB72\xB76\xB78\xB70\xB71\xB71\xB72\xB70.3\xB70.8\xB70\xB70.3\xB70\xB70\xB73.1\xB72|style Works|Dungeons/Kit/Woodland - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Woodland - Open\xB70.2\xB7End\xB7Open"

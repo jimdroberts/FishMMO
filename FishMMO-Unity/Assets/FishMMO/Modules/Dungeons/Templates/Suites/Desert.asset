@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Desert - Built
     Name: Sand Kings' Tomb
     Form: 0
-    Weight: 0.66
-    Share: 0.72
+    Weight: 0.75
+    Share: 0.6
     Where: 0
   - Kit: Dungeons/Kit/Desert - Cave
     Name: Wind Slots
     Form: 1
-    Weight: 0.66
-    Share: 0.4
+    Weight: 0.75
+    Share: 0.48
     Where: 0
   - Kit: Dungeons/Kit/Desert - Open
     Name: Among the Dunes
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.37
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 11
       SideRooms: 6
-      Floors: 4
+      Floors: 7
       Direction: 0
       LockedDoors: 4
       SecretRooms: 5
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Desert - Built
@@ -91,7 +96,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 12
       SideRooms: 4
-      Floors: 3
+      Floors: 6
       Direction: 0
       LockedDoors: 1
       SecretRooms: 0
@@ -111,6 +116,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Desert - Cave
@@ -135,7 +145,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 13
       SideRooms: 9
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 1
       SecretRooms: 4
@@ -155,6 +165,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Desert - Open
@@ -178,18 +193,75 @@ MonoBehaviour:
     - Store
     - Library
     - Forge
+  - Name: The King's Whole Country
+    About: He wanted it with him. All of it.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 4
+      Floors: 8
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 6
+      Loops: 5
+      Shortcuts: 3
+      Holes: 4
+      MiniBosses: 1
+      Vistas: 3
+      Traps: 0.3
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3
+      ShortWays: 0.4
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Desert - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Desert - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - dust wraith
+    - mummy
+    Boss: sand golem
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Tombs cut in Nubian stone, and the sand always coming in after.
   - Entry: kits/Dungeons/Kit/Desert - Built
-    Print: "Dungeons/Kit/Desert - Built\xB7Sand Kings' Tomb\xB7Built\xB70.66\xB70.72\xB7Anywhere"
+    Print: "Dungeons/Kit/Desert - Built\xB7Sand Kings' Tomb\xB7Built\xB70.75\xB70.6\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Desert - Cave
-    Print: "Dungeons/Kit/Desert - Cave\xB7Wind Slots\xB7Cave\xB70.66\xB70.4\xB7Anywhere"
+    Print: "Dungeons/Kit/Desert - Cave\xB7Wind Slots\xB7Cave\xB70.75\xB70.48\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Desert - Open
-    Print: "Dungeons/Kit/Desert - Open\xB7Among the Dunes\xB7Open\xB70.66\xB70.37\xB7Anywhere"
+    Print: "Dungeons/Kit/Desert - Open\xB7Among the Dunes\xB7Open\xB70.5\xB70.37\xB7Anywhere"
   - Entry: presets/City under the Erg
-    Print: "City under the Erg\xB7The dunes moved on, and there were streets.\xB7Large\xB71\xB7sand golem\xB7dust wraith,mummy\xB7Store,Library,Forge\xB713\xB79\xB72\xB7Wander\xB71\xB74\xB75\xB71\xB75\xB71\xB78\xB70.15\xB71.15\xB70\xB70.9\xB70\xB70\xB73\xB77|style Court|Dungeons/Kit/Desert - Open\xB70.45\xB7Anywhere\xB7Open|Dungeons/Kit/Desert - Built\xB70.55\xB7Anywhere\xB7Built"
+    Print: "City under the Erg\xB7The dunes moved on, and there were streets.\xB7Large\xB71\xB7sand golem\xB7dust wraith,mummy\xB7Store,Library,Forge\xB713\xB79\xB74\xB7Wander\xB71\xB74\xB75\xB71\xB75\xB71\xB78\xB70.15\xB71.15\xB70\xB70.9\xB70\xB70\xB73\xB77|style Court|lifts 1|Dungeons/Kit/Desert - Open\xB70.45\xB7Anywhere\xB7Open|Dungeons/Kit/Desert - Built\xB70.55\xB7Anywhere\xB7Built"
   - Entry: presets/Slot Canyon
-    Print: "Slot Canyon\xB7One can touch both walls. Something has scratched them higher up.\xB7Normal\xB71\xB7giant serpent\xB7sandstrider,scorpion\xB7\xB712\xB74\xB73\xB7Down\xB71\xB70\xB71\xB72\xB73\xB71\xB77\xB70.15\xB71.1\xB70\xB70.75\xB70\xB70\xB70\xB73|style Rift|Dungeons/Kit/Desert - Cave\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Desert - Open\xB70.3\xB7End\xB7Open"
+    Print: "Slot Canyon\xB7One can touch both walls. Something has scratched them higher up.\xB7Normal\xB71\xB7giant serpent\xB7sandstrider,scorpion\xB7\xB712\xB74\xB76\xB7Down\xB71\xB70\xB71\xB72\xB73\xB71\xB77\xB70.15\xB71.1\xB70\xB70.75\xB70\xB70\xB70\xB73|style Rift|Dungeons/Kit/Desert - Cave\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Desert - Open\xB70.3\xB7End\xB7Open"
+  - Entry: presets/The King's Whole Country
+    Print: "The King's Whole Country\xB7He wanted it with him. All of it.\xB7Normal\xB71\xB7sand golem\xB7dust wraith,mummy\xB7Chapel,Store,Den\xB712\xB74\xB78\xB7Down\xB72\xB76\xB75\xB73\xB74\xB71\xB73\xB70.3\xB71\xB70.4\xB70.7\xB70\xB70\xB73\xB73|style Shaft|lifts 2|areas 1\xB7|Dungeons/Kit/Desert - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Desert - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/Tomb of the Sand King
-    Print: "Tomb of the Sand King\xB7Down past the false tomb and the second false tomb.\xB7Normal\xB71\xB7mummy\xB7mummy,skeleton\xB7Tomb,Chapel,Store\xB711\xB76\xB74\xB7Down\xB74\xB75\xB71\xB72\xB70\xB71\xB70\xB70.8\xB70.9\xB70\xB70.25\xB70\xB70\xB70\xB71|style Monument|Dungeons/Kit/Desert - Built\xB70.9\xB7Anywhere\xB7Built|Dungeons/Kit/Desert - Cave\xB70.1\xB7Secret\xB7Cave"
+    Print: "Tomb of the Sand King\xB7Down past the false tomb and the second false tomb.\xB7Normal\xB71\xB7mummy\xB7mummy,skeleton\xB7Tomb,Chapel,Store\xB711\xB76\xB77\xB7Down\xB74\xB75\xB71\xB72\xB70\xB71\xB70\xB70.8\xB70.9\xB70\xB70.25\xB70\xB70\xB70\xB71|style Monument|lifts 1|Dungeons/Kit/Desert - Built\xB70.9\xB7Anywhere\xB7Built|Dungeons/Kit/Desert - Cave\xB70.1\xB7Secret\xB7Cave"

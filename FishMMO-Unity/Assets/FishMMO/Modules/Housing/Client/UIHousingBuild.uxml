@@ -1,0 +1,64 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+         xmlns:fish="FishMMO.Client">
+
+    <!--
+    ╔══════════════════════════════════════════════════════════════╗
+    ║  UIHousingBuild.uxml   —   FishMMO House Build Window         ║
+    ║                                                              ║
+    ║  Opened by the plot window's Build button. Lists what can be  ║
+    ║  built, puts a see-through one at the pointer, and lists what ║
+    ║  stands on the plot, to take down. At the left of the screen: ║
+    ║  the plot has to stay in sight.                               ║
+    ║                                                              ║
+    ║  Stylesheet load order (MUST be first-to-last):              ║
+    ║    1. FishMMO-Theme.uss  — colors, fonts, transitions        ║
+    ║    2. UIHousingBuild.uss — sizes, flex, spacing              ║
+    ║                                                              ║
+    ║  Class naming convention:                                    ║
+    ║    fish-*     Visual theme class  (FishMMO-Theme.uss)        ║
+    ║    build-*    Layout class        (UIHousingBuild.uss)       ║
+    ╚══════════════════════════════════════════════════════════════╝
+    -->
+
+    <Style src="/Assets/FishMMO/Client/GUI/FishMMO-Theme.uss" />
+    <Style src="UIHousingBuild.uss" />
+
+    <ui:VisualElement name="panel-root" class="fish-panel build-panel">
+
+        <ui:VisualElement name="panel-header" class="fish-panel__header build-header">
+            <ui:Label name="header-title" class="fish-panel__title build-header__title" text="BUILD" />
+            <ui:Label name="build-purse" class="fish-label fish-label--numeric build-header__purse" text="" />
+            <ui:Button name="close-button" class="fish-close-btn" text="×" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="build-body" class="fish-panel__body build-body">
+            <ui:ScrollView name="build-list" class="fish-scroll build-list"
+                           vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden" mode="Vertical" />
+            <ui:Label name="build-empty" class="fish-label fish-label--muted build-line" text="There is nothing to build yet." />
+
+            <!-- Whoever may place things: the building at the pointer. -->
+            <ui:VisualElement name="build-placing" class="build-placing">
+                <ui:Label name="build-about" class="fish-label fish-label--secondary build-line" text="Pick a building." />
+                <ui:VisualElement class="build-buttons">
+                    <ui:Button name="build-turn-left" class="fish-button build-buttons__turn" text="Turn left" />
+                    <ui:Button name="build-turn-right" class="fish-button build-buttons__turn" text="Turn right" />
+                </ui:VisualElement>
+                <ui:Label name="build-status" class="fish-label build-line build-status" text="" />
+                <ui:VisualElement class="build-buttons">
+                    <ui:Button name="build-kit" class="fish-button build-buttons__kit" text="Use a kit" />
+                    <ui:Button name="build-place" class="fish-button fish-button--primary build-buttons__place" text="Build" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:Label name="build-standing-title" class="fish-label fish-label--secondary build-line" text="Standing here" />
+            <ui:ScrollView name="build-standing" class="fish-scroll build-standing"
+                           vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden" mode="Vertical" />
+
+            <ui:Label name="build-message" class="fish-label fish-label--accent build-line" text="" />
+            <ui:Label name="build-hint" class="fish-label fish-label--muted build-line"
+                      text="The arrow shows the front. Press Tab to walk about with this window open." />
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+
+</ui:UXML>

@@ -54,6 +54,44 @@ namespace FishMMO.Shared.Dungeons
 			return lands;
 		}
 
+		/// <summary>The other land a dungeon ends in, or null when it ends where it began.</summary>
+		public static string End(DungeonSettings settings)
+		{
+			DungeonMixKit last = Last(settings.Mix);
+			return last != null ? DungeonKitBook.BiomeOf(last.Kit) : null;
+		}
+
+		/// <summary>The kit of another land than the dungeon's first that lies round the boss.</summary>
+		private static DungeonMixKit Last(DungeonMix mix)
+		{
+			if (mix?.Kits == null)
+			{
+				return null;
+			}
+			string first = null;
+			foreach (DungeonMixKit kit in mix.Kits)
+			{
+				first = first ?? (kit != null && kit.Where != MixPlace.End ? DungeonKitBook.BiomeOf(kit.Kit) : null);
+			}
+			return first == null ? null : mix.Kits.Find(kit => kit != null && kit.Where == MixPlace.End && DungeonKitBook.BiomeOf(kit.Kit) is string land && land != first);
+		}
+
+		/// <summary>Lets a dungeon end in another land, or in its own again for null.</summary>
+		public static void EndIn(DungeonSettings settings, string biome)
+		{
+			settings.Mix = settings.Mix ?? new DungeonMix();
+			DungeonMixKit last = Last(settings.Mix);
+			if (last != null)
+			{
+				settings.Mix.Kits.Remove(last);
+			}
+			BiomeSuite into = string.IsNullOrEmpty(biome) ? null : BiomeSuites.Find(biome);
+			if (into != null && !Of(settings).Contains(into.Biome))
+			{
+				BiomeSuites.Blend(settings.Mix, into, SpaceForm.Cave);
+			}
+		}
+
 		/// <summary>Says that a dungeon is of another land than its entrance; null when it is of the same, or nothing says.</summary>
 		public static string Other(DungeonSettings settings, string biome)
 		{

@@ -85,13 +85,13 @@ namespace FishMMO.UnitTests
 
 		// ── One seed, one dungeon ────────────────────────────────────
 
-		[Test]
+		[Test, Timeout(1200000)]
 		public void AThousandSeeds_GiveTheSameDungeonOnEveryThread_AndEachCanBeFinished()
 		{
 			var wrong = new System.Collections.Concurrent.ConcurrentBag<string>();
 			var seen = new System.Collections.Concurrent.ConcurrentDictionary<ulong, int>();
 			int large = 0, larger = 0;
-			Parallel.For(0, 1000, new ParallelOptions { MaxDegreeOfParallelism = 2 }, i =>
+			Parallel.For(0, 1000, new ParallelOptions { MaxDegreeOfParallelism = 6 }, i =>
 			{
 				RandomDungeon first = Plain(i, SeedOf(i)).Make(), again = Plain(i, SeedOf(i)).Make();
 				string different = RandomDungeonCheck.Different(first, again);
@@ -268,7 +268,7 @@ namespace FishMMO.UnitTests
 					Assert.GreaterOrEqual(Mathf.Max(Mathf.Abs(middle.x - other.x), Mathf.Abs(middle.z - other.z)), RandomDungeonSlots.Spacing - 0.01f);
 				}
 				// Over height 0 the climate would take the dungeon for a mountain.
-				Assert.Less(middle.y + 8 * DungeonPlan.StoreyHeight, 0f);
+				Assert.Less(middle.y + RandomDungeonSlots.Highest, 0f);
 				middles.Add(middle);
 			}
 			Assert.IsFalse(slots.TryTake(out _), "no more than there is room for");
@@ -424,10 +424,11 @@ namespace FishMMO.UnitTests
 			StringAssert.Contains("too large", RandomDungeonCheck.Refusal(design), "a palace for dragons has no place");
 		}
 
-		[Test]
+		[Test, Timeout(1200000)]
 		public void ADungeonBehindAnEntrance_AlwaysStartsInTheKitItsEntranceWears()
 		{
-			var wrong = new List<string>();
+			var wrong = new System.Collections.Concurrent.ConcurrentBag<string>();
+			var all = new List<(string Name, DungeonEntrancePick.Choice Choice, DungeonSettings Settings, int Seed)>();
 			foreach (BiomeSuite suite in BiomeSuites.All)
 			{
 				for (int site = 0; site < 4; site++)
@@ -436,14 +437,18 @@ namespace FishMMO.UnitTests
 					RandomDungeonVariant variant = RandomDungeonSuites.For(choice);
 					for (int i = 0; i < 10; i++)
 					{
-						string start = DungeonEntrancePick.StartKit(DungeonGenerator.Generate(variant.Settings, SeedOf(i)));
-						if (start != choice.StartKit)
-						{
-							wrong.Add($"{suite.Biome} {site}, {choice.Preset.Name}, seed {SeedOf(i)}: starts in {start} behind an entrance of {choice.StartKit}");
-						}
+						all.Add(($"{suite.Biome} {site}, {choice.Preset.Name}", choice, variant.Settings, i));
 					}
 				}
 			}
+			Parallel.ForEach(all, new ParallelOptions { MaxDegreeOfParallelism = 6 }, one =>
+			{
+				string start = DungeonEntrancePick.StartKit(DungeonGenerator.Generate(one.Settings, SeedOf(one.Seed)));
+				if (start != one.Choice.StartKit)
+				{
+					wrong.Add($"{one.Name}, seed {SeedOf(one.Seed)}: starts in {start} behind an entrance of {one.Choice.StartKit}");
+				}
+			});
 			Assert.IsEmpty(wrong, string.Join("\n", wrong));
 		}
 
@@ -651,6 +656,16 @@ namespace FishMMO.UnitTests
 			return null;
 		}
 
+		/// <summary>What stands at an arrival, for a failure's message: a floor that is not there and one a body fell past are told apart.</summary>
+		private static string Under(RandomDungeonHost host, DungeonMark arrival, DungeonBody body)
+		{
+			Vector3 at = host.World(arrival.Position);
+			var hits = Physics.RaycastAll(at + Vector3.up * 4f, Vector3.down, 10f, ~0, QueryTriggerInteraction.Ignore);
+			System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+			return $"seed {host.Dungeon.Seed}, at {arrival.Position}, the body at {body.Feet - at:0.000} from it, solids there at "
+				+ string.Join(", ", System.Linq.Enumerable.Select(hits, h => $"{h.point.y - at.y:0.000} ({h.collider.GetType().Name})"));
+		}
+
 		[Test]
 		public void APlayer_WalksFromTheArrivalToTheBossAndBack([NUnit.Framework.Range(0, 11)] int number)
 		{
@@ -670,8 +685,12 @@ namespace FishMMO.UnitTests
 					{
 						body.Step(body.Feet, false);
 					}
-					Assert.IsTrue(body.Grounded, $"arrival {i} has a floor");
-					Assert.AreEqual(host.World(arrival.Position).y, body.Feet.y, 0.15f);
+					string found = Under(host, arrival, body);
+					Assert.IsTrue(body.Grounded, $"arrival {i} has a floor; {found}");
+					// Never in the ground. How far over it goes by the size of the dungeon: ground dips a little, and more where all is larger.
+					float down = host.World(arrival.Position).y - body.Feet.y;
+					Assert.Less(-down, 0.15f, $"arrival {i} is in the ground; {found}");
+					Assert.Less(down, 0.15f * host.Scale, $"arrival {i} is over the ground; {found}");
 					Assert.IsTrue(host.Holds(body.Feet));
 					Vector3 under = body.Feet;
 					under.y = host.Origin.y - 3f;

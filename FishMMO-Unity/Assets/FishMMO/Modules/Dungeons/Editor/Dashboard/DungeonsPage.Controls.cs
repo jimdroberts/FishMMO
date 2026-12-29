@@ -305,12 +305,23 @@ namespace FishMMO.Shared.Dungeons
 			Label style = Text(section, string.Empty, "dungeons-small");
 			refreshers.Add(() => style.text = DungeonStyles.About(design.Settings.Style));
 
+			AreaControls(section);
+
 			Whole(section, "Rooms to the boss", "Rooms on the way from the entrance to the boss, both counted.", 4, 24, s => s.MainRooms, (s, v) => s.MainRooms = v);
 			Whole(section, "Side rooms", "Rooms off the way: treasure, shrines, dead ends.", 0, 24, s => s.SideRooms, (s, v) => s.SideRooms = v);
-			Whole(section, "Floors", "How many floors it spreads over.", 1, 6, s => s.Floors, (s, v) => s.Floors = v);
+			Whole(section, "Floors", "How many floors it spreads over.", 1, DungeonSettings.MostFloors, s => s.Floors, (s, v) => s.Floors = v);
 			Choice(section, "The way leads", "Down as a crypt, up as a tower, or both.", directions, DirectionWords,
 				d => d.Settings.Direction, (d, v) => d.Settings.Direction = v, true);
 			Whole(section, "Locked doors", "Each has its key somewhere before it. A short way has room for fewer.", 0, 4, s => s.LockedDoors, (s, v) => s.LockedDoors = v);
+			Part(section, "Flooded", "How much of it stands under water, from its lowest floor up: 0 dry, 0.5 the lower half, 1 to the roof. One swims there, and it has no views outside.", 0f, 1f, d => d.Settings.Flood, (d, v) => d.Settings.Flood = v, true);
+			var breath = new Toggle("One can breathe in it") { tooltip = "On: nobody drowns in its water. Off: one has to find air in time." };
+			breath.RegisterValueChangedCallback(evt => Change("Breath", d => d.Settings.FloodBreathable = evt.newValue, true));
+			section.Add(breath);
+			refreshers.Add(() =>
+			{
+				breath.SetValueWithoutNotify(design.Settings.FloodBreathable);
+				breath.style.display = design.Settings.Flood > 0f ? DisplayStyle.Flex : DisplayStyle.None;
+			});
 			Part(section, "Room size", "0.7 cramped, 1 normal, 1.5 grand.", 0.7f, 1.5f, d => d.Settings.RoomScale, (d, v) => d.Settings.RoomScale = v, true);
 
 			var all = new Foldout { text = "All settings", value = SessionState.GetBool("FishMMO.Dungeons.All", false) };
@@ -331,7 +342,8 @@ namespace FishMMO.Shared.Dungeons
 			Whole(all, "Loops", "Extra corridors between rooms, so it is not one long line.", 0, 8, s => s.Loops, (s, v) => s.Loops = v);
 			Whole(all, "Short ways back", "Doors that open from the far side only and save the walk out.", 0, 4, s => s.Shortcuts, (s, v) => s.Shortcuts = v);
 			Whole(all, "Holes", "Broken floors that drop into the room below.", 0, 8, s => s.Holes, (s, v) => s.Holes = v);
-			Whole(all, "Strong enemies", "Rooms with a strong enemy, besides the boss.", 0, 4, s => s.MiniBosses, (s, v) => s.MiniBosses = v);
+			Whole(all, "Lifts", "Pillars that rise from the floor of a high room to its gallery and sink again. There is always another way up.", 0, 8, s => s.Lifts, (s, v) => s.Lifts = v);
+			Whole(all, "Strong enemies", "Rooms with a strong enemy, besides the boss.", 0, DungeonSettings.MostMiniBosses, s => s.MiniBosses, (s, v) => s.MiniBosses = v);
 			SliderInt views = Whole(all, "Views", "Broken outer walls that look out over the land.", 0, 16, s => s.Vistas, (s, v) => s.Vistas = v);
 			refreshers.Add(() => views.SetEnabled(design.Exterior != DungeonExterior.None));
 			Part(all, "Traps", "0 none, 1 wherever one can be.", 0f, 1f, d => d.Settings.Traps, (d, v) => d.Settings.Traps = v, true);
@@ -344,6 +356,7 @@ namespace FishMMO.Shared.Dungeons
 			Press(row, "Copy", "Copies the seed.", () => EditorGUIUtility.systemCopyBuffer = design.Seed.ToString(CultureInfo.InvariantCulture));
 			Press(row, "Paste", "Takes the copied seed.", PasteSeed);
 			refreshers.Add(() => seed.SetValueWithoutNotify(design.Seed));
+			SeedControls(section);
 		}
 
 		/// <summary>Gives the design a preset's numbers.</summary>

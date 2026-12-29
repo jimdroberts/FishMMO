@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Bamboo Forest - Built
     Name: Red Gate Shrine
     Form: 0
-    Weight: 0.66
-    Share: 0.65
+    Weight: 0.75
+    Share: 0.55
     Where: 0
   - Kit: Dungeons/Kit/Bamboo Forest - Cave
     Name: Foxfire Caves
     Form: 1
-    Weight: 0.33
-    Share: 0.75
+    Weight: 0.5
+    Share: 0.7
     Where: 0
   - Kit: Dungeons/Kit/Bamboo Forest - Open
     Name: Bamboo Court
     Form: 2
-    Weight: 1
+    Weight: 0.75
     Share: 0.31
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 16
       SideRooms: 3
-      Floors: 4
+      Floors: 7
       Direction: 1
       LockedDoors: 2
       SecretRooms: 1
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 4
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Bamboo Forest - Open
@@ -89,7 +94,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 13
       SideRooms: 10
-      Floors: 1
+      Floors: 3
       Direction: 2
       LockedDoors: 2
       SecretRooms: 6
@@ -109,6 +114,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Bamboo Forest - Built
@@ -137,9 +147,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 8
+      MainRooms: 10
       SideRooms: 8
-      Floors: 3
+      Floors: 6
       Direction: 2
       LockedDoors: 0
       SecretRooms: 3
@@ -159,6 +169,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Bamboo Forest - Cave
@@ -176,18 +191,75 @@ MonoBehaviour:
     - wisp
     Boss: lantern ghost
     Uses: []
+  - Name: Behind the Quiet Rooms
+    About: The paper wall at the end has a wind behind it.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 9
+      Floors: 7
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 2
+      Loops: 4
+      Shortcuts: 2
+      Holes: 1
+      MiniBosses: 2
+      Vistas: 1
+      Traps: 0.2
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.7
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Bamboo Forest - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Bamboo Forest - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - foxfolk
+    - wisp
+    Boss: lantern ghost
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Mossed steps, red gates and quiet rooms with paper walls.
   - Entry: kits/Dungeons/Kit/Bamboo Forest - Built
-    Print: "Dungeons/Kit/Bamboo Forest - Built\xB7Red Gate Shrine\xB7Built\xB70.66\xB70.65\xB7Anywhere"
+    Print: "Dungeons/Kit/Bamboo Forest - Built\xB7Red Gate Shrine\xB7Built\xB70.75\xB70.55\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Bamboo Forest - Cave
-    Print: "Dungeons/Kit/Bamboo Forest - Cave\xB7Foxfire Caves\xB7Cave\xB70.33\xB70.75\xB7Anywhere"
+    Print: "Dungeons/Kit/Bamboo Forest - Cave\xB7Foxfire Caves\xB7Cave\xB70.5\xB70.7\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Bamboo Forest - Open
-    Print: "Dungeons/Kit/Bamboo Forest - Open\xB7Bamboo Court\xB7Open\xB71\xB70.31\xB7Anywhere"
+    Print: "Dungeons/Kit/Bamboo Forest - Open\xB7Bamboo Court\xB7Open\xB70.75\xB70.31\xB7Anywhere"
   - Entry: presets/A Thousand Gates
-    Print: "A Thousand Gates\xB7Up the hill beneath red gates; count them, or don't.\xB7Normal\xB71\xB7foxfolk\xB7foxfolk,spirit\xB7Chapel,Study\xB716\xB73\xB74\xB7Up\xB72\xB71\xB71\xB73\xB70\xB73\xB77\xB70.15\xB70.95\xB70\xB70.4\xB70\xB70\xB70\xB76|style Monument|Dungeons/Kit/Bamboo Forest - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Bamboo Forest - Built\xB70.45\xB7End\xB7Built"
+    Print: "A Thousand Gates\xB7Up the hill beneath red gates; count them, or don't.\xB7Normal\xB71\xB7foxfolk\xB7foxfolk,spirit\xB7Chapel,Study\xB716\xB73\xB77\xB7Up\xB72\xB71\xB71\xB73\xB70\xB73\xB77\xB70.15\xB70.95\xB70\xB70.4\xB70\xB70\xB70\xB76|style Monument|lifts 4|Dungeons/Kit/Bamboo Forest - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Bamboo Forest - Built\xB70.45\xB7End\xB7Built"
+  - Entry: presets/Behind the Quiet Rooms
+    Print: "Behind the Quiet Rooms\xB7The paper wall at the end has a wind behind it.\xB7Normal\xB71\xB7lantern ghost\xB7foxfolk,wisp\xB7Chapel,Store,Den\xB78\xB79\xB77\xB7Wander\xB72\xB72\xB74\xB72\xB71\xB72\xB71\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 2|areas 1\xB7|Dungeons/Kit/Bamboo Forest - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Bamboo Forest - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/Fox's Lantern
-    Print: "Fox's Lantern\xB7Follow the green light. Do not let it follow you.\xB7Normal\xB71\xB7lantern ghost\xB7foxfolk,wisp\xB7\xB78\xB78\xB73\xB7Wander\xB70\xB73\xB74\xB70\xB73\xB71\xB70\xB70.1\xB70.75\xB70\xB70.5\xB70\xB70\xB70\xB72|style Cavern|Dungeons/Kit/Bamboo Forest - Cave\xB70.75\xB7Anywhere\xB7Cave|Dungeons/Kit/Bamboo Forest - Open\xB70.25\xB7End\xB7Open"
+    Print: "Fox's Lantern\xB7Follow the green light. Do not let it follow you.\xB7Normal\xB71\xB7lantern ghost\xB7foxfolk,wisp\xB7\xB710\xB78\xB76\xB7Wander\xB70\xB73\xB74\xB70\xB73\xB71\xB70\xB70.1\xB70.75\xB70\xB70.5\xB70\xB70\xB70\xB72|style Cavern|Dungeons/Kit/Bamboo Forest - Cave\xB70.75\xB7Anywhere\xB7Cave|Dungeons/Kit/Bamboo Forest - Open\xB70.25\xB7End\xB7Open"
   - Entry: presets/The Paper House
-    Print: "The Paper House\xB7Every wall slides. Some of them slide back.\xB7Large\xB71\xB7phantom\xB7ravenfolk,spirit\xB7Study,Library,Chapel\xB713\xB710\xB71\xB7Wander\xB72\xB76\xB78\xB70\xB71\xB71\xB70\xB70.5\xB70.75\xB70\xB70.05\xB70\xB70\xB70\xB72|style Court|Dungeons/Kit/Bamboo Forest - Built\xB70.85\xB7Anywhere\xB7Built|Dungeons/Kit/Bamboo Forest - Open\xB70.15\xB7Middle\xB7Open"
+    Print: "The Paper House\xB7Every wall slides. Some of them slide back.\xB7Large\xB71\xB7phantom\xB7ravenfolk,spirit\xB7Study,Library,Chapel\xB713\xB710\xB73\xB7Wander\xB72\xB76\xB78\xB70\xB71\xB71\xB70\xB70.5\xB70.75\xB70\xB70.05\xB70\xB70\xB70\xB72|style Court|Dungeons/Kit/Bamboo Forest - Built\xB70.85\xB7Anywhere\xB7Built|Dungeons/Kit/Bamboo Forest - Open\xB70.15\xB7Middle\xB7Open"

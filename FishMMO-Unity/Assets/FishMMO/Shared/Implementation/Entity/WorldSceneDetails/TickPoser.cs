@@ -63,6 +63,14 @@ namespace FishMMO.Shared
 		private static readonly TickStart tickStart = new TickStart();
 		private static bool attached;
 
+		/// <summary>The (own, server) tick pair of the last predicted step this client posed for: what its drawn objects are mapped by.</summary>
+		private static uint pairedClientTick, pairedServerTick;
+		private static bool paired;
+
+		private static int drawnFrame = -1;
+		private static double drawnTick, drawnOffset;
+		private static bool drawnOffsetSet;
+
 		/// <summary>The server's pose at its tick's start.</summary>
 		private sealed class TickStart : INetworkLoopStepCallback
 		{
@@ -129,6 +137,9 @@ namespace FishMMO.Shared
 			network = null;
 			time = null;
 			attached = false;
+			paired = false;
+			drawnOffsetSet = false;
+			drawnFrame = -1;
 		}
 
 		/// <summary>The server's live tick, before anything simulates it. A client poses from its predicted steps instead.</summary>
@@ -145,8 +156,61 @@ namespace FishMMO.Shared
 		{
 			if (network != null && !network.TransportManager.IsServerStarted)
 			{
+				pairedClientTick = clientTick;
+				pairedServerTick = serverTick;
+				paired = true;
 				PoseAll(serverTick);
 			}
+		}
+
+		/// <summary>
+		/// The fractional server tick something ridden is drawn at this frame on a client: the last simulated tick, mapped, less
+		/// the tick the owner's own character is drawn behind (<see cref="FloatingBoats.VisualInterpolationTicks"/>), plus how
+		/// far the clock is into the next. A rider and the platform under them are then drawn at the same moment. The mapping is
+		/// eased, as a correction can move it a tick. False on a server with no client, and before anything was simulated.
+		/// </summary>
+		public static bool TryGetDrawnTick(out double tick, out double tickDelta)
+		{
+			tick = 0.0;
+			tickDelta = 0.0;
+			Ensure();
+			if (!attached || network == null || !network.TransportManager.IsClientStarted)
+			{
+				return false;
+			}
+			tickDelta = time.TickDelta();
+			if (Time.frameCount != drawnFrame)
+			{
+				uint last = time.PresentedTick;
+				uint synced;
+				if (network.TransportManager.IsServerStarted)
+				{
+					synced = last;
+				}
+				else if (paired)
+				{
+					synced = FloatingBoats.SyncTick(false, Weather.WeatherExposureTick.Unset, Weather.WeatherExposureTick.Unset, pairedClientTick, pairedServerTick, last);
+				}
+				else if (!network.TryGetServerTick(out synced))
+				{
+					return false;
+				}
+				drawnFrame = Time.frameCount;
+				double offset = (double)synced - last;
+				if (!drawnOffsetSet || System.Math.Abs(offset - drawnOffset) > 8.0)
+				{
+					drawnOffset = offset;
+					drawnOffsetSet = true;
+				}
+				else
+				{
+					double step = Time.unscaledDeltaTime / tickDelta * 0.25;
+					drawnOffset = offset > drawnOffset ? System.Math.Min(offset, drawnOffset + step) : System.Math.Max(offset, drawnOffset - step);
+				}
+				drawnTick = last + drawnOffset - FloatingBoats.VisualInterpolationTicks + time.SubtickPercentage;
+			}
+			tick = drawnTick;
+			return true;
 		}
 
 		private static void PoseAll(uint tick)
@@ -161,6 +225,11 @@ namespace FishMMO.Shared
 			if (changed)
 			{
 				Physics.SyncTransforms();
+				if (!network.TransportManager.IsServerStarted)
+				{
+					// Several ticks are replayed in one frame: the motors' copy of the moving colliders is read again for each.
+					KinematicCharacterController.MotorCollisionTick.Current++;
+				}
 			}
 		}
 

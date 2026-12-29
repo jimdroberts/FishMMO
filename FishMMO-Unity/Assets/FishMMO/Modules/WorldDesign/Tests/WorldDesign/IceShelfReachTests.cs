@@ -108,7 +108,7 @@ namespace FishMMO.UnitTests.WorldDesign
 			Assert.That(pick, Is.LessThan(overrides), "a role biome, so the scene's own say keeps it as it keeps the lakes");
 
 			string generation = Read(World + "/SceneGeneration.cs");
-			StringAssert.Contains("return iceShelf != null ? iceShelf.SurfaceAt(eastMetres, northMetres, altitude) : altitude;", generation);
+			StringAssert.IsMatch(@"if \(iceShelf != null\)\s*\{\s*altitude = iceShelf\.SurfaceAt\(eastMetres, northMetres, altitude\);\s*\}", generation);
 			StringAssert.Contains("iceShelf = IceShelfReach.For(request, this);", generation);
 
 			string reach = Read(World + "/Terrain/IceShelfReach.cs");

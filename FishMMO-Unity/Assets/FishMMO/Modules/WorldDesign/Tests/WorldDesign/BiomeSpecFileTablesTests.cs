@@ -497,7 +497,30 @@ namespace FishMMO.UnitTests.WorldDesign
 			["IceSheetSurface.cs"] = "word: the ice-sheet surface's own label",
 			["WaterSettle.cs"] = "word: a lake's label",
 			["PrefabSpawnRule.cs"] = "word: an inspector header",
+			// The dungeon module's presets, which are kept by biome name (its suites have a folder of their own, see InDungeonSuites).
+			["AreaDesigns.First.cs"] = "dungeon presets: the lands each great area suits",
+			["AreaDesigns.More.cs"] = "dungeon presets: the lands each great area suits",
+			["AreaDesigns.Mazes.cs"] = "dungeon presets: the lands each labyrinth suits",
+			["AreaDesigns.Monuments.cs"] = "dungeon presets: the lands each great building suits",
+			["DungeonEntranceClothes.cs"] = "dungeon presets: what an entrance wears in each biome",
+			["RandomDungeonBatch.cs"] = "tool: the samples a batch run makes",
+			["DungeonKitBook.cs"] = "word: a surface's colour by its name",
+			["KitPaint.Colours.cs"] = "word: a surface's colour by its name",
+			["KitRecipes.cs"] = "word: a dungeon kit's own name",
+			["KitSculpts.cs"] = "word: surface names",
+			// The structure module's types and the buildings a biome is given.
+			["BiomeBuildings.cs"] = "word: a kind of cave dwelling",
+			["BiomeBuildings.Lands.cs"] = "building presets: the buildings of each land",
+			["EntrancesFaces.cs"] = "building presets: the entrance faces of each land",
+			["FortressTypes.Castles.cs"] = "word: a structure type's name",
+			["StructureFamilies.cs"] = "word: structure families",
+			["StructureRoles.cs"] = "word: structure families",
+			["BuiltinPieces.Outside.cs"] = "word: a facing's name",
+			["BuiltinPieces.Roofs.cs"] = "word: a facing's name",
 		};
+
+		/// <summary>The dungeon suites, one preset list a biome: spec files of their own.</summary>
+		private const string InDungeonSuites = "/Modules/Dungeons/Editor/Suites/";
 
 		[Test]
 		public void NoCode_NamesABiome_OutsideTheSpecFilesAndTheFallback()
@@ -509,7 +532,7 @@ namespace FishMMO.UnitTests.WorldDesign
 			foreach (string file in ProjectFiles.GameSources())
 			{
 				string path = file.Replace('\\', '/');
-				if (path.Contains("/ProceduralArt/BiomeArtSpec/"))
+				if (path.Contains("/ProceduralArt/BiomeArtSpec/") || path.Contains(InDungeonSuites))
 				{
 					continue;
 				}

@@ -97,6 +97,21 @@ namespace FishMMO.Shared.Dungeons
 			};
 		}
 
+		/// <summary>A stretch of the first kit of the mix that makes rooms of a form, or null when none does.</summary>
+		public KitStretch For(SpaceForm form)
+		{
+			for (int i = 0; i < mix.Kits.Count; i++)
+			{
+				if (mix.Kits[i].Share > 0f && mix.Kits[i].Forms.Contains(form))
+				{
+					KitStretch made = Make(i);
+					made.Inside = form;
+					return made;
+				}
+			}
+			return null;
+		}
+
 		/// <summary>The stretches of the main way and how many rooms each has, in no order yet.</summary>
 		private List<Part> Parts(int count)
 		{

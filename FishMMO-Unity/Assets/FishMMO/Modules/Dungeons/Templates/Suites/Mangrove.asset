@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Mangrove - Built
     Name: Coral-Stone House
     Form: 0
-    Weight: 0.33
-    Share: 0.75
+    Weight: 0.5
+    Share: 0.67
     Where: 0
   - Kit: Dungeons/Kit/Mangrove - Cave
     Name: Among the Stilts
     Form: 1
     Weight: 1
-    Share: 0.6
+    Share: 0.55
     Where: 0
   - Kit: Dungeons/Kit/Mangrove - Open
     Name: Low Tide
     Form: 2
-    Weight: 0.33
+    Weight: 0.25
     Share: 0.45
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 10
       SideRooms: 4
-      Floors: 1
+      Floors: 3
       Direction: 2
       LockedDoors: 1
       SecretRooms: 1
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Mangrove - Open
@@ -83,9 +88,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 10
       SideRooms: 9
-      Floors: 3
+      Floors: 6
       Direction: 2
       LockedDoors: 3
       SecretRooms: 4
@@ -105,6 +110,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Mangrove - Built
@@ -135,7 +145,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 12
       SideRooms: 4
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 0
       SecretRooms: 0
@@ -155,6 +165,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Mangrove - Cave
@@ -168,18 +183,75 @@ MonoBehaviour:
     - lizardfolk
     Boss: hydra
     Uses: []
+  - Name: The Root Sea
+    About: The tide comes in from below here.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 8
+      Floors: 9
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 6
+      Loops: 6
+      Shortcuts: 4
+      Holes: 3
+      MiniBosses: 1
+      Vistas: 6
+      Traps: 0.4
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 2.9
+      ShortWays: 0.5
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Mangrove - Built
+          Share: 0.6
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Mangrove - Cave
+          Share: 0.4
+          Where: 0
+          Forms: 01y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - crabfolk
+    - giant crab
+    Boss: sea troll
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Coral-stone towns between tide and root.
   - Entry: kits/Dungeons/Kit/Mangrove - Built
-    Print: "Dungeons/Kit/Mangrove - Built\xB7Coral-Stone House\xB7Built\xB70.33\xB70.75\xB7Anywhere"
+    Print: "Dungeons/Kit/Mangrove - Built\xB7Coral-Stone House\xB7Built\xB70.5\xB70.67\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Mangrove - Cave
-    Print: "Dungeons/Kit/Mangrove - Cave\xB7Among the Stilts\xB7Cave\xB71\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Mangrove - Cave\xB7Among the Stilts\xB7Cave\xB71\xB70.55\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Mangrove - Open
-    Print: "Dungeons/Kit/Mangrove - Open\xB7Low Tide\xB7Open\xB70.33\xB70.45\xB7Anywhere"
+    Print: "Dungeons/Kit/Mangrove - Open\xB7Low Tide\xB7Open\xB70.25\xB70.45\xB7Anywhere"
   - Entry: presets/Before the Water Comes Back
-    Print: "Before the Water Comes Back\xB7Six hours, says the line on the wall.\xB7Normal\xB71\xB7sea troll\xB7crabfolk,giant crab\xB7\xB710\xB74\xB71\xB7Wander\xB71\xB71\xB73\xB72\xB72\xB72\xB71\xB70.3\xB71.1\xB70\xB70.35\xB70\xB70\xB72.9\xB76|style Drowned|Dungeons/Kit/Mangrove - Open\xB70.45\xB7Anywhere\xB7Open|Dungeons/Kit/Mangrove - Cave\xB70.55\xB7Anywhere\xB7Cave"
+    Print: "Before the Water Comes Back\xB7Six hours, says the line on the wall.\xB7Normal\xB71\xB7sea troll\xB7crabfolk,giant crab\xB7\xB710\xB74\xB73\xB7Wander\xB71\xB71\xB73\xB72\xB72\xB72\xB71\xB70.3\xB71.1\xB70\xB70.35\xB70\xB70\xB72.9\xB76|style Drowned|Dungeons/Kit/Mangrove - Open\xB70.45\xB7Anywhere\xB7Open|Dungeons/Kit/Mangrove - Cave\xB70.55\xB7Anywhere\xB7Cave"
   - Entry: presets/House of the Pilots
-    Print: "House of the Pilots\xB7They knew every channel. They still charge for it.\xB7Normal\xB71\xB7sea hag\xB7drowned one,human\xB7Library,Store,Chapel\xB79\xB79\xB73\xB7Wander\xB73\xB74\xB75\xB71\xB75\xB73\xB76\xB70.4\xB71.05\xB70\xB70.45\xB70\xB70\xB70\xB72|style Works|Dungeons/Kit/Mangrove - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Mangrove - Cave\xB70.25\xB7Start\xB7Cave"
+    Print: "House of the Pilots\xB7They knew every channel. They still charge for it.\xB7Normal\xB71\xB7sea hag\xB7drowned one,human\xB7Library,Store,Chapel\xB710\xB79\xB76\xB7Wander\xB73\xB74\xB75\xB71\xB75\xB73\xB76\xB70.4\xB71.05\xB70\xB70.45\xB70\xB70\xB70\xB72|style Works|lifts 3|Dungeons/Kit/Mangrove - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Mangrove - Cave\xB70.25\xB7Start\xB7Cave"
   - Entry: presets/The Brood Channels
-    Print: "The Brood Channels\xB7The roots get closer together. So do the eggs.\xB7Normal\xB71\xB7hydra\xB7giant crab,lizardfolk\xB7\xB712\xB74\xB72\xB7Wander\xB70\xB70\xB77\xB71\xB71\xB74\xB70\xB70.1\xB70.75\xB70\xB70.5\xB70\xB70\xB73.5\xB70|style Cavern|Dungeons/Kit/Mangrove - Cave\xB71\xB7Anywhere\xB7Cave"
+    Print: "The Brood Channels\xB7The roots get closer together. So do the eggs.\xB7Normal\xB71\xB7hydra\xB7giant crab,lizardfolk\xB7\xB712\xB74\xB74\xB7Wander\xB70\xB70\xB77\xB71\xB71\xB74\xB70\xB70.1\xB70.75\xB70\xB70.5\xB70\xB70\xB73.5\xB70|style Cavern|Dungeons/Kit/Mangrove - Cave\xB71\xB7Anywhere\xB7Cave"
+  - Entry: presets/The Root Sea
+    Print: "The Root Sea\xB7The tide comes in from below here.\xB7Normal\xB71\xB7sea troll\xB7crabfolk,giant crab\xB7Chapel,Store,Den\xB712\xB78\xB79\xB7Down\xB70\xB76\xB76\xB74\xB73\xB71\xB76\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB72.9\xB73|style Monument|areas 1\xB7|Dungeons/Kit/Mangrove - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Mangrove - Cave\xB70.4\xB7Anywhere\xB7Cave"

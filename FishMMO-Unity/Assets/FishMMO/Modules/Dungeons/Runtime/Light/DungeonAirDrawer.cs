@@ -20,7 +20,7 @@ namespace FishMMO.Shared.Dungeons
 		private static readonly int[] Counts = { 128, 384, 1024, 2048 };
 		private const int MostPuffs = 256, Fires = 16, PerFire = 8;
 		/// <summary>The shapes the shader draws besides <see cref="DungeonMoteShape"/>'s.</summary>
-		private const float FlameShape = 10f;
+		private const float FlameShape = 10f, HaloShape = 11f;
 		/// <summary>How far off a flame is drawn, in the dungeon's own metres.</summary>
 		private const float FireReach = 45f;
 
@@ -33,7 +33,7 @@ namespace FishMMO.Shared.Dungeons
 			public MaterialPropertyBlock Block;
 		}
 
-		private static readonly Drift[] drifts = new Drift[DungeonAir.MaxMotes + 2];
+		private static readonly Drift[] drifts = new Drift[DungeonAir.MaxMotes + 3];
 		private static readonly Vector4[] places = new Vector4[Fires], colours = new Vector4[Fires];
 		private static readonly float[] distances = new float[Fires];
 		private static readonly int[] numbers = new int[Fires];
@@ -64,7 +64,27 @@ namespace FishMMO.Shared.Dungeons
 					Motes(DungeonAir.MaxMotes, mist, air.MistHeight, lamps.Scale, passed, camera, round);
 				}
 			}
+			Halos(lamps, camera);
 			Flames(lamps, camera, eye, round);
+		}
+
+		/// <summary>The shine round every lamp and fire that is not hidden, however far off: what shows how large a hall is. One draw, placed by the shader from the lights themselves.</summary>
+		private static void Halos(DungeonLamps lamps, Camera camera)
+		{
+			int count = Mathf.Min(lamps.Field.Lights.Count, Counts[Counts.Length - 1]);
+			if (count == 0)
+			{
+				return;
+			}
+			Drift drift = At(DungeonAir.MaxMotes + 2);
+			drift.Block.SetVector(KindId, new Vector4(HaloShape, 0f, 1f, 0f));
+			drift.Block.SetVector(BoxId, new Vector4(1f, 1f, 1f, count));
+			int submesh = 0;
+			while (Counts[submesh] < count && submesh < Counts.Length - 1)
+			{
+				submesh++;
+			}
+			Render(submesh, drift.Block, camera, new Bounds(camera.transform.position, Vector3.one * 2000f));
 		}
 
 		private static void Motes(int slot, in DungeonMotes motes, float height, float scale, float passed, Camera camera, Bounds round)

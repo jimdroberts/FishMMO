@@ -9,14 +9,14 @@ using FishMMO.Shared;
 namespace FishMMO.Client
 {
 	/// <summary>
-	/// The house vault: what stood on land its owner lost or gave up. Opened from the bank.
+	/// The house vault: buildings taken down, and what stood on land its owner lost or gave up. Opened from the bank.
 	/// Binds to <c>UIHousingVault.uxml</c> / <c>UIHousingVault.uss</c>.
 	/// </summary>
 	/// <remarks>
 	/// <para>Things only come out. Retrieving pays the entry's fee and delivers its structures to the
 	/// bank as kits (<see cref="StructureKitTemplate"/>), or to the bags when the bank is full; giving
-	/// an entry up deletes it for nothing. No path puts anything into the vault from here — the vault
-	/// fills only when a house loses its land.</para>
+	/// an entry up deletes it for nothing. No path puts anything into the vault from here — it fills
+	/// when a building is taken down in the build window, or a house loses its land.</para>
 	///
 	/// <para>Giving up takes two presses, like giving up land: one stray click must not destroy a house.</para>
 	/// </remarks>
@@ -38,6 +38,16 @@ namespace FishMMO.Client
 		private string message = string.Empty;
 		private long armedForfeit;
 		private float armedFor;
+
+		/// <summary>Seconds before a look at the vault the server refused as too fast is asked for again.</summary>
+		private const float RequestAgainSeconds = 0.6f;
+
+		/// <summary>Seconds until that look is asked for again; 0 when it is not to be.</summary>
+		private float requestAgainIn;
+
+		/// <summary>True while something the player pressed waits for its answer.</summary>
+		private bool acting;
+
 		/// <summary>The local character's housing part, whose vault the window shows.</summary>
 		private HousingController housingController;
 
@@ -172,6 +182,20 @@ namespace FishMMO.Client
 			{
 				return;
 			}
+			if (HousingWords.IsRefusedUnread(msg.Result))
+			{
+				/* Too soon after the last request, which may have been the window's own look at the vault: that one is sent
+				 * again in a moment. The player's press is answered, or they would wait for it. */
+				if (acting)
+				{
+					message = Describe(msg.Result);
+				}
+				acting = false;
+				requestAgainIn = msg.Result == HousingResult.TooFast ? RequestAgainSeconds : 0f;
+				Fill();
+				return;
+			}
+			acting = false;
 			message = Describe(msg.Result);
 			Fill();
 			if (msg.Result != HousingResult.Disabled)
@@ -183,6 +207,7 @@ namespace FishMMO.Client
 		private void Retrieve(HousingVaultEntry entry)
 		{
 			message = "Retrieving...";
+			acting = true;
 			Fill();
 			Client.Broadcast(new HousingVaultRetrieveBroadcast { VaultID = entry.VaultID }, Channel.Reliable);
 		}
@@ -199,6 +224,7 @@ namespace FishMMO.Client
 			}
 			armedForfeit = 0;
 			message = "Giving it up...";
+			acting = true;
 			Fill();
 			Client.Broadcast(new HousingVaultForfeitBroadcast { VaultID = entry.VaultID }, Channel.Reliable);
 		}
@@ -206,6 +232,14 @@ namespace FishMMO.Client
 		/// <inheritdoc />
 		protected override void OnTick()
 		{
+			if (Visible && requestAgainIn > 0f)
+			{
+				requestAgainIn -= Time.unscaledDeltaTime;
+				if (requestAgainIn <= 0f)
+				{
+					Request();
+				}
+			}
 			if (!Visible || armedForfeit == 0)
 			{
 				return;
@@ -251,7 +285,7 @@ namespace FishMMO.Client
 
 				var row = new VisualElement();
 				row.AddToClassList("vault-row");
-				row.Add(MakeLabel(structure != null ? structure.name : $"Structure #{entry.TemplateID}", "vault-row__name"));
+				row.Add(MakeLabel(structure != null ? structure.DisplayName : $"Structure #{entry.TemplateID}", "vault-row__name"));
 				row.Add(MakeLabel($"×{entry.Amount}", "vault-row__amount"));
 				row.Add(MakeLabel(entry.Fee > 0 ? $"{entry.Fee:N0} gold" : "free", "vault-row__fee", "fish-label--numeric"));
 
@@ -292,13 +326,8 @@ namespace FishMMO.Client
 		{
 			switch (result)
 			{
-				case HousingResult.Success: return "Done.";
-				case HousingResult.Disabled: return "Housing is not open on this server.";
 				case HousingResult.CannotAfford: return "You cannot afford the fee.";
-				case HousingResult.NothingStored: return "That is no longer in your vault.";
-				case HousingResult.NoRoom: return "There is no room in your bank or bags.";
-				case HousingResult.NotRetrievable: return "That cannot be taken out of the vault yet.";
-				default: return "Something went wrong. Nothing was changed.";
+				default: return HousingWords.Describe(result);
 			}
 		}
 	}

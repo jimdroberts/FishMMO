@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Nucleus.Components;
 using Nucleus.Connections;
 using Nucleus.Integrations.Unity.Systems;
@@ -7,7 +8,7 @@ namespace FishMMO.Shared
 {
 	/// <summary>
 	/// Carries a <see cref="PlotFoundation"/>'s replicated state to everyone who can see it: where the plot is in its
-	/// lifecycle and who is building on it (<see cref="PlotFoundationComponent"/>).
+	/// lifecycle, who is building on it and what stands on it (<see cref="PlotFoundationComponent"/>).
 	/// </summary>
 	/// <remarks>
 	/// A sibling of the foundation, because an <see cref="Interactable"/>'s component is fixed
@@ -22,6 +23,9 @@ namespace FishMMO.Shared
 	{
 		/// <summary>The foundation whose state this carries.</summary>
 		private PlotFoundation foundation;
+
+		/// <summary>The structures being read from the component, reused between reads.</summary>
+		private readonly List<HousingPlacedStructure> readStructures = new List<HousingPlacedStructure>();
 
 		/// <summary>
 		/// Finds the foundation.
@@ -44,7 +48,8 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Server: writes the foundation's state and builder to the component. Called whenever either changes.
+		/// Server: writes the foundation's state, builder, row and structures to the component. Called whenever one changes; an
+		/// unchanged value sends nothing.
 		/// </summary>
 		public void Write()
 		{
@@ -55,6 +60,31 @@ namespace FishMMO.Shared
 			}
 			component.PlotState.Value = (int)foundation.State;
 			component.BuilderCharacterID.Value = foundation.BuilderCharacterID;
+			component.PlotID.Value = foundation.PlotID;
+			WriteStructures(component.Structures, foundation.Structures);
+		}
+
+		/// <summary>
+		/// Makes the list member hold <paramref name="structures"/>, element by element, so a structure that has not changed
+		/// is not sent again when another one is built beside it.
+		/// </summary>
+		private static void WriteStructures(NetworkListMember<HousingPlacedStructure> member, IReadOnlyList<HousingPlacedStructure> structures)
+		{
+			while (member.Count > structures.Count)
+			{
+				member.RemoveAt(member.Count - 1);
+			}
+			for (int i = 0; i < structures.Count; i++)
+			{
+				if (i >= member.Count)
+				{
+					member.Add(structures[i]);
+				}
+				else if (!PlotStructureStand.IsSame(member[i], structures[i]))
+				{
+					member[i] = structures[i];
+				}
+			}
 		}
 
 		/// <summary>
@@ -100,7 +130,13 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			foundation.ReadState(PlotStateExtensions.FromStored(component.PlotState.Value), component.BuilderCharacterID.Value);
+			readStructures.Clear();
+			for (int i = 0; i < component.Structures.Count; i++)
+			{
+				readStructures.Add(component.Structures[i]);
+			}
+			foundation.ReadState(PlotStateExtensions.FromStored(component.PlotState.Value), component.BuilderCharacterID.Value,
+				component.PlotID.Value, readStructures);
 		}
 	}
 
@@ -108,7 +144,8 @@ namespace FishMMO.Shared
 	/// A <see cref="PlotFoundation"/>'s replicated state (<see cref="PlotFoundationState"/>): every observer receives it, and
 	/// only the server writes it.
 	/// </summary>
-	public partial class PlotFoundationComponent : NetworkComponent, IMemberWriteValidator<int>, IMemberWriteValidator<long>
+	public partial class PlotFoundationComponent : NetworkComponent, IMemberWriteValidator<int>, IMemberWriteValidator<long>,
+		ICollectionWriteValidator<NetworkListMember<HousingPlacedStructure>, List<HousingPlacedStructure>>
 	{
 		/// <summary>
 		/// Where the plot is in its lifecycle (<see cref="PlotFoundation.State"/>), as its number.
@@ -129,6 +166,23 @@ namespace FishMMO.Shared
 		/// </remarks>
 		public readonly NetworkMember<long> BuilderCharacterID = new(options: MemberOptionPresets.ExtrapolationDisabled);
 
+		/// <summary>
+		/// The plot's row (<see cref="PlotFoundation.PlotID"/>), or zero until the server has resolved it.
+		/// </summary>
+		/// <remarks>
+		/// What a client names the plot by in every request, and how the build window finds the ground it is building on. It
+		/// says nothing about who owns the plot.
+		/// </remarks>
+		public readonly NetworkMember<long> PlotID = new(options: MemberOptionPresets.ExtrapolationDisabled);
+
+		/// <summary>
+		/// Everything standing on the plot (<see cref="PlotFoundation.Structures"/>).
+		/// </summary>
+		/// <remarks>
+		/// State rather than a message for each building: somebody who walks up later receives the whole list with the plot.
+		/// </remarks>
+		public readonly NetworkListMember<HousingPlacedStructure> Structures = new();
+
 		/// <summary>Raised with <see cref="OnMembersChanged"/>'s arguments.</summary>
 		public event Action<ulong, MemberChangeDirection> MembersChanged;
 
@@ -140,5 +194,8 @@ namespace FishMMO.Shared
 
 		/// <inheritdoc />
 		public MemberWriteAction ValidateMemberWrite(NetworkMember<long> networkMember, long proposedValue, Connection writingClientConnection) => MemberWriteAction.Reject;
+
+		/// <inheritdoc />
+		public MemberWriteAction ValidateCollectionWrite(NetworkListMember<HousingPlacedStructure> networkMember, List<HousingPlacedStructure> proposedValues, Connection writingClientConnection) => MemberWriteAction.Reject;
 	}
 }

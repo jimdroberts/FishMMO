@@ -134,6 +134,13 @@ Shader "FishMMO/Dungeon Lit"
 
     // What floats in the air is found through this shader, so that whatever ships a dungeon ships its air (DungeonLighting).
     Dependency "DungeonAir" = "FishMMO/Dungeon Air"
+    // So is the water of a flooded one (DungeonFlood).
+    Dependency "StillWater" = "FishMMO/Water/Still"
+    // And what lies at the bottom of a great area (DungeonDepths).
+    Dependency "DungeonBelow" = "FishMMO/Dungeon Below"
+    Dependency "DungeonBelowMist" = "FishMMO/Dungeon Below Mist"
+    Dependency "DungeonWonder" = "FishMMO/Dungeon Wonder"
+    Dependency "DungeonVeil" = "FishMMO/Dungeon Veil"
 
     FallBack Off
 }

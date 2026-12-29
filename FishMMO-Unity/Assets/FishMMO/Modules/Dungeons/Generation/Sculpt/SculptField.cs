@@ -92,8 +92,12 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>The lowest cell of the block it is worked out in, and how many cells that has each way.</summary>
 		internal Cell Low;
 		internal int CountX, CountY, CountZ;
+		/// <summary>One past its highest cell each way.</summary>
+		internal Cell High => Low.Offset(CountX, CountY, CountZ);
 
 		private readonly bool room;
+		/// <summary>The design of the great area it is the rock of, or null for a room or a corridor.</summary>
+		private readonly AreaDesign area;
 		private readonly int seed;
 		private bool[] own;
 		private Span[][] spans;
@@ -109,6 +113,7 @@ namespace FishMMO.Shared.Dungeons
 			Kit = kit;
 			Look = look;
 			room = plan.Spaces[space].IsRoom;
+			area = AreaDesign.OfPreset(plan.Spaces[space].Preset);
 			seed = SeedOf(plan, space, kit);
 			int maxX = -1, maxY = -1, maxZ = -1, minX = int.MaxValue, minY = int.MaxValue, minZ = int.MaxValue;
 			var mine = new List<Cell>();
@@ -179,6 +184,36 @@ namespace FishMMO.Shared.Dungeons
 		private bool Within(int x, int z) => x >= Low.X && z >= Low.Z && x < Low.X + CountX && z < Low.Z + CountZ;
 
 		internal bool Owns(Cell c) => Within(c.X, c.Z) && c.Y >= Low.Y && c.Y < Low.Y + CountY && own[Index(c)];
+
+		/// <summary>Widens a block of cells until every way out it has a part of is wholly inside, and all of a broken wall: each has one edge, to be found as a whole.</summary>
+		internal void Hold(ref Cell from, ref Cell to)
+		{
+			bool more = true;
+			while (more)
+			{
+				more = false;
+				foreach (Mouth mouth in Mouths)
+				{
+					if (!mouth.Ends || !In(mouth.Cell, from, to))
+					{
+						continue;
+					}
+					foreach (Mouth other in Mouths)
+					{
+						bool same = other.Cell == mouth.Cell && other.Kind == mouth.Kind || mouth.Kind == MouthKind.Outlook && other.Kind == mouth.Kind && other.Side == mouth.Side && other.Run == mouth.Run;
+						if (same && !In(other.Cell, from.Offset(1, 1, 1), to.Offset(-1, -1, -1)))
+						{
+							Cell c = other.Cell;
+							from = new Cell(Math.Min(from.X, c.X - 1), Math.Min(from.Y, c.Y - 1), Math.Min(from.Z, c.Z - 1));
+							to = new Cell(Math.Max(to.X, c.X + 2), Math.Max(to.Y, c.Y + 2), Math.Max(to.Z, c.Z + 2));
+							more = true;
+						}
+					}
+				}
+			}
+
+			static bool In(Cell c, Cell low, Cell high) => c.X >= low.X && c.Y >= low.Y && c.Z >= low.Z && c.X < high.X && c.Y < high.Y && c.Z < high.Z;
+		}
 
 		/// <summary>Whether a cell is the open sky over the highest of a column's own.</summary>
 		internal bool Under(Cell c)
@@ -428,7 +463,7 @@ namespace FishMMO.Shared.Dungeons
 					{
 						Put(flatsAt, c, along);
 					}
-					if (kind == EdgeKind.Low)
+					if (kind == EdgeKind.Low || kind == EdgeKind.Rail && Parapet(area))
 					{
 						Put(lowsAt, c, along);
 					}
@@ -528,14 +563,15 @@ namespace FishMMO.Shared.Dungeons
 			public float N, E, S, W;
 			/// <summary>How the walls wind here: east and north of where they should stand.</summary>
 			public float BendX, BendZ;
-			internal Laid A, B, C;
-			internal int Count;
+			/// <summary>What is known of each open stretch of its column; laid out when it is first asked for.</summary>
+			internal Laid[] Laids;
 		}
 
 		/// <summary>The same for one storey of it.</summary>
 		internal struct Laid
 		{
-			internal int Span, Cell;
+			internal bool Known;
+			internal int Cell;
 			public float Floor, Roof, Way, Still, Even;
 		}
 
@@ -556,14 +592,32 @@ namespace FishMMO.Shared.Dungeons
 			p.N = Size - p.S;
 			p.BendX = (SculptNoise.Flat(x * bendEvery + 3.1f, z * bendEvery + 7.7f, seed) * 2f - 1f) * bend;
 			p.BendZ = (SculptNoise.Flat(x * bendEvery + 13.1f, z * bendEvery + 1.7f, seed + 1) * 2f - 1f) * bend;
-			Span[] column = spans[p.Column];
-			p.Count = Math.Min(3, column.Length);
-			for (int i = 0; i < p.Count; i++)
+			int stretches = spans[p.Column].Length;
+			turn = (turn + 1) % laids.Length;
+			if (laids[turn] == null || laids[turn].Length < stretches)
 			{
-				ref Laid at = ref i == 0 ? ref p.A : ref i == 1 ? ref p.B : ref p.C;
-				at.Span = i;
-				LayOut(x, z, p, column[i], ref at);
+				laids[turn] = new Laid[Math.Max(4, stretches)];
 			}
+			p.Laids = laids[turn];
+			for (int i = 0; i < stretches; i++)
+			{
+				p.Laids[i].Known = false;
+			}
+		}
+
+		/// <summary>Room for what is laid out at a place, used in turn: no more than so many places are ever held at once.</summary>
+		private readonly Laid[][] laids = new Laid[16][];
+		private int turn;
+
+		private ref Laid LaidAt(in Post p, int stretch)
+		{
+			ref Laid at = ref p.Laids[stretch];
+			if (!at.Known)
+			{
+				at.Known = true;
+				LayOut(p.X, p.Z, p, spans[p.Column][stretch], ref at);
+			}
+			return ref at;
 		}
 
 		private void LayOut(float x, float z, in Post p, in Span span, ref Laid at)
@@ -613,8 +667,12 @@ namespace FishMMO.Shared.Dungeons
 			}
 			int storeys = span.High - span.Low + 1;
 			at.Roof = span.Top - Hang(x, z, storeys);
+			if (area != null)
+			{
+				at.Roof = span.Slab ? Underside(x, z, p, span, at) : Vault(x, z, p, span, at);
+			}
 			float least = span.High * Storey + 3.3f;
-			if (storeys > 1 && at.Roof < least)
+			if (storeys > 1 && at.Roof < least && area == null)
 			{
 				// Room to step off a ledge of the highest storey.
 				at.Roof += (least - at.Roof) * SculptNoise.Smooth(-0.9f, 0.2f, at.Way);
@@ -696,6 +754,11 @@ namespace FishMMO.Shared.Dungeons
 					least = off;
 					best = i;
 				}
+				else if (under > least)
+				{
+					// They go up from the lowest: the rest are farther still.
+					break;
+				}
 			}
 			return best;
 		}
@@ -703,8 +766,7 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>The height of the ground under, or a little over, a height at a prepared place, before rock lies up against anything.</summary>
 		internal float Lies(in Post p, float y)
 		{
-			int pick = Pick(spans[p.Column], y);
-			return pick >= p.Count ? Far : pick == 0 ? p.A.Floor : pick == 1 ? p.B.Floor : p.C.Floor;
+			return LaidAt(p, Pick(spans[p.Column], y)).Floor;
 		}
 
 		/// <summary>Metres into the open at a height over a prepared place.</summary>
@@ -712,11 +774,7 @@ namespace FishMMO.Shared.Dungeons
 		{
 			Span[] column = spans[p.Column];
 			int pick = Pick(column, y);
-			if (pick >= p.Count)
-			{
-				return -1f;
-			}
-			Laid at = pick == 0 ? p.A : pick == 1 ? p.B : p.C;
+			Laid at = LaidAt(p, pick);
 			ref Span span = ref column[pick];
 			int storey = Mathf.Clamp(Mathf.FloorToInt(y / Storey), span.Low, span.High);
 			var cell = new Cell(p.Cx, storey, p.Cz);
@@ -1060,10 +1118,10 @@ namespace FishMMO.Shared.Dungeons
 				return c.Y * Storey;
 			}
 			Prepare(x, z, c.X, c.Z, out Post p);
-			for (int i = 0; i < p.Count; i++)
+			for (int i = 0; i < spans[p.Column].Length; i++)
 			{
-				Laid at = i == 0 ? p.A : i == 1 ? p.B : p.C;
-				Span span = spans[p.Column][at.Span];
+				Laid at = LaidAt(p, i);
+				Span span = spans[p.Column][i];
 				if (c.Y >= span.Low && c.Y <= span.High)
 				{
 					float y = at.Floor;

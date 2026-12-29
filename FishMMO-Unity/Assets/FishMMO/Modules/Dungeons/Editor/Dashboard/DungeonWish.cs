@@ -47,13 +47,16 @@ namespace FishMMO.Shared.Dungeons
 			s.MainRooms = Scaled(s.MainRooms, 5, 24);
 			s.SideRooms = Scaled(s.SideRooms, 0, 24);
 			// A floor wants three rooms on the way at least.
-			s.Floors = Mathf.Clamp(s.Floors + steps, 1, Mathf.Min(6, Mathf.Max(1, s.MainRooms / 3)));
+			s.Floors = Mathf.Clamp(s.Floors + steps, 1, Mathf.Min(DungeonSettings.MostFloors, Mathf.Max(1, s.MainRooms / 2)));
+			// A great chamber wants its height, however small the rest is.
+			s.Floors = s.Areas > 0 ? Mathf.Max(s.Floors, DungeonSettings.AreaFloors) : s.Floors;
 			s.LockedDoors = Mathf.Clamp(s.LockedDoors > 0 || steps > 0 ? s.LockedDoors + steps : 0, 0, Mathf.Min(4, (s.MainRooms - 2) / 2));
 			s.SecretRooms = Scaled(s.SecretRooms, 0, 8);
 			s.Loops = Scaled(s.Loops, 0, 8);
 			s.Shortcuts = Scaled(s.Shortcuts, 0, 4);
 			s.Holes = Scaled(s.Holes, 0, 8);
-			s.MiniBosses = Mathf.Clamp(s.MiniBosses > 0 || steps > 0 ? s.MiniBosses + steps : 0, 0, 4);
+			s.Lifts = Scaled(s.Lifts, 0, 8);
+			s.MiniBosses = Mathf.Clamp(s.MiniBosses > 0 || steps > 0 ? s.MiniBosses + steps : 0, 0, DungeonSettings.MostMiniBosses);
 			s.Vistas = Scaled(s.Vistas, 0, 16);
 		}
 	}

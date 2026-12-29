@@ -277,6 +277,131 @@ namespace FishMMO.UnitTests.AI
 
 		private static float Across(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
 
+		/// <summary>A wall with a door in it is not in the NavMesh: the path leads through. The shut door holds the body, an open one does not.</summary>
+		[Test]
+		public void AShutDoor_HoldsTheBody_UntilItOpens()
+		{
+			GameObject door = Leaf(At(-15f, 0f), 30f);
+			try
+			{
+				Assert.That(navigator.Warp(At(-20f, 0f)), Is.True);
+				body.transform.position = navigator.NextPosition;
+				Assert.That(navigator.SetDestination(At(-9f, 0f)), Is.True);
+				for (int i = 0; i < 200; i++)
+				{
+					Step();
+				}
+				Assert.That(navigator.HeldByDoor, Is.True);
+				Assert.That(body.transform.position.x, Is.InRange(Origin.x - 16f, Origin.x - 15.1f), "it stands before the door");
+				FishMMO.Shared.ShutDoors.Open(door);
+				for (int i = 0; i < 200; i++)
+				{
+					Step();
+				}
+				Assert.That(navigator.HeldByDoor, Is.False);
+				Assert.That(Across(body.transform.position, At(-9f, 0f)), Is.LessThan(0.1f), "it goes on");
+			}
+			finally
+			{
+				FishMMO.Shared.ShutDoors.Open(door);
+			}
+		}
+
+		[TestCase(true)]
+		[TestCase(false)]
+		public void AShutDoor_LetsThroughWhoOpensDoors_AndEveryoneInAnotherCopy(bool opens)
+		{
+			UnityEngine.SceneManagement.Scene copy = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
+			GameObject door = Leaf(At(-15f, 0f), 0f, opens ? Physics.defaultPhysicsScene : copy.GetPhysicsScene());
+			try
+			{
+				Assert.That(navigator.Warp(At(-20f, 0f)), Is.True);
+				body.transform.position = navigator.NextPosition;
+				Assert.That(navigator.SetDestination(At(-9f, 0f)), Is.True);
+				for (int i = 0; i < 200; i++)
+				{
+					navigator.Submit(body.transform.position, Vector3.zero, holdOwn: false, mayTurn: true, float.NegativeInfinity, passesDoors: opens);
+					system.Tick();
+				}
+				Assert.That(Across(body.transform.position, At(-9f, 0f)), Is.LessThan(0.1f));
+			}
+			finally
+			{
+				FishMMO.Shared.ShutDoors.Open(door);
+				UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(copy);
+			}
+		}
+
+		/// <summary>Steps of every length from every side, a hundred thousand of them: none ends in the door or beyond it.</summary>
+		[Test]
+		public void NoStep_EndsInADoor_OrBehindIt()
+		{
+			GameObject door = Leaf(new Vector3(3f, 1f, -2f), 25f, default, 2f);
+			try
+			{
+				FishMMO.Shared.DoorLeaf leaf = FishMMO.Shared.ShutDoors.Leaves[0];
+				var random = new System.Random(7);
+				float Roll(float most) => (float)(random.NextDouble() * 2.0 - 1.0) * most;
+				Quaternion turned = Quaternion.Euler(0f, 25f, 0f);
+				int held = 0;
+				for (int i = 0; i < 100000; i++)
+				{
+					var from = new Vector3(3f + Roll(3f), 0f, -2f + Roll(3f));
+					Vector3 inward = Quaternion.Inverse(turned) * (from - new Vector3(3f, 0f, -2f));
+					if (Mathf.Abs(inward.x) < 1.1f && Mathf.Abs(inward.z) < 0.2f)
+					{
+						continue;
+					}
+					Unity.Mathematics.float3 to = from + new Vector3(Roll(4f), 0f, Roll(4f));
+					held += leaf.Holds(from, ref to, 0.35f, 1.8f) ? 1 : 0;
+					Vector3 a = from + Vector3.up, b = (Vector3)to + Vector3.up;
+					Assert.That(FishMMO.Shared.ShutDoors.Between(default, a, b), Is.False, $"{from} to {to}");
+				}
+				Assert.That(held, Is.GreaterThan(1000));
+				Unity.Mathematics.float3 over = new Vector3(3f, 5f, 2f);
+				Assert.That(leaf.Holds(new Vector3(3f, 5f, -6f), ref over, 0.35f, 1.8f), Is.False, "the storey over it");
+			}
+			finally
+			{
+				FishMMO.Shared.ShutDoors.Open(door);
+			}
+		}
+
+		[Test]
+		public void ASightLine_EndsAtAShutDoor_InItsOwnCopyOnly()
+		{
+			GameObject door = Leaf(At(0f, 0f) + Vector3.up, 0f);
+			UnityEngine.SceneManagement.Scene copy = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
+			try
+			{
+				Vector3 eye = At(0f, -4f) + Vector3.up, other = At(0f, 4f) + Vector3.up, high = At(0f, 4f) + Vector3.up * 9f;
+				Assert.That(FishMMO.Shared.ShutDoors.Between(Physics.defaultPhysicsScene, At(-4f, 0f) + Vector3.up, At(4f, 0f) + Vector3.up), Is.True);
+				Assert.That(FishMMO.Shared.ShutDoors.Between(copy.GetPhysicsScene(), At(-4f, 0f) + Vector3.up, At(4f, 0f) + Vector3.up), Is.False);
+				Assert.That(FishMMO.Shared.ShutDoors.Between(Physics.defaultPhysicsScene, eye + Vector3.right * 3f, other + Vector3.right * 3f), Is.False, "past it");
+				Assert.That(FishMMO.Shared.ShutDoors.Between(Physics.defaultPhysicsScene, eye + Vector3.up * 8f, high), Is.False, "over it");
+			}
+			finally
+			{
+				FishMMO.Shared.ShutDoors.Open(door);
+				UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(copy);
+			}
+		}
+
+		/// <summary>A shut leaf, 0.2 m thick, across the way along x when it is not turned.</summary>
+		private GameObject Leaf(Vector3 at, float yaw, PhysicsScene scene = default, float wide = 40f)
+		{
+			var door = new GameObject("Door");
+			created.Add(door);
+			door.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
+			BoxCollider box = door.AddComponent<BoxCollider>();
+			box.size = wide > 10f ? new Vector3(0.2f, 3f, wide) : new Vector3(wide, 3f, 0.2f);
+			// Only what is said of it counts here.
+			box.enabled = false;
+			PhysicsScene stands = scene.Equals(default(PhysicsScene)) ? Physics.defaultPhysicsScene : scene;
+			FishMMO.Shared.ShutDoors.Shut(door, new[] { FishMMO.Shared.DoorLeaf.Of(box, at, door.transform.rotation, wide > 10f ? stands : default, true) });
+			return door;
+		}
+
 		[Test]
 		public void AWarp_SeatsTheAgentOnTheMesh_AndDropsItsPath()
 		{

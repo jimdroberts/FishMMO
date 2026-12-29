@@ -94,6 +94,9 @@ namespace FishMMO.Server.Core.World.SceneServer
 		/// <summary>Whether the held path reaches the destination, stops short of it, or is invalid.</summary>
 		NavMeshPathStatus PathStatus { get; }
 
+		/// <summary>A shut door stopped its last step: the path goes on behind it.</summary>
+		bool HeldByDoor { get; }
+
 		/// <summary>Distance left along the held path.</summary>
 		float RemainingDistance { get; }
 

@@ -15,7 +15,7 @@
 #include "Assets/FishMMO/Shaders/Surface/FishAmbient.hlsl"
 
 // Two texels a light, FISH_DUNGEON_LIGHTS_ACROSS lights to a pair of rows: xyz its place, w its reach; rgb its colour, w its
-// phase in hundredths before the point and how much it wavers after it.
+// phase in hundredths before the point, 1000 more for one that is seen as a light from afar, and how much it wavers after it.
 TEXTURE2D_FLOAT(_FishDungeonLights);
 // Six texels a cell, one over another: what stands on its north, east, south and west side; then its lights, two a texel; then
 // what stands low down round it, for the mist (FishDungeonAir.shader).
@@ -34,6 +34,10 @@ float4 _FishDungeonSize;
 float4 _FishDungeonNow;
 // The haze's own colour round the viewer.
 float4 _FishDungeonHaze;
+// The mist over the bottom of the great area the viewer is in: x the height of its surface, metres of the dungeon, y one over the
+// metres it thins out in, z how much of a view it takes a metre of the world at the surface, w how much the air trembles with heat.
+float4 _FishDungeonDeep;
+float4 _FishDungeonDeepColour;
 
 #ifndef FISH_DUNGEON_SAMPLER
 #define FISH_DUNGEON_SAMPLER sampler_LinearClamp
@@ -69,13 +73,24 @@ float3 FishDungeonTurned(float3 way)
     return mul((float3x3)_FishDungeonToGrid, way) * _FishDungeonNow.y;
 }
 
+// The largest a texture may be: DungeonLightField.Widest.
+#define FISH_DUNGEON_WIDEST 8192
+
+/// Where a cell's texels begin in the lists. A high dungeon's storeys go on in further rows.
+int2 FishDungeonListOf(int3 cell)
+{
+    int3 size = (int3)_FishDungeonSize.xyz;
+    uint across = max(1u, (uint)FISH_DUNGEON_WIDEST / (uint)max(1, size.x)), storey = (uint)max(0, cell.y);
+    return int2((int)(storey % across) * size.x + cell.x, ((int)(storey / across) * size.z + cell.z) * FISH_DUNGEON_LIST_ROWS);
+}
+
 uint4 FishDungeonSides(int3 cell)
 {
     if (any(cell < 0) || any(cell >= (int3)_FishDungeonSize.xyz))
     {
         return uint4(0u, 0u, 0u, 0u);
     }
-    int2 at = int2(cell.y * (int)_FishDungeonSize.x + cell.x, cell.z * FISH_DUNGEON_LIST_ROWS);
+    int2 at = FishDungeonListOf(cell);
     return (uint4)(LOAD_TEXTURE2D_LOD(_FishDungeonLists, at, 0) * 255.0 + 0.5);
 }
 
@@ -105,6 +120,21 @@ bool FishDungeonStand(inout float3 at, half3 plain, out int3 cell, out uint4 sid
             cell = up;
             sides = above;
             at.y = (float)up.y * FISH_DUNGEON_CELL + 0.02;
+            holds = true;
+        }
+    }
+    UNITY_BRANCH
+    if (!holds)
+    {
+        // Grown rock lies by a hand's breadth outside its cell where that ends in the middle of a cliff: it is that cell's all the same.
+        float3 out_ = at + (float3)plain * 0.7;
+        int3 near = (int3)floor(out_ / FISH_DUNGEON_CELL);
+        uint4 theirs = FishDungeonSides(near);
+        if (FishDungeonHolds(theirs))
+        {
+            at = out_;
+            cell = near;
+            sides = theirs;
             holds = true;
         }
     }
@@ -152,7 +182,7 @@ float FishDungeonClear(float3 from, float3 to, uint4 here, float flame)
         d.z > 0.0 ? low.z + FISH_DUNGEON_CELL - from.z : from.z - low.z) * per;
     float seen = 1.0;
     [loop]
-    for (int guard = 0; guard < 12; guard++)
+    for (int guard = 0; guard < 26; guard++)
     {
         float t = min(next.x, min(next.y, next.z));
         if (all(c == e) || t >= 1.0)
@@ -269,7 +299,14 @@ float FishDungeonHeld(float v, uint side, float along, float height)
     return lerp(held, v, saturate((across + 0.08 - abs(along)) / 0.07) * saturate((0.76 - height) / 0.07) * (barred ? saturate((height - 0.2) / 0.07) : 1.0));
 }
 
-/// The grid at a point of a cell: rgb the light the walls throw back, a the open sky.
+/// How much of the light from all round a face takes by which way it looks (up: its normal's height): most of a great area's comes
+/// from below, or from above, and the grid's alpha tells which where it is under 0. DungeonLightField.Shaped's twin.
+half FishDungeonShaped(half alpha, half up)
+{
+    return 1.0h - saturate(-alpha) * clamp((-alpha - 1.5h) * 2.0h, -1.0h, 1.0h) * up * 0.85h;
+}
+
+/// The grid at a point of a cell: rgb the light the walls throw back, a the open sky; under 0 where the light comes from.
 half4 FishDungeonGridAt(float3 p, int3 cell, uint4 sides)
 {
     float3 v = saturate(p / FISH_DUNGEON_CELL - (float3)cell);
@@ -283,11 +320,13 @@ half4 FishDungeonGridAt(float3 p, int3 cell, uint4 sides)
     float3 nodes = _FishDungeonSize.xyz * 2.0;
     float level = clamp(g.y - 0.5, 0.0, nodes.y - 1.0);
     float under = floor(level);
-    float2 size = float2(nodes.x, nodes.y * nodes.z);
-    float2 uv = float2(g.x, clamp(g.z, 0.5, nodes.z - 0.5) + under * nodes.z) / size;
-    half4 a = SAMPLE_TEXTURE2D_LOD(_FishDungeonGrid, FISH_DUNGEON_SAMPLER, uv, 0);
-    float over = min(under + 1.0, nodes.y - 1.0) - under;
-    half4 b = SAMPLE_TEXTURE2D_LOD(_FishDungeonGrid, FISH_DUNGEON_SAMPLER, float2(uv.x, uv.y + over * nodes.z / size.y), 0);
+    // So many storeys of nodes over one another, and the rest in further columns.
+    float down = max(1.0, floor(FISH_DUNGEON_WIDEST / nodes.z)), over = min(under + 1.0, nodes.y - 1.0);
+    float2 size = float2(nodes.x * ceil(nodes.y / down), min(nodes.y, down) * nodes.z);
+    float2 at = float2(clamp(g.x, 0.5, nodes.x - 0.5), clamp(g.z, 0.5, nodes.z - 0.5));
+    float2 column = floor((float2(under, over) + 0.5) / down);
+    half4 a = SAMPLE_TEXTURE2D_LOD(_FishDungeonGrid, FISH_DUNGEON_SAMPLER, float2(at.x + column.x * nodes.x, at.y + (under - column.x * down) * nodes.z) / size, 0);
+    half4 b = SAMPLE_TEXTURE2D_LOD(_FishDungeonGrid, FISH_DUNGEON_SAMPLER, float2(at.x + column.y * nodes.x, at.y + (over - column.y * down) * nodes.z) / size, 0);
     return lerp(a, b, (half)(level - under));
 }
 
@@ -375,7 +414,7 @@ void FishDungeonFires(FishDungeonFace face, int3 cell, uint4 sides, out half3 li
 {
     lit = half3(0.0h, 0.0h, 0.0h);
     shine = half3(0.0h, 0.0h, 0.0h);
-    int2 at = int2(cell.y * (int)_FishDungeonSize.x + cell.x, cell.z * FISH_DUNGEON_LIST_ROWS + 1);
+    int2 at = FishDungeonListOf(cell) + int2(0, 1);
     [loop]
     for (int i = 0; i < 4; i++)
     {
@@ -447,6 +486,38 @@ half3 FishDungeonHazed(half3 colour, float distance)
     return lerp(_FishDungeonHaze.rgb, colour, through);
 }
 
+/// The same, and under it the mist that lies over a great area's bottom: thick down there, thinning out by the metre upward,
+/// summed along the whole way from the eye.
+half3 FishDungeonHazedAt(half3 colour, float distance, float3 positionWS)
+{
+    UNITY_BRANCH
+    if (_FishDungeonDeep.z > 0.0)
+    {
+        float here = max(0.0, (dot(_FishDungeonToGrid[1], float4(_WorldSpaceCameraPos.xyz, 1.0)) - _FishDungeonDeep.x) * _FishDungeonDeep.y);
+        float there = max(0.0, (dot(_FishDungeonToGrid[1], float4(positionWS, 1.0)) - _FishDungeonDeep.x) * _FishDungeonDeep.y);
+        float apart = there - here;
+        float mean = abs(apart) < 0.02 ? exp(-here) : (exp(-here) - exp(-there)) / apart;
+        colour = lerp(_FishDungeonDeepColour.rgb, colour, (half)exp(-_FishDungeonDeep.z * distance * mean));
+    }
+    return FishDungeonHazed(colour, distance);
+}
+
+/// Hot air: what is far off trembles, most of all low down. Moves a point across the picture by a pixel or two and never nearer
+/// or farther, the same in every pass that draws it, so it needs no copy of the picture and works on every quality.
+float4 FishDungeonTremble(float4 positionCS, float3 positionWS)
+{
+    UNITY_BRANCH
+    if (_FishDungeonDeep.w > 0.0)
+    {
+        float over = max(0.0, (dot(_FishDungeonToGrid[1], float4(positionWS, 1.0)) - _FishDungeonDeep.x) * 0.055);
+        float t = _FishDungeonNow.x;
+        float amount = _FishDungeonDeep.w * saturate((positionCS.w - 9.0) * 0.03) * exp(-over) * 0.0022;
+        float2 wave = float2(sin(positionWS.y * 2.3 - t * 5.0 + positionWS.x * 0.7) + sin(positionWS.y * 4.1 - t * 8.0 + positionWS.z * 0.9), 0.6 * sin(positionWS.x * 1.7 + positionWS.z * 1.3 - t * 6.0));
+        positionCS.xy += wave * (amount * positionCS.w);
+    }
+    return positionCS;
+}
+
 /// Everything in one call for what is not the dungeon itself: a character, a door, a chest. False outside. `open` is how much
 /// open sky it sees: the sky's light and the sun's are to be held to that.
 bool FishDungeonLight(float3 positionWS, half3 normalWS, half3 plainWS, half3 eyeWS, half perceptualRoughness, half gloss, out half3 lit, out half3 shine, out half open)
@@ -479,7 +550,7 @@ bool FishDungeonLight(float3 positionWS, half3 normalWS, half3 plainWS, half3 ey
     half4 grid = FishDungeonGridAt(face.at + face.normal * (FISH_DUNGEON_GRID_LIFT * lift), cell, sides);
     open = FishDungeonDay(grid.a);
     half fires = FishDungeonByDay(open);
-    lit = (lit + grid.rgb) * fires;
+    lit = (lit + grid.rgb * FishDungeonShaped(grid.a, face.normal.y)) * fires;
     shine *= fires;
     return true;
 }

@@ -151,7 +151,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			TickTax(deltaTime);
 			TickPlotSync(deltaTime);
 			TickAccessEnforcement(deltaTime);
+			housingNavigation.Tick(Time.time);
 			housingIngressGuard.Sweep(5.0f, 30.0f, 128);
+			housingRefusalGuard.Sweep(5.0f, 30.0f, 128);
 		}
 
 		/// <summary>
@@ -425,7 +427,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			resolvedScenes.Add(sceneHandle);
 			pendingScenes.Remove(sceneHandle);
 
-			if (!TryEnqueueAsyncWork(() => ResolveSceneAsync(sceneHandle, worldServerID, sceneName, keys)))
+			// What this server changes while the read is out is newer than what the read brings back.
+			long readAt = plotChanges.Now;
+			if (!TryEnqueueAsyncWork(() => ResolveSceneAsync(sceneHandle, worldServerID, sceneName, keys, readAt)))
 			{
 				/* Nothing registered, so nothing may be claimed here. Dropping the marker lets a
 				 * later attempt try again rather than leaving the land permanently unclaimable —
@@ -447,7 +451,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// grants that failed to load would read as a house nobody may enter, and contents that
 		/// failed to load would read as an empty plot that anything may be built across.
 		/// </remarks>
-		private async Task ResolveSceneAsync(SceneHandle sceneHandle, long worldServerID, string sceneName, List<string> keys)
+		private async Task ResolveSceneAsync(SceneHandle sceneHandle, long worldServerID, string sceneName, List<string> keys, long readAt)
 		{
 			if (!TryGetDbService(out IPlotService plotService))
 			{
@@ -527,7 +531,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			}
 
 			// Unity objects may only be touched on the main thread.
-			if (!TryEnqueueHousingMainThread(() => ApplyResolvedPlots(sceneHandle, worldServerID, sceneName, plots.Data, grantsByPlot, structures)))
+			if (!TryEnqueueHousingMainThread(() => ApplyResolvedPlots(sceneHandle, worldServerID, sceneName, plots.Data, grantsByPlot, structures, readAt)))
 			{
 				Log.Warning("HousingSystem", $"Could not apply resolved plots for '{sceneName}'; retrying in {SceneResolveRetrySeconds:0}s.");
 				RetrySceneResolve(sceneHandle);
@@ -557,7 +561,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			string sceneName,
 			List<PlotData> plots,
 			Dictionary<long, Dictionary<long, PlotPermission>> grantsByPlot,
-			Dictionary<long, List<PlotStructureData>> structuresByPlotID)
+			Dictionary<long, List<PlotStructureData>> structuresByPlotID,
+			long readAt)
 		{
 			Dictionary<string, PlotData> byKey = new Dictionary<string, PlotData>(plots.Count);
 			foreach (PlotData plot in plots)
@@ -602,9 +607,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				grantsByPlot.TryGetValue(plot.ID, out Dictionary<long, PlotPermission> grants);
 				foundation.ApplyResolvedState(plot.ID, owner, state, grants ?? new Dictionary<long, PlotPermission>());
 
-				structuresByPlot[plot.ID] = structuresByPlotID.TryGetValue(plot.ID, out List<PlotStructureData> built)
-					? built
-					: new List<PlotStructureData>();
+				/* Another copy of this scene may be loaded, and its plot built on while this was being read. Then what this
+				 * server already holds is the newer, and this copy takes it; the restarted window below reads the row again. */
+				if (!plotChanges.HasChangedSince(plot.ID, readAt) || !structuresByPlot.TryGetValue(plot.ID, out List<PlotStructureData> built))
+				{
+					built = structuresByPlotID.TryGetValue(plot.ID, out List<PlotStructureData> read) ? read : new List<PlotStructureData>();
+				}
+				SetStructures(plot.ID, built, moveOut: false);
 
 				++resolved;
 			}

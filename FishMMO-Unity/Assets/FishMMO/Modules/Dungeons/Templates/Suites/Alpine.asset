@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Alpine - Built
     Name: Pass Fort
     Form: 0
-    Weight: 0.33
-    Share: 0.65
+    Weight: 0.5
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Alpine - Cave
     Name: Marmot Halls
     Form: 1
-    Weight: 0.66
-    Share: 0.72
+    Weight: 0.75
+    Share: 0.7
     Where: 0
   - Kit: Dungeons/Kit/Alpine - Open
     Name: High Saddle
     Form: 2
-    Weight: 1
+    Weight: 0.75
     Share: 0.3
     Where: 1
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 11
       SideRooms: 4
-      Floors: 3
+      Floors: 6
       Direction: 1
       LockedDoors: 4
       SecretRooms: 1
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Alpine - Built
@@ -87,9 +92,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 13
+      MainRooms: 14
       SideRooms: 2
-      Floors: 6
+      Floors: 10
       Direction: 1
       LockedDoors: 1
       SecretRooms: 1
@@ -109,6 +114,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 4
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Alpine - Open
@@ -131,9 +141,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 8
+      MainRooms: 13
       SideRooms: 4
-      Floors: 5
+      Floors: 9
       Direction: 0
       LockedDoors: 1
       SecretRooms: 0
@@ -153,6 +163,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Alpine - Cave
@@ -170,18 +185,75 @@ MonoBehaviour:
     - giant bat
     Boss: cave troll
     Uses: []
+  - Name: Inside the Pass
+    About: The mountain rings when it is struck, and this is why.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 6
+      Floors: 8
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 4
+      Loops: 3
+      Shortcuts: 3
+      Holes: 0
+      MiniBosses: 1
+      Vistas: 1
+      Traps: 0.3
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0.4
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Alpine - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Alpine - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - cragborn
+    - giant bat
+    Boss: cave troll
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Pass forts, saddle caves and a great deal of air.
   - Entry: kits/Dungeons/Kit/Alpine - Built
-    Print: "Dungeons/Kit/Alpine - Built\xB7Pass Fort\xB7Built\xB70.33\xB70.65\xB7Anywhere"
+    Print: "Dungeons/Kit/Alpine - Built\xB7Pass Fort\xB7Built\xB70.5\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Alpine - Cave
-    Print: "Dungeons/Kit/Alpine - Cave\xB7Marmot Halls\xB7Cave\xB70.66\xB70.72\xB7Anywhere"
+    Print: "Dungeons/Kit/Alpine - Cave\xB7Marmot Halls\xB7Cave\xB70.75\xB70.7\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Alpine - Open
-    Print: "Dungeons/Kit/Alpine - Open\xB7High Saddle\xB7Open\xB71\xB70.3\xB7Start"
+    Print: "Dungeons/Kit/Alpine - Open\xB7High Saddle\xB7Open\xB70.75\xB70.3\xB7Start"
   - Entry: presets/Chimney
-    Print: "Chimney\xB7A way down through the mountain that climbers named and few finished.\xB7Normal\xB71\xB7cave troll\xB7cragborn,giant bat\xB7\xB78\xB74\xB75\xB7Down\xB71\xB70\xB71\xB72\xB78\xB71\xB74\xB70\xB71.1\xB70\xB70.75\xB70\xB70\xB73.1\xB71|style Rift|Dungeons/Kit/Alpine - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Alpine - Open\xB70.1\xB7Start\xB7Open"
+    Print: "Chimney\xB7A way down through the mountain that climbers named and few finished.\xB7Normal\xB71\xB7cave troll\xB7cragborn,giant bat\xB7\xB713\xB74\xB79\xB7Down\xB71\xB70\xB71\xB72\xB78\xB71\xB74\xB70\xB71.1\xB70\xB70.75\xB70\xB70\xB73.1\xB71|style Rift|Dungeons/Kit/Alpine - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Alpine - Open\xB70.1\xB7Start\xB7Open"
   - Entry: presets/Eagle Stair
-    Print: "Eagle Stair\xB7Steps up a cliff to where the big nests are.\xB7Normal\xB71\xB7griffin\xB7harpy,giant eagle\xB7\xB713\xB72\xB76\xB7Up\xB71\xB71\xB71\xB73\xB72\xB72\xB716\xB70.2\xB70.95\xB70\xB70.4\xB70\xB70\xB70\xB75|style Shaft|Dungeons/Kit/Alpine - Open\xB70.45\xB7High\xB7Open|Dungeons/Kit/Alpine - Cave\xB70.55\xB7Anywhere\xB7Cave"
+    Print: "Eagle Stair\xB7Steps up a cliff to where the big nests are.\xB7Normal\xB71\xB7griffin\xB7harpy,giant eagle\xB7\xB714\xB72\xB710\xB7Up\xB71\xB71\xB71\xB73\xB72\xB72\xB716\xB70.2\xB70.95\xB70\xB70.4\xB70\xB70\xB70\xB75|style Shaft|lifts 4|Dungeons/Kit/Alpine - Open\xB70.45\xB7High\xB7Open|Dungeons/Kit/Alpine - Cave\xB70.55\xB7Anywhere\xB7Cave"
+  - Entry: presets/Inside the Pass
+    Print: "Inside the Pass\xB7The mountain rings when it is struck, and this is why.\xB7Normal\xB71\xB7cave troll\xB7cragborn,giant bat\xB7Chapel,Store,Den\xB710\xB76\xB78\xB7Down\xB72\xB74\xB73\xB73\xB70\xB71\xB71\xB70.3\xB71\xB70.4\xB70.7\xB70\xB70\xB73.1\xB73|style Shaft|lifts 2|areas 1\xB7|Dungeons/Kit/Alpine - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Alpine - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/Toll of the Pass
-    Print: "Toll of the Pass\xB7Gate, yard, gate, yard, and somebody at each with a hand out.\xB7Normal\xB71\xB7hill giant\xB7goatfolk,hobgoblin\xB7Barracks,Armoury\xB711\xB74\xB73\xB7Up\xB74\xB71\xB70\xB72\xB72\xB73\xB79\xB70.75\xB70.95\xB70\xB70.35\xB70\xB70\xB75\xB74|style Fortress|Dungeons/Kit/Alpine - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Alpine - Open\xB70.35\xB7Middle\xB7Open"
+    Print: "Toll of the Pass\xB7Gate, yard, gate, yard, and somebody at each with a hand out.\xB7Normal\xB71\xB7hill giant\xB7goatfolk,hobgoblin\xB7Barracks,Armoury\xB711\xB74\xB76\xB7Up\xB74\xB71\xB70\xB72\xB72\xB73\xB79\xB70.75\xB70.95\xB70\xB70.35\xB70\xB70\xB75\xB74|style Fortress|Dungeons/Kit/Alpine - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Alpine - Open\xB70.35\xB7Middle\xB7Open"

@@ -22,12 +22,20 @@ namespace FishMMO.Shared.Dungeons
 	[Serializable]
 	public sealed class DungeonSettings
 	{
+		/// <summary>The most floors a dungeon can have.</summary>
+		public const int MostFloors = 12;
+		/// <summary>The most great areas one can have, and the fewest floors one with any has.</summary>
+		public const int MostAreas = 4, AreaFloors = 5;
+
+		/// <summary>The most strong enemies one can have besides its boss.</summary>
+		public const int MostMiniBosses = 8;
+
 		[Tooltip("Rooms on the way from the entrance to the boss, both included.")]
 		[Range(4, 24)] public int MainRooms = 10;
 		[Tooltip("Rooms off the main way: treasure, shrines, dead ends.")]
 		[Range(0, 24)] public int SideRooms = 6;
 		[Tooltip("How many floors the dungeon spreads over.")]
-		[Range(1, 6)] public int Floors = 3;
+		[Range(1, MostFloors)] public int Floors = 5;
 		[Tooltip("Which way the way to the boss leads.")]
 		public DungeonDirection Direction = DungeonDirection.Down;
 		[Tooltip("Locked doors on the main way. Each one's key is always found before it.")]
@@ -41,7 +49,7 @@ namespace FishMMO.Shared.Dungeons
 		[Tooltip("Broken floors that drop into the room below. There is always a way back up.")]
 		[Range(0, 8)] public int Holes = 2;
 		[Tooltip("Strong enemies on the way, besides the boss.")]
-		[Range(0, 4)] public int MiniBosses = 1;
+		[Range(0, MostMiniBosses)] public int MiniBosses = 1;
 		[Tooltip("Broken outer walls that look out over the land.")]
 		[Range(0, 16)] public int Vistas = 5;
 		[Tooltip("How much of the dungeon is trapped: 0 none, 1 every corridor and hall that can be.")]
@@ -69,6 +77,19 @@ namespace FishMMO.Shared.Dungeons
 		[Tooltip("Room presets of its own, as text, besides the game's.")]
 		public List<string> OwnRooms = new List<string>();
 
+		[Tooltip("How much of it stands under water, from its lowest floor up: 0 dry, 0.5 the lower half, 1 to the roof. One swims there.")]
+		[Range(0f, 1f)] public float Flood;
+		[Tooltip("Nobody runs out of breath in that water. Off: one has to find air in time.")]
+		public bool FloodBreathable = true;
+
+		[Tooltip("Pillars that rise from the floor of a high room to its gallery and sink again, by themselves: a quick way up. There is always another.")]
+		[Range(0, 8)] public int Lifts;
+
+		[Tooltip("How many great areas it is laid round: caverns as wide as a village and as high as the whole dungeon, with ways along their walls and through the open. 0: rooms and corridors only.")]
+		[Range(0, MostAreas)] public int Areas;
+		[Tooltip("Which kinds of great area these are, by their numbers. Empty: any there are.")]
+		public List<int> AreaKinds = new List<int>();
+
 		[Tooltip("The kits it is built from, one after another. Empty: one kit throughout.")]
 		public DungeonMix Mix = new DungeonMix();
 
@@ -81,6 +102,7 @@ namespace FishMMO.Shared.Dungeons
 			var copy = (DungeonSettings)MemberwiseClone();
 			copy.Mix = Mix?.Clone();
 			copy.Uses = Uses != null ? new List<string>(Uses) : null;
+			copy.AreaKinds = AreaKinds != null ? new List<int>(AreaKinds) : null;
 			copy.OwnRooms = OwnRooms != null ? new List<string>(OwnRooms) : null;
 			return copy;
 		}
@@ -91,14 +113,14 @@ namespace FishMMO.Shared.Dungeons
 			DungeonSettings s = Clone();
 			s.MainRooms = Mathf.Clamp(s.MainRooms, 4, 24);
 			s.SideRooms = Mathf.Clamp(s.SideRooms, 0, 24);
-			s.Floors = Mathf.Clamp(s.Floors, 1, 6);
+			s.Floors = Mathf.Clamp(s.Floors, 1, MostFloors);
 			// A room to each side of a lock at least, and one more for the start and the boss's.
 			s.LockedDoors = Mathf.Clamp(s.LockedDoors, 0, Mathf.Min(4, (s.MainRooms - 2) / 2));
 			s.SecretRooms = Mathf.Clamp(s.SecretRooms, 0, 8);
 			s.Loops = Mathf.Clamp(s.Loops, 0, 8);
 			s.Shortcuts = Mathf.Clamp(s.Shortcuts, 0, 4);
 			s.Holes = Mathf.Clamp(s.Holes, 0, 8);
-			s.MiniBosses = Mathf.Clamp(s.MiniBosses, 0, 4);
+			s.MiniBosses = Mathf.Clamp(s.MiniBosses, 0, MostMiniBosses);
 			s.Vistas = Mathf.Clamp(s.Vistas, 0, 16);
 			s.Traps = Mathf.Clamp01(s.Traps);
 			s.RoomScale = Mathf.Clamp(s.RoomScale, 0.7f, 1.5f);
@@ -109,6 +131,14 @@ namespace FishMMO.Shared.Dungeons
 			s.ShortWays = Size(s.ShortWays, 1f);
 			s.Presets = Size(s.Presets, 1f);
 			s.Passages = Size(s.Passages, 1f);
+			s.Flood = Size(s.Flood, 1f);
+			s.Lifts = Mathf.Clamp(s.Lifts, 0, 8);
+			// Great areas are laid among rooms from presets, and want depth to look into.
+			s.Areas = s.Presets > 0f ? Mathf.Clamp(s.Areas, 0, MostAreas) : 0;
+			s.Floors = s.Areas > 0 ? Mathf.Max(s.Floors, AreaFloors) : s.Floors;
+			s.AreaKinds = s.AreaKinds ?? new List<int>();
+			// The water would run out through a broken outer wall.
+			s.Vistas = s.Flood > 0f ? 0 : s.Vistas;
 			s.OwnRooms = s.OwnRooms != null ? s.OwnRooms.FindAll(room => !string.IsNullOrWhiteSpace(room)) : new List<string>();
 			s.Mix = (s.Mix ?? new DungeonMix()).Clamped();
 			s.Uses = s.Uses != null ? s.Uses.FindAll(use => !string.IsNullOrEmpty(use)) : new List<string>();

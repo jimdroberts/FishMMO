@@ -28,6 +28,7 @@ namespace FishMMO.Shared.Dungeons
 				if (form == SpaceForm.Built)
 				{
 					yield return LowWall(Begin(form, shape, far, DungeonRole.LowWall, "Low Wall"), wall);
+					yield return LowWallBroken(Begin(form, shape, far, DungeonRole.LowWall, "Low Wall Broken"), wall);
 				}
 			}
 			foreach (KitShape shape in Shapes(cut, DungeonRole.Stair))
@@ -68,6 +69,7 @@ namespace FishMMO.Shared.Dungeons
 						}
 					}
 					yield return PierShort(Begin(form, shape, far, DungeonRole.PierShort, "Pier Short"), Of(cut, shape, DungeonRole.PostLow)[0]);
+					yield return LowPost(Begin(form, shape, far, DungeonRole.LowWallPost, "Low Wall Post"), Of(cut, shape, DungeonRole.PostLow)[0]);
 				}
 			}
 			else
@@ -80,6 +82,7 @@ namespace FishMMO.Shared.Dungeons
 						yield return RockPier(Begin(form, shape, far, DungeonRole.Pier + h, $"Pier {height.Name}"), Of(cut, shape, DungeonRole.Pillar + h)[0], height);
 					}
 					yield return RockPierShort(Begin(form, shape, far, DungeonRole.PierShort, "Pier Short"), Of(cut, shape, DungeonRole.PillarLow)[0]);
+					yield return RockLowPost(Begin(form, shape, far, DungeonRole.LowWallPost, "Low Wall Post"), Of(cut, shape, DungeonRole.PillarLow)[0]);
 				}
 				foreach (KitPiece piece in cut)
 				{
@@ -452,37 +455,162 @@ namespace FishMMO.Shared.Dungeons
 
 		private const float Waist = 1.1f, Thin = 0.2f;
 
-		/// <summary>The lower part of a style's wall seen from both sides, about the middle of the line between two cells.</summary>
-		private static KitPiece LowWall(Mason m, KitPiece wall)
+		/// <summary>How far from the middle of a cell's side the two strips stand that part a low wall into bays, so that the bays of a row are all as wide.</summary>
+		private const float Bay = Half * 0.5f, Strip = 0.17f;
+
+		/// <summary>
+		/// One side of a waist-high wall in a style's stuff, from its middle out to -Z: the lower part of the style's wall on a
+		/// foot of its own, parted into bays, under a moulded stone. <paramref name="bare"/> is the wall alone, up to the stone.
+		/// </summary>
+		private static KitCast LowSide(Mason m, KitPiece wall, out KitCast bare)
 		{
 			const float bed = Waist - 0.17f;
-			KitCast side = KitCast.Of(wall).Drop(p => p.z > -0.001f).Keep(Vector3.up, bed);
-			side.Solid.Clear();
-			RoomWalls.Rooted(side, 0f);
-			side.Move(p => new Vector3(p.x, p.y, p.z + Face - Thin));
+			bare = KitCast.Of(wall).Drop(p => p.z > -0.001f).Keep(Vector3.up, bed);
+			bare.Solid.Clear();
+			RoomWalls.Rooted(bare, 0f);
+			bare.Move(p => new Vector3(p.x, p.y, p.z + Face - Thin));
 			// The stone on top covers whatever the saw cut: studs, ribs, the slope of a foot.
-			float wide = Thin;
-			foreach (KitCast.Side s in side.Seen)
+			float cut = Thin, deep = Thin;
+			foreach (KitCast.Side s in bare.Seen)
 			{
 				for (int k = 0; k < 3; k++)
 				{
-					wide = Mathf.Abs(s[k].At.y - bed) < 0.001f ? Mathf.Max(wide, -s[k].At.z) : wide;
+					deep = Mathf.Max(deep, -s[k].At.z);
+					cut = Mathf.Abs(s[k].At.y - bed) < 0.001f ? Mathf.Max(cut, -s[k].At.z) : cut;
 				}
 			}
-			wide += 0.045f;
-			float bevel = m.Far ? 0f : 0.035f;
-			var line = new List<Vector2> { new Vector2(0f, bed), new Vector2(-wide, bed), new Vector2(-wide, Waist - bevel), new Vector2(-wide + bevel, Waist), new Vector2(0f, Waist) };
+			float foot = deep + 0.014f, strip = foot + 0.02f, wide = Mathf.Max(cut + 0.045f, strip + 0.02f);
+			// A style whose wall is all ribs and studs as it is has bays enough.
+			bool parted = wide < 0.4f;
+			wide = parted ? wide : cut + 0.045f;
+			float lip = m.Far ? 0f : Mathf.Clamp(0.46f - wide, 0f, 0.035f), bevel = m.Far ? 0f : 0.03f;
+			DungeonSurface stone = Cope(m.Piece.Shape);
+			var top = new Mason(m.Piece.Role, "Cope", m.Far);
 			if (m.Far)
 			{
-				line.RemoveAt(3);
+				top.Moulding(stone, -Half, Half, new[] { new Vector2(0f, bed), new Vector2(-wide, bed), new Vector2(-wide, Waist), new Vector2(0f, Waist) });
 			}
-			var cope = new Mason(m.Piece.Role, "Cope", m.Far);
-			cope.Moulding(Cope(m.Piece.Shape), -Half, Half, line);
-			side.Add(KitCast.Of(cope.Piece));
+			else
+			{
+				top.Moulding(stone, -Half, Half, new[]
+				{
+					new Vector2(0f, bed), new Vector2(-wide, bed), new Vector2(-wide, bed + 0.035f), new Vector2(-wide - lip, bed + 0.06f),
+					new Vector2(-wide - lip, Waist - 0.035f - bevel), new Vector2(-wide - lip + bevel, Waist - 0.035f), new Vector2(-Thin * 0.6f, Waist), new Vector2(0f, Waist),
+				});
+			}
+			if (parted)
+			{
+				top.Moulding(stone, -Half, Half, m.Far
+					? new[] { new Vector2(-foot, BuiltFrames.Sunk), new Vector2(-foot, 0.15f), new Vector2(-Thin + 0.005f, 0.15f) }
+					: new[] { new Vector2(-foot, BuiltFrames.Sunk), new Vector2(-foot, 0.13f), new Vector2(-Thin + 0.005f, 0.16f) });
+				for (int s = -1; s <= 1; s += 2)
+				{
+					top.Paint = new Vector2(0.37f * s, 0.21f);
+					top.Block(stone, new Vector3(s * Bay - Strip, BuiltFrames.Sunk, -strip), new Vector3(s * Bay + Strip, bed, 0f), 0.022f, Mason.Faces.Sides | Mason.Faces.Front);
+				}
+			}
+			return bare.Copy().Add(KitCast.Of(top.Piece));
+		}
+
+		/// <summary>The lower part of a style's wall seen from both sides, about the middle of the line between two cells.</summary>
+		private static KitPiece LowWall(Mason m, KitPiece wall)
+		{
+			KitCast side = LowSide(m, wall, out _);
 			Ends(side, 0f);
 			side.Copy().Turn(2).Put(m);
 			side.Put(m);
 			m.Solid(-Half, Half, 0f, Waist, -Thin, Thin);
+			return m.Piece;
+		}
+
+		/// <summary>How high the wall still stands where it has fallen.</summary>
+		private const float Fallen = 0.62f;
+
+		/// <summary>The same with a part of it fallen: its core lies bare there, and the ends of its courses stand out in steps.</summary>
+		private static KitPiece LowWallBroken(Mason m, KitPiece wall)
+		{
+			m.Piece.Weight = 0.5f;
+			m.Piece.Worn = 0.9f;
+			const float left = -0.95f, right = 0.6f, bed = Fallen - 0.06f, core = Thin - 0.025f;
+			KitCast whole = LowSide(m, wall, out KitCast bare);
+			// The gap is not in the middle: the half that is turned round is cut the other way about, so that both are open at one place.
+			KitCast Side(float low, float high)
+			{
+				KitCast from = whole.Copy().Keep(Vector3.right, low).Close(Vector3.right, low, Vector3.up, Vector3.back, 0f);
+				KitCast to = whole.Copy().Keep(Vector3.left, -high).Close(Vector3.left, -high, Vector3.up, Vector3.back, 0f);
+				KitCast between = bare.Copy().Keep(Vector3.right, high).Keep(Vector3.left, -low).Keep(Vector3.up, bed);
+				KitCast side = from.Add(to).Add(between);
+				Ends(side, 0f);
+				return side;
+			}
+			Side(-right, -left).Turn(2).Put(m);
+			Side(left, right).Put(m);
+			// What it is filled with, up to where it fell, and the courses that still stand out of the ends.
+			m.Block(DungeonSurface.Rubble, new Vector3(left - 0.1f, bed - 0.2f, -core), new Vector3(right + 0.1f, bed + 0.03f, core), 0.02f, Mason.Faces.Front | Mason.Faces.Back | Mason.Faces.Over);
+			DungeonSurface stone = m.Piece.Shape == KitShape.Wood || m.Piece.Shape == KitShape.Metal ? Cope(m.Piece.Shape) : DungeonSurface.Rubble;
+			for (int s = -1; s <= 1; s += 2)
+			{
+				float end = s < 0 ? left : right, reach = 0.52f, y = bed + 0.01f;
+				for (int i = 0; i < 3 && y < Waist - 0.12f; i++)
+				{
+					float high = Mathf.Min(y + m.Random.Range(0.13f, 0.18f), Waist - 0.05f), far = reach * m.Random.Range(0.8f, 1f), over = m.Far ? 0f : m.Random.Range(-0.02f, 0.02f);
+					float a = end + s * 0.12f, b = end - s * far;
+					m.Paint = new Vector2(m.Random.Range(0f, 1f), m.Random.Range(0f, 1f));
+					m.Block(stone, new Vector3(Mathf.Min(a, b), y, -core + over), new Vector3(Mathf.Max(a, b), high, core + over), 0.03f, Mason.Faces.All & ~Mason.Faces.Below);
+					y = high;
+					reach *= 0.55f;
+				}
+			}
+			m.Paint = Vector2.zero;
+			// What fell of it, close by its foot.
+			for (int i = 0; i < 7; i++)
+			{
+				float size = m.Random.Range(0.1f, 0.17f);
+				m.Lump(DungeonSurface.Rubble, new Vector3(m.Random.Range(left - 0.3f, right + 0.3f), 0.02f, (i % 2 == 0 ? 1f : -1f) * m.Random.Range(0.3f, 0.36f)), size);
+			}
+			m.Solid(-Half, left, 0f, Waist, -Thin, Thin);
+			m.Solid(left, right, 0f, Fallen, -Thin, Thin);
+			m.Solid(right, Half, 0f, Waist, -Thin, Thin);
+			return m.Piece;
+		}
+
+		/// <summary>Half of how wide the post is that ends a low wall and turns its corners.</summary>
+		private const float Newel = 0.3f;
+
+		/// <summary>A post of the style's own, slimmer, a hand higher than the walls it ends, with a stone laid on it.</summary>
+		private static KitPiece LowPost(Mason m, KitPiece post)
+		{
+			const float top = Waist + 0.14f, neck = Waist - 0.045f, wide = D * 1.22f, cut = 0.04f;
+			KitCast quarter = KitCast.Of(post);
+			bool round = Rounded(quarter);
+			quarter.Keep(Vector3.up, neck + 0.045f);
+			quarter.Solid.Clear();
+			quarter.Drop(p => Mathf.Abs(p.x) < 0.001f).Drop(p => Mathf.Abs(p.z) < 0.001f);
+			RoomWalls.Rooted(quarter, 0f);
+			var cope = new Mason(m.Piece.Role, "Cope", m.Far);
+			DungeonSurface surface = Cope(m.Piece.Shape);
+			int kind = round && !m.Far ? 1 : 0;
+			BuiltPosts.Quarter(cope, surface, kind, m.Far ? 0f : cut, m.Far
+				? new[] { new Vector2(D, neck), new Vector2(wide, neck + 0.01f), new Vector2(wide, top) }
+				: new[] { new Vector2(D, neck), new Vector2(wide, neck + 0.05f), new Vector2(wide, top - 0.06f), new Vector2(wide - 0.05f, top) });
+			BuiltPosts.Cap(cope, top, m.Far ? wide : wide - 0.05f, Vector3.up, m.Far ? 0f : cut, kind);
+			quarter.Add(KitCast.Of(cope.Piece));
+			const float slim = Newel / D;
+			quarter.Move(p => new Vector3(p.x * slim, p.y, p.z * slim), true);
+			for (int i = 0; i < 4; i++)
+			{
+				quarter.Copy().Turn(i).Put(m);
+			}
+			m.Solid(-Newel, Newel, 0f, top, -Newel, Newel);
+			return m.Piece;
+		}
+
+		/// <summary>The same where nobody hewed one: a stump of rock the wall runs up to.</summary>
+		private static KitPiece RockLowPost(Mason m, KitPiece pillar)
+		{
+			var stump = new Mason(m.Piece.Role, m.Piece.Name + " Stump", m.Far, m.Piece.Shape);
+			KitCast cast = KitCast.Of(RockPierShort(stump, pillar));
+			cast.Move(p => new Vector3(p.x * 0.48f, p.y, p.z * 0.48f), true).Put(m);
 			return m.Piece;
 		}
 

@@ -42,6 +42,61 @@ namespace FishMMO.Shared.Dungeons
 				return Positions.Count - 1;
 			}
 
+			/// <summary>All the points of a mesh, and none of its triangles.</summary>
+			public void Take(SculptMesh mesh)
+			{
+				Positions.AddRange(mesh.Positions);
+				Normals.AddRange(mesh.Normals);
+				Tangents.AddRange(mesh.Tangents);
+				Uv.AddRange(mesh.Uv);
+				Shade.AddRange(mesh.Shade);
+			}
+
+			/// <summary>A new point so far along from one to another.</summary>
+			public int Between(int a, int b, float along)
+			{
+				Positions.Add(Positions[a] + (Positions[b] - Positions[a]) * along);
+				Normals.Add((Normals[a] + (Normals[b] - Normals[a]) * along).normalized);
+				Tangents.Add(Tangents[a]);
+				Uv.Add(Uv[a] + (Uv[b] - Uv[a]) * along);
+				Shade.Add((byte)(Shade[a] + (Shade[b] - Shade[a]) * along + 0.5f));
+				return Positions.Count - 1;
+			}
+
+			/// <summary>The mesh with only the points its triangles use, in the order they use them.</summary>
+			public SculptMesh Kept()
+			{
+				var place = new int[Positions.Count];
+				var kept = new List<int>(place.Length);
+				foreach (List<int> three in Lists)
+				{
+					for (int i = 0; i < three.Count; i++)
+					{
+						if (place[three[i]] == 0)
+						{
+							kept.Add(three[i]);
+							place[three[i]] = kept.Count;
+						}
+						three[i] = place[three[i]] - 1;
+					}
+				}
+				T[] Of<T>(List<T> all)
+				{
+					var some = new T[kept.Count];
+					for (int i = 0; i < some.Length; i++)
+					{
+						some[i] = all[kept[i]];
+					}
+					return some;
+				}
+				SculptMesh made = new SculptMesh { Positions = Of(Positions), Normals = Of(Normals), Tangents = Of(Tangents), Uv = Of(Uv), Shade = Of(Shade), Triangles = new int[Lists.Length][] };
+				for (int i = 0; i < Lists.Length; i++)
+				{
+					made.Triangles[i] = Lists[i].ToArray();
+				}
+				return made;
+			}
+
 			public SculptMesh Mesh()
 			{
 				var made = new SculptMesh { Positions = Positions.ToArray(), Normals = Normals.ToArray(), Tangents = Tangents.ToArray(), Uv = Uv.ToArray(), Shade = Shade.ToArray(), Triangles = new int[Lists.Length][] };
@@ -323,11 +378,11 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>Water over the cells that hold it, level: where the ground comes up out of it is its shore.</summary>
 		private void Pour(Heap heap)
 		{
-			for (int y = field.Low.Y; y < field.Low.Y + field.CountY; y++)
+			for (int y = origin.Y; y < origin.Y + span.Y; y++)
 			{
-				for (int z = field.Low.Z; z < field.Low.Z + field.CountZ; z++)
+				for (int z = origin.Z; z < origin.Z + span.Z; z++)
 				{
-					for (int x = field.Low.X; x < field.Low.X + field.CountX; x++)
+					for (int x = origin.X; x < origin.X + span.X; x++)
 					{
 						var c = new Cell(x, y, z);
 						if (!field.Owns(c) || !field.Plan[c].Wet || field.Plan[c].Use != CellUse.Floor)

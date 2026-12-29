@@ -15,6 +15,20 @@ namespace FishMMO.Shared
 	public class PlotStructureTemplate : CachedScriptableObject<PlotStructureTemplate>, ICachedObject
 	{
 		/// <summary>
+		/// What an asset's name ends in, which players do not need to read.
+		/// </summary>
+		private const string NameSuffix = " Plot Structure";
+
+		/// <summary>
+		/// The structure's name as players see it: the asset's own, without its ending.
+		/// </summary>
+		/// <remarks>
+		/// The asset is never renamed to change it. A template's ID is made from its name, and every row that names the
+		/// structure holds that ID.
+		/// </remarks>
+		public string DisplayName => name.EndsWith(NameSuffix, System.StringComparison.Ordinal) ? name.Substring(0, name.Length - NameSuffix.Length) : name;
+
+		/// <summary>
 		/// The prefab spawned for this structure.
 		/// </summary>
 		[Tooltip("Prefab spawned when this structure is placed.")]

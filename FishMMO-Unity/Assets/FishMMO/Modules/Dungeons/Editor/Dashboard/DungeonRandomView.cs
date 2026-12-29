@@ -105,6 +105,12 @@ namespace FishMMO.Shared.Dungeons
 			needsOne.Add(Press(bar, "Another one", "Shows another of the dungeons it can turn into.", Another));
 			needsOne.Add(Press(bar, $"Try {SeedsToTry} seeds", "Makes a hundred of its dungeons and says whether every one can be finished.", TrySeeds));
 			needsOne.Add(Press(bar, "Look in the Scene view", "Stands it in the open scene. It is never saved.", ShowInScene));
+			needsOne.Add(Press(bar, "Film it", "Flies through this one, and makes a film of it if you like.", () =>
+			{
+				RandomDungeon one = dungeon;
+				List<DungeonKit> kits = design.Variants[one.Variant].Kits;
+				page.Film(DungeonRandomLibrary.Title(design), () => new DungeonPreview(one.Plan, kits, one.Build));
+			}));
 			buildButton = Press(bar, "Build its scene", "Makes the small scene its runs happen in, and everything entrances and the server need.", Build);
 			buildButton.AddToClassList("dungeons-go");
 			needsOne.Add(buildButton);

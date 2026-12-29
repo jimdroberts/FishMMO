@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Scree - Built
     Name: Cairn Vaults
     Form: 0
-    Weight: 0.66
-    Share: 0.45
+    Weight: 0.75
+    Share: 0.41
     Where: 3
   - Kit: Dungeons/Kit/Scree - Cave
     Name: Talus Gaps
     Form: 1
-    Weight: 0.66
+    Weight: 0.75
     Share: 0.65
     Where: 0
   - Kit: Dungeons/Kit/Scree - Open
     Name: Running Ground
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.4
     Where: 1
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 12
       SideRooms: 7
-      Floors: 3
+      Floors: 6
       Direction: 2
       LockedDoors: 0
       SecretRooms: 3
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Scree - Cave
@@ -87,9 +92,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 10
+      MainRooms: 13
       SideRooms: 3
-      Floors: 5
+      Floors: 9
       Direction: 0
       LockedDoors: 3
       SecretRooms: 2
@@ -109,6 +114,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Scree - Cave
@@ -135,9 +145,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 10
       SideRooms: 6
-      Floors: 3
+      Floors: 6
       Direction: 1
       LockedDoors: 2
       SecretRooms: 1
@@ -157,6 +167,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 4
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Scree - Open
@@ -176,18 +191,75 @@ MonoBehaviour:
     Boss: mountain giant
     Uses:
     - Tomb
+  - Name: The Mountain's Pocket
+    About: Stones go in at the top all day long, and none comes out below.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 7
+      Floors: 9
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 6
+      Loops: 6
+      Shortcuts: 4
+      Holes: 4
+      MiniBosses: 3
+      Vistas: 3
+      Traps: 0.4
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 5.4
+      ShortWays: 0.7
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Scree - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Scree - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - wight
+    - cragborn
+    Boss: mountain giant
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Cairn vaults and breathing holes under a mountain that is still coming down.
   - Entry: kits/Dungeons/Kit/Scree - Built
-    Print: "Dungeons/Kit/Scree - Built\xB7Cairn Vaults\xB7Built\xB70.66\xB70.45\xB7End"
+    Print: "Dungeons/Kit/Scree - Built\xB7Cairn Vaults\xB7Built\xB70.75\xB70.41\xB7End"
   - Entry: kits/Dungeons/Kit/Scree - Cave
-    Print: "Dungeons/Kit/Scree - Cave\xB7Talus Gaps\xB7Cave\xB70.66\xB70.65\xB7Anywhere"
+    Print: "Dungeons/Kit/Scree - Cave\xB7Talus Gaps\xB7Cave\xB70.75\xB70.65\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Scree - Open
-    Print: "Dungeons/Kit/Scree - Open\xB7Running Ground\xB7Open\xB70.66\xB70.4\xB7Start"
+    Print: "Dungeons/Kit/Scree - Open\xB7Running Ground\xB7Open\xB70.5\xB70.4\xB7Start"
   - Entry: presets/Goblin Quarry
-    Print: "Goblin Quarry\xB7They dig where it is easiest, which is where it falls.\xB7Normal\xB71\xB7ogre\xB7goblin,hill goblin\xB7Mine,Den\xB712\xB77\xB73\xB7Wander\xB70\xB73\xB77\xB71\xB76\xB71\xB70\xB70.5\xB70.75\xB70\xB70.5\xB70\xB70\xB70\xB74|style Works|Dungeons/Kit/Scree - Cave\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Scree - Open\xB70.3\xB7Start\xB7Open"
+    Print: "Goblin Quarry\xB7They dig where it is easiest, which is where it falls.\xB7Normal\xB71\xB7ogre\xB7goblin,hill goblin\xB7Mine,Den\xB712\xB77\xB76\xB7Wander\xB70\xB73\xB77\xB71\xB76\xB71\xB70\xB70.5\xB70.75\xB70\xB70.5\xB70\xB70\xB70\xB74|style Works|Dungeons/Kit/Scree - Cave\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Scree - Open\xB70.3\xB7Start\xB7Open"
   - Entry: presets/Slope of Cairns
-    Print: "Slope of Cairns\xB7A cairn for each who did not get up it.\xB7Normal\xB71\xB7mountain giant\xB7wight,cragborn\xB7Tomb\xB79\xB76\xB73\xB7Up\xB72\xB71\xB71\xB73\xB74\xB71\xB712\xB70.2\xB70.95\xB70\xB70.4\xB70\xB70\xB75.4\xB73|style Shaft|Dungeons/Kit/Scree - Open\xB70.5\xB7Start\xB7Open|Dungeons/Kit/Scree - Built\xB70.5\xB7End\xB7Built"
+    Print: "Slope of Cairns\xB7A cairn for each who did not get up it.\xB7Normal\xB71\xB7mountain giant\xB7wight,cragborn\xB7Tomb\xB710\xB76\xB76\xB7Up\xB72\xB71\xB71\xB73\xB74\xB71\xB712\xB70.2\xB70.95\xB70\xB70.4\xB70\xB70\xB75.4\xB73|style Shaft|lifts 4|Dungeons/Kit/Scree - Open\xB70.5\xB7Start\xB7Open|Dungeons/Kit/Scree - Built\xB70.5\xB7End\xB7Built"
   - Entry: presets/The Breathing Hole
-    Print: "The Breathing Hole\xB7Cold air comes out. That is reason enough to go in.\xB7Normal\xB71\xB7cave drake\xB7duergar,blindkin\xB7Mine,Tomb\xB710\xB73\xB75\xB7Down\xB73\xB72\xB74\xB73\xB76\xB72\xB71\xB70.3\xB70.8\xB70\xB70.5\xB70\xB70\xB70\xB72|style Undercroft|Dungeons/Kit/Scree - Cave\xB70.6\xB7Anywhere\xB7Cave|Dungeons/Kit/Scree - Built\xB70.4\xB7End\xB7Built"
+    Print: "The Breathing Hole\xB7Cold air comes out. That is reason enough to go in.\xB7Normal\xB71\xB7cave drake\xB7duergar,blindkin\xB7Mine,Tomb\xB713\xB73\xB79\xB7Down\xB73\xB72\xB74\xB73\xB76\xB72\xB71\xB70.3\xB70.8\xB70\xB70.5\xB70\xB70\xB70\xB72|style Undercroft|lifts 3|Dungeons/Kit/Scree - Cave\xB70.6\xB7Anywhere\xB7Cave|Dungeons/Kit/Scree - Built\xB70.4\xB7End\xB7Built"
+  - Entry: presets/The Mountain's Pocket
+    Print: "The Mountain's Pocket\xB7Stones go in at the top all day long, and none comes out below.\xB7Normal\xB71\xB7mountain giant\xB7wight,cragborn\xB7Chapel,Store,Den\xB712\xB77\xB79\xB7Wander\xB72\xB76\xB76\xB74\xB74\xB73\xB73\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB75.4\xB73|style Monument|lifts 2|areas 1\xB7|Dungeons/Kit/Scree - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Scree - Built\xB70.35\xB7Anywhere\xB7Built"

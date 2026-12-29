@@ -56,6 +56,44 @@ namespace FishMMO.UnitTests
 			return mover;
 		}
 
+		/// <summary>Creatures are told of a door as it shuts and as it opens, and where it stands shut however it was turned.</summary>
+		[Test]
+		public void AShutDoor_IsInTheWay_AndAnOpenOneIsNot([Values(false, true)] bool bridge)
+		{
+			var go = new GameObject("door");
+			made.Add(go);
+			go.transform.SetPositionAndRotation(new Vector3(900f, 0f, 900f), Quaternion.Euler(0f, 90f, 0f));
+			BoxCollider leaf = go.AddComponent<BoxCollider>();
+			leaf.center = new Vector3(0f, 1.5f, 0f);
+			leaf.size = new Vector3(2f, 3f, 0.2f);
+			var mover = go.AddComponent<SwitchTargetMover>();
+			void Set(string field, object value) => typeof(SwitchTargetMover).GetField(field, Hidden).SetValue(mover, value);
+			Set("travelSeconds", 0f);
+			Set("openRotationOffset", bridge ? new Vector3(90f, 0f, 0f) : new Vector3(0f, 90f, 0f));
+			Set("solidWhenClosed", new Collider[] { leaf });
+			Set("solidWhenOpenToo", bridge);
+			Vector3 eye = new Vector3(897f, 1.5f, 900.4f), beyond = new Vector3(903f, 1.5f, 900.4f);
+			PhysicsScene here = go.scene.GetPhysicsScene();
+			Call(mover, "Awake");
+			Call(mover, "OnEnable");
+			Assert.AreEqual(!bridge, ShutDoors.Between(here, eye, beyond), "shut; past a raised bridge one can see");
+			Unity.Mathematics.float3 step = new Vector3(903f, 0f, 900.4f);
+			Assert.IsTrue(ShutDoors.Leaves[0].Holds(new Vector3(897f, 0f, 900.4f), ref step, 0.4f, 1.8f), "nobody walks through");
+			mover.SnapTo(true);
+			Assert.AreEqual(0, ShutDoors.Leaves.Count, "open");
+			mover.SnapTo(false);
+			Assert.AreEqual(1, ShutDoors.Leaves.Count, "shut again");
+			Call(mover, "OnDisable");
+			Assert.AreEqual(1, ShutDoors.Leaves.Count, "parked, as shut as before");
+			Object.DestroyImmediate(go);
+			made.Remove(go);
+			var other = new GameObject("other door");
+			ShutDoors.Shut(other, new DoorLeaf[0]);
+			Assert.AreEqual(0, ShutDoors.Leaves.Count, "gone");
+			ShutDoors.Open(other);
+			Object.DestroyImmediate(other);
+		}
+
 		[Test]
 		public void ADoorAtRest_LeavesTheFrameList()
 		{

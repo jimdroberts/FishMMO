@@ -611,7 +611,8 @@ namespace FishMMO.UnitTests.WorldDesign
 			Assert.That(keywordLists.IsMatch("private static readonly string[] Wet = { \"Swamp\" };"), Is.True, "control");
 			var definitions = new HashSet<string> { "PointOfInterestKindRule.cs", "PointOfInterestRules.cs", "PointOfInterestTemplate.cs", "PointOfInterestTemplateSpecs.cs" };
 			// The naming reads a biome's name to word a site's name and description; it decides no content.
-			var naming = new HashSet<string> { "PointOfInterestNaming.cs" };
+			// The dungeon entrance's shaper names the biome to whoever offers entrances: they are kept by biome name, outside this module.
+			var naming = new HashSet<string> { "PointOfInterestNaming.cs", "DungeonEntranceShaper.cs" };
 			// The tables of biome names the authoring reads (the kinds' and variants' default biomes, the gathering catalogue's).
 			var tables = new HashSet<string> { "PointOfInterestRules.cs", "PointOfInterestTemplateSpecs.cs", "GatheringResourceCatalogue.cs" };
 			// The fantasy set's parts of those two tables (one file a pack).

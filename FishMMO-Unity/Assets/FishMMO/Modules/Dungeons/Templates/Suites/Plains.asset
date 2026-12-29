@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Plains - Built
     Name: Rimrock House
     Form: 0
-    Weight: 0.33
-    Share: 0.8
+    Weight: 0.5
+    Share: 0.57
     Where: 0
   - Kit: Dungeons/Kit/Plains - Cave
     Name: Gypsum Holes
     Form: 1
-    Weight: 0.66
-    Share: 0.67
+    Weight: 0.75
+    Share: 0.66
     Where: 0
   - Kit: Dungeons/Kit/Plains - Open
     Name: Buffalo Jump
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.42
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 11
       SideRooms: 8
-      Floors: 4
+      Floors: 7
       Direction: 1
       LockedDoors: 2
       SecretRooms: 1
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 4
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Plains - Built
@@ -91,7 +96,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 13
       SideRooms: 2
-      Floors: 2
+      Floors: 4
       Direction: 0
       LockedDoors: 4
       SecretRooms: 1
@@ -111,6 +116,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Plains - Open
@@ -135,7 +145,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 11
       SideRooms: 6
-      Floors: 3
+      Floors: 6
       Direction: 0
       LockedDoors: 0
       SecretRooms: 1
@@ -155,6 +165,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Plains - Cave
@@ -168,18 +183,75 @@ MonoBehaviour:
     - giant serpent
     Boss: sand worm
     Uses: []
+  - Name: Below the Long Horizon
+    About: The land is as deep as it is wide. Nobody had looked.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 4
+      Floors: 7
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 6
+      Loops: 4
+      Shortcuts: 2
+      Holes: 1
+      MiniBosses: 1
+      Vistas: 2
+      Traps: 0.2
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.3
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Plains - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Plains - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - gnoll
+    - hyenafolk
+    Boss: minotaur
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: 'Redbeds and gypsum below a long horizon: rimrock towns and buffalo jumps.'
   - Entry: kits/Dungeons/Kit/Plains - Built
-    Print: "Dungeons/Kit/Plains - Built\xB7Rimrock House\xB7Built\xB70.33\xB70.8\xB7Anywhere"
+    Print: "Dungeons/Kit/Plains - Built\xB7Rimrock House\xB7Built\xB70.5\xB70.57\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Plains - Cave
-    Print: "Dungeons/Kit/Plains - Cave\xB7Gypsum Holes\xB7Cave\xB70.66\xB70.67\xB7Anywhere"
+    Print: "Dungeons/Kit/Plains - Cave\xB7Gypsum Holes\xB7Cave\xB70.75\xB70.66\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Plains - Open
-    Print: "Dungeons/Kit/Plains - Open\xB7Buffalo Jump\xB7Open\xB70.66\xB70.42\xB7Anywhere"
+    Print: "Dungeons/Kit/Plains - Open\xB7Buffalo Jump\xB7Open\xB70.5\xB70.42\xB7Anywhere"
+  - Entry: presets/Below the Long Horizon
+    Print: "Below the Long Horizon\xB7The land is as deep as it is wide. Nobody had looked.\xB7Normal\xB71\xB7minotaur\xB7gnoll,hyenafolk\xB7Chapel,Store,Den\xB712\xB74\xB77\xB7Down\xB71\xB76\xB74\xB72\xB71\xB71\xB72\xB70.2\xB71\xB70.3\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 1|areas 1\xB7|Dungeons/Kit/Plains - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Plains - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/Prairie Sinks
-    Print: "Prairie Sinks\xB7Holes in the grass that open on white rooms.\xB7Normal\xB71\xB7sand worm\xB7scorpion,giant serpent\xB7\xB711\xB76\xB73\xB7Down\xB70\xB71\xB75\xB71\xB75\xB72\xB70\xB70.05\xB71.25\xB70\xB70.7\xB70\xB70\xB73.3\xB70|style Cavern|Dungeons/Kit/Plains - Cave\xB71\xB7Anywhere\xB7Cave"
+    Print: "Prairie Sinks\xB7Holes in the grass that open on white rooms.\xB7Normal\xB71\xB7sand worm\xB7scorpion,giant serpent\xB7\xB711\xB76\xB76\xB7Down\xB70\xB71\xB75\xB71\xB75\xB72\xB70\xB70.05\xB71.25\xB70\xB70.7\xB70\xB70\xB73.3\xB70|style Cavern|Dungeons/Kit/Plains - Cave\xB71\xB7Anywhere\xB7Cave"
   - Entry: presets/The Drive
-    Print: "The Drive\xB7They ran them this way, and at the end there was no ground.\xB7Normal\xB71\xB7minotaur\xB7gnoll,hyenafolk\xB7\xB713\xB72\xB72\xB7Down\xB74\xB71\xB70\xB72\xB76\xB73\xB71\xB70.35\xB70.95\xB70\xB70.35\xB70\xB70\xB70\xB73|style Rift|Dungeons/Kit/Plains - Open\xB70.65\xB7Anywhere\xB7Open|Dungeons/Kit/Plains - Cave\xB70.35\xB7End\xB7Cave"
+    Print: "The Drive\xB7They ran them this way, and at the end there was no ground.\xB7Normal\xB71\xB7minotaur\xB7gnoll,hyenafolk\xB7\xB713\xB72\xB74\xB7Down\xB74\xB71\xB70\xB72\xB76\xB73\xB71\xB70.35\xB70.95\xB70\xB70.35\xB70\xB70\xB70\xB73|style Rift|Dungeons/Kit/Plains - Open\xB70.65\xB7Anywhere\xB7Open|Dungeons/Kit/Plains - Cave\xB70.35\xB7End\xB7Cave"
   - Entry: presets/Town under the Rim
-    Print: "Town under the Rim\xB7Ladders up and up to the oldest house of all.\xB7Normal\xB71\xB7thunder lizard\xB7lionfolk,birdfolk\xB7Den,Store,Chapel\xB711\xB78\xB74\xB7Up\xB72\xB71\xB74\xB73\xB72\xB72\xB713\xB70.1\xB70.95\xB70\xB70.4\xB70\xB70\xB73.3\xB71|style Shaft|Dungeons/Kit/Plains - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Plains - Open\xB70.2\xB7Start\xB7Open"
+    Print: "Town under the Rim\xB7Ladders up and up to the oldest house of all.\xB7Normal\xB71\xB7thunder lizard\xB7lionfolk,birdfolk\xB7Den,Store,Chapel\xB711\xB78\xB77\xB7Up\xB72\xB71\xB74\xB73\xB72\xB72\xB713\xB70.1\xB70.95\xB70\xB70.4\xB70\xB70\xB73.3\xB71|style Shaft|lifts 4|Dungeons/Kit/Plains - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Plains - Open\xB70.2\xB7Start\xB7Open"

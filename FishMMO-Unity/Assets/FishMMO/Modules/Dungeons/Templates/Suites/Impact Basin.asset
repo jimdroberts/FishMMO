@@ -19,18 +19,18 @@ MonoBehaviour:
     Name: Buried Galleries
     Form: 0
     Weight: 1
-    Share: 0.43
+    Share: 0.41
     Where: 0
   - Kit: Dungeons/Kit/Impact Basin - Cave
     Name: Melt Sheet
     Form: 1
-    Weight: 0.33
-    Share: 0.55
-    Where: 4
+    Weight: 0.5
+    Share: 0.6
+    Where: 0
   - Kit: Dungeons/Kit/Impact Basin - Open
     Name: Basin Floor
     Form: 2
-    Weight: 1
+    Weight: 0.75
     Share: 0.38
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 17
       SideRooms: 6
-      Floors: 6
+      Floors: 10
       Direction: 0
       LockedDoors: 3
       SecretRooms: 2
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Impact Basin - Open
@@ -93,7 +98,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 13
       SideRooms: 2
-      Floors: 1
+      Floors: 3
       Direction: 2
       LockedDoors: 1
       SecretRooms: 1
@@ -113,6 +118,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Impact Basin - Open
@@ -137,7 +147,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 8
       SideRooms: 8
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 2
       SecretRooms: 4
@@ -157,6 +167,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Impact Basin - Built
@@ -180,18 +195,75 @@ MonoBehaviour:
     - Store
     - Forge
     - Study
+  - Name: The Unfilled Sea
+    About: The lava never found this part.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 8
+      Floors: 6
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 4
+      Loops: 5
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 3
+      Vistas: 5
+      Traps: 0.1
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 3.1
+      ShortWays: 0.4
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Impact Basin - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Impact Basin - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - clockwork soldier
+    - gremlin
+    Boss: iron golem
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: A sea of old lava as wide as a country, with a buried floor.
   - Entry: kits/Dungeons/Kit/Impact Basin - Built
-    Print: "Dungeons/Kit/Impact Basin - Built\xB7Buried Galleries\xB7Built\xB71\xB70.43\xB7Anywhere"
+    Print: "Dungeons/Kit/Impact Basin - Built\xB7Buried Galleries\xB7Built\xB71\xB70.41\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Impact Basin - Cave
-    Print: "Dungeons/Kit/Impact Basin - Cave\xB7Melt Sheet\xB7Cave\xB70.33\xB70.55\xB7Deep"
+    Print: "Dungeons/Kit/Impact Basin - Cave\xB7Melt Sheet\xB7Cave\xB70.5\xB70.6\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Impact Basin - Open
-    Print: "Dungeons/Kit/Impact Basin - Open\xB7Basin Floor\xB7Open\xB71\xB70.38\xB7Anywhere"
+    Print: "Dungeons/Kit/Impact Basin - Open\xB7Basin Floor\xB7Open\xB70.75\xB70.38\xB7Anywhere"
   - Entry: presets/Long Shadow
-    Print: "Long Shadow\xB7It is always one boulder behind.\xB7Normal\xB71\xB7void spawn\xB7void spawn,phantom\xB7\xB713\xB72\xB71\xB7Wander\xB71\xB71\xB75\xB71\xB70\xB73\xB70\xB70\xB71.5\xB70\xB70.6\xB70\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Impact Basin - Open\xB70.85\xB7Anywhere\xB7Open|Dungeons/Kit/Impact Basin - Built\xB70.15\xB7End\xB7Built"
+    Print: "Long Shadow\xB7It is always one boulder behind.\xB7Normal\xB71\xB7void spawn\xB7void spawn,phantom\xB7\xB713\xB72\xB73\xB7Wander\xB71\xB71\xB75\xB71\xB70\xB73\xB70\xB70\xB71.5\xB70\xB70.6\xB70\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Impact Basin - Open\xB70.85\xB7Anywhere\xB7Open|Dungeons/Kit/Impact Basin - Built\xB70.15\xB7End\xB7Built"
   - Entry: presets/Storehouse of a Dead Star
-    Print: "Storehouse of a Dead Star\xB7Everything is labelled. The labels move.\xB7Normal\xB71\xB7iron golem\xB7clockwork soldier,gremlin\xB7Store,Forge,Study\xB78\xB78\xB72\xB7Wander\xB72\xB74\xB75\xB74\xB72\xB72\xB70\xB70.6\xB71.05\xB70\xB70.45\xB70\xB70\xB73.1\xB72|style Vault|Dungeons/Kit/Impact Basin - Built\xB70.9\xB7Anywhere\xB7Built|Dungeons/Kit/Impact Basin - Open\xB70.1\xB7Middle\xB7Open"
+    Print: "Storehouse of a Dead Star\xB7Everything is labelled. The labels move.\xB7Normal\xB71\xB7iron golem\xB7clockwork soldier,gremlin\xB7Store,Forge,Study\xB78\xB78\xB74\xB7Wander\xB72\xB74\xB75\xB74\xB72\xB72\xB70\xB70.6\xB71.05\xB70\xB70.45\xB70\xB70\xB73.1\xB72|style Vault|lifts 3|Dungeons/Kit/Impact Basin - Built\xB70.9\xB7Anywhere\xB7Built|Dungeons/Kit/Impact Basin - Open\xB70.1\xB7Middle\xB7Open"
   - Entry: presets/The Second Floor of the World
-    Print: "The Second Floor of the World\xB7Below the dust the lid; below the lid the hole; and in the hole a light.\xB7Large\xB71\xB7elder giant\xB7stone golem,void spawn\xB7Mine,Study\xB717\xB76\xB76\xB7Down\xB73\xB72\xB71\xB73\xB75\xB72\xB70\xB70.3\xB71.2\xB70\xB70.5\xB73.1\xB70\xB76.5\xB74|style Shaft|Dungeons/Kit/Impact Basin - Open\xB70.2\xB7Start\xB7Open|Dungeons/Kit/Impact Basin - Built\xB70.25\xB7Anywhere\xB7Built|Dungeons/Kit/Impact Basin - Cave\xB70.55\xB7Deep\xB7Cave"
+    Print: "The Second Floor of the World\xB7Below the dust the lid; below the lid the hole; and in the hole a light.\xB7Large\xB71\xB7elder giant\xB7stone golem,void spawn\xB7Mine,Study\xB717\xB76\xB710\xB7Down\xB73\xB72\xB71\xB73\xB75\xB72\xB70\xB70.3\xB71.2\xB70\xB70.5\xB73.1\xB70\xB76.5\xB74|style Shaft|lifts 3|Dungeons/Kit/Impact Basin - Open\xB70.2\xB7Start\xB7Open|Dungeons/Kit/Impact Basin - Built\xB70.25\xB7Anywhere\xB7Built|Dungeons/Kit/Impact Basin - Cave\xB70.55\xB7Deep\xB7Cave"
+  - Entry: presets/The Unfilled Sea
+    Print: "The Unfilled Sea\xB7The lava never found this part.\xB7Normal\xB71\xB7iron golem\xB7clockwork soldier,gremlin\xB7Chapel,Store,Den\xB710\xB78\xB76\xB7Down\xB72\xB74\xB75\xB71\xB70\xB73\xB75\xB70.1\xB71\xB70.4\xB70.7\xB70\xB70\xB73.1\xB73|style Cavern|lifts 2|areas 1\xB7|Dungeons/Kit/Impact Basin - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Impact Basin - Built\xB70.35\xB7Anywhere\xB7Built"

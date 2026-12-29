@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Glacier - Built
     Name: Greenstone Temple
     Form: 0
-    Weight: 0.66
-    Share: 0.4
+    Weight: 0.75
+    Share: 0.38
     Where: 0
   - Kit: Dungeons/Kit/Glacier - Cave
     Name: Meltwater Pipes
     Form: 1
-    Weight: 0.66
-    Share: 0.72
+    Weight: 0.75
+    Share: 0.7
     Where: 0
   - Kit: Dungeons/Kit/Glacier - Open
     Name: Moraine Bowl
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.37
     Where: 1
   Presets:
@@ -39,9 +39,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 12
+      MainRooms: 13
       SideRooms: 5
-      Floors: 5
+      Floors: 9
       Direction: 1
       LockedDoors: 2
       SecretRooms: 1
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 4
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Glacier - Built
@@ -89,7 +94,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 13
       SideRooms: 3
-      Floors: 5
+      Floors: 9
       Direction: 0
       LockedDoors: 1
       SecretRooms: 0
@@ -109,6 +114,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Glacier - Cave
@@ -131,9 +141,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 14
       SideRooms: 6
-      Floors: 6
+      Floors: 10
       Direction: 0
       LockedDoors: 0
       SecretRooms: 3
@@ -153,6 +163,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Glacier - Cave
@@ -170,18 +185,75 @@ MonoBehaviour:
     - eelfolk
     Boss: giant eel
     Uses: []
+  - Name: The Blue Below
+    About: The ice carried the mountain here in pieces and put it together wrong.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 5
+      Floors: 8
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 4
+      Loops: 3
+      Shortcuts: 3
+      Holes: 2
+      MiniBosses: 3
+      Vistas: 4
+      Traps: 0.3
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.6
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Glacier - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Glacier - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - frost wolf
+    - frostling
+    Boss: lindworm
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: 'Moraine, crevasse and temple: a river of ice that carries mountains down in crumbs.'
   - Entry: kits/Dungeons/Kit/Glacier - Built
-    Print: "Dungeons/Kit/Glacier - Built\xB7Greenstone Temple\xB7Built\xB70.66\xB70.4\xB7Anywhere"
+    Print: "Dungeons/Kit/Glacier - Built\xB7Greenstone Temple\xB7Built\xB70.75\xB70.38\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Glacier - Cave
-    Print: "Dungeons/Kit/Glacier - Cave\xB7Meltwater Pipes\xB7Cave\xB70.66\xB70.72\xB7Anywhere"
+    Print: "Dungeons/Kit/Glacier - Cave\xB7Meltwater Pipes\xB7Cave\xB70.75\xB70.7\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Glacier - Open
-    Print: "Dungeons/Kit/Glacier - Open\xB7Moraine Bowl\xB7Open\xB70.66\xB70.37\xB7Start"
+    Print: "Dungeons/Kit/Glacier - Open\xB7Moraine Bowl\xB7Open\xB70.5\xB70.37\xB7Start"
   - Entry: presets/Crevasse Country
-    Print: "Crevasse Country\xB7Where one bridge fails the next begins, lower down.\xB7Normal\xB71\xB7lindworm\xB7frost wolf,frostling\xB7\xB713\xB73\xB75\xB7Down\xB71\xB70\xB71\xB72\xB78\xB72\xB710\xB70.1\xB71.1\xB70\xB70.75\xB70\xB70\xB70\xB74|style Rift|Dungeons/Kit/Glacier - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Glacier - Open\xB70.35\xB7Start\xB7Open"
+    Print: "Crevasse Country\xB7Where one bridge fails the next begins, lower down.\xB7Normal\xB71\xB7lindworm\xB7frost wolf,frostling\xB7\xB713\xB73\xB79\xB7Down\xB71\xB70\xB71\xB72\xB78\xB72\xB710\xB70.1\xB71.1\xB70\xB70.75\xB70\xB70\xB70\xB74|style Rift|Dungeons/Kit/Glacier - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Glacier - Open\xB70.35\xB7Start\xB7Open"
   - Entry: presets/Temple of the Slow River
-    Print: "Temple of the Slow River\xB7Stairs up beside the icefall, shrine by shrine.\xB7Normal\xB71\xB7frost giant\xB7frostkin,goatfolk\xB7Chapel,Library\xB712\xB75\xB75\xB7Up\xB72\xB71\xB71\xB73\xB72\xB72\xB714\xB70.1\xB70.95\xB70\xB70.4\xB70\xB70\xB75.7\xB73|style Monument|Dungeons/Kit/Glacier - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Glacier - Open\xB70.4\xB7End\xB7Open"
+    Print: "Temple of the Slow River\xB7Stairs up beside the icefall, shrine by shrine.\xB7Normal\xB71\xB7frost giant\xB7frostkin,goatfolk\xB7Chapel,Library\xB713\xB75\xB79\xB7Up\xB72\xB71\xB71\xB73\xB72\xB72\xB714\xB70.1\xB70.95\xB70\xB70.4\xB70\xB70\xB75.7\xB73|style Monument|lifts 4|Dungeons/Kit/Glacier - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Glacier - Open\xB70.4\xB7End\xB7Open"
+  - Entry: presets/The Blue Below
+    Print: "The Blue Below\xB7The ice carried the mountain here in pieces and put it together wrong.\xB7Normal\xB71\xB7lindworm\xB7frost wolf,frostling\xB7Chapel,Store,Den\xB710\xB75\xB78\xB7Down\xB71\xB74\xB73\xB73\xB72\xB73\xB74\xB70.3\xB71\xB70.6\xB70.7\xB70\xB70\xB70\xB73|style Shaft|lifts 1|areas 1\xB7|Dungeons/Kit/Glacier - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Glacier - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/The Swallow Hole
-    Print: "The Swallow Hole\xB7The meltwater goes in here. Follow it.\xB7Normal\xB71\xB7giant eel\xB7ice elemental,eelfolk\xB7\xB79\xB76\xB76\xB7Down\xB70\xB73\xB75\xB71\xB77\xB71\xB72\xB70.05\xB71.4\xB70\xB70.7\xB72.9\xB70\xB70\xB72|style Cavern|Dungeons/Kit/Glacier - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Glacier - Built\xB70.2\xB7End\xB7Built"
+    Print: "The Swallow Hole\xB7The meltwater goes in here. Follow it.\xB7Normal\xB71\xB7giant eel\xB7ice elemental,eelfolk\xB7\xB714\xB76\xB710\xB7Down\xB70\xB73\xB75\xB71\xB77\xB71\xB72\xB70.05\xB71.4\xB70\xB70.7\xB72.9\xB70\xB70\xB72|style Cavern|Dungeons/Kit/Glacier - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Glacier - Built\xB70.2\xB7End\xB7Built"

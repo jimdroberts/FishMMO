@@ -345,7 +345,7 @@ namespace FishMMO.UnitTests.WorldDesign
 				"the turn goes on the motor's facing, as an attached PhysicsMover's rotation does");
 			string player = CodeOnly(ReadSource("Assets/FishMMO/Shared/Implementation/Entity/Prediction/KCC/KCCPlayer.cs"));
 			string kernel = CodeOnly(ReadSource("Assets/FishMMO/Shared/Implementation/Entity/Prediction/KCC/KCCMotorKernel.cs"));
-			Assert.IsTrue(player.Contains("out platformVelocity, out platformTurn, out ship);") &&
+			Assert.IsTrue(player.Contains("out platformVelocity, out platformTurn, out ship))") &&
 				player.Contains("PlatformVelocity = platformVelocity,") && player.Contains("PlatformTurn = platformTurn,") &&
 				kernel.Contains("motor.SetPlatformVelocity(platformVelocity, platformTurn);"),
 				"the replicate hands the ship's turn at the synced tick to the motor step, live and in every replay");

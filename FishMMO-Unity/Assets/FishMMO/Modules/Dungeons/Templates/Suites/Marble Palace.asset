@@ -19,18 +19,18 @@ MonoBehaviour:
     Name: White Apartments
     Form: 0
     Weight: 1
-    Share: 0.65
+    Share: 0.57
     Where: 0
   - Kit: Dungeons/Kit/Marble Palace - Cave
     Name: The Quarry Beneath
     Form: 1
-    Weight: 0.66
-    Share: 0.35
-    Where: 1
+    Weight: 0.75
+    Share: 0.45
+    Where: 0
   - Kit: Dungeons/Kit/Marble Palace - Open
     Name: Peristyle
     Form: 2
-    Weight: 0.33
+    Weight: 0.25
     Share: 0.35
     Where: 2
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 12
       SideRooms: 5
-      Floors: 3
+      Floors: 6
       Direction: 1
       LockedDoors: 2
       SecretRooms: 4
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Marble Palace - Built
@@ -89,7 +94,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 14
       SideRooms: 8
-      Floors: 3
+      Floors: 6
       Direction: 0
       LockedDoors: 4
       SecretRooms: 7
@@ -109,6 +114,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Marble Palace - Built
@@ -137,9 +147,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 14
       SideRooms: 4
-      Floors: 6
+      Floors: 10
       Direction: 1
       LockedDoors: 2
       SecretRooms: 1
@@ -159,6 +169,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 4
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Marble Palace - Cave
@@ -182,18 +197,75 @@ MonoBehaviour:
     - Mine
     - Store
     - Chapel
+  - Name: The White Descent
+    About: The stairs are for show. There are nine hundred of them, and they show it well.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 9
+      Floors: 6
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 2
+      Loops: 3
+      Shortcuts: 1
+      Holes: 3
+      MiniBosses: 2
+      Vistas: 6
+      Traps: 0.1
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.6
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Marble Palace - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Marble Palace - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - animated armor
+    - mimic
+    Boss: gorgon
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Colonnades, baths and a treasury under a white palace.
   - Entry: kits/Dungeons/Kit/Marble Palace - Built
-    Print: "Dungeons/Kit/Marble Palace - Built\xB7White Apartments\xB7Built\xB71\xB70.65\xB7Anywhere"
+    Print: "Dungeons/Kit/Marble Palace - Built\xB7White Apartments\xB7Built\xB71\xB70.57\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Marble Palace - Cave
-    Print: "Dungeons/Kit/Marble Palace - Cave\xB7The Quarry Beneath\xB7Cave\xB70.66\xB70.35\xB7Start"
+    Print: "Dungeons/Kit/Marble Palace - Cave\xB7The Quarry Beneath\xB7Cave\xB70.75\xB70.45\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Marble Palace - Open
-    Print: "Dungeons/Kit/Marble Palace - Open\xB7Peristyle\xB7Open\xB70.33\xB70.35\xB7Middle"
+    Print: "Dungeons/Kit/Marble Palace - Open\xB7Peristyle\xB7Open\xB70.25\xB70.35\xB7Middle"
   - Entry: presets/Quarry Stairs
-    Print: "Quarry Stairs\xB7Up out of the white pit by the way the blocks went.\xB7Normal\xB71\xB7minotaur\xB7clay golem,stone golem\xB7Mine,Store,Chapel\xB79\xB74\xB76\xB7Up\xB72\xB71\xB71\xB73\xB74\xB71\xB73\xB70.2\xB71.3\xB70\xB70.4\xB73.1\xB70\xB70\xB71|style Shaft|Dungeons/Kit/Marble Palace - Cave\xB70.6\xB7Start\xB7Cave|Dungeons/Kit/Marble Palace - Built\xB70.4\xB7High\xB7Built"
+    Print: "Quarry Stairs\xB7Up out of the white pit by the way the blocks went.\xB7Normal\xB71\xB7minotaur\xB7clay golem,stone golem\xB7Mine,Store,Chapel\xB714\xB74\xB710\xB7Up\xB72\xB71\xB71\xB73\xB74\xB71\xB73\xB70.2\xB71.3\xB70\xB70.4\xB73.1\xB70\xB70\xB71|style Shaft|lifts 4|Dungeons/Kit/Marble Palace - Cave\xB70.6\xB7Start\xB7Cave|Dungeons/Kit/Marble Palace - Built\xB70.4\xB7High\xB7Built"
   - Entry: presets/The Queen's Treasury
-    Print: "The Queen's Treasury\xB7Seven doors, seven keys, and a tax collector at each.\xB7Large\xB71\xB7gorgon\xB7animated armor,mimic\xB7Store,Armoury,Study\xB714\xB78\xB73\xB7Down\xB74\xB77\xB71\xB72\xB70\xB71\xB70\xB70.8\xB70.9\xB70\xB70.15\xB70\xB70\xB70\xB71|style Vault|Dungeons/Kit/Marble Palace - Built\xB70.9\xB7Anywhere\xB7Built|Dungeons/Kit/Marble Palace - Cave\xB70.1\xB7Deep\xB7Cave"
+    Print: "The Queen's Treasury\xB7Seven doors, seven keys, and a tax collector at each.\xB7Large\xB71\xB7gorgon\xB7animated armor,mimic\xB7Store,Armoury,Study\xB714\xB78\xB76\xB7Down\xB74\xB77\xB71\xB72\xB70\xB71\xB70\xB70.8\xB70.9\xB70\xB70.15\xB70\xB70\xB70\xB71|style Vault|lifts 1|Dungeons/Kit/Marble Palace - Built\xB70.9\xB7Anywhere\xB7Built|Dungeons/Kit/Marble Palace - Cave\xB70.1\xB7Deep\xB7Cave"
   - Entry: presets/The Statue Walk
-    Print: "The Statue Walk\xB7Nobody has seen them move. Everybody has counted twice.\xB7Normal\xB71\xB7angel\xB7living statue,celestial\xB7Library,Chapel\xB712\xB75\xB73\xB7Up\xB72\xB74\xB70\xB71\xB70\xB72\xB76\xB70.45\xB71.45\xB70\xB70.1\xB70\xB70\xB70\xB74|style Court|Dungeons/Kit/Marble Palace - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Marble Palace - Open\xB70.35\xB7Middle\xB7Open"
+    Print: "The Statue Walk\xB7Nobody has seen them move. Everybody has counted twice.\xB7Normal\xB71\xB7angel\xB7living statue,celestial\xB7Library,Chapel\xB712\xB75\xB76\xB7Up\xB72\xB74\xB70\xB71\xB70\xB72\xB76\xB70.45\xB71.45\xB70\xB70.1\xB70\xB70\xB70\xB74|style Court|lifts 2|Dungeons/Kit/Marble Palace - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Marble Palace - Open\xB70.35\xB7Middle\xB7Open"
+  - Entry: presets/The White Descent
+    Print: "The White Descent\xB7The stairs are for show. There are nine hundred of them, and they show it well.\xB7Normal\xB71\xB7gorgon\xB7animated armor,mimic\xB7Chapel,Store,Den\xB78\xB79\xB76\xB7Down\xB71\xB72\xB73\xB71\xB73\xB72\xB76\xB70.1\xB71\xB70.6\xB70.7\xB70\xB70\xB70\xB73|style Cavern|lifts 1|areas 1\xB7|Dungeons/Kit/Marble Palace - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Marble Palace - Built\xB70.35\xB7Anywhere\xB7Built"

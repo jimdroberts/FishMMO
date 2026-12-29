@@ -2,6 +2,7 @@
     "name": "FishMMO.WorldInteractables",
     "rootNamespace": "FishMMO.Shared",
     "references": [
+        "Unity.Mathematics",
         "FishMMO.Core",
         "FishMMO.Shared",
         "Nucleus.Integrations.Unity",

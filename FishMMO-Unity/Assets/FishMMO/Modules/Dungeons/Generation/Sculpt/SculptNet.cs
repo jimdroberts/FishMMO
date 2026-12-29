@@ -18,7 +18,17 @@ namespace FishMMO.Shared.Dungeons
 		private const int Fine = 8, Coarse = 4;
 		private const float Size = DungeonPlan.CellSize, Half = Size * 0.5f, Storey = DungeonPlan.StoreyHeight, W = DungeonMesher.HalfWall;
 
+		/// <summary>How many cells more than its own a block is worked out with where another comes after it, near by and from afar, so that both have the same skin where they meet.</summary>
+		private const int FineMargin = 0, CoarseMargin = 1;
+		/// <summary>Where blocks meet: in the middle of a cell, and so high over a storey's floor, where few floors and roofs end.</summary>
+		private const float CutAt = 3.1f;
+
 		private readonly SculptField field;
+		/// <summary>The lowest cell of the net, and how many it spans each way.</summary>
+		private readonly Cell origin, span;
+		/// <summary>What of it is its own to give.</summary>
+		private readonly Vector3 cutLow, cutHigh;
+		private readonly bool cut;
 		private readonly int n, countX, countY, countZ;
 		private readonly float step;
 		private readonly Vector3 low;
@@ -41,25 +51,44 @@ namespace FishMMO.Shared.Dungeons
 		/// The work of one skin in steps of a few milliseconds, for a browser, which has no other thread. The last thing done is
 		/// the skin itself, handed to <paramref name="done"/>.
 		/// </summary>
-		public static IEnumerator<int> Steps(SculptField field, bool seen, Action<SculptSkin> done)
+		/// <param name="from">The block of cells it is to give, up to before <paramref name="to"/>.</param>
+		public static IEnumerator<int> Steps(SculptField field, Cell from, Cell to, SkinParts parts, Action<SculptSkin> done)
 		{
 			var skin = new SculptSkin { Space = field.Space, Kit = field.Kit };
-			var coarse = new SculptNet(field, Coarse, skin.Faults);
-			for (int k = 0; k < coarse.countZ; k++)
+			Cell end = field.Low.Offset(field.CountX, field.CountY, field.CountZ);
+			if (to.X <= field.Low.X || to.Y <= field.Low.Y || to.Z <= field.Low.Z || from.X >= end.X || from.Y >= end.Y || from.Z >= end.Z)
 			{
-				coarse.Measure(k, 0.78f);
+				// A block of the same space that has no cells of this kit. Where one ends right beside it, that one gives all of the edge.
+				skin.SolidPositions = Array.Empty<Vector3>();
+				skin.SolidTriangles = Array.Empty<int>();
+				done(skin);
+				yield break;
+			}
+			if ((parts & (SkinParts.Solid | SkinParts.Far)) != 0)
+			{
+				var coarse = new SculptNet(field, Coarse, skin.Faults, from, to);
+				for (int k = 0; k < coarse.countZ; k++)
+				{
+					coarse.Measure(k, 0.78f);
+					yield return 0;
+				}
+				coarse.Close();
+				coarse.Draw();
+				if ((parts & SkinParts.Solid) != 0)
+				{
+					coarse.Solid(skin);
+				}
+				if ((parts & SkinParts.Far) != 0)
+				{
+					yield return 0;
+					coarse.Lighten(0.07f);
+					skin.Far = coarse.Trim(coarse.Dress());
+				}
 				yield return 0;
 			}
-			coarse.Close();
-			coarse.Draw();
-			coarse.Solid(skin);
-			if (seen)
+			if ((parts & SkinParts.Near) != 0)
 			{
-				yield return 0;
-				coarse.Lighten(0.07f);
-				skin.Far = coarse.Dress();
-				yield return 0;
-				var fine = new SculptNet(field, Fine, skin.Faults);
+				var fine = new SculptNet(field, Fine, skin.Faults, from, to);
 				for (int k = 0; k < fine.countZ; k++)
 				{
 					fine.Measure(k, 0.52f);
@@ -69,31 +98,42 @@ namespace FishMMO.Shared.Dungeons
 				fine.Draw();
 				yield return 0;
 				fine.Lighten(0.03f);
-				skin.Near = fine.Dress();
+				skin.Near = fine.Trim(fine.Dress());
+				yield return 0;
 			}
 			done(skin);
 		}
 
-		public static SculptSkin Skin(SculptField field, bool seen)
+		public static SculptSkin Skin(SculptField field, Cell from, Cell to, SkinParts parts)
 		{
 			SculptSkin made = null;
-			IEnumerator<int> work = Steps(field, seen, skin => made = skin);
+			IEnumerator<int> work = Steps(field, from, to, parts, skin => made = skin);
 			while (work.MoveNext())
 			{
 			}
 			return made;
 		}
 
-		private SculptNet(SculptField field, int n, List<string> faults)
+		private SculptNet(SculptField field, int n, List<string> faults, Cell from, Cell to)
 		{
+			int margin = n == Fine ? FineMargin : CoarseMargin;
+			Cell end = field.Low.Offset(field.CountX, field.CountY, field.CountZ);
+			// Where the space ends it ends as well; elsewhere half a cell over its own.
+			cutLow = new Vector3(from.X <= field.Low.X ? float.MinValue : from.X * Size + Half, from.Y <= field.Low.Y ? float.MinValue : from.Y * Storey + CutAt, from.Z <= field.Low.Z ? float.MinValue : from.Z * Size + Half);
+			cutHigh = new Vector3(to.X >= end.X ? float.MaxValue : to.X * Size + Half, to.Y >= end.Y ? float.MaxValue : to.Y * Storey + CutAt, to.Z >= end.Z ? float.MaxValue : to.Z * Size + Half);
+			cut = cutLow != new Vector3(float.MinValue, float.MinValue, float.MinValue) || cutHigh != new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+			Cell least = from.Offset(-margin, -margin, -margin), most = to.Offset(1 + margin, 1 + margin, 1 + margin);
+			field.Hold(ref least, ref most);
+			origin = new Cell(Math.Max(field.Low.X, least.X), Math.Max(field.Low.Y, least.Y), Math.Max(field.Low.Z, least.Z));
+			span = new Cell(Math.Min(end.X, most.X) - origin.X, Math.Min(end.Y, most.Y) - origin.Y, Math.Min(end.Z, most.Z) - origin.Z);
 			this.field = field;
 			this.n = n;
 			this.faults = faults;
 			step = Size / n;
-			low = new Vector3(field.Low.X * Size, field.Low.Y * Storey, field.Low.Z * Size);
-			countX = field.CountX * n + 2;
-			countY = field.CountY * n + 2;
-			countZ = field.CountZ * n + 2;
+			low = new Vector3(origin.X * Size, origin.Y * Storey, origin.Z * Size);
+			countX = span.X * n + 2;
+			countY = span.Y * n + 2;
+			countZ = span.Z * n + 2;
 			number = new float[countX * countY * countZ];
 			left = new byte[number.Length];
 			mine = new bool[number.Length];
@@ -128,48 +168,87 @@ namespace FishMMO.Shared.Dungeons
 		{
 			field.Collar = collar;
 			var posts = new SculptField.Post[3];
-			int cz = field.Low.Z + Floor(k - 1, n), inZ = (k - 1 + n) % n;
+			// The side of each of them that this column lies on, or -1 for its own.
+			var sides = new[] { -1, -1, -1 };
+			int cz = origin.Z + Floor(k - 1, n), inZ = (k - 1 + n) % n;
 			for (int i = 0; i < countX; i++)
 			{
-				int cx = field.Low.X + Floor(i - 1, n), inX = (i - 1 + n) % n, count = 0;
+				int cx = origin.X + Floor(i - 1, n), inX = (i - 1 + n) % n, count = 0;
 				bool home = field.Has(cx, cz);
 				if (home)
 				{
+					sides[count] = -1;
 					field.Prepare(X(i), Z(k), cx, cz, out posts[count++]);
 				}
 				// Beyond a cell's side it is still that cell which says how deep in the rock a place is.
 				int bx = inX == 0 ? cx - 1 : inX == n - 1 ? cx + 1 : cx, bz = inZ == 0 ? cz - 1 : inZ == n - 1 ? cz + 1 : cz;
 				if (bx != cx && field.Has(bx, cz))
 				{
+					sides[count] = bx < cx ? 1 : 3;
 					field.Prepare(X(i), Z(k), bx, cz, out posts[count++]);
 				}
 				if (bz != cz && field.Has(cx, bz))
 				{
+					sides[count] = bz < cz ? 0 : 2;
 					field.Prepare(X(i), Z(k), cx, bz, out posts[count++]);
 				}
-				int at = At(i, 0, k);
-				for (int j = 0; j < countY; j++, at++)
+				int column = At(i, 0, k), last = -1;
+				bool own = false;
+				int by = 0;
+				for (int j = 0; j < countY;)
 				{
-					float best = -1f, y = Y(j);
-					int storey = field.Low.Y + Floor(j - 1, n);
-					bool own = home && (field.Owns(new Cell(cx, storey, cz)) || field.Sky && field.Under(new Cell(cx, storey, cz))), any = false;
+					// The same all through a storey: which cell says how deep a place is.
+					int storey = origin.Y + Floor(j - 1, n), end = Math.Min(countY, (storey - origin.Y + 1) * n + 1);
+					own = home && (field.Owns(new Cell(cx, storey, cz)) || field.Sky && field.Under(new Cell(cx, storey, cz)));
+					by = own ? 1 : 0;
 					for (int p = home ? 1 : 0; p < count && !own; p++)
 					{
-						if (field.Owns(new Cell(posts[p].Cx, storey, posts[p].Cz)))
+						by |= field.Owns(new Cell(posts[p].Cx, storey, posts[p].Cz)) ? 1 << p : 0;
+					}
+					int foot = j;
+					for (int s = j; s < end; s++)
+					{
+						mine[column + s] = own;
+					}
+					last = -1;
+					while (j < end)
+					{
+						number[column + j] = Value(posts, count, by, Y(j));
+						if (last >= 0 && j - last > 1)
 						{
-							float there = field.At(posts[p], y);
-							best = !any || there > best ? there : best;
-							any = true;
+							float a = number[column + last], b = number[column + j];
+							// Between two places far from any rock's face there is none; where one comes nearer than was thought, all of it is looked at.
+							bool sure = a > 0f == b > 0f && Mathf.Abs(b) > 0.45f;
+							for (int s = last + 1; s < j; s++)
+							{
+								number[column + s] = sure ? a + (b - a) * (s - last) / (j - last) : Value(posts, count, by, Y(s));
+							}
+						}
+						last = j;
+						int far = (int)((Mathf.Abs(number[column + j]) - 0.6f) / (step * 1.4f));
+						j = j + 1 >= end ? end : Math.Min(end - 1, j + Math.Max(1, far));
+					}
+					// However far a wall is worn back, it never goes through into the rock beside it, nor into another space behind it: nobody draws what is hollow there.
+					bool shut = !own && by != 0;
+					if (shut && field.Plan[new Cell(cx, storey, cz)].Use != CellUse.Empty)
+					{
+						for (int p = 0; p < count && shut; p++)
+						{
+							shut = (by & 1 << p) == 0 || sides[p] >= 0 && field.Plan[new Cell(posts[p].Cx, storey, posts[p].Cz)][sides[p]] == EdgeKind.Wall;
 						}
 					}
-					if (own || !any && count > 0)
+					if (shut)
 					{
-						best = field.At(posts[0], y);
+						for (int s = foot; s < end; s++)
+						{
+							number[column + s] = Math.Min(number[column + s], -0.1f);
+						}
 					}
-					// Never quite nothing: then no line of the net is cut at its very end.
-					number[at] = best > 0f ? Mathf.Clamp(best, 0.004f, 4f) : Mathf.Clamp(best, -4f, -0.004f);
-					mine[at] = own;
-					if (own && best > 0f && j > 0 && number[at - 1] <= 0f && Mathf.Abs(field.Lies(posts[0], y) - y + step * 0.5f) < step * 0.5f + 0.35f)
+				}
+				for (int j = 1; j < countY; j++)
+				{
+					int at = column + j;
+					if (mine[at] && number[at] > 0f && number[at - 1] <= 0f && Mathf.Abs(field.Lies(posts[0], Y(j)) - Y(j) + step * 0.5f) < step * 0.5f + 0.35f)
 					{
 						left[at - 1] |= Ground_;
 					}
@@ -177,17 +256,51 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
+		/// <summary>The number at a height, of the places round it that count there, a bit for each; of the first when none does.</summary>
+		private float Value(SculptField.Post[] posts, int count, int by, float y)
+		{
+			float best = -1f;
+			if (by == 0)
+			{
+				best = count > 0 ? field.At(posts[0], y) : -1f;
+			}
+			else
+			{
+				bool any = false;
+				for (int p = 0; p < count; p++)
+				{
+					if ((by & 1 << p) != 0)
+					{
+						float there = field.At(posts[p], y);
+						best = !any || there > best ? there : best;
+						any = true;
+					}
+				}
+			}
+			// Never quite nothing: then no line of the net is cut at its very end.
+			return best > 0f ? Mathf.Clamp(best, 0.004f, 4f) : Mathf.Clamp(best, -4f, -0.004f);
+		}
+
+		/// <summary>Whether a way out lies inside what is worked out here, and not in a cell at the edge of that, where only a part of it would be found.</summary>
+		private bool Holds(in SculptField.Mouth mouth)
+		{
+			Cell c = mouth.Cell;
+			return Held(c.X, origin.X, span.X, cutLow.x, cutHigh.x) && Held(c.Y, origin.Y, span.Y, cutLow.y, cutHigh.y) && Held(c.Z, origin.Z, span.Z, cutLow.z, cutHigh.z);
+
+			static bool Held(int at, int from, int count, float low, float high) => (low == float.MinValue ? at >= from : at > from) && (high == float.MaxValue ? at < from + count : at < from + count - 1);
+		}
+
 		/// <summary>Beyond a way out it is as it is in its plane: what is there is not this skin's to say.</summary>
 		private void Close()
 		{
 			foreach (SculptField.Mouth mouth in field.Mouths)
 			{
-				if (!mouth.Ends || mouth.Side < 0 || field.Owns(mouth.Cell.Step(mouth.Side)))
+				if (!mouth.Ends || !Holds(mouth) || mouth.Side < 0 || field.Owns(mouth.Cell.Step(mouth.Side)))
 				{
 					continue;
 				}
 				bool alongX = (mouth.Side & 1) == 0, ahead = mouth.Side < 2;
-				int x = (mouth.Cell.X - field.Low.X) * n, y = (mouth.Cell.Y - field.Low.Y) * n, z = (mouth.Cell.Z - field.Low.Z) * n;
+				int x = (mouth.Cell.X - origin.X) * n, y = (mouth.Cell.Y - origin.Y) * n, z = (mouth.Cell.Z - origin.Z) * n;
 				// The highest plane is the broken roof's, where there is one.
 				int high = field.Mouths.Exists(m => m.Kind == SculptField.MouthKind.Shaft_ && m.Cell == mouth.Cell) ? n - 1 : n;
 				for (int u = 1; u <= n; u++)
@@ -438,6 +551,136 @@ namespace FishMMO.Shared.Dungeons
 
 		// ── The squares ───────────────────────────────────────────────
 
+		/// <summary>Whether a face is this block's to give, and not one's beside it.</summary>
+		private bool Here(Vector3 a, Vector3 b, Vector3 c)
+		{
+			Vector3 middle = (a + b + c) / 3f;
+			return middle.x >= cutLow.x && middle.y >= cutLow.y && middle.z >= cutLow.z && middle.x < cutHigh.x && middle.y < cutHigh.y && middle.z < cutHigh.z;
+		}
+
+		/// <summary>
+		/// A mesh without what other blocks give, cut off exactly where those begin: the block beside it may be drawn in its other
+		/// version, whose triangles are of another size, and both have to end on the same line. There it is turned back into the
+		/// rock for a little as well, for the other's edge runs a little higher or lower, and one would see through between.
+		/// </summary>
+		private SculptMesh Trim(SculptMesh from)
+		{
+			if (!cut)
+			{
+				return from;
+			}
+			var heap = new Heap(from.Positions.Length);
+			heap.Take(from);
+			var points = heap.Positions;
+			var between = new Dictionary<(int, int, int), int>();
+			var turned = new Dictionary<int, int>();
+			List<int> corners = new List<int>(9), next = new List<int>(9);
+			// The six planes: how far inside each of them a place is.
+			float Inside(int plane, Vector3 p)
+			{
+				int way = plane >> 1;
+				return (plane & 1) == 0 ? p[way] - cutLow[way] : cutHigh[way] - p[way];
+			}
+			// Where a line goes through a plane: reckoned from the same end whichever block asks, so that both get the same place.
+			int Between(int a, int b, int plane)
+			{
+				if (between.TryGetValue((Math.Min(a, b), Math.Max(a, b), plane), out int known))
+				{
+					return known;
+				}
+				var key = (Math.Min(a, b), Math.Max(a, b), plane);
+				int way = plane >> 1;
+				if (points[a][way] > points[b][way])
+				{
+					(a, b) = (b, a);
+				}
+				float at = (plane & 1) == 0 ? cutLow[way] : cutHigh[way];
+				int made = heap.Between(a, b, (at - points[a][way]) / (points[b][way] - points[a][way]));
+				Vector3 place = points[made];
+				place[way] = at;
+				points[made] = place;
+				between.Add(key, made);
+				return made;
+			}
+			int Turned(int point)
+			{
+				if (!turned.TryGetValue(point, out int number))
+				{
+					turned[point] = number = heap.Between(point, point, 0f);
+					points[number] -= heap.Normals[number] * (step * 0.75f);
+				}
+				return number;
+			}
+			for (int list = 0; list < from.Triangles.Length; list++)
+			{
+				int[] three = from.Triangles[list];
+				List<int> order = heap.Lists[list];
+				for (int t = 0; t < three.Length; t += 3)
+				{
+					corners.Clear();
+					corners.Add(three[t]);
+					corners.Add(three[t + 1]);
+					corners.Add(three[t + 2]);
+					int edges = 0;
+					for (int plane = 0; plane < 6 && corners.Count > 0; plane++)
+					{
+						float least = float.MaxValue, most = float.MinValue;
+						foreach (int corner in corners)
+						{
+							float inside = Inside(plane, points[corner]);
+							least = Math.Min(least, inside);
+							most = Math.Max(most, inside);
+						}
+						if (most <= 0f && (most < 0f || least < 0f || (plane & 1) == 1))
+						{
+							// Beyond it; what lies in the plane itself is the upper block's.
+							corners.Clear();
+							break;
+						}
+						edges |= least <= 0f ? 1 << plane : 0;
+						if (least >= 0f)
+						{
+							continue;
+						}
+						next.Clear();
+						for (int e = 0; e < corners.Count; e++)
+						{
+							int a = corners[e], b = corners[(e + 1) % corners.Count];
+							float inA = Inside(plane, points[a]), inB = Inside(plane, points[b]);
+							if (inA >= 0f)
+							{
+								next.Add(a);
+							}
+							if (inA > 0f && inB < 0f || inA < 0f && inB > 0f)
+							{
+								next.Add(Between(a, b, plane));
+							}
+						}
+						(corners, next) = (next, corners);
+					}
+					for (int e = 1; e + 1 < corners.Count; e++)
+					{
+						order.Add(corners[0]);
+						order.Add(corners[e]);
+						order.Add(corners[e + 1]);
+					}
+					for (int plane = 0; plane < 6 && corners.Count > 2; plane++)
+					{
+						for (int e = 0; (edges & 1 << plane) != 0 && e < corners.Count; e++)
+						{
+							int a = corners[e], b = corners[(e + 1) % corners.Count];
+							if (Inside(plane, points[a]) == 0f && Inside(plane, points[b]) == 0f)
+							{
+								int underA = Turned(a), underB = Turned(b);
+								order.AddRange(new[] { b, a, underA, b, underA, underB });
+							}
+						}
+					}
+				}
+			}
+			return heap.Kept();
+		}
+
 		/// <summary>What is walked on: the points that faces use, and no others.</summary>
 		private void Solid(SculptSkin skin)
 		{
@@ -446,7 +689,7 @@ namespace FishMMO.Shared.Dungeons
 			var order = new List<int>(corners.Count);
 			for (int t = 0; t < corners.Count; t += 3)
 			{
-				if (Line(points, corners[t], corners[t + 1], corners[t + 2]))
+				if (Line(points, corners[t], corners[t + 1], corners[t + 2]) || !Here(points[corners[t]], points[corners[t + 1]], points[corners[t + 2]]))
 				{
 					continue;
 				}

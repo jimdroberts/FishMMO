@@ -138,7 +138,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				 * state, and the poll runs on the worker. */
 				List<long> watched = CollectWatchedPlotIDs(handles);
 
-				if (!TryEnqueueAsyncWork(() => SyncPlotsAsync(worldServerID, handles, watched, since, epoch)))
+				long readAt = plotChanges.Now;
+				if (!TryEnqueueAsyncWork(() => SyncPlotsAsync(worldServerID, handles, watched, since, epoch, readAt)))
 				{
 					plotSyncInFlight.TryRemove(worldServerID, out _);
 					Log.Warning("HousingSystem", $"Could not enqueue the plot sync for world {worldServerID}.");
@@ -217,7 +218,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <param name="watched">The plots those copies show, gathered on the main thread.</param>
 		/// <param name="since">Where this poll's window starts, on the database clock.</param>
 		/// <param name="epoch">The world's window epoch when this poll was sent.</param>
-		private async Task SyncPlotsAsync(long worldServerID, List<SceneHandle> sceneHandles, List<long> watched, DateTime since, int epoch)
+		/// <param name="readAt">The moment of this server's own changes it was sent at (<see cref="PlotChangeClock"/>).</param>
+		private async Task SyncPlotsAsync(long worldServerID, List<SceneHandle> sceneHandles, List<long> watched, DateTime since, int epoch, long readAt)
 		{
 			try
 			{
@@ -287,7 +289,15 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					complete = false;
 				}
 
-				if (!TryEnqueueHousingMainThread(() => ApplyChangedPlots(sceneHandles, refreshed, grantsByPlot)))
+				/* What stands on them too: a house built on another scene server has to appear here. Null when it could not
+				 * be read, and then what stands here stays. */
+				Dictionary<long, List<PlotStructureData>> structures = await FetchStructuresAsync(new List<long>(refreshed.Keys));
+				if (structures == null)
+				{
+					complete = false;
+				}
+
+				if (!TryEnqueueHousingMainThread(() => ApplyChangedPlots(worldServerID, sceneHandles, refreshed, grantsByPlot, structures, readAt)))
 				{
 					Log.Warning("HousingSystem", $"Could not apply {refreshed.Count} changed plot(s) for world {worldServerID}; the next poll re-reads them.");
 					complete = false;
@@ -335,24 +345,42 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Pushes changed ownership onto every copy of the affected plots.
+		/// Pushes changed ownership and contents onto every copy of the affected plots.
 		/// </summary>
 		/// <remarks>
 		/// Applied to every loaded scene rather than to one, because that is the whole point: a plot
 		/// bought in one channel has to look bought in all of them. Two channels of the same scene
 		/// hold two foundations for one plot row, and both are updated here.
 		///
-		/// <para>A plot being built on is left alone. Its owner is mid-session, the build state is
-		/// held in memory on whichever server is running it, and overwriting ownership underneath an
-		/// active session would drop the plot open with somebody still inside editing it.</para>
+		/// <para>A plot this server has itself changed since the poll left is passed over, and the window restarted so the
+		/// next poll reads it again: what is here is the newer.</para>
+		///
+		/// <para>A plot being built on is brought up to date like any other, since every placement on it marks it changed.
+		/// Only a new owner or state ends the session: it was opened under the old ones.</para>
 		/// </remarks>
 		private void ApplyChangedPlots(
+			long worldServerID,
 			List<SceneHandle> sceneHandles,
 			Dictionary<long, PlotData> refreshed,
-			Dictionary<long, Dictionary<long, PlotPermission>> grantsByPlot)
+			Dictionary<long, Dictionary<long, PlotPermission>> grantsByPlot,
+			Dictionary<long, List<PlotStructureData>> structuresByPlotID,
+			long readAt)
 		{
 			int applied = 0;
 			List<PlotFoundation> toClear = null;
+			HashSet<long> current = new HashSet<long>();
+
+			foreach (long plotID in refreshed.Keys)
+			{
+				if (!plotChanges.HasChangedSince(plotID, readAt))
+				{
+					current.Add(plotID);
+				}
+			}
+			if (current.Count < refreshed.Count)
+			{
+				RestartPlotSyncWindow(worldServerID);
+			}
 
 			foreach (SceneHandle sceneHandle in sceneHandles)
 			{
@@ -360,12 +388,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				{
 					if (foundation == null ||
 						foundation.PlotID <= 0 ||
+						!current.Contains(foundation.PlotID) ||
 						!refreshed.TryGetValue(foundation.PlotID, out PlotData plot))
-					{
-						continue;
-					}
-
-					if (foundation.IsBeingBuilt)
 					{
 						continue;
 					}
@@ -390,6 +414,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					bool ownerChanged = foundation.Owner != owner;
 					bool stateChanged = foundation.State != state;
 
+					if ((ownerChanged || stateChanged) && buildSessions.TryGetValue(plot.ID, out BuildSession session))
+					{
+						CloseSession(plot.ID, session);
+					}
 					if (ownerChanged)
 					{
 						foundation.ApplyOwner(owner);
@@ -437,6 +465,20 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			if (toClear != null)
 			{
 				EvictTrespassersFrom(toClear);
+			}
+
+			if (structuresByPlotID != null)
+			{
+				foreach (long plotID in current)
+				{
+					// Only for plots shown here: the cache holds no others.
+					if (structuresByPlot.ContainsKey(plotID))
+					{
+						SetStructures(plotID,
+							structuresByPlotID.TryGetValue(plotID, out List<PlotStructureData> standing) ? standing : new List<PlotStructureData>(),
+							moveOut: true);
+					}
+				}
 			}
 
 			if (applied > 0)

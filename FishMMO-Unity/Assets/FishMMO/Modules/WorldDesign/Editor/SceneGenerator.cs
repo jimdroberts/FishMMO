@@ -46,8 +46,6 @@ namespace FishMMO.Shared.WorldDesign
 		public double RadiusKm;
 		/// <summary>Scene metres per metre of the planet's own altitude.</summary>
 		public float VerticalScale;
-		/// <summary>Where the scene and terrain it replaced were copied to, when it was a re-cut.</summary>
-		public string BackupFolder;
 		/// <summary>How far the client-only backdrop reaches past the scene's edge, in metres.</summary>
 		public float BackdropReachMetres;
 		/// <summary>How many vertices the backdrop's meshes hold.</summary>
@@ -157,7 +155,7 @@ namespace FishMMO.Shared.WorldDesign
 
 		/// <summary>
 		/// Generates the scene. Validates first and writes nothing if anything is wrong. A re-cut that fails or throws
-		/// after clearing the old scene's terrain puts the old scene back from its backup.
+		/// after clearing the old scene's terrain puts the old scene back from the copy made of it. The copy goes either way.
 		/// </summary>
 		public static SceneGenerationResult Generate(SceneGenerationRequest request)
 		{
@@ -176,7 +174,10 @@ namespace FishMMO.Shared.WorldDesign
 			{
 				RestoreRecut();
 			}
-			pendingRecut = null;
+			else
+			{
+				DropRecutCopy();
+			}
 			return result;
 		}
 
@@ -224,7 +225,38 @@ namespace FishMMO.Shared.WorldDesign
 			}
 			AssetDatabase.Refresh();
 			RegisterRestored(scenePath, terrainFolder);
-			Debug.LogWarning($"[Scene generator] The re-cut failed; the old scene and its terrain were put back from '{backup}'.");
+			DeleteCopy(backup);
+			Debug.LogWarning("[Scene generator] The re-cut failed; the old scene and its terrain were put back.");
+		}
+
+		/// <summary>Deletes the copy of the old scene once the re-cut has succeeded: nothing of it is kept.</summary>
+		private static void DropRecutCopy()
+		{
+			if (pendingRecut != null)
+			{
+				DeleteCopy(pendingRecut.Value.Backup);
+			}
+			pendingRecut = null;
+		}
+
+		/// <summary>Deletes a copy, and the folder of copies when it was the last. Never throws: the scene is already in place.</summary>
+		private static void DeleteCopy(string folder)
+		{
+			try
+			{
+				if (Directory.Exists(folder))
+				{
+					Directory.Delete(folder, true);
+				}
+				if (Directory.Exists(RecutBackupRoot) && Directory.GetFileSystemEntries(RecutBackupRoot).Length == 0)
+				{
+					Directory.Delete(RecutBackupRoot);
+				}
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
+				Debug.LogWarning($"[Scene generator] The copy in '{folder}' could not be deleted: {e.Message}");
+			}
 		}
 
 		/// <summary>
@@ -358,7 +390,7 @@ namespace FishMMO.Shared.WorldDesign
 			}
 			if (request.ReplaceExisting)
 			{
-				string refusal = ClearForRecut(scenePath, terrainFolder, request.SceneName, out result.BackupFolder);
+				string refusal = ClearForRecut(scenePath, terrainFolder, request.SceneName);
 				if (refusal != null)
 				{
 					return SceneGenerationResult.Failed(refusal);
@@ -377,8 +409,7 @@ namespace FishMMO.Shared.WorldDesign
 				{
 					EditorSceneManager.CloseScene(scene, true);
 				}
-				return SceneGenerationResult.Failed($"'{bodyPath}' could not be loaded again after opening the new scene; nothing was written." +
-					(result.BackupFolder != null ? $" The old scene is in '{result.BackupFolder}'." : string.Empty));
+				return SceneGenerationResult.Failed($"'{bodyPath}' could not be loaded again after opening the new scene; nothing was written.");
 			}
 			clock.Lap("Opening");
 			// Baked props and colliders go beside the terrain from the start: the scene has no path until it is saved.
@@ -2270,9 +2301,9 @@ namespace FishMMO.Shared.WorldDesign
 		/// <para>
 		/// For scenes cut before the generator changed. It is a fresh generation into the same
 		/// scene file, so the scene keeps its asset GUID and anything added to it by hand since is
-		/// lost. That is why the old scene and terrain are copied to
-		/// <c>Library/FishMMO/RecutBackups</c> first, and why a scene that is open in the editor is
-		/// refused rather than closed.
+		/// lost. The old scene and terrain are held aside until the re-cut has succeeded, so a failed one
+		/// changes nothing; no copy is kept after that. A scene that is open in the editor is refused
+		/// rather than closed.
 		/// </para>
 		/// </remarks>
 		public static SceneGenerationResult Recut(WorldAtlasScene entry, bool fineDetail = true, bool erosion = true)
@@ -2324,16 +2355,15 @@ namespace FishMMO.Shared.WorldDesign
 				&& AssetDatabase.IsValidFolder(TerrainFolder(entry.Body, entry.SceneName));
 		}
 
-		/// <summary>Where re-cuts copy what they replace.</summary>
+		/// <summary>Where a re-cut holds what it replaces until it has succeeded.</summary>
 		public const string RecutBackupRoot = "Library/FishMMO/RecutBackups";
 
 		/// <summary>
-		/// Copies a generated scene and its terrain aside, then removes the terrain so it can be
+		/// Copies a generated scene and its terrain aside for as long as the re-cut runs, then removes the terrain so it can be
 		/// written again. Returns why it refused, or null.
 		/// </summary>
-		private static string ClearForRecut(string scenePath, string terrainFolder, string sceneName, out string backupFolder)
+		private static string ClearForRecut(string scenePath, string terrainFolder, string sceneName)
 		{
-			backupFolder = null;
 			for (int i = 0; i < EditorSceneManager.sceneCount; i++)
 			{
 				Scene open = EditorSceneManager.GetSceneAt(i);
@@ -2343,7 +2373,7 @@ namespace FishMMO.Shared.WorldDesign
 				}
 			}
 
-			backupFolder = $"{RecutBackupRoot}/{WorldEditorAssets.Sanitize(sceneName)} {DateTime.Now:yyyy-MM-dd HHmmss}";
+			string backupFolder = $"{RecutBackupRoot}/{WorldEditorAssets.Sanitize(sceneName)} {DateTime.Now:yyyy-MM-dd HHmmss}";
 			Directory.CreateDirectory(backupFolder);
 			File.Copy(scenePath, $"{backupFolder}/{Path.GetFileName(scenePath)}");
 			if (File.Exists(scenePath + ".meta"))
@@ -2358,13 +2388,14 @@ namespace FishMMO.Shared.WorldDesign
 				{
 					File.Copy(file, $"{terrainCopy}/{Path.GetFileName(file)}");
 				}
-				if (!AssetDatabase.DeleteAsset(terrainFolder))
-				{
-					return $"'{terrainFolder}' could not be removed; nothing was changed. A copy is in '{backupFolder}'.";
-				}
 			}
+			// Set before anything is removed: a removal that stops half-way is put back as well.
 			pendingRecut = (backupFolder, scenePath, terrainFolder);
-			Debug.Log($"[Scene generator] Re-cutting '{sceneName}': the old scene and terrain were copied to '{backupFolder}'.");
+			if (Directory.Exists(terrainFolder) && !AssetDatabase.DeleteAsset(terrainFolder))
+			{
+				return $"'{terrainFolder}' could not be removed; the old scene was left as it was.";
+			}
+			Debug.Log($"[Scene generator] Re-cutting '{sceneName}'.");
 			return null;
 		}
 

@@ -36,6 +36,7 @@ namespace FishMMO.Shared.Modular
 		private Shared shared;
 		private GameObject solid, look;
 		private IEnumerator<int> standing;
+		private ModularStream stream;
 
 		/// <summary>
 		/// Set before it is woken: nothing solid stands until <see cref="StandMore"/> has been called often enough. For a server
@@ -46,8 +47,11 @@ namespace FishMMO.Shared.Modular
 		/// <summary>The building's meshes and boxes while it stands, else null.</summary>
 		public ModularShape Shape => shared?.Shape;
 
-		/// <summary>True once everything that is seen is there.</summary>
-		public bool Complete => look != null;
+		/// <summary>True once everything that is seen is there; of a very large building, what is near enough to matter.</summary>
+		public bool Complete => look != null && (stream == null || stream.Ready);
+
+		/// <summary>What brings the parts of a very large building when somebody comes near, or null for one that stands whole.</summary>
+		public ModularStream Stream => stream;
 
 		/// <summary>Raised once everything that is seen is there.</summary>
 		public event Action<ModularBuilding> Completed;
@@ -103,7 +107,12 @@ namespace FishMMO.Shared.Modular
 				return;
 			}
 			raised = Design;
-			if (!shapes.TryGetValue(Design, out shared))
+			// The parts of a very large one go with its own player: nothing of it is shared.
+			if (Design.Parts != null)
+			{
+				shared = new Shared { Shape = new ModularShape(Design) };
+			}
+			else if (!shapes.TryGetValue(Design, out shared))
 			{
 				shapes.Add(Design, shared = new Shared { Shape = new ModularShape(Design) });
 			}
@@ -155,6 +164,8 @@ namespace FishMMO.Shared.Modular
 		public void Lower()
 		{
 			standing = null;
+			stream?.Release();
+			stream = null;
 			Drop(ref solid);
 			Drop(ref look);
 			if (shared != null && --shared.Uses <= 0)
@@ -178,6 +189,11 @@ namespace FishMMO.Shared.Modular
 
 		protected virtual void Update()
 		{
+			if (stream != null)
+			{
+				Follow(Application.isPlaying ? 3.0 : 12.0);
+				return;
+			}
 			if (shared != null && look == null && standing == null)
 			{
 				Finish(false);
@@ -191,6 +207,19 @@ namespace FishMMO.Shared.Modular
 #else
 			if (look != null || shared == null)
 			{
+				return;
+			}
+			if (Design.Parts != null)
+			{
+				look = Child("Look");
+				if (solid == null)
+				{
+					solid = Child("Solid");
+					solid.layer = SolidLayer;
+				}
+				stream = new ModularStream(shared.Shape, Design, look.transform, Part ? solid.transform : null, SolidLayer, OnPartStood);
+				StandLoose();
+				OnLookStood(look);
 				return;
 			}
 			shared.Work ??= shared.Shape.BuildLook();
@@ -212,6 +241,57 @@ namespace FishMMO.Shared.Modular
 				Completed?.Invoke(this);
 			}
 #endif
+		}
+
+		/// <summary>Whether what is grown and solid comes part by part as well: only for a player's own copy. A server's stands whole, and so does one that is looked at in the editor.</summary>
+		private bool Part => !Hollow && !Slowly && Application.isPlaying && Design.Parts != null;
+
+		/// <summary>Where the camera and the player are, in the world; false when there is nobody.</summary>
+		protected virtual bool Focus(out Vector3 eye, out Vector3 body)
+		{
+			Camera camera = Camera.main;
+#if UNITY_EDITOR
+			if (!Application.isPlaying && UnityEditor.SceneView.lastActiveSceneView != null)
+			{
+				camera = UnityEditor.SceneView.lastActiveSceneView.camera;
+			}
+#endif
+			eye = body = camera != null ? camera.transform.position : transform.position;
+			return camera != null;
+		}
+
+		private void Follow(double milliseconds)
+		{
+			if (!Focus(out Vector3 eye, out Vector3 body))
+			{
+				return;
+			}
+			bool before = stream.Ready;
+			stream.Step(transform.InverseTransformPoint(eye), transform.InverseTransformPoint(body), milliseconds);
+			if (!before && stream.Ready)
+			{
+				Completed?.Invoke(this);
+			}
+		}
+
+		/// <summary>Brings at once all that belongs round a camera there, for a picture.</summary>
+		public void Settle(Vector3 eye)
+		{
+			Vector3 at = transform.InverseTransformPoint(eye);
+			while (stream != null && stream.Step(at, at, 1000.0))
+			{
+				Thread.Sleep(0);
+			}
+		}
+
+		/// <summary>Brings all of it, as it looks from afar, for somebody who looks at the whole.</summary>
+		public void SettleAll() => Settle(transform.position + Vector3.up * 1e5f);
+
+		/// <summary>Shows of a very large building only some parts; false when it is not one, and nothing was done.</summary>
+		public bool ShowParts(System.Predicate<ModularPart> wanted)
+		{
+			stream?.Show(wanted);
+			return stream != null;
 		}
 
 		/// <summary>Lets go of the arrays read from the kits once no building is still being put together.</summary>
@@ -239,7 +319,7 @@ namespace FishMMO.Shared.Modular
 			if (!of.Solid)
 			{
 				// Copies raised meanwhile push the same work on.
-				IEnumerator<int> work = of.SolidWork ??= slowly ? of.Shape.BuildSolidSlowly() : of.Shape.BuildSolidSteps(false);
+				IEnumerator<int> work = of.SolidWork ??= slowly ? of.Shape.BuildSolidSlowly() : of.Shape.BuildSolidSteps(false, !Part);
 				while (work.MoveNext())
 				{
 					yield return work.Current;
@@ -283,10 +363,7 @@ namespace FishMMO.Shared.Modular
 				host.transform.SetParent(look.transform, false);
 				host.AddComponent<MeshFilter>().sharedMesh = drawn.Mesh;
 				MeshRenderer renderer = host.AddComponent<MeshRenderer>();
-				renderer.sharedMaterials = drawn.Materials;
-				renderer.lightProbeUsage = LightProbeUsage.Off;
-				renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
-				renderer.shadowCastingMode = Design.CastsShadow(drawn.Group) ? ShadowCastingMode.On : ShadowCastingMode.Off;
+				Dress(renderer, drawn, Design.CastsShadow(drawn.Group));
 				if (!groups.TryGetValue(drawn.Group, out List<Renderer>[] renderers))
 				{
 					groups.Add(drawn.Group, renderers = new List<Renderer>[shape.LevelCount]);
@@ -311,7 +388,21 @@ namespace FishMMO.Shared.Modular
 					graded.RecalculateBounds();
 				}
 			}
-			foreach (ModularPiece piece in shape.Loose)
+			StandLoose();
+			OnLookStood(look);
+		}
+
+		internal static void Dress(MeshRenderer renderer, in ModularShape.Drawn drawn, bool shadow)
+		{
+			renderer.sharedMaterials = drawn.Materials;
+			renderer.lightProbeUsage = LightProbeUsage.Off;
+			renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+			renderer.shadowCastingMode = shadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
+		}
+
+		private void StandLoose()
+		{
+			foreach (ModularPiece piece in shared.Shape.Loose)
 			{
 				ModularKit kit = Design.KitOf(piece);
 				GameObject prefab = Design.PrefabOf(piece);
@@ -334,11 +425,15 @@ namespace FishMMO.Shared.Modular
 					renderer.sharedMaterials = materials;
 				}
 			}
-			OnLookStood(look);
 		}
 
 		/// <summary>Everything that is seen has just been stood under <paramref name="root"/>.</summary>
 		protected virtual void OnLookStood(GameObject root)
+		{
+		}
+
+		/// <summary>A mesh of a very large building has just come.</summary>
+		protected virtual void OnPartStood(int group, Renderer renderer)
 		{
 		}
 

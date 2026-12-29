@@ -16,11 +16,11 @@ namespace FishMMO.Shared.Dungeons
 		private readonly UnityEngine.Object owner;
 		private DungeonPlan plan;
 		private DungeonAir[] airs;
+		private int[] ownAir;
+		private AreaSurface[] areas;
 		private DungeonLightField field;
 		private IEnumerator<int> work;
 		private float[] lightTexels;
-		private byte[] listTexels;
-		private ushort[] gridTexels;
 		private GameObject shelter;
 		private Cell lastCell = new Cell(-1, -1, -1);
 
@@ -35,6 +35,8 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>How many of the world's metres one of the dungeon's is: 1 as people build, more for giants and dragons.</summary>
 		public float Scale { get; private set; } = 1f;
 		public Vector3Int Size { get; private set; }
+		/// <summary>The water it stands in, or null for a dry one.</summary>
+		internal DungeonFlood Flood { get; set; }
 		/// <summary>True once its light is worked out.</summary>
 		public bool Ready { get; private set; }
 		/// <summary>Goes up when a texture of it is another than before.</summary>
@@ -85,13 +87,25 @@ namespace FishMMO.Shared.Dungeons
 			yield return 0;
 			List<DungeonKit> kits = layout.DungeonKits;
 			Flames = DungeonPlacer.Place(plan, DungeonKit.Snapshot(kits)).Flames;
-			airs = new DungeonAir[Mathf.Max(1, kits.Count)];
-			for (int i = 0; i < airs.Length; i++)
+			int looks = Mathf.Max(1, kits.Count);
+			ownAir = new int[plan.Spaces.Count];
+			areas = new AreaSurface[plan.Spaces.Count];
+			List<AreaSurface> found = AreaSurface.Furnished(plan);
+			airs = new DungeonAir[looks + found.Count];
+			for (int i = 0; i < looks; i++)
 			{
-				airs[i] = i < kits.Count && kits[i] != null ? kits[i].Air : DungeonAir.Still;
+				airs[i] = (i < kits.Count && kits[i] != null ? kits[i].Air : DungeonAir.Still).Varied(plan.Seed, i);
+			}
+			for (int i = 0; i < found.Count; i++)
+			{
+				// A great area has an air of its own, whatever it is built of.
+				int space = found[i].Space.Id;
+				areas[space] = found[i];
+				ownAir[space] = looks + i;
+				airs[looks + i] = AreaAirs.Of(found[i].Design, airs[Mathf.Clamp(found[i].Space.Kit, 0, looks - 1)], plan.Seed, space);
 			}
 			yield return 0;
-			field = new DungeonLightField(plan, Flames, kit => Glow(airs[Mathf.Clamp(kit, 0, airs.Length - 1)]));
+			field = new DungeonLightField(plan, Flames, kit => Glow(airs[Mathf.Clamp(kit, 0, looks - 1)]), space => ownAir[space] > 0 ? Glow(airs[ownAir[space]]) : (DungeonGlow?)null, space => areas[space] != null ? new AreaWash(areas[space], AreaWorks.Of(areas[space])) : null);
 			for (IEnumerator<int> building = field.Build(); building.MoveNext();)
 			{
 				yield return 0;
@@ -103,8 +117,6 @@ namespace FishMMO.Shared.Dungeons
 				yield return 0;
 			}
 			lightTexels = new float[field.LightWidth * DungeonLightField.LightHeight * 4];
-			listTexels = new byte[field.ListWidth * field.ListHeight * 4];
-			gridTexels = new ushort[field.GridWidth * field.GridHeight * 4];
 			LightTable = Made("Dungeon Lights", field.LightWidth, DungeonLightField.LightHeight, TextureFormat.RGBAFloat, FilterMode.Point);
 			Lists = Made("Dungeon Cells", field.ListWidth, field.ListHeight, TextureFormat.RGBA32, FilterMode.Point);
 			Grid = Made("Dungeon Bounce", field.GridWidth, field.GridHeight, TextureFormat.RGBAHalf, FilterMode.Bilinear);
@@ -137,11 +149,10 @@ namespace FishMMO.Shared.Dungeons
 			field.WriteLights(lightTexels);
 			LightTable.SetPixelData(lightTexels, 0);
 			LightTable.Apply(false, false);
-			field.WriteLists(listTexels);
-			Lists.SetPixelData(listTexels, 0);
+			// Straight into the textures' own memory: a great cavern's are some ten megabytes.
+			field.WriteLists(Lists.GetRawTextureData<byte>());
 			Lists.Apply(false, false);
-			field.WriteGrid(gridTexels);
-			Grid.SetPixelData(gridTexels, 0);
+			field.WriteGrid(Grid.GetRawTextureData<ushort>());
 			Grid.Apply(false, false);
 			field.Clean();
 		}
@@ -212,17 +223,26 @@ namespace FishMMO.Shared.Dungeons
 				at = plan.Stand(cell) + new Vector3(0f, 1.6f, 0f);
 			}
 			lastCell = cell;
-			air = AirOf(cell);
+			air = Flood != null && Flood.HoldsGrid(at) ? Flood.Under(AirOf(cell)) : AirOf(cell);
 			light = field.GridAt(at, cell);
+			light.w = Mathf.Max(0f, light.w);
 			return true;
 		}
 
-		private ref readonly DungeonAir AirOf(Cell cell) => ref airs[Mathf.Clamp(plan.KitAt(cell), 0, airs.Length - 1)];
+		private ref readonly DungeonAir AirOf(Cell cell)
+		{
+			int space = plan[cell].Space, own = space >= 0 && space < ownAir.Length ? ownAir[space] : 0;
+			return ref airs[own > 0 ? own : Mathf.Clamp(plan.KitAt(cell), 0, airs.Length - 1)];
+		}
+
+		/// <summary>The great area the last asked air was in (<see cref="AirAt"/>), or null.</summary>
+		internal AreaSurface AreaHere => plan != null && plan.Inside(lastCell) && plan[lastCell].Space is int space && space >= 0 ? areas[space] : null;
 
 		/// <summary>Whether a fire is drawn as a flame: not a lamp's or a crystal's steady light.</summary>
 		internal bool Burns(int flame)
 		{
-			return field.Lights[flame].On && (Flames[flame].Trap || AirOf(DungeonLightField.CellOf(Flames[flame].Position)).Flames == DungeonFlameLook.Flame);
+			// No flame under water: what holds one there glows.
+			return field.Lights[flame].On && !Flames[flame].Glow && !(Flood != null && Flood.HoldsGrid(Flames[flame].Position)) && (Flames[flame].Trap || AirOf(DungeonLightField.CellOf(Flames[flame].Position)).Flames == DungeonFlameLook.Flame);
 		}
 
 		/// <summary>The shader of what floats in the air: named by the shader of the dungeon's stone, so a build that has the one has the other.</summary>
@@ -320,7 +340,7 @@ namespace FishMMO.Shared.Dungeons
 						}
 						floor = Mathf.Min(floor, y * DungeonPlan.StoreyHeight);
 						roof = (y + 1) * DungeonPlan.StoreyHeight;
-						shut = Mathf.Max(shut, 1f - field.GridAt(new Vector3(middle.x, y * DungeonPlan.StoreyHeight + 2f, middle.z), cell).w);
+						shut = Mathf.Max(shut, 1f - Mathf.Max(0f, field.GridAt(new Vector3(middle.x, y * DungeonPlan.StoreyHeight + 2f, middle.z), cell).w));
 					}
 					if (roof > floor)
 					{

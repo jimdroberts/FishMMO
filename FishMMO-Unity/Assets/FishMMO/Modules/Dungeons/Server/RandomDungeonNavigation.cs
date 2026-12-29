@@ -46,6 +46,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 			return sources;
 		}
 
+		/// <summary>A dungeon's own sources, and its lifts' places left out: creatures walk round one, or they would stand in it as it rises.</summary>
+		private static List<NavMeshBuildSource> Sources(RandomDungeonHost host)
+		{
+			List<NavMeshBuildSource> sources = Sources(host.Building.Shape, host.Origin, host.Scale);
+			foreach (DungeonLift lift in DungeonLifts.Of(host.Dungeon.Plan))
+			{
+				Vector3 size = new Vector3(DungeonLifts.Width, 2f, DungeonLifts.Width) * host.Scale;
+				sources.Add(new NavMeshBuildSource
+				{
+					shape = NavMeshBuildSourceShape.ModifierBox, transform = Matrix4x4.TRS(host.World(lift.Rest), Quaternion.identity, Vector3.one), size = size,
+					area = NavMesh.GetAreaFromName("Not Walkable"),
+				});
+			}
+			return sources;
+		}
+
 		private static NavMeshBuildSource Box(Vector3 middle, Quaternion turn, Vector3 size)
 		{
 			return new NavMeshBuildSource { shape = NavMeshBuildSourceShape.Box, transform = Matrix4x4.TRS(middle, turn, Vector3.one), size = size };
@@ -84,7 +100,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 		public void Begin(RandomDungeonHost host)
 		{
 			NavMeshBuildSettings settings = Start(host, out Bounds box);
-			building = NavMeshBuilder.UpdateNavMeshDataAsync(data, settings, Sources(host.Building.Shape, host.Origin, host.Scale), box);
+			building = NavMeshBuilder.UpdateNavMeshDataAsync(data, settings, Sources(host), box);
 		}
 
 		private NavMeshBuildSettings Start(RandomDungeonHost host, out Bounds box)
@@ -101,7 +117,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 		internal bool Now(RandomDungeonHost host)
 		{
 			NavMeshBuildSettings settings = Start(host, out Bounds box);
-			return NavMeshBuilder.UpdateNavMeshData(data, settings, Sources(host.Building.Shape, host.Origin, host.Scale), box) && Add();
+			return NavMeshBuilder.UpdateNavMeshData(data, settings, Sources(host), box) && Add();
 		}
 
 		/// <summary>Puts the finished mesh in the world.</summary>

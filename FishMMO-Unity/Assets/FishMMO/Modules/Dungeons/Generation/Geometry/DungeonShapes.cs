@@ -57,6 +57,13 @@ namespace FishMMO.Shared.Dungeons
 				landmarks[landmark.Cell] = landmark;
 				kept.Add(landmark.Cell);
 			}
+			foreach (DungeonLift lift in DungeonLifts.Of(plan))
+			{
+				// Nothing where one steps off, and no railing before it.
+				kept.Add(lift.Head);
+				gates.Add((lift.Foot.Up(lift.Storeys), lift.Side));
+				gates.Add((lift.Head, Sides.Back(lift.Side)));
+			}
 			foreach (DungeonPier pier in plan.Piers)
 			{
 				int storeys = Storeys(pier);
@@ -123,6 +130,11 @@ namespace FishMMO.Shared.Dungeons
 
 		/// <summary>Whether nothing may stand in a cell at all: one lands or climbs there, a trap or a landmark has it, or a wall cuts through it.</summary>
 		public bool Kept(Cell c) => kept.Contains(c);
+
+		private readonly HashSet<(Cell, int)> gates = new HashSet<(Cell, int)>();
+
+		/// <summary>Whether a railing is left out on a side, where a lift comes up to it.</summary>
+		public bool Gate(Cell c, int side) => gates.Contains((c, side));
 
 		/// <summary>
 		/// Whether a box on a cell's floor stands in the way to a neighbour with a cut corner: one stands out of the middle there,

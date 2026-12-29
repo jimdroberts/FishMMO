@@ -27,6 +27,43 @@ A style is a manner of laying out. Every ready-made dungeon names one, or mixes 
 | Works | Galleries over pits, sluices, one great machine hall | Foundries, mills, mines |
 | Vault | Round rooms on spokes, heavy doors, a ring round the core | Sealed places, prisons, vaults |
 
+## Great areas
+
+A dungeon is laid out in one of two ways. **Rooms and corridors** is the one above. **Great areas** lays one to four huge chambers first, up to 200 m wide and 30 to 500 m high, and builds the rooms off them.
+
+A great area is not drawn. It is a **design** that a seed lays anew each time:
+
+| Part | What it says |
+| --- | --- |
+| Hollow | How its walls run from the bottom to the roof: shaft, hall, cavern, bowl, rift and others |
+| Plan | What it looks like on a map: a cross, a star, a horseshoe, two halls and a neck, a canyon of great bends, a court round a block and more |
+| Rise | How it changes on the way up: a floor in great stairs, a well under a wide hall, a narrow shaft over one, leaning, narrow half way |
+| Walk | The great ways it is laid out by: a spiral road, causeways, one long stair, rings, galleries, terraces, flights down a cliff, towers, crossing bridges, ribs, a chain of isles, floors with holes in them, or a labyrinth on its floor: passages between high walls, with open places of all sizes. Smaller ways lead from these to every door |
+| Below | What lies at the bottom: ground, water, lava, the abyss, blight or raw spirit |
+| Places, Wild, Loops | How many isles stand in it, how crooked its ways are, how many of them meet again |
+| Mark or Landmark | What stands in its middle and is seen from everywhere |
+| Works | What it is filled with, how much of each and how large |
+| Air | Its light, haze, mist, heat and what drifts in it |
+| Lands | The biomes it suits. A dungeon takes a design that suits its kits unless you pick one |
+
+From the gate one comes in by to the one that leads on there are two or three ways that share nothing but their ends. The next area lies behind the first, and when there are several the last lies right before the boss.
+
+**Two lands in one dungeon.** Give the dungeon kits of two lands and say where each lies, for example a fortress at the start and a volcanic cave at the end. The areas follow: the first is one that suits a fortress, the next a magma chamber. Every ready-made dungeon of great areas ends in another land than it begins in.
+
+**Bosses and champions.** Their rooms are laid from the seed too: a round, crossed, long or many-sided hall with a dais, a stepped pyramid, a pit, a moat or a throne, most with a gallery to look down from. Two or more doors lead in, from rooms before the same lock.
+
+Such a room looks like a great area of its land, one the dungeon has no whole area of where there is a choice: its landmark stands in an alcove behind the boss, its lamps hang round the place one fights in, its growth is on the walls. What one would stumble over is left out, and there is always a floor. `AreaDesign.Of(plan, space)` says which; it follows from the plan and is not stored.
+
+**Lookouts.** Near where one comes into a great area, high up, there is a ledge from which the gate that leads on, or the way to it, can be seen.
+
+Its ways are ledges along the walls, ramps, stairs, bridges, some of them broken, and isles to leap to. Every place can be come to and left without a leap; leaps are short cuts and lead to hidden places. All light has a visible source: what glows below, fires, lamps, crystals, or a hole in the roof.
+
+**Falling in.** Lava, the abyss, blight and spirit are deadly. The server puts whoever falls in back where they last stood safely. Turn on **Pits Kill** on the `RandomDungeonSystem` asset to make it their death.
+
+**Memory.** A great area is cut into blocks. A player's game holds all of it as seen from afar, and in full only what is within 45 m; the server holds what is solid once for everybody.
+
+The designs are in `Generation/Areas/AreaDesigns.*.cs`, the single things that stand in them in `Generation/Works/AreaPieces*.cs`. A design or piece can be added from another assembly with `AreaDesigns.Add`.
+
 ## Drawing a room
 
 Draw one on the Dungeons page, under **Rooms**, or write it:
@@ -63,7 +100,9 @@ North is up and one character is one cell of 5 m. Levels are drawn from the high
 
 Other lines: `pier c,r` (on a grid corner, `low` for a stump), `low c,r,side` (a waist-high wall), `land` (a landmark), `mark` (where the boss, a foe, a guard, a key, a chest or a lookout goes) and `stretch x|z` (a row or column that may be repeated).
 
-A room is refused, with the reason, if any part of it cannot be reached and left again on foot.
+`land Lift c,r side` is a lift: a pillar that rises from a level floor of a built room to the gallery on that side, one to four storeys up, waits and sinks again. It is always a second way; the gallery needs a stair as well.
+
+A room is refused, with the reason, if any part of it cannot be reached and left again on foot, or if a lift has nowhere to rise to.
 
 ## Rules every dungeon keeps
 
@@ -162,6 +201,7 @@ level 1       level 0
 ## Adding to it
 
 - **A dungeon:** Dungeons page, **New dungeon**: a land, one of its ready-made dungeons or a style, a size, **Make this dungeon**.
+- **A great area:** an `AreaDesign` with a number of its own, next to the others, and a plan, rise and walk no other design has together. The tests lay it, walk it and check what stands in it.
 - **A room:** Dungeons page, **Rooms**, **Draw a new room**. The page says at once whether it can be used, and it is used from the next dungeon on.
 - **A room that ships with the game:** add its text to the file of its style in `Generation/Layout/Rooms`. The tests check that it can be walked in all eight turns and at every stretch.
 - **A ready-made dungeon:** a line in `Editor/Suites/BiomeSuites.*.cs` with its kits, its style and its settings.

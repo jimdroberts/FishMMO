@@ -18,25 +18,25 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Lava Tube - Built
     Name: Waystation
     Form: 0
-    Weight: 0.33
-    Share: 0.8
+    Weight: 0.5
+    Share: 0.57
     Where: 0
   - Kit: Dungeons/Kit/Lava Tube - Cave
     Name: The Pipe
     Form: 1
     Weight: 1
-    Share: 0.51
+    Share: 0.55
     Where: 0
   - Kit: Dungeons/Kit/Lava Tube - Falls
     Name: Frozen Fire Falls
     Form: 1
-    Weight: 0.33
+    Weight: 0.25
     Share: 0.4
     Where: 4
   - Kit: Dungeons/Kit/Lava Tube - Open
     Name: Skylights
     Form: 2
-    Weight: 0.33
+    Weight: 0.25
     Share: 0.25
     Where: 0
   Presets:
@@ -47,7 +47,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 16
       SideRooms: 2
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 2
       SecretRooms: 1
@@ -67,6 +67,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Lava Tube - Cave
@@ -91,7 +96,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 14
       SideRooms: 6
-      Floors: 5
+      Floors: 9
       Direction: 2
       LockedDoors: 0
       SecretRooms: 1
@@ -111,6 +116,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Lava Tube - Cave
@@ -133,9 +143,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 6
+      MainRooms: 8
       SideRooms: 8
-      Floors: 2
+      Floors: 4
       Direction: 0
       LockedDoors: 2
       SecretRooms: 4
@@ -155,6 +165,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Lava Tube - Built
@@ -177,20 +192,76 @@ MonoBehaviour:
     - Store
     - Barracks
     - Armoury
+  - Name: Where All Pipes Meet
+    About: It breathes in at noon and out at midnight.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 11
+      SideRooms: 7
+      Floors: 8
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 5
+      Loops: 6
+      Shortcuts: 3
+      Holes: 2
+      MiniBosses: 1
+      Vistas: 6
+      Traps: 0.3
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.4
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Lava Tube - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Lava Tube - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - kobold
+    Boss: drake
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Black pipes kilometres long, ribbed like a throat.
   - Entry: kits/Dungeons/Kit/Lava Tube - Built
-    Print: "Dungeons/Kit/Lava Tube - Built\xB7Waystation\xB7Built\xB70.33\xB70.8\xB7Anywhere"
+    Print: "Dungeons/Kit/Lava Tube - Built\xB7Waystation\xB7Built\xB70.5\xB70.57\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Lava Tube - Cave
-    Print: "Dungeons/Kit/Lava Tube - Cave\xB7The Pipe\xB7Cave\xB71\xB70.51\xB7Anywhere"
+    Print: "Dungeons/Kit/Lava Tube - Cave\xB7The Pipe\xB7Cave\xB71\xB70.55\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Lava Tube - Falls
-    Print: "Dungeons/Kit/Lava Tube - Falls\xB7Frozen Fire Falls\xB7Cave\xB70.33\xB70.4\xB7Deep"
+    Print: "Dungeons/Kit/Lava Tube - Falls\xB7Frozen Fire Falls\xB7Cave\xB70.25\xB70.4\xB7Deep"
   - Entry: kits/Dungeons/Kit/Lava Tube - Open
-    Print: "Dungeons/Kit/Lava Tube - Open\xB7Skylights\xB7Open\xB70.33\xB70.25\xB7Anywhere"
+    Print: "Dungeons/Kit/Lava Tube - Open\xB7Skylights\xB7Open\xB70.25\xB70.25\xB7Anywhere"
   - Entry: presets/Braided Dark
-    Print: "Braided Dark\xB7Tubes over tubes: the same echo from three directions.\xB7Normal\xB71\xB7basilisk\xB7kobold,basilisk\xB7\xB714\xB76\xB75\xB7Wander\xB70\xB71\xB77\xB71\xB78\xB71\xB70\xB70.1\xB70.9\xB70\xB70.5\xB70\xB70\xB70\xB75|style Cavern|Dungeons/Kit/Lava Tube - Cave\xB70.6\xB7Anywhere\xB7Cave|Dungeons/Kit/Lava Tube - Falls\xB70.4\xB7Deep\xB7Cave"
+    Print: "Braided Dark\xB7Tubes over tubes: the same echo from three directions.\xB7Normal\xB71\xB7basilisk\xB7kobold,basilisk\xB7\xB714\xB76\xB79\xB7Wander\xB70\xB71\xB77\xB71\xB78\xB71\xB70\xB70.1\xB70.9\xB70\xB70.5\xB70\xB70\xB70\xB75|style Cavern|Dungeons/Kit/Lava Tube - Cave\xB70.6\xB7Anywhere\xB7Cave|Dungeons/Kit/Lava Tube - Falls\xB70.4\xB7Deep\xB7Cave"
   - Entry: presets/Kobold Post
-    Print: "Kobold Post\xB7Tolls, traps, and a very small king.\xB7Normal\xB71\xB7drake\xB7kobold\xB7Store,Barracks,Armoury\xB76\xB78\xB72\xB7Down\xB72\xB74\xB71\xB72\xB70\xB71\xB70\xB70.95\xB70.75\xB70\xB70.15\xB70\xB70\xB70\xB71|style Fortress|Dungeons/Kit/Lava Tube - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Lava Tube - Cave\xB70.2\xB7Start\xB7Cave"
+    Print: "Kobold Post\xB7Tolls, traps, and a very small king.\xB7Normal\xB71\xB7drake\xB7kobold\xB7Store,Barracks,Armoury\xB78\xB78\xB74\xB7Down\xB72\xB74\xB71\xB72\xB70\xB71\xB70\xB70.95\xB70.75\xB70\xB70.15\xB70\xB70\xB70\xB71|style Fortress|lifts 1|Dungeons/Kit/Lava Tube - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Lava Tube - Cave\xB70.2\xB7Start\xB7Cave"
   - Entry: presets/The Long Pipe
-    Print: "The Long Pipe\xB7One tunnel. It is all one tunnel.\xB7Normal\xB71\xB7lindworm\xB7gloomcrawler,giant bat\xB7\xB716\xB72\xB72\xB7Wander\xB72\xB71\xB70\xB72\xB72\xB72\xB70\xB70.2\xB70.95\xB70\xB70.35\xB70\xB70\xB70\xB77|style Rift|Dungeons/Kit/Lava Tube - Cave\xB70.75\xB7Anywhere\xB7Cave|Dungeons/Kit/Lava Tube - Open\xB70.25\xB7Anywhere\xB7Open"
+    Print: "The Long Pipe\xB7One tunnel. It is all one tunnel.\xB7Normal\xB71\xB7lindworm\xB7gloomcrawler,giant bat\xB7\xB716\xB72\xB74\xB7Wander\xB72\xB71\xB70\xB72\xB72\xB72\xB70\xB70.2\xB70.95\xB70\xB70.35\xB70\xB70\xB70\xB77|style Rift|Dungeons/Kit/Lava Tube - Cave\xB70.75\xB7Anywhere\xB7Cave|Dungeons/Kit/Lava Tube - Open\xB70.25\xB7Anywhere\xB7Open"
+  - Entry: presets/Where All Pipes Meet
+    Print: "Where All Pipes Meet\xB7It breathes in at noon and out at midnight.\xB7Normal\xB71\xB7drake\xB7kobold\xB7Chapel,Store,Den\xB711\xB77\xB78\xB7Down\xB72\xB75\xB76\xB73\xB72\xB71\xB76\xB70.3\xB71\xB70.4\xB70.7\xB70\xB70\xB70\xB73|style Shaft|lifts 2|areas 1\xB7|Dungeons/Kit/Lava Tube - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Lava Tube - Built\xB70.35\xB7Anywhere\xB7Built"

@@ -47,7 +47,7 @@ namespace FishMMO.Shared.Dungeons
 			Cell start = walk.StandIn(plan.Spaces[plan.StartSpace]);
 
 			// Stage by stage: what is reached with the keys in hand, and whether everything reached can be left again.
-			var means = new DungeonWalk.Means { Holes = true };
+			var means = new DungeonWalk.Means { Holes = true, Leaps = true };
 			int stages = 0;
 			HashSet<Cell> reached;
 			while (true)
@@ -129,7 +129,7 @@ namespace FishMMO.Shared.Dungeons
 				{
 					continue;
 				}
-				var without = new DungeonWalk.Means { Keys = ~(1 << door.Lock), Secrets = true, Holes = true };
+				var without = new DungeonWalk.Means { Keys = ~(1 << door.Lock), Secrets = true, Holes = true, Leaps = true };
 				if (Touches(plan.Spaces[plan.BossSpace], walk.Reach(start, without)))
 				{
 					report.Errors.Add($"Locked door {door.Lock + 1} can be walked around.");
@@ -259,7 +259,7 @@ namespace FishMMO.Shared.Dungeons
 						return;
 					}
 					// Seen from below it is a wall, whatever stands up there.
-					if (kind == EdgeKind.Ledge && (plan[n].Space != s.Space || !plan.Under(n, out Cell landing) || walk.IsBlocked(landing) && landing.Y * 4 + plan[landing].Rise < plan.Brink(c, side)))
+					if (kind == EdgeKind.Ledge && (plan[n].Space != s.Space || !plan.Bottomless(n) && (!plan.Under(n, out Cell landing) || walk.IsBlocked(landing) && landing.Y * 4 + plan[landing].Rise < plan.Brink(c, side))))
 					{
 						report.Errors.Add($"The ledge at {c} side {side} has nowhere under it to land.");
 						return;

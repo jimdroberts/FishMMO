@@ -21,6 +21,7 @@ namespace FishMMO.UnitTests
 		private const string UxmlPath = "Assets/FishMMO/Modules/Housing/Client/UIHousingPlot.uxml";
 		private const string Finish = "plot-finish";
 		private const string Build = "plot-build";
+		private const string Reopen = "plot-reopen";
 		private const string Buy = "plot-buy";
 		private const string Release = "plot-release";
 		private const string GateReturn = "plot-gate-return";
@@ -62,14 +63,14 @@ namespace FishMMO.UnitTests
 			Object.DestroyImmediate(settings);
 		}
 
-		private void Describe(PlotState state, PlotRelation relation, float gateReturnSeconds = 0f)
+		private void Describe(PlotState state, PlotRelation relation, float gateReturnSeconds = 0f, PlotPermission permissions = PlotPermission.None)
 		{
 			MethodInfo onPlotInfo = typeof(UITKHousingPlot).GetMethod("OnPlotInfo", BindingFlags.Instance | BindingFlags.NonPublic);
 			LogAssert.IsNotNull(onPlotInfo, "the window must still take the server's description");
 			onPlotInfo.Invoke(panel, new object[]
 			{
 				default(MessageContext),
-				new HousingPlotInfoBroadcast { PlotID = 7, State = (byte)state, Relation = relation, OwnerName = "Somebody", Width = 16f, Depth = 16f, GateReturnSeconds = gateReturnSeconds },
+				new HousingPlotInfoBroadcast { PlotID = 7, State = (byte)state, Relation = relation, OwnerName = "Somebody", Width = 16f, Depth = 16f, GateReturnSeconds = gateReturnSeconds, Permissions = (int)permissions },
 			});
 		}
 
@@ -86,11 +87,26 @@ namespace FishMMO.UnitTests
 			for (int round = 0; round < 2; round++)
 			{
 				Describe(PlotState.Building, PlotRelation.Owner);
-				LogAssert.IsTrue(Shown(Finish) && !Shown(Build), "a building site offers Finish building");
+				LogAssert.IsTrue(Shown(Finish) && Shown(Build) && !Shown(Reopen), "a building site offers Build and Finish building");
 				Describe(PlotState.Occupied, PlotRelation.Owner);
-				LogAssert.IsTrue(Shown(Build) && !Shown(Finish), "a finished house offers Build");
+				LogAssert.IsTrue(Shown(Build) && Shown(Reopen) && !Shown(Finish), "a finished house offers Build and the way back to a building site");
 				LogAssert.IsTrue(Shown(Release), "and may be given up either way");
 			}
+		}
+
+		/// <summary>As the server has it: a guest builds in a finished house, with a permission to place or remove, and nowhere else.</summary>
+		[Test]
+		public void AGuestWhoMayBuild_IsOfferedBuild_InAFinishedHouse()
+		{
+			foreach (PlotPermission permission in new[] { PlotPermission.PlaceItems, PlotPermission.RemoveItems })
+			{
+				Describe(PlotState.Occupied, PlotRelation.Guest, permissions: PlotPermission.Enter | permission);
+				LogAssert.IsTrue(Shown(Build) && !Shown(Reopen) && !Shown(Finish) && !Shown(Release), $"a guest with {permission}");
+			}
+			Describe(PlotState.Occupied, PlotRelation.Guest, permissions: PlotPermission.Enter);
+			LogAssert.IsFalse(Shown(Build), "a key to the door is not enough");
+			Describe(PlotState.Building, PlotRelation.Guest, permissions: PlotPermission.Enter | PlotPermission.PlaceItems);
+			LogAssert.IsFalse(Shown(Build), "a building site is its owner's alone");
 		}
 
 		[Test]
@@ -101,7 +117,7 @@ namespace FishMMO.UnitTests
 				foreach (PlotState state in new[] { PlotState.Building, PlotState.Occupied })
 				{
 					Describe(state, relation);
-					LogAssert.IsTrue(!Shown(Build) && !Shown(Finish) && !Shown(Release) && !Shown(Buy), $"{relation} at a plot that is {state}");
+					LogAssert.IsTrue(!Shown(Build) && !Shown(Reopen) && !Shown(Finish) && !Shown(Release) && !Shown(Buy), $"{relation} at a plot that is {state}");
 				}
 			}
 		}

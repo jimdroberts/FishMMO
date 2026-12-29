@@ -120,7 +120,7 @@ namespace FishMMO.Shared.Dungeons
 					high = middle - 1;
 				}
 			}
-			for (int floors = Math.Min(6, settings.Floors) - 1; floors >= 1 && !longer && !Done() && bestPace.Metres > wanted; floors--)
+			for (int floors = Math.Min(DungeonSettings.MostFloors, settings.Floors) - 1; floors >= 1 && !longer && !Done() && bestPace.Metres > wanted; floors--)
 			{
 				DungeonSettings next = best.Clone();
 				next.Floors = floors;

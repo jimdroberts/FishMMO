@@ -60,6 +60,8 @@ namespace FishMMO.Shared.Dungeons
 			public bool Holes;
 			/// <summary>Whether doors that open from one side only have been opened, and now stand open.</summary>
 			public bool OneWaysOpen;
+			/// <summary>Whether the walker leaps over broken bridges and from stone to stone.</summary>
+			public bool Leaps;
 
 			public static Means All => new Means { Keys = -1, Secrets = true, Holes = true };
 		}
@@ -131,6 +133,13 @@ namespace FishMMO.Shared.Dungeons
 					into.Add(n);
 				}
 			}
+			for (int side = 0; side < 4 && means.Leaps; side++)
+			{
+				if (plan.Leap(c, side, out Cell n) && !blocked.Contains(n))
+				{
+					into.Add(n);
+				}
+			}
 			if (flights.TryGetValue(c, out List<Cell> ends))
 			{
 				into.AddRange(ends);
@@ -196,7 +205,8 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>The shortest way from one floor cell to another, both included; null when there is none.</summary>
-		public List<Cell> Way(Cell from, Cell to, in Means means)
+		/// <param name="within">The number of the space it may not leave, or -1 to go anywhere.</param>
+		public List<Cell> Way(Cell from, Cell to, in Means means, int within = -1)
 		{
 			var came = new Dictionary<Cell, Cell> { [from] = from };
 			var queue = new Queue<Cell>();
@@ -219,7 +229,7 @@ namespace FishMMO.Shared.Dungeons
 				Next(c, means, next);
 				foreach (Cell n in next)
 				{
-					if (!came.ContainsKey(n))
+					if ((within < 0 || plan[n].Space == within) && !came.ContainsKey(n))
 					{
 						came[n] = c;
 						queue.Enqueue(n);

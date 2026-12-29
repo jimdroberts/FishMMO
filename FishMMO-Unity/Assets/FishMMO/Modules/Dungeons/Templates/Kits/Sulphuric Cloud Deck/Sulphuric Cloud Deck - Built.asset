@@ -544,6 +544,10 @@ MonoBehaviour:
       Weight: 1
       Made: 1
       Flat: 0
+    - Prefab: {fileID: 8462644920410775712, guid: f7394361ed363ae1d67ccbe4f2abc511, type: 3}
+      Weight: 0.59000003
+      Made: 0.59000003
+      Flat: 0
   - Role: 139
     Pieces:
     - Prefab: {fileID: 8217707547518929094, guid: 810baffbee414596c61e074409f7a8b8, type: 3}
@@ -551,6 +555,12 @@ MonoBehaviour:
       Made: 1
       Flat: 0
     - Prefab: {fileID: 7156532404048623722, guid: cd8224cbf63d0ddec558fc221ed98904, type: 3}
+      Weight: 1
+      Made: 1
+      Flat: 0
+  - Role: 140
+    Pieces:
+    - Prefab: {fileID: 8188851424333073375, guid: f80c4b4c101108181873267d72aadff0, type: 3}
       Weight: 1
       Made: 1
       Flat: 0

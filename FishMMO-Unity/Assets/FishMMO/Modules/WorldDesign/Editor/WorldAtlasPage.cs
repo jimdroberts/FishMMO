@@ -633,7 +633,7 @@ namespace FishMMO.Shared.WorldDesign
 			if (!PointOfInterestPrompt.Ask(
 				$"Generate \"{entry.SceneName}\" again from the globe, where its rectangle is now?\n\n" +
 				"The scene file is replaced, so anything added to it by hand is lost, and every point of interest is " +
-				$"generated again. The old scene and terrain are copied to {SceneGenerator.RecutBackupRoot} first.\n\n" +
+				"generated again. No copy of the old scene is kept.\n\n" +
 				$"Biomes now: {biomesNow}.\nPredicted: {biomesAfter}.",
 				"Re-cut", AtlasPointsOfInterest.SettingsOf(entry), out PointOfInterestChoice choice))
 			{
@@ -659,7 +659,7 @@ namespace FishMMO.Shared.WorldDesign
 				return;
 			}
 			Debug.Log($"[World atlas] Re-cut '{entry.SceneName}': {result.Plan}, {result.ReliefMetres:0} m of relief from {result.GroundAltitudeMetres:0} m, " +
-				$"cut at {result.RadiusKm:0.##} km with a vertical scale of {result.VerticalScale:0.###}. The old scene is in '{result.BackupFolder}'.");
+				$"cut at {result.RadiusKm:0.##} km with a vertical scale of {result.VerticalScale:0.###}.");
 			model.Reload();
 			/* The globe draws the scene from its picture, so a re-cut nobody re-renders still shows the
 			 * old ground — before erosion, before a move. Rendered here, it is the newest picture and

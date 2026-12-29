@@ -105,6 +105,10 @@ namespace FishMMO.Shared.Dungeons
 		public bool Standing;
 		/// <summary>A trap's: nothing holds it.</summary>
 		public bool Trap;
+		/// <summary>Only light: of molten rock, of a pool that shines, of an opening far overhead. Nothing burns there and nothing holds it.</summary>
+		public bool Glow;
+		/// <summary>One of those that is seen itself, from as far off as there is nothing before it: a lamp, a candle, a crystal.</summary>
+		public bool Lamp;
 	}
 
 	/// <summary>A piece of furniture, as the structure kit names it: its foot, and the way its front faces.</summary>

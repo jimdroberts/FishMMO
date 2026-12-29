@@ -394,7 +394,9 @@ namespace FishMMO.UnitTests.WorldDesign
 			Assert.That(StructurePieces.TryCrystalSocket(StructureKit.Get("LanternPost"), 0, out _, out _), Is.False, "only the crystal post holds one");
 			Assert.That(StructurePieces.TryCrystalSocket(post, post.Variants, out _, out _), Is.False);
 			string site = Code("PointsOfInterest/PointOfInterestSiteContext.cs");
-			Assert.That(site, Does.Contain("StructurePieces.TryCrystalSocket(piece, variant, out Vector3 socket, out float crystalScale)"), "every lay of a crystal post lays its crystal");
+			string fittings = Code("PointsOfInterest/Templates/StructureKitPieceSource.cs");
+			Assert.That(fittings, Does.Contain("StructurePieces.TryCrystalSocket(piece, variant, out Vector3 socket, out float scale)").And.Contain("fittings.Crystal = (socket, scale);"), "a crystal post brings its cradle");
+			Assert.That(site, Does.Contain("(Vector3 socket, float crystalScale) = fittings.Crystal.Value;"), "every lay of a crystal post lays its crystal");
 			Assert.That(site, Does.Contain("CaveMineral postMineral = cradled ? ProceduralArtCatalogue.CaveMineralOf(PostCrystal) : default;")
 				.And.Contain("SceneGlow.WithCrystalHue(seed, cradled ? postMineral.LightHue : -1)"), "its glow takes the crystal's hue");
 			Assert.That(site, Does.Contain("BiomeTemplateArt.PostCrystal("), "the crystal is the site biome's");

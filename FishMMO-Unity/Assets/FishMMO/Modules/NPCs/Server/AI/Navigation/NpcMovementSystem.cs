@@ -1210,7 +1210,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		/// Hands the system one agent's inputs for the coming tick. Called by the brain's body step instead of moving its
 		/// transform; the agent is stepped when <see cref="Tick"/> runs.
 		/// </summary>
-		internal void Submit(int d, NpcAgentHandle handle, Vector3 bodyPosition, Vector3 extraVelocity, bool holdOwn, bool mayTurn, float minBodyY)
+		internal void Submit(int d, NpcAgentHandle handle, Vector3 bodyPosition, Vector3 extraVelocity, bool holdOwn, bool mayTurn, float minBodyY, bool passesDoors = false)
 		{
 			bool first = inputs[d].Tick != stepTick;
 			inputs[d] = new NpcAgentInput
@@ -1219,7 +1219,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				BodyPosition = bodyPosition,
 				ExtraVelocity = extraVelocity,
 				MinBodyY = minBodyY,
-				Control = (byte)((holdOwn ? NpcAgentInput.HoldOwn : 0) | (mayTurn ? NpcAgentInput.MayTurn : 0)),
+				Control = (byte)((holdOwn ? NpcAgentInput.HoldOwn : 0) | (mayTurn ? NpcAgentInput.MayTurn : 0) |
+					(passesDoors ? NpcAgentInput.PassesDoors : 0)),
 			};
 			if (first && submittedCount < submitted.Length)
 			{
@@ -1349,6 +1350,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				JobHandle settled = default;
 				if (moves > 0)
 				{
+					StopAtDoors(moves);
 					world.MoveLocations(new NativeSlice<NavLocation>(moveLocations, 0, moves),
 						new NativeSlice<Vector3>(moveTargets, 0, moves),
 						new NativeSlice<int>(moveMasks, 0, moves));
@@ -1391,6 +1393,61 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			}
 		}
 
+		/// <summary>The shut doors as the jobs read them, and the <see cref="FishMMO.Shared.ShutDoors.Version"/> they were read at.</summary>
+		private NativeArray<FishMMO.Shared.DoorLeaf> doorLeaves;
+		private NativeArray<int2> doorScenes;
+		private int doorSceneCount;
+		private int doorVersion = -1;
+
+		/// <summary>Brings this tick's steps back to this side of every shut door.</summary>
+		private void StopAtDoors(int moves)
+		{
+			if (doorVersion != FishMMO.Shared.ShutDoors.Version)
+			{
+				IReadOnlyList<FishMMO.Shared.DoorLeaf> shut = FishMMO.Shared.ShutDoors.Leaves;
+				IReadOnlyList<(PhysicsScene Scene, int Start, int Count)> copies = FishMMO.Shared.ShutDoors.Scenes;
+				doorVersion = FishMMO.Shared.ShutDoors.Version;
+				doorSceneCount = copies.Count;
+				Fit(ref doorLeaves, shut.Count);
+				Fit(ref doorScenes, copies.Count);
+				for (int i = 0; i < shut.Count; i++)
+				{
+					doorLeaves[i] = shut[i];
+				}
+				for (int i = 0; i < copies.Count; i++)
+				{
+					doorScenes[i] = new int2(copies[i].Start, copies[i].Count);
+				}
+			}
+			if (!doorLeaves.IsCreated)
+			{
+				// No door has ever shut here.
+				return;
+			}
+			inFlight = new NpcDoorJob
+			{
+				Leaves = doorLeaves,
+				Scenes = doorScenes,
+				SceneCount = doorSceneCount,
+				MoveAgents = moveAgents,
+				MoveLocations = moveLocations,
+				Inputs = inputs,
+				MoveTargets = moveTargets,
+				States = states,
+			}.Schedule(moves, ParallelBatch);
+			inFlight.Complete();
+		}
+
+		/// <summary>Makes room for a number of entries, twice as many as asked for.</summary>
+		private static void Fit<T>(ref NativeArray<T> array, int count) where T : struct
+		{
+			if (count > (array.IsCreated ? array.Length : 0))
+			{
+				DisposeArray(ref array);
+				array = new NativeArray<T>(count * 2, Allocator.Persistent);
+			}
+		}
+
 		/// <summary>Frees every native array, the transform array and the query buffers.</summary>
 		public void Dispose()
 		{
@@ -1424,6 +1481,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			DisposeArray(ref moveMasks);
 			DisposeArray(ref replanAgents);
 			DisposeArray(ref counts);
+			DisposeArray(ref doorLeaves);
+			DisposeArray(ref doorScenes);
 			DisposeArray(ref rays);
 			DisposeArray(ref hits);
 			DisposeArray(ref linkVertices);

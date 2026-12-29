@@ -706,7 +706,8 @@ namespace FishMMO.Shared
 			{
 				uint waterTick = ResolveWaterTick(true, tick);
 				if (!FloatingBoats.TryGetCarry(gameObject.scene, waterTick, tickDelta, transform.position, deltaTime,
-						out velocity, out turn, out _))
+						out velocity, out turn, out _) &&
+					!Lift.TryGetCarry(gameObject.scene, waterTick, tickDelta, transform.position, deltaTime, out velocity))
 				{
 					return;
 				}
@@ -1102,8 +1103,12 @@ namespace FishMMO.Shared
 					{
 						feet = OwnTransform.position;
 					}
-					FloatingBoats.TryGetCarry(stepScene, CharacterController.WaterTick, tickDelta,
-						feet, deltaTime, out platformVelocity, out platformTurn, out ship);
+					if (!FloatingBoats.TryGetCarry(stepScene, CharacterController.WaterTick, tickDelta,
+						feet, deltaTime, out platformVelocity, out platformTurn, out ship))
+					{
+						// A lift under the feet, posed at the same tick by the same rule (TickPoser).
+						Lift.TryGetCarry(stepScene, CharacterController.WaterTick, tickDelta, feet, deltaTime, out platformVelocity);
+					}
 					/* Once per tick on the server, whose water tick is its own clock: a second input run in the same tick (a
 					 * queue being drained) reads the same pose change, and the rider was carried twice by one tick of the deck. */
 					if (isServer)

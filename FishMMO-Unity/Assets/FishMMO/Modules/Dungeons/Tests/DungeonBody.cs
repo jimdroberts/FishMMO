@@ -27,7 +27,10 @@ namespace FishMMO.UnitTests
 
 		public Vector3 Feet => motor.TransientPosition;
 		public bool Grounded => motor.GroundingStatus.IsStableOnGround;
+		public bool Swimming => controller.IsSwimming;
 		public int Ticks { get; private set; }
+		/// <summary>The tick its next step runs at.</summary>
+		public uint Tick => tick;
 
 		public DungeonBody(Vector3 start, float radius, float height)
 		{
@@ -65,10 +68,16 @@ namespace FishMMO.UnitTests
 			motor.SetPosition(start);
 			host.transform.position = start;
 			Physics.SyncTransforms();
+			// Colliders made since the last look are taken up at every tenth: what a test has just built is there from the first step.
+			for (int i = 0; i < 12; i++)
+			{
+				MotorCollisionTick.Current++;
+				collision.PrepareForStep();
+			}
 		}
 
 		/// <summary>One tick, running toward a point on the ground or standing still.</summary>
-		public void Step(Vector3 toward, bool run = true)
+		public void Step(Vector3 toward, bool run = true, Vector3 platform = default)
 		{
 			Vector3 way = toward - motor.TransientPosition;
 			way.y = 0f;
@@ -81,6 +90,7 @@ namespace FishMMO.UnitTests
 				Eye = CharacterAimOrigin.ResolveLive(motor),
 				AimDirection = AimDirectionCompression.Quantize(way.sqrMagnitude > 1e-4f ? way.normalized : Vector3.forward),
 				DeltaTime = TickSeconds,
+				PlatformVelocity = platform,
 				Tick = tick++,
 			};
 			MotorCollisionTick.Current++;

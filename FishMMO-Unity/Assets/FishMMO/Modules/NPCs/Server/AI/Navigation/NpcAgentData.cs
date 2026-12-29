@@ -34,6 +34,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		GroundProbe = 1 << 10,
 		/// <summary>Its goal moved a little while it follows a long route: the way to the new goal is searched later.</summary>
 		GoalMoved = 1 << 11,
+		/// <summary>A shut door stopped its last step.</summary>
+		HeldByDoor = 1 << 12,
 	}
 
 	/// <summary>
@@ -105,7 +107,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 		public float3 ExtraVelocity;
 		/// <summary>The lowest the body may stand (a surface swimmer floats here); negative infinity for no floor.</summary>
 		public float MinBodyY;
-		/// <summary><see cref="HoldOwn"/> and <see cref="MayTurn"/>.</summary>
+		/// <summary><see cref="HoldOwn"/>, <see cref="MayTurn"/> and <see cref="PassesDoors"/>.</summary>
 		public byte Control;
 
 		/// <summary>Rooted, stunned or knocked back: the walk is set aside this tick (the path is kept).</summary>
@@ -113,6 +115,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 
 		/// <summary>The heading follows the walk (no look target owns it, and the body is not stunned).</summary>
 		public const byte MayTurn = 2;
+
+		/// <summary>Shut doors do not stop it: it opens them, or breaks through them.</summary>
+		public const byte PassesDoors = 4;
 	}
 
 	/// <summary>What one tick did to an agent's body, for the transform write and for the brain to read back.</summary>

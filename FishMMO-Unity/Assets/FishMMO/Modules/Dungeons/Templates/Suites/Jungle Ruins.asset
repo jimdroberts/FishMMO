@@ -20,17 +20,17 @@ MonoBehaviour:
     Form: 0
     Weight: 1
     Share: 0.33
-    Where: 3
+    Where: 0
   - Kit: Dungeons/Kit/Jungle Ruins - Cave
     Name: Swallowed Street
     Form: 1
-    Weight: 0.66
-    Share: 0.52
+    Weight: 0.75
+    Share: 0.56
     Where: 0
   - Kit: Dungeons/Kit/Jungle Ruins - Open
     Name: Tree-Broken Plaza
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.47
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 16
       SideRooms: 10
-      Floors: 4
+      Floors: 7
       Direction: 2
       LockedDoors: 1
       SecretRooms: 2
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle Ruins - Built
@@ -90,12 +95,12 @@ MonoBehaviour:
     - Chapel
   - Name: Ball Court
     About: The rules are carved on the wall. So are the losers.
-    Size: 0
+    Size: 1
     Weight: 1
     Settings:
-      MainRooms: 5
+      MainRooms: 8
       SideRooms: 4
-      Floors: 2
+      Floors: 4
       Direction: 1
       LockedDoors: 1
       SecretRooms: 1
@@ -115,6 +120,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle Ruins - Open
@@ -143,7 +153,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 10
       SideRooms: 12
-      Floors: 1
+      Floors: 3
       Direction: 2
       LockedDoors: 0
       SecretRooms: 3
@@ -163,6 +173,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle Ruins - Cave
@@ -184,18 +199,75 @@ MonoBehaviour:
     Uses:
     - Store
     - Study
+  - Name: The Capital's Capital
+    About: The throne room has trees in it. So has the one below, and they are bigger.
+    Size: 2
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 10
+      Floors: 8
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 6
+      Loops: 5
+      Shortcuts: 3
+      Holes: 1
+      MiniBosses: 3
+      Vistas: 5
+      Traps: 0.3
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.6
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Jungle Ruins - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Jungle Ruins - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - skeleton
+    - catfolk
+    Boss: minotaur
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: A capital with trees in its throne room.
   - Entry: kits/Dungeons/Kit/Jungle Ruins - Built
-    Print: "Dungeons/Kit/Jungle Ruins - Built\xB7Strangled Halls\xB7Built\xB71\xB70.33\xB7End"
+    Print: "Dungeons/Kit/Jungle Ruins - Built\xB7Strangled Halls\xB7Built\xB71\xB70.33\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Jungle Ruins - Cave
-    Print: "Dungeons/Kit/Jungle Ruins - Cave\xB7Swallowed Street\xB7Cave\xB70.66\xB70.52\xB7Anywhere"
+    Print: "Dungeons/Kit/Jungle Ruins - Cave\xB7Swallowed Street\xB7Cave\xB70.75\xB70.56\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Jungle Ruins - Open
-    Print: "Dungeons/Kit/Jungle Ruins - Open\xB7Tree-Broken Plaza\xB7Open\xB70.66\xB70.47\xB7Anywhere"
+    Print: "Dungeons/Kit/Jungle Ruins - Open\xB7Tree-Broken Plaza\xB7Open\xB70.5\xB70.47\xB7Anywhere"
   - Entry: presets/Ball Court
-    Print: "Ball Court\xB7The rules are carved on the wall. So are the losers.\xB7Small\xB71\xB7minotaur\xB7skeleton,catfolk\xB7Armoury,Chapel\xB75\xB74\xB72\xB7Up\xB71\xB71\xB72\xB71\xB70\xB72\xB76\xB70.1\xB71.5\xB70\xB70.6\xB70\xB70\xB70\xB72|style Monument|Dungeons/Kit/Jungle Ruins - Open\xB70.65\xB7Anywhere\xB7Open|Dungeons/Kit/Jungle Ruins - Built\xB70.35\xB7End\xB7Built"
+    Print: "Ball Court\xB7The rules are carved on the wall. So are the losers.\xB7Normal\xB71\xB7minotaur\xB7skeleton,catfolk\xB7Armoury,Chapel\xB78\xB74\xB74\xB7Up\xB71\xB71\xB72\xB71\xB70\xB72\xB76\xB70.1\xB71.5\xB70\xB70.6\xB70\xB70\xB70\xB72|style Monument|Dungeons/Kit/Jungle Ruins - Open\xB70.65\xB7Anywhere\xB7Open|Dungeons/Kit/Jungle Ruins - Built\xB70.35\xB7End\xB7Built"
   - Entry: presets/Numbered Doors
-    Print: "Numbered Doors\xB7Every house in the lane is somebody's nest now.\xB7Large\xB71\xB7spider queen\xB7giant spider,spiderkin\xB7Store,Study\xB710\xB712\xB71\xB7Wander\xB70\xB73\xB76\xB71\xB70\xB71\xB70\xB70.35\xB70.75\xB70\xB70.5\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Jungle Ruins - Cave\xB70.85\xB7Anywhere\xB7Cave|Dungeons/Kit/Jungle Ruins - Built\xB70.15\xB7End\xB7Built"
+    Print: "Numbered Doors\xB7Every house in the lane is somebody's nest now.\xB7Large\xB71\xB7spider queen\xB7giant spider,spiderkin\xB7Store,Study\xB710\xB712\xB73\xB7Wander\xB70\xB73\xB76\xB71\xB70\xB71\xB70\xB70.35\xB70.75\xB70\xB70.5\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Jungle Ruins - Cave\xB70.85\xB7Anywhere\xB7Cave|Dungeons/Kit/Jungle Ruins - Built\xB70.15\xB7End\xB7Built"
+  - Entry: presets/The Capital's Capital
+    Print: "The Capital's Capital\xB7The throne room has trees in it. So has the one below, and they are bigger.\xB7Large\xB71\xB7minotaur\xB7skeleton,catfolk\xB7Chapel,Store,Den\xB712\xB710\xB78\xB7Down\xB71\xB76\xB75\xB73\xB71\xB73\xB75\xB70.3\xB71\xB70.6\xB70.7\xB70\xB70\xB70\xB73|style Shaft|lifts 1|areas 1\xB7|Dungeons/Kit/Jungle Ruins - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Jungle Ruins - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/The Green Capital
-    Print: "The Green Capital\xB7Palace, plaza, archive; and the trees have a say in all of it.\xB7Large\xB71\xB7hydra\xB7serpentfolk,giant spider\xB7Library,Library,Chapel\xB716\xB710\xB74\xB7Wander\xB71\xB72\xB75\xB71\xB76\xB73\xB713\xB70.15\xB71.15\xB70\xB70.9\xB70\xB70\xB73.5\xB79|style Court|Dungeons/Kit/Jungle Ruins - Built\xB70.5\xB7Anywhere\xB7Built|Dungeons/Kit/Jungle Ruins - Open\xB70.3\xB7Anywhere\xB7Open|Dungeons/Kit/Jungle Ruins - Cave\xB70.2\xB7Deep\xB7Cave"
+    Print: "The Green Capital\xB7Palace, plaza, archive; and the trees have a say in all of it.\xB7Large\xB71\xB7hydra\xB7serpentfolk,giant spider\xB7Library,Library,Chapel\xB716\xB710\xB77\xB7Wander\xB71\xB72\xB75\xB71\xB76\xB73\xB713\xB70.15\xB71.15\xB70\xB70.9\xB70\xB70\xB73.5\xB79|style Court|lifts 1|Dungeons/Kit/Jungle Ruins - Built\xB70.5\xB7Anywhere\xB7Built|Dungeons/Kit/Jungle Ruins - Open\xB70.3\xB7Anywhere\xB7Open|Dungeons/Kit/Jungle Ruins - Cave\xB70.2\xB7Deep\xB7Cave"

@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Ice Shelf - Built
     Name: Whaler's Hold
     Form: 0
-    Weight: 0.66
-    Share: 0.52
+    Weight: 0.75
+    Share: 0.46
     Where: 0
   - Kit: Dungeons/Kit/Ice Shelf - Cave
     Name: Brine Hollows
     Form: 1
-    Weight: 0.66
-    Share: 0.47
+    Weight: 0.75
+    Share: 0.53
     Where: 0
   - Kit: Dungeons/Kit/Ice Shelf - Open
     Name: Pressure Ridges
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.5
     Where: 2
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 10
       SideRooms: 5
-      Floors: 2
+      Floors: 4
       Direction: 0
       LockedDoors: 0
       SecretRooms: 1
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Shelf - Cave
@@ -83,9 +88,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 10
       SideRooms: 8
-      Floors: 3
+      Floors: 6
       Direction: 2
       LockedDoors: 0
       SecretRooms: 3
@@ -105,6 +110,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Shelf - Built
@@ -135,7 +145,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 9
       SideRooms: 2
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 1
       SecretRooms: 1
@@ -155,6 +165,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Shelf - Open
@@ -172,18 +187,75 @@ MonoBehaviour:
     - frost wolf
     Boss: sea drake
     Uses: []
+  - Name: The Keel
+    About: The ice hangs down like a ship's side, and there are ways cut in it.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 9
+      SideRooms: 7
+      Floors: 9
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 3
+      Loops: 5
+      Shortcuts: 4
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 5
+      Traps: 0.4
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.3
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Ice Shelf - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Ice Shelf - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - frostkin
+    - otterfolk
+    Boss: sea hag
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: 'Ice afloat: thin in places, with the sea groaning under it.'
   - Entry: kits/Dungeons/Kit/Ice Shelf - Built
-    Print: "Dungeons/Kit/Ice Shelf - Built\xB7Whaler's Hold\xB7Built\xB70.66\xB70.52\xB7Anywhere"
+    Print: "Dungeons/Kit/Ice Shelf - Built\xB7Whaler's Hold\xB7Built\xB70.75\xB70.46\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ice Shelf - Cave
-    Print: "Dungeons/Kit/Ice Shelf - Cave\xB7Brine Hollows\xB7Cave\xB70.66\xB70.47\xB7Anywhere"
+    Print: "Dungeons/Kit/Ice Shelf - Cave\xB7Brine Hollows\xB7Cave\xB70.75\xB70.53\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ice Shelf - Open
-    Print: "Dungeons/Kit/Ice Shelf - Open\xB7Pressure Ridges\xB7Open\xB70.66\xB70.5\xB7Middle"
+    Print: "Dungeons/Kit/Ice Shelf - Open\xB7Pressure Ridges\xB7Open\xB70.5\xB70.5\xB7Middle"
   - Entry: presets/Calving Edge
-    Print: "Calving Edge\xB7Along the ridges to where the shelf breaks off into the sea.\xB7Small\xB71\xB7sea drake\xB7frostkin,frost wolf\xB7\xB79\xB72\xB72\xB7Wander\xB71\xB71\xB74\xB71\xB73\xB72\xB714\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB73|style Rift|Dungeons/Kit/Ice Shelf - Open\xB70.6\xB7End\xB7Open|Dungeons/Kit/Ice Shelf - Built\xB70.4\xB7Anywhere\xB7Built"
+    Print: "Calving Edge\xB7Along the ridges to where the shelf breaks off into the sea.\xB7Small\xB71\xB7sea drake\xB7frostkin,frost wolf\xB7\xB79\xB72\xB74\xB7Wander\xB71\xB71\xB74\xB71\xB73\xB72\xB714\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB73|style Rift|Dungeons/Kit/Ice Shelf - Open\xB70.6\xB7End\xB7Open|Dungeons/Kit/Ice Shelf - Built\xB70.4\xB7Anywhere\xB7Built"
   - Entry: presets/Ship in the Ice
-    Print: "Ship in the Ice\xB7A whaling station grown round a crushed hull.\xB7Normal\xB71\xB7sea hag\xB7frostkin,otterfolk\xB7Store,Barracks,Store\xB79\xB78\xB73\xB7Wander\xB70\xB73\xB77\xB71\xB73\xB72\xB70\xB70.1\xB70.75\xB70\xB70.5\xB70\xB70\xB70\xB73|style Works|Dungeons/Kit/Ice Shelf - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Shelf - Cave\xB70.35\xB7Deep\xB7Cave"
+    Print: "Ship in the Ice\xB7A whaling station grown round a crushed hull.\xB7Normal\xB71\xB7sea hag\xB7frostkin,otterfolk\xB7Store,Barracks,Store\xB710\xB78\xB76\xB7Wander\xB70\xB73\xB77\xB71\xB73\xB72\xB70\xB70.1\xB70.75\xB70\xB70.5\xB70\xB70\xB70\xB73|style Works|Dungeons/Kit/Ice Shelf - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Shelf - Cave\xB70.35\xB7Deep\xB7Cave"
   - Entry: presets/The Groaning Floor
-    Print: "The Groaning Floor\xB7Everything creaks and a good deal of it gives way.\xB7Normal\xB71\xB7sea troll\xB7drowned one,ice wraith\xB7\xB710\xB75\xB72\xB7Down\xB70\xB71\xB73\xB71\xB78\xB71\xB72\xB70.05\xB71.4\xB70\xB70.7\xB70\xB70\xB72.9\xB73|style Drowned|Dungeons/Kit/Ice Shelf - Cave\xB70.6\xB7Anywhere\xB7Cave|Dungeons/Kit/Ice Shelf - Open\xB70.4\xB7Middle\xB7Open"
+    Print: "The Groaning Floor\xB7Everything creaks and a good deal of it gives way.\xB7Normal\xB71\xB7sea troll\xB7drowned one,ice wraith\xB7\xB710\xB75\xB74\xB7Down\xB70\xB71\xB73\xB71\xB78\xB71\xB72\xB70.05\xB71.4\xB70\xB70.7\xB70\xB70\xB72.9\xB73|style Drowned|Dungeons/Kit/Ice Shelf - Cave\xB70.6\xB7Anywhere\xB7Cave|Dungeons/Kit/Ice Shelf - Open\xB70.4\xB7Middle\xB7Open"
+  - Entry: presets/The Keel
+    Print: "The Keel\xB7The ice hangs down like a ship's side, and there are ways cut in it.\xB7Normal\xB71\xB7sea hag\xB7frostkin,otterfolk\xB7Chapel,Store,Den\xB79\xB77\xB79\xB7Down\xB71\xB73\xB75\xB74\xB70\xB72\xB75\xB70.4\xB71\xB70.3\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 1|areas 1\xB7|Dungeons/Kit/Ice Shelf - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Ice Shelf - Built\xB70.35\xB7Anywhere\xB7Built"

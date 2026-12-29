@@ -143,6 +143,67 @@ namespace FishMMO.Shared.Dungeons
 		[Tooltip("How much the fires waver: 0 not at all, 1 as in a gale.")]
 		[Range(0f, 1f)] public float Flicker;
 
+		/// <summary>
+		/// The air of one dungeon of this kit: thicker or thinner, warmer or colder, livelier or calmer than the kit says, drawn
+		/// from the dungeon's seed, so that no two dungeons of a kind feel alike and every player in one sees the same. What the
+		/// kit has none of stays away, what it is known for stays strong, and it is never too dark or too thick to play in.
+		/// </summary>
+		/// <param name="kit">Which of the dungeon's kits it is: each draws for itself.</param>
+		public DungeonAir Varied(ulong seed, int kit)
+		{
+			var random = new DungeonRandom(DungeonRandom.Mix(seed, 7001UL + (ulong)kit));
+			DungeonAir air = this;
+			// One temper for all of it, so a thick haze comes with a high mist and a clear day with little of either.
+			float heavy = random.Range(-1f, 1f);
+			float By(float most) => Mathf.Pow(most, Mathf.Clamp(heavy * 0.65f + random.Range(-1f, 1f) * 0.5f, -1f, 1f));
+			float tint = random.Range(-0.07f, 0.07f), bright = random.Range(-0.08f, 0.08f);
+			air.Haze = Tinted(Haze, tint, bright);
+			air.Mist = Tinted(Mist, tint, bright);
+			if (HazeMetres > 0f)
+			{
+				// Fewer metres are more haze. What is murky as it is grows no murkier than two thirds of the kit's sight.
+				air.HazeMetres = Mathf.Clamp(HazeMetres / By(1.5f), Mathf.Min(HazeMetres, 10f), 200f);
+			}
+			if (MistAmount > 0f)
+			{
+				air.MistAmount = Mathf.Clamp(MistAmount * By(1.55f), Mathf.Min(MistAmount, 0.04f), Mathf.Max(MistAmount, 0.85f));
+				air.MistHeight = Mathf.Clamp(MistHeight * By(1.6f), 0.1f, Mathf.Max(MistHeight, 1.8f));
+			}
+			if (Drips > 0f)
+			{
+				air.Drips = Mathf.Clamp01(Drips * random.Range(0.6f, 1.5f));
+			}
+			air.Flicker = Mathf.Clamp01(Flicker * random.Range(0.75f, 1.3f));
+			// Only ever a little brighter: the darkest corner of a kit is as dark as one can walk by.
+			float light = random.Range(1f, 1.18f);
+			air.Ambient = new Color(Ambient.r * light, Ambient.g * light, Ambient.b * light, Ambient.a);
+			if (Motes == null || Motes.Length == 0)
+			{
+				return air;
+			}
+			// The array is the kit's own.
+			air.Motes = (DungeonMotes[])Motes.Clone();
+			float draught = Mathf.Pow(1.7f, random.Range(-1f, 1f));
+			for (int i = 0; i < air.Motes.Length; i++)
+			{
+				DungeonMotes mote = air.Motes[i];
+				mote.Density = Mathf.Clamp01(mote.Density * Mathf.Pow(1.6f, random.Range(-1f, 1f)));
+				mote.Size = Mathf.Clamp(mote.Size * random.Range(0.85f, 1.2f), 0.001f, 3f);
+				mote.Drift = Mathf.Clamp(mote.Drift * draught, 0f, 12f);
+				mote.Swirl = Mathf.Clamp(mote.Swirl * random.Range(0.75f, 1.35f), 0f, 2f);
+				if (mote.Fall > 0f && mote.Fall < 4f)
+				{
+					mote.Fall *= random.Range(0.85f, 1.2f);
+				}
+				air.Motes[i] = mote;
+			}
+			return air;
+		}
+
+		/// <summary>A colour moved a little towards warm or cold, and up or down.</summary>
+		private static Color Tinted(Color colour, float warm, float bright) => new Color(
+			Mathf.Clamp01(colour.r * (1f + bright + warm)), Mathf.Clamp01(colour.g * (1f + bright)), Mathf.Clamp01(colour.b * (1f + bright - warm)), colour.a);
+
 		/// <summary>Plain still air in stone rooms: a little dust, torches.</summary>
 		public static DungeonAir Still => new DungeonAir
 		{

@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Peat Bog - Built
     Name: Bog-Oak House
     Form: 0
-    Weight: 0.33
-    Share: 0.4
-    Where: 3
+    Weight: 0.5
+    Share: 0.37
+    Where: 0
   - Kit: Dungeons/Kit/Peat Bog - Cave
     Name: Peat Cuttings
     Form: 1
     Weight: 1
-    Share: 0.55
+    Share: 0.57
     Where: 0
   - Kit: Dungeons/Kit/Peat Bog - Open
     Name: Quaking Moss
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.47
     Where: 0
   Presets:
@@ -39,9 +39,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 10
       SideRooms: 4
-      Floors: 3
+      Floors: 6
       Direction: 0
       LockedDoors: 3
       SecretRooms: 3
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Peat Bog - Cave
@@ -89,7 +94,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 10
       SideRooms: 1
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 1
       SecretRooms: 0
@@ -109,6 +114,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Peat Bog - Open
@@ -131,9 +141,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 5
+      MainRooms: 13
       SideRooms: 8
-      Floors: 5
+      Floors: 9
       Direction: 0
       LockedDoors: 1
       SecretRooms: 2
@@ -153,6 +163,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Peat Bog - Cave
@@ -170,18 +185,75 @@ MonoBehaviour:
     - marsh leech
     Boss: bog giant
     Uses: []
+  - Name: The Bog's Stomach
+    About: It keeps everything, and it has kept it in order.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 9
+      Floors: 9
+      Direction: 2
+      LockedDoors: 2
+      SecretRooms: 4
+      Loops: 4
+      Shortcuts: 4
+      Holes: 0
+      MiniBosses: 3
+      Vistas: 1
+      Traps: 0.4
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 5
+      ShortWays: 0.7
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Peat Bog - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Peat Bog - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - zombie
+    - marsh leech
+    Boss: bog giant
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Black trenches, bog oak and the very well preserved.
   - Entry: kits/Dungeons/Kit/Peat Bog - Built
-    Print: "Dungeons/Kit/Peat Bog - Built\xB7Bog-Oak House\xB7Built\xB70.33\xB70.4\xB7End"
+    Print: "Dungeons/Kit/Peat Bog - Built\xB7Bog-Oak House\xB7Built\xB70.5\xB70.37\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Peat Bog - Cave
-    Print: "Dungeons/Kit/Peat Bog - Cave\xB7Peat Cuttings\xB7Cave\xB71\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Peat Bog - Cave\xB7Peat Cuttings\xB7Cave\xB71\xB70.57\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Peat Bog - Open
-    Print: "Dungeons/Kit/Peat Bog - Open\xB7Quaking Moss\xB7Open\xB70.66\xB70.47\xB7Anywhere"
+    Print: "Dungeons/Kit/Peat Bog - Open\xB7Quaking Moss\xB7Open\xB70.5\xB70.47\xB7Anywhere"
   - Entry: presets/Follow the Wisp
-    Print: "Follow the Wisp\xB7It waits when one falls behind. That should be a warning.\xB7Small\xB71\xB7willow witch\xB7wisp,boggart\xB7\xB710\xB71\xB72\xB7Wander\xB71\xB70\xB77\xB71\xB75\xB71\xB74\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Peat Bog - Open\xB70.85\xB7Anywhere\xB7Open|Dungeons/Kit/Peat Bog - Cave\xB70.15\xB7End\xB7Cave"
+    Print: "Follow the Wisp\xB7It waits when one falls behind. That should be a warning.\xB7Small\xB71\xB7willow witch\xB7wisp,boggart\xB7\xB710\xB71\xB74\xB7Wander\xB71\xB70\xB77\xB71\xB75\xB71\xB74\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Peat Bog - Open\xB70.85\xB7Anywhere\xB7Open|Dungeons/Kit/Peat Bog - Cave\xB70.15\xB7End\xB7Cave"
+  - Entry: presets/The Bog's Stomach
+    Print: "The Bog's Stomach\xB7It keeps everything, and it has kept it in order.\xB7Normal\xB71\xB7bog giant\xB7zombie,marsh leech\xB7Chapel,Store,Den\xB710\xB79\xB79\xB7Wander\xB72\xB74\xB74\xB74\xB70\xB73\xB71\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB75\xB73|style Monument|lifts 2|areas 1\xB7|Dungeons/Kit/Peat Bog - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Peat Bog - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/The Tanned King
-    Print: "The Tanned King\xB7He was given three deaths, and holds a grudge for each.\xB7Normal\xB71\xB7bog mummy\xB7bog mummy,bog goblin\xB7Tomb,Chapel\xB79\xB74\xB73\xB7Down\xB73\xB73\xB70\xB71\xB71\xB73\xB70\xB70.6\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Peat Bog - Cave\xB70.6\xB7Start\xB7Cave|Dungeons/Kit/Peat Bog - Built\xB70.4\xB7End\xB7Built"
+    Print: "The Tanned King\xB7He was given three deaths, and holds a grudge for each.\xB7Normal\xB71\xB7bog mummy\xB7bog mummy,bog goblin\xB7Tomb,Chapel\xB710\xB74\xB76\xB7Down\xB73\xB73\xB70\xB71\xB71\xB73\xB70\xB70.6\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Peat Bog - Cave\xB70.6\xB7Start\xB7Cave|Dungeons/Kit/Peat Bog - Built\xB70.4\xB7End\xB7Built"
   - Entry: presets/Turf-Cutters' Ladder
-    Print: "Turf-Cutters' Ladder\xB7Each summer a layer, each layer an age.\xB7Normal\xB71\xB7bog giant\xB7zombie,marsh leech\xB7\xB75\xB78\xB75\xB7Down\xB71\xB72\xB71\xB73\xB74\xB72\xB71\xB70.1\xB70.75\xB70\xB70.5\xB70\xB70\xB75\xB71|style Works|Dungeons/Kit/Peat Bog - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Peat Bog - Open\xB70.1\xB7Start\xB7Open"
+    Print: "Turf-Cutters' Ladder\xB7Each summer a layer, each layer an age.\xB7Normal\xB71\xB7bog giant\xB7zombie,marsh leech\xB7\xB713\xB78\xB79\xB7Down\xB71\xB72\xB71\xB73\xB74\xB72\xB71\xB70.1\xB70.75\xB70\xB70.5\xB70\xB70\xB75\xB71|style Works|lifts 3|Dungeons/Kit/Peat Bog - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Peat Bog - Open\xB70.1\xB7Start\xB7Open"

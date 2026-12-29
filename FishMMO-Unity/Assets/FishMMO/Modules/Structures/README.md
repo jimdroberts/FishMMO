@@ -175,7 +175,7 @@ while it is off a scene is cut exactly as without this module.
 | `ProceduralArtPayload` (World Design, editor only) | Puts the kits' pieces with the generated biome art, under GUIDs that come from their paths. |
 | `BuildStep` | Brings the kits' pieces up to date before the client and the server are built. |
 | `DashboardFullPages`, `IDashboardCategoryProvider` | Adds the Structures page to the World Building group. |
-| `PlotStructureTemplate` (core) | Every bake keeps one, ready for the Housing module. |
+| `PlotStructureTemplate` (core) | Every bake keeps one, for the Housing module's build window. |
 | `SceneSiteEmitters` (World Simulation) | Gives the lamps, fires and smoke of buildings near the camera to the game's own site lights, and takes them back. |
 | `MillRotor`, `WorldMotion` (World Simulation) | Turn sails with the wind, and everything else that moves with the shared world clock. |
 | `IStructurePieceRequestSource`, `IStructureFittingsSource` (World Design, editor only) | Lay a structure where a point of interest asks for one of its pieces, and say what doors, rooms and fires it brings. |
@@ -184,18 +184,17 @@ while it is off a scene is cut exactly as without this module.
 | `Shared_Static_Permanent` label | **In the game** on the page adds a plot structure to it, or takes it out. |
 | `[assembly: GameModule]` | `StructuresModule` ("structures"). |
 
-## What is still missing for players to build one
+## Building one on a plot
 
-A baked house can be put in a world scene today. Building one on a plot also needs work in the Housing module:
+The Housing module's build window offers every plot structure that is **In the game**. The houses in `Templates/Houses` are,
+each with a kit item (`<name> Kit.asset`), which is what the house comes back out of the house vault as. To offer another:
 
-1. **Something to offer.** No plot structure is in the game until **In the game** is ticked for it. The building is then
-   part of the first download, with the common kit, so a house offered to players is better moved to a label that loads on demand.
-2. **A way to ask.** The server answers `HousingBeginBuildingBroadcast`, `HousingPlaceStructureBroadcast`,
-   `HousingRemoveStructureBroadcast` and `HousingEndBuildingBroadcast`, but no client window sends them. It needs a build
-   mode: choose, see the footprint on the plot, turn, confirm.
-3. **The house itself.** The server saves a placed structure and charges for it, but neither side puts the prefab in the
-   world. The server has to make its colliders when the plot loads, and the client has to be told the plot's structures
-   (there is no message with the list yet) and show them.
+1. Bake it, set its price, and tick **In the game**. It is then part of the first download, with the piece kits it uses.
+2. Make a `StructureKitTemplate` for it (**Create > FishMMO > Item > Structure Kit**), point the two at each other (`Structure`
+   and `Kit`), give it an icon, and give it the `Shared_Static_Permanent` label too. A structure without a kit can be built
+   and taken down, but not got back out of the vault.
+
+Its asset is never renamed once it is offered: a template's ID comes from its name, and stored houses hold that ID.
 
 A plot's building space reaches 12 m above the deed post and its lots are 16, 24 or 32 m, which is what the planner keeps
 to. Cellars need a hole in the ground, which plots do not have.
@@ -203,7 +202,7 @@ to. Cellars need a hole in the ground, which plots do not have.
 ## Removing it
 
 Delete `Assets/FishMMO/Modules/Structures` (to check it, follow [the gate](../../README.md#removing-a-module-the-gate)).
-Take houses out of the game first (untick **In the game**), and out of any scene they were put in.
+Take houses and their kits out of the game first (untick **In the game**, and remove the kits' addresses), and out of any scene they were put in.
 
 ## License
 

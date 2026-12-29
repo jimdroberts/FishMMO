@@ -58,6 +58,7 @@ namespace FishMMO.Shared.Dungeons
 				case DungeonRole.Pool:
 				case DungeonRole.PoolRim:
 				case DungeonRole.LowWall:
+				case DungeonRole.LowWallPost:
 					return true;
 				default:
 					return role >= DungeonRole.Wall && role <= DungeonRole.SecretHigh
@@ -94,14 +95,17 @@ namespace FishMMO.Shared.Dungeons
 		public static SculptSkin Make(DungeonPlan plan, int space, int kit, in SculptLook look, bool seen = true)
 		{
 			SculptField field = Field(plan, space, kit, look);
-			return field != null ? SculptNet.Skin(field, seen) : null;
+			return field != null ? SculptNet.Skin(field, field.Low, field.High, seen ? SkinParts.All : SkinParts.Solid) : null;
 		}
+
+		/// <summary>The skin of one block of a space, joining without a gap onto those of the blocks round it.</summary>
+		public static SculptSkin Make(SculptField field, in DungeonSectors.Sector sector, SkinParts parts) => SculptNet.Skin(field, sector.From, sector.To, parts);
 
 		/// <summary>
 		/// The same in steps of a few milliseconds, for a browser, which has no other thread: <paramref name="done"/> is handed the
 		/// skin by the last of them.
 		/// </summary>
-		public static IEnumerator<int> Steps(DungeonPlan plan, int space, int kit, in SculptLook look, Action<SculptSkin> done) => SculptNet.Steps(Field(plan, space, kit, look), true, done);
+		public static IEnumerator<int> Steps(SculptField field, in DungeonSectors.Sector sector, SkinParts parts, Action<SculptSkin> done) => SculptNet.Steps(field, sector.From, sector.To, parts, done);
 
 		/// <summary>
 		/// A number for the ground of everything that is sculpted, for a server and its clients to compare: from whole numbers only,
@@ -137,17 +141,23 @@ namespace FishMMO.Shared.Dungeons
 			{
 				on.Add(look.On);
 			}
+			var sectors = new DungeonSectors(mesh.Plan);
 			foreach (DungeonSpace space in mesh.Plan.Spaces)
 			{
 				foreach (int kit in Kits(mesh.Plan, space.Id, on))
 				{
-					SculptSkin skin = Make(mesh.Plan, space.Id, kit, looks[kit], false);
+					SculptField field = Field(mesh.Plan, space.Id, kit, looks[kit]);
 					DungeonCollision into = mesh.Solid(space.Id);
-					int first = into.Positions.Count;
-					into.Positions.AddRange(skin.SolidPositions);
-					foreach (int corner in skin.SolidTriangles)
+					(int from, int count) = sectors.Of(space.Id);
+					for (int i = from; i < from + count; i++)
 					{
-						into.Triangles.Add(first + corner);
+						SculptSkin skin = Make(field, sectors[i], SkinParts.Solid);
+						int first = into.Positions.Count;
+						into.Positions.AddRange(skin.SolidPositions);
+						foreach (int corner in skin.SolidTriangles)
+						{
+							into.Triangles.Add(first + corner);
+						}
 					}
 				}
 			}

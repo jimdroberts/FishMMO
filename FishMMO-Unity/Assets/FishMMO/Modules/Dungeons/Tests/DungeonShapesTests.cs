@@ -165,6 +165,11 @@ mark foe 2,4 7,6
 				Box(-half, 0f, -DungeonMesher.LowWall * 0.5f, half, DungeonMesher.LowWallHeight, DungeonMesher.LowWall * 0.5f);
 				return piece;
 			}
+			if (role == DungeonRole.LowWallPost)
+			{
+				Box(-0.3f, 0f, -0.3f, 0.3f, 1.2f, 0.3f);
+				return piece;
+			}
 			if (role == DungeonRole.Window)
 			{
 				const float wall = DungeonMesher.HalfWall, wide = DungeonMesher.WindowHalfWidth, low = DungeonMesher.WindowLow, high = DungeonMesher.WindowTop;
@@ -562,6 +567,12 @@ mark foe 2,4 7,6
 				}
 				Assert.AreEqual(plan.Piers.Count(p => p.Low), build.Pieces.Count(p => p.Slot == (int)DungeonRole.PierShort), "short piers");
 				Assert.AreEqual(plan.AllCells().Sum(c => Enumerable.Range(0, 2).Count(side => plan[c][side] == EdgeKind.Low)), build.Pieces.Count(p => p.Slot == (int)DungeonRole.LowWall), "low walls");
+				foreach (ModularPiece post in build.Pieces.Where(p => p.Slot == (int)DungeonRole.LowWallPost))
+				{
+					Cell corner = plan.AllCells().Single(c => (DungeonShapes.Foot(c) - new Vector3(post.Position.x, DungeonShapes.Foot(c).y, post.Position.z)).sqrMagnitude < 0.01f && c.Y == Mathf.FloorToInt((post.Position.y + 0.01f) / DungeonPlan.StoreyHeight));
+					Assert.IsTrue(DungeonPlacer.LowWallEnds(plan, corner), $"turn {turn}: a post at {corner}, where no low wall ends or turns");
+					Assert.IsFalse(plan.Piers.Any(p => p.Corner == corner), $"turn {turn}: a post inside a pier at {corner}");
+				}
 				foreach (DungeonArc arc in plan.Arcs)
 				{
 					DungeonRole whole = arc.Radius == 2 ? DungeonRole.RoundWall2 : DungeonRole.RoundWall3;
@@ -752,7 +763,7 @@ mark foe 2,4 7,6
 				DungeonPlan plan = DungeonGenerator.Generate(new DungeonSettings(), seed);
 				var field = new DungeonLightField(plan, DungeonPlacer.Place(plan, Set(SpaceForm.Built)).Flames, null);
 				field.BuildNow();
-				var texels = new byte[field.ListWidth * field.ListHeight * 4];
+				using var texels = new Unity.Collections.NativeArray<byte>(field.ListWidth * field.ListHeight * 4, Unity.Collections.Allocator.Temp);
 				field.WriteLists(texels);
 				Assert.AreEqual(plan.SizeZ * 6, field.ListHeight, "the rows the shader steps by");
 				foreach (Cell c in plan.AllCells())

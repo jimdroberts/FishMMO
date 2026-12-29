@@ -1482,6 +1482,11 @@ namespace FishMMO.Shared
 				if (changed)
 				{
 					Physics.SyncTransforms();
+					if (!network.TransportManager.IsServerStarted)
+					{
+						// Several ticks are replayed in one frame: the motors' copy of the hulls is read again for each.
+						KinematicCharacterController.MotorCollisionTick.Current++;
+					}
 				}
 			}
 

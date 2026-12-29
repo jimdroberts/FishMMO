@@ -21,9 +21,9 @@ namespace FishMMO.Shared.Dungeons
 		public const int PerSide = 7;
 		public const int Count = PerSide * PerSide;
 		/// <summary>The height of the lowest floor. The tallest dungeon stays under height 0.</summary>
-		public const float FloorHeight = -400f;
+		public const float FloorHeight = -720f;
 		/// <summary>The widest and the highest a dungeon may be, metres of the world: apart from its neighbours, and under the scene's own small floor.</summary>
-		public const float Widest = Spacing - 16f, Highest = 280f;
+		public const float Widest = Spacing - 16f, Highest = 600f;
 
 		private readonly SortedSet<int> free = new SortedSet<int>();
 

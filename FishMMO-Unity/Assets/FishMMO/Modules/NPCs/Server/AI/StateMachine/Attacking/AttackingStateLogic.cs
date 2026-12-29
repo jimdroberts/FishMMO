@@ -803,6 +803,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			in AICombatContext context,
 			Ability chosenAbility)
 		{
+			// Nobody strikes through a shut door: up to it, and there it waits (HandleChaseObstruction).
+			if (controller.IsShutOffFrom(targetCharacter))
+			{
+				chosenAbility = null;
+				if (CountsAsEngaged(plan.Intent))
+				{
+					plan.Intent = AICombatIntent.CloseDistance;
+					plan.DesiredDistance = 0f;
+				}
+			}
+
 			// Remembered for the next update's range hysteresis.
 			controller.WasAttackingLastTick = CountsAsEngaged(plan.Intent);
 
@@ -1067,10 +1078,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 				controller.StateDeltaTime,
 				Mathf.Max(stopRange, AIController.ARRIVAL_TOLERANCE));
 
-			bool blocked = progress == AIMovementProgress.Stuck || controller.LastPathWasPartial;
+			// At a shut door it waits as it does on a shore: the door may open, and there is no way round it is known to have.
+			bool atDoor = controller.Navigator.HeldByDoor || controller.IsShutOffFrom(controller.TargetCharacter);
+			bool blocked = progress == AIMovementProgress.Stuck || controller.LastPathWasPartial || atDoor;
 			float patience = controller.Swim != null ? controller.Swim.ShorePatience : 20f;
 
-			switch (StepObstruction(blocked, controller.WaterVerdict == WaterVerdict.WaitAtShore, controller.StateDeltaTime,
+			switch (StepObstruction(blocked, atDoor || controller.WaterVerdict == WaterVerdict.WaitAtShore, controller.StateDeltaTime,
 				settings.UnreachableTargetTimeout, patience, ref controller.UnreachableTargetTimer, ref controller.ShoreWaitTimer))
 			{
 				case ChaseObstructionStep.HoldShore:

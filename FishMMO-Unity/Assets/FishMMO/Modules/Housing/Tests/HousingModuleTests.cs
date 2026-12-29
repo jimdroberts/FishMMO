@@ -4,6 +4,7 @@ using NUnit.Framework;
 using UnityEditor;
 using FishMMO.Client;
 using FishMMO.Server.Implementation.World.SceneServer;
+using FishMMO.Shared;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 
 namespace FishMMO.UnitTests
@@ -27,17 +28,65 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void BothWindowsArePlacedIntoTheWorldGui()
+		public void EveryWindowIsPlacedIntoTheWorldGui()
 		{
 			string client = ProjectFiles.ReadAllText("Assets/AddressableAssetsData/AssetGroups/Client_Dynamic.asset").Replace("\r\n", "\n");
 			string scene = ProjectFiles.ReadAllText("Assets/Scenes/Client/ClientWorldGUI.unity");
-			foreach ((string prefab, string script) in new[] { ("UIHousingPlot", "UITKHousingPlot"), ("UIHousingVault", "UITKHousingVault") })
+			foreach ((string prefab, string script) in new[] { ("UIHousingPlot", "UITKHousingPlot"), ("UIHousingVault", "UITKHousingVault"), ("UIHousingBuild", "UITKHousingBuild") })
 			{
 				string guid = AssetDatabase.AssetPathToGUID(ProjectFiles.Path($"{ModuleFolder}/Client/{prefab}.prefab"));
 				LogAssert.IsTrue(Regex.IsMatch(client, $@"- m_GUID: {guid}\n    m_Address: {prefab}\n(?:    .*\n)*?    - ClientWorldGUI_Panels\n"),
 					$"{prefab} is labelled for ClientWorldGUI under its UIManager key");
 				string scriptGuid = AssetDatabase.AssetPathToGUID(ProjectFiles.Path($"{ModuleFolder}/Client/{script}.cs"));
 				LogAssert.IsFalse(scene.Contains(scriptGuid), $"the world GUI scene no longer holds {prefab}");
+			}
+		}
+
+		[Test]
+		public void TheBuildWindowHasItsGhostMaterial()
+		{
+			UnityEngine.GameObject prefab = AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>(ProjectFiles.Path(ModuleFolder + "/Client/UIHousingBuild.prefab"));
+			LogAssert.IsNotNull(prefab, "the build window's prefab");
+			LogAssert.AreEqual(UITKHousingBuild.ControlName, prefab.name, "the plot window opens it by this name");
+			UITKHousingBuild window = prefab.GetComponent<UITKHousingBuild>();
+			LogAssert.IsTrue(window != null && window.GhostMaterial != null, "with something to draw the ghost with");
+			LogAssert.IsTrue(window.GhostMaterial.shader.name == "Universal Render Pipeline/Unlit" && window.GhostMaterial.renderQueue >= 3000, "that is see-through");
+			LogAssert.IsTrue(window.ReleasesCursor && window.CloseOnEscape, "placing needs the pointer, and Escape ends it");
+		}
+
+		/// <summary>
+		/// The ready-made houses: each is loaded by the client and the server at start, has a prefab to stand up, a price, room
+		/// on a small lot, and a kit to come back out of the house vault as. The kit is loaded too: a bag naming an item that
+		/// is not would lose it.
+		/// </summary>
+		[Test]
+		public void TheReadyMadeHousesAreOffered_WithTheirKits()
+		{
+			const string Houses = "Assets/FishMMO/Modules/Structures/Templates/Houses";
+			if (!AssetDatabase.IsValidFolder(Houses))
+			{
+				Assert.Ignore("The Structures module (the ready-made houses) is not installed.");
+			}
+			string group = ProjectFiles.ReadAllText("Assets/AddressableAssetsData/AssetGroups/Shared_Static_Permanent.asset").Replace("\r\n", "\n");
+			bool Loaded(UnityEngine.Object asset, string address)
+			{
+				string guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(asset));
+				return Regex.IsMatch(group, $@"- m_GUID: {guid}\n    m_Address: {Regex.Escape(address)}\n(?:    .*\n)*?    - Shared_Static_Permanent\n");
+			}
+
+			PlotStructureTemplate[] houses = AssetDatabase.FindAssets("t:PlotStructureTemplate", new[] { Houses })
+				.Select(guid => AssetDatabase.LoadAssetAtPath<PlotStructureTemplate>(AssetDatabase.GUIDToAssetPath(guid))).ToArray();
+			LogAssert.IsTrue(houses.Length >= 4, "the houses the Structures module ships");
+			foreach (PlotStructureTemplate house in houses)
+			{
+				LogAssert.IsTrue(Loaded(house, "Structure/" + house.name), $"{house.name} is loaded at start");
+				LogAssert.IsTrue(house.Prefab != null && house.Price > 0, $"{house.name} has a prefab and a price");
+				LogAssert.IsTrue(house.SafeFootprint.x <= 16f && house.SafeFootprint.y <= 16f && house.SafeHeight <= 12f + PlotBuildRules.HeightTolerance,
+					$"{house.name} fits on the smallest lot");
+				LogAssert.IsFalse(house.DisplayName.EndsWith("Plot Structure"), "players read its name without the asset's ending");
+				LogAssert.IsNotNull(house.Kit, $"{house.name} can be bought back out of the vault");
+				LogAssert.AreSame(house, house.Kit.Structure, "as a kit that builds the same house");
+				LogAssert.IsTrue(Loaded(house.Kit, house.Kit.name), $"{house.Kit.name} is loaded at start");
 			}
 		}
 

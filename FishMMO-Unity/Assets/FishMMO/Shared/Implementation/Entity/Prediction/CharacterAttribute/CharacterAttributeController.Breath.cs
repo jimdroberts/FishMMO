@@ -167,7 +167,7 @@ namespace FishMMO.Shared
 				lavaDamage = lava ? ResolveDamage(LavaDamageTemplateID, DefaultLavaDamageID) : null;
 				lavaImmune = lava && race != null && race.IsImmuneTo(lavaDamage);
 				// A water-breather breathes water, not lava; a fire race breathes in its lava.
-				bool breathes = lava ? lavaImmune : race != null && race.BreathesWater;
+				bool breathes = lava ? lavaImmune : water.Breathable || (race != null && race.BreathesWater);
 				holding = water.Present && kcc.HeadDepth > 0f && !breathes;
 			}
 			IsHoldingBreath = holding;

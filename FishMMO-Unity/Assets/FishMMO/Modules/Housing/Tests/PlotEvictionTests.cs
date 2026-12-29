@@ -118,5 +118,25 @@ namespace FishMMO.UnitTests
 			Assert.IsFalse(PlotEviction.IsInsideFootprint(offCentre, exit));
 			Assert.Greater(exit.x, 108f);
 		}
+
+		/// <summary>A house has gone up where somebody stands: out by the nearest side that is not another house's wall.</summary>
+		[Test]
+		public void SomebodyInANewHouse_LeavesByTheNearestSideThatIsFree()
+		{
+			var house = new Bounds(new Vector3(0f, 2f, 0f), new Vector3(6f, 4f, 4f));
+			var beside = new Bounds(new Vector3(6f, 2f, 0f), new Vector3(6f, 4f, 4f));
+			var standing = new Vector3(2.5f, 0.5f, 0f);
+
+			Vector3 alone = PlotEviction.ExitFrom(house, null, standing);
+			Assert.Greater(alone.x, 3f);
+			Assert.AreEqual(0.5f, alone.y, "the height is the caller's to find");
+
+			Vector3 crowded = PlotEviction.ExitFrom(house, new[] { house, beside }, standing);
+			Assert.IsFalse(PlotEviction.IsInsideFootprint(house, crowded));
+			Assert.IsFalse(PlotEviction.IsInsideFootprint(beside, crowded), "not out of one wall and into the next");
+
+			Vector3 outside = new Vector3(20f, 0f, 0f);
+			Assert.AreEqual(outside, PlotEviction.ExitFrom(house, new[] { house }, outside));
+		}
 	}
 }

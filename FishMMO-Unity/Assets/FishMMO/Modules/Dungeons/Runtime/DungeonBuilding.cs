@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Diagnostics;
 using UnityEngine;
 using FishMMO.Shared.Modular;
@@ -19,6 +20,19 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>Whether its pieces stand in the scene as separate prefabs, to be changed by hand.</summary>
 		public bool Unpacked => transform.Find(HandName) != null;
 
+		private DungeonFlood flood;
+		private List<DungeonLake> lakes = new List<DungeonLake>();
+		private List<DungeonPit> pits = new List<DungeonPit>();
+#if !UNITY_SERVER || UNITY_EDITOR
+		private DungeonDepths depths;
+		private DungeonWonders wonders;
+#endif
+		private GameObject lifts;
+		private byte[] filledPlan;
+
+		/// <summary>The water it stands in, or null for a dry one.</summary>
+		public DungeonFlood Flood => flood;
+
 		protected override void OnEnable()
 		{
 			// They are what is seen then, not what was built from them.
@@ -26,6 +40,78 @@ namespace FishMMO.Shared.Dungeons
 			{
 				base.OnEnable();
 			}
+			Fill();
+		}
+
+		/// <summary>Lets its water in and stands up its lifts, when its plan has any: on the server and the client alike, from the same plan.</summary>
+		private void Fill()
+		{
+			DungeonLayout layout = Layout;
+			byte[] plan = layout != null ? layout.PlanBytes : null;
+			if (plan == filledPlan)
+			{
+				return;
+			}
+			Drain();
+			filledPlan = plan;
+			if (plan == null || plan.Length == 0)
+			{
+				return;
+			}
+			DungeonPlan read = DungeonPlanCodec.Read(plan);
+			if (!Hollow)
+			{
+				lifts = DungeonPillars.Stand(read, layout, transform, SolidLayer);
+			}
+			DungeonKit kit = layout.DungeonKits.Count > 0 ? layout.DungeonKits[0] : null;
+			Shader shader = null;
+#if !UNITY_SERVER || UNITY_EDITOR
+			Shader stone = kit != null && kit.Shared != null ? kit.Shared.shader : null;
+			depths = DungeonDepths.Stand(read, transform, stone);
+			wonders = DungeonWonders.Of(read, layout.Sculpts, transform, stone);
+#endif
+#if !UNITY_SERVER || UNITY_EDITOR
+			shader = stone != null ? stone.GetDependency("StillWater") : null;
+#endif
+			lakes = DungeonLake.Of(read, transform.localToWorldMatrix, shader);
+			lakes.ForEach(lake => lake.Stand(gameObject.scene));
+			pits = DungeonPit.Of(read, transform.localToWorldMatrix);
+			pits.ForEach(pit => pit.Open(gameObject.scene));
+			if (read.Settings == null || !(read.Settings.Flood > 0f))
+			{
+				return;
+			}
+			flood = DungeonFlood.Of(read, transform.localToWorldMatrix, kit != null ? kit.Air : DungeonAir.Still, shader);
+			flood?.Stand(gameObject.scene);
+		}
+
+		private void Drain()
+		{
+			flood?.Drain();
+			flood = null;
+			lakes.ForEach(lake => lake.Drain());
+			lakes.Clear();
+			pits.ForEach(pit => pit.Close());
+			pits.Clear();
+			filledPlan = null;
+#if !UNITY_SERVER || UNITY_EDITOR
+			depths?.Clear();
+			depths = null;
+			wonders?.Clear();
+			wonders = null;
+#endif
+			if (lifts != null)
+			{
+				if (Application.isPlaying)
+				{
+					Destroy(lifts);
+				}
+				else
+				{
+					DestroyImmediate(lifts);
+				}
+			}
+			lifts = null;
 		}
 
 #if !UNITY_SERVER || UNITY_EDITOR
@@ -54,18 +140,6 @@ namespace FishMMO.Shared.Dungeons
 			Light(!Application.isPlaying);
 		}
 
-		protected override void OnDisable()
-		{
-			PutOut();
-			base.OnDisable();
-		}
-
-		protected override void OnDestroy()
-		{
-			PutOut();
-			base.OnDestroy();
-		}
-
 		protected override void OnLookStood(GameObject root)
 		{
 			// In the editor all of it at once, so a picture taken now shows it lit.
@@ -75,11 +149,49 @@ namespace FishMMO.Shared.Dungeons
 				Light(true);
 				return;
 			}
-			root.AddComponent<DungeonSightSwitch>().Take(this);
+			sight = root.AddComponent<DungeonSightSwitch>();
+			sight.Take(this);
+		}
+
+		private DungeonSightSwitch sight;
+
+		protected override void OnPartStood(int group, Renderer renderer)
+		{
+			uint painted = Layout != null ? Layout.PaintedOf(group) : 0u;
+			if (painted != 0u && renderer is MeshRenderer mesh)
+			{
+				mesh.SetShaderUserValue(painted);
+			}
+			if (sight != null)
+			{
+				sight.Add(group, renderer);
+			}
+		}
+
+		protected override bool Focus(out Vector3 eye, out Vector3 body)
+		{
+			bool seen = base.Focus(out eye, out body);
+			if (Application.isPlaying && DungeonSightSwitch.Player != null)
+			{
+				body = DungeonSightSwitch.Player.position;
+				eye = seen ? eye : body;
+				return true;
+			}
+			return seen;
 		}
 
 		private void Light(bool whole)
 		{
+			Fill();
+			long until = Stopwatch.GetTimestamp() + (long)(Budget * 0.001 * Stopwatch.Frequency);
+			Vector3 from = Vector3.zero;
+			if (wonders != null && !whole && Focus(out Vector3 eye, out Vector3 _))
+			{
+				from = transform.InverseTransformPoint(eye);
+			}
+			while (wonders != null && wonders.Step(from, whole) && (whole || Stopwatch.GetTimestamp() < until))
+			{
+			}
 			if (Plain)
 			{
 				return;
@@ -93,14 +205,14 @@ namespace FishMMO.Shared.Dungeons
 				litPlan = plan;
 				if (plan != null && plan.Length > 0)
 				{
-					lamps = new DungeonLamps(layout, transform, this);
+					lamps = new DungeonLamps(layout, transform, this) { Flood = flood };
 				}
 			}
 			if (lamps == null)
 			{
 				return;
 			}
-			long until = Stopwatch.GetTimestamp() + (long)(Budget * 0.001 * Stopwatch.Frequency);
+			until = Stopwatch.GetTimestamp() + (long)(Budget * 0.001 * Stopwatch.Frequency);
 			while (lamps.Step() && (whole || Stopwatch.GetTimestamp() < until))
 			{
 			}
@@ -115,5 +227,23 @@ namespace FishMMO.Shared.Dungeons
 			litPlan = null;
 		}
 #endif
+
+		protected override void OnDisable()
+		{
+#if !UNITY_SERVER || UNITY_EDITOR
+			PutOut();
+#endif
+			Drain();
+			base.OnDisable();
+		}
+
+		protected override void OnDestroy()
+		{
+#if !UNITY_SERVER || UNITY_EDITOR
+			PutOut();
+#endif
+			Drain();
+			base.OnDestroy();
+		}
 	}
 }

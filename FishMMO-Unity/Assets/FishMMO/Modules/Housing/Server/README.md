@@ -12,7 +12,8 @@ database answer comes back through the main-thread queue:
 | --- | --- |
 | `HousingSystem.cs` | Ownership mode, lifecycle, character-lifecycle hooks |
 | `HousingSystem.Plots.cs` | Registration, resolution, claiming and purchase |
-| `HousingSystem.Building.cs` | Build sessions, placement, structures |
+| `HousingSystem.Building.cs` | Who may build, build sessions, finishing and reopening a house |
+| `HousingSystem.Structures.cs` | Placing, paying for and taking down structures, and keeping every copy of a plot the same |
 | `HousingSystem.Tax.cs` | The recurring charge, grace, and reclamation |
 | `HousingSystem.Access.cs` | Grants, revocation, and eviction |
 | `HousingSystem.Vault.cs` | Where a house goes when its owner loses the land |
@@ -21,6 +22,9 @@ database answer comes back through the main-thread queue:
 | `HousingSystem.Panel.cs` | The plot panel: describing a plot, buying at a quoted price, giving land up, paying rent ahead, granting by name |
 | `HousingSystem.Staff.cs` | What the `/gm plot` and `/admin plot` commands call |
 | `HousingSystemMainThreadQueueData.cs` | The concrete main-thread action queue container |
+| `HousingNavigation.cs` | Keeps the navigation mesh in step with what stands on the plots |
+| `StructurePayment.cs` | What one placement costs, and settling it exactly once |
+| `PlotChangeClock.cs` | Pure: whether a database read is older than what this server has since done to a plot |
 | `PlotTaxRouting.cs` | Pure: which path a due plot takes (held here, offline batch, reclaim, defer) |
 | `PlotSyncWindow.cs` | Pure: where each `plot_updates` poll starts, and when it may move on |
 
@@ -56,6 +60,10 @@ Seventeen client requests, all registered `requireAuthentication: true` (the fou
 `HousingVaultForfeitBroadcast`, and the plot panel's `HousingPlotInfoRequestBroadcast`,
 `HousingClaimBroadcast` and `HousingReleaseBroadcast`.
 
+A building request is always answered, also when it is turned away before it is looked at: `TooFast` for one that came too
+soon after the last (at most one such answer a second), `CannotAct` for a player who is dead or leaving. The answer names what
+was asked (`HousingResultBroadcast.Request`), so the plot window and the build window each show only their own.
+
 **Interacting with a plot does not buy it**. Generated plots carry the `Plot Interact`
 trigger, whose `OpenPlotPanelAction` asks the server to describe the plot
 (`PlotFoundation.Registry.OnPanelRequested`); the server answers with `HousingPlotInfoBroadcast`
@@ -77,6 +85,38 @@ scene is usually on another server. The Travel module does the rest: Recall to H
 post is a Gate Stone only its owner can choose. `PlotArrival` puts a traveller in front of the post and outside the land,
 where the trespass sweep has no say. A player a gate brought here sees "Return through the gate" in the plot window while the
 gate is open (`HousingPlotInfoBroadcast.GateReturnSeconds`); `HousingGateReturnBroadcast` uses it, from beside the post only.
+
+## Building
+
+"Build" in the plot window opens the build window (`UITKHousingBuild`): the ready-made structures with their prices and
+sizes, a see-through one at the pointer (`HousingGhost`), and what already stands, to take down. The owner may build on a
+building site and in a finished house; a guest with `PlaceItems` or `RemoveItems` only in a finished house. Land a guild owns
+cannot be built on, because what is taken down goes to its owner's vault and a guild has none.
+
+**One set of rules for both sides.** `PlotBuildRules` colours the ghost and decides on the server, over each side's own ground
+and list: finite numbers, a quarter turn, inside the lot, a metre clear of the deed post, no ground shared with another
+structure, ground within 0.6 m of level, and no taller than the plot allows. The server also asks for the permission, the
+build session, a place within 20 m of the plot, and no more than 32 structures. A client's height is ignored: a structure
+stands on the highest ground under it, which `PlotGround` measures in the plot's own copy of the scene.
+
+**A session** keeps everybody but the owner and the builder out while somebody builds. One builder at a time; an owner takes
+over from a guest. It ends with the window, when the builder leaves, loses the permission or stays away for five minutes, and
+when the plot changes hands. Placing and taking down both need it.
+
+**Paying.** The room and the price (or a kit from the bags) are taken first, then the row is written in one transaction that
+holds the plot's row and reads again what stands there, so two scene servers cannot build into each other. Anything that
+goes wrong gives the payment back once (`StructurePayment`): to the purse and bags, or by mail to a player who has left. The
+request carries the price the window showed, and is refused with `PriceChanged` when that is not the price.
+
+**Standing.** The plot carries the list of its structures as replicated state (`PlotFoundationComponent.Structures`), so
+somebody who walks up later receives it with the plot. Every peer stands the prefabs up from the list
+(`PlotStructureStand`), one a frame, in the plot's own copy of the scene; the server's copies are what bodies collide with. They
+are not network objects. Whoever stands where a house goes up is moved to the nearest free side of it, in every copy.
+
+**Navigation.** `HousingNavigation` cuts a house's ground out of the navigation mesh at once, builds the mesh inside it in the
+background, and joins the two at its doors. Until that is done, or if it fails, creatures walk round the house.
+
+**Taking down** moves the row to the owner's vault, whoever does it. Nothing is paid back; the kit costs the vault's fee.
 
 ## Generated plots
 
@@ -116,7 +156,7 @@ identical on every scene server in the cluster. See `PlotIdentity`.
 ```
 [empty] --claim--> [building] --finished--> [occupied]
                        ^                        |
-                       +------ build again -----+
+                       +--- close to guests ----+
                                                 |
                                        tax unpaid past grace
                                                 |
@@ -124,7 +164,7 @@ identical on every scene server in the cluster. See `PlotIdentity`.
 [building] <--claim-- [abandoned]  (contents moved to the owner's vault)
 ```
 
-"Finish building" and "Build" on the plot panel are the two ways between building and occupied, both
+"Finish building" and "Close to guests" on the plot panel are the two ways between building and occupied, both
 the owner's and both repeatable (`TryFinishBuilding`, `TryReopenBuilding`). Going back to a building
 site keeps everything standing and the guest list, and puts any guest out until it is finished again.
 
@@ -277,10 +317,11 @@ plots changed.
 
 Reclaiming a plot destroys something a player built and paid for. Doing that with no way back would
 make one missed payment the most punishing event in the game, and would make going on holiday a
-risk. What stood on the plot is moved to the owner's vault instead, where they will be able to buy it
+risk. What stood on the plot is moved to the owner's vault instead, as is a structure somebody takes down, and they will be able to buy it
 back — `baseFee * (1 + daysStored * rate)`, which is both an incentive to collect promptly and a gold
 sink — or give it up. Buying back hands the structures over as their `PlotStructureTemplate.Kit`
-items (`StructureKitTemplate`), into the bank, or the bags when the bank is full; a structure with no
+items (`StructureKitTemplate`), into the bank, or the bags when the bank is full. The build window places a kit from the bags in
+place of the price. A structure with no
 kit cannot be retrieved and is refused before anything is charged. Nothing puts an item back into the
 vault. The client's `UITKHousingVault` window is opened from the bank, whose "House vault" button
 shows only while the vault holds something (the bank asks on every open).
@@ -300,7 +341,7 @@ that fails is logged as an error, and each world's poll window moves on only onc
 and applied everything it found.
 
 Tax does **not** mark a plot. A payment, a miss, a deferral or a moved due date changes nothing a
-channel draws (`ApplyChangedPlots` reads only the owner, the state and the grants; no foundation or
+channel draws (`ApplyChangedPlots` reads only the owner, the state, the structures and the grants; no foundation or
 client message carries tax state), so a mark only made every server showing the plot re-read it and
 its guest list to change nothing. Reclamation changes the owner and marks the plot where it
 happens.
@@ -315,16 +356,16 @@ so a poll already out cannot put the old window back), so the first poll after i
 and nothing between the resolve's read and the window is lost. Polls start at a random point in
 `plotSyncIntervalSeconds`, so the cluster's scene servers do not poll in the same second.
 
+A read runs while this server goes on. `PlotChangeClock` notes when each plot last changed here, and a read that left before
+that is not applied: it would take a house just built down again until the next poll.
+
 Anything applied locally is applied to **every** loaded copy of the plot (`Registry.ForPlot`), or the
 same house would be open in one channel and shut in the next.
 
 ## Not yet built
 
-- **Structures are not spawned.** Placements are validated, persisted and read back, but no prefab
-  is instantiated from `PlotStructureTemplate.Prefab` — a plot's contents exist in the database and
-  in the server's placement cache, not yet in the world.
-- **No structure has a kit yet.** Retrieval works, but there are no `PlotStructureTemplate` or
-  `StructureKitTemplate` assets until the building tool brings them.
+- **Houses of a player's own design.** Only ready-made structures can be built: a stored structure is a template, a place and a
+  turn, with nowhere to keep a layout.
 - **Guild land is deferred, not taxed**, and has no vault. Both wait on a guild treasury.
 - **Retiring an orphaned plot refunds nothing.** `/admin plot retire` vaults its contents; the
   purchase price is refunded by hand (`/admin givegold`), since the price lived on the foundation the

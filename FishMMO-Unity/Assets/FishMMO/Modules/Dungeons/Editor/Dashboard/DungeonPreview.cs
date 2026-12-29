@@ -87,21 +87,8 @@ namespace FishMMO.Shared.Dungeons
 		/// <param name="move">Takes it to another scene before it is built: what is moved later is switched off and on, and its meshes are gone.</param>
 		public GameObject Stand(Vector3 origin, Action<GameObject> move = null)
 		{
-			var shown = new GameObject(ObjectName) { hideFlags = HideFlags.DontSave };
-			// Off until it knows what to build.
-			shown.SetActive(false);
-			shown.transform.position = origin;
-			shown.transform.localScale = Vector3.one * Scale;
-			building = shown.AddComponent<DungeonBuilding>();
-			building.Design = layout;
-			if (move != null)
-			{
-				// A picture of all of it: from so far off its own air would hide it.
-				building.Plain = true;
-				move(shown);
-			}
-			shown.SetActive(true);
-			building.Raise(true);
+			GameObject shown = StandUp(origin, move);
+			building.SettleAll();
 			// Seen from so far that all of it is in view, its rooms would be too small on the screen to be drawn.
 			foreach (LODGroup levels in shown.GetComponentsInChildren<LODGroup>(true))
 			{
@@ -120,6 +107,29 @@ namespace FishMMO.Shared.Dungeons
 			}
 			StandFigures(shown.transform);
 			StandEntrance(shown.transform);
+			return shown;
+		}
+
+		/// <summary>Stands it up as players see it, in the active scene: with its air, its far shapes, and nobody in it.</summary>
+		public GameObject StandToFilm(Vector3 origin) => StandUp(origin, null);
+
+		private GameObject StandUp(Vector3 origin, Action<GameObject> move)
+		{
+			var shown = new GameObject(ObjectName) { hideFlags = HideFlags.DontSave };
+			// Off until it knows what to build.
+			shown.SetActive(false);
+			shown.transform.position = origin;
+			shown.transform.localScale = Vector3.one * Scale;
+			building = shown.AddComponent<DungeonBuilding>();
+			building.Design = layout;
+			if (move != null)
+			{
+				// A picture of all of it: from so far off its own air would hide it.
+				building.Plain = true;
+				move(shown);
+			}
+			shown.SetActive(true);
+			building.Raise(true);
 			return shown;
 		}
 

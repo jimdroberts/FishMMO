@@ -6,7 +6,7 @@ namespace FishMMO.Shared.Dungeons
 {
 	/// <summary>
 	/// The short way the suites write a layout: the kind of place, its rooms on the way, its rooms off the way and its floors,
-	/// then how its rooms are laid out and whatever else is this one's own, as in <c>"rift 9 2 5, shaft, up, holes 6"</c>.
+	/// then how its rooms are laid out and whatever else is this one's own, as in <c>"rift 13 2 9, shaft, up, holes 6"</c>.
 	/// </summary>
 	public static class SuitePlans
 	{
@@ -49,6 +49,12 @@ namespace FishMMO.Shared.Dungeons
 					// Rooms from the presets, and halls between them: only said where the usual share does not suit.
 					case "rooms": s.Presets = Part(value); break;
 					case "passages": s.Passages = Part(value); break;
+					// Laid round great areas: how many of them.
+					case "areas": s.Areas = Whole(value); break;
+					case "lifts": s.Lifts = Whole(value); break;
+					// Under water: how much of it, and whether one has to come up for air there.
+					case "flood": s.Flood = Part(value); break;
+					case "breathless": s.FloodBreathable = false; break;
 					case "undercroft": s.Style = DungeonStyle.Undercroft; break;
 					case "monument": s.Style = DungeonStyle.Monument; break;
 					case "shaft": s.Style = DungeonStyle.Shaft; break;
@@ -85,38 +91,38 @@ namespace FishMMO.Shared.Dungeons
 				// Burrows: everything leads to everything.
 				case "warren": return Make(DungeonDirection.Wander, 0, 3, 7, 1, 3, 1, 0, 0.1f, 0.75f, 0.5f);
 				// Floor under floor, the quick way being to fall.
-				case "descent": return Make(DungeonDirection.Down, 3, 2, 1, 3, 6, 2, 1, 0.3f, 0.95f, 0.5f);
+				case "descent": return Make(DungeonDirection.Down, 3, 2, 1, 3, 6, 2, 1, 0.3f, 0.95f, 0.5f, 3);
 				// A tower or a mountain: the land opens as one climbs.
-				case "climb": return Make(DungeonDirection.Up, 2, 1, 1, 3, 2, 2, 9, 0.2f, 0.95f, 0.4f);
+				case "climb": return Make(DungeonDirection.Up, 2, 1, 1, 3, 2, 2, 9, 0.2f, 0.95f, 0.4f, 4);
 				// Hardly any roof, hardly any stairs.
 				case "grounds": return Make(DungeonDirection.Wander, 1, 1, 4, 1, 0, 2, 4, 0.1f, 1.35f, 0.6f);
 				// One way through and everything on it means harm.
 				case "gauntlet": return Make(DungeonDirection.Wander, 4, 1, 0, 2, 2, 3, 1, 0.75f, 0.95f, 0.35f);
 				// Locks and false walls round something kept.
-				case "vault": return Make(DungeonDirection.Down, 4, 5, 1, 2, 0, 1, 0, 0.6f, 0.9f, 0.15f);
+				case "vault": return Make(DungeonDirection.Down, 4, 5, 1, 2, 0, 1, 0, 0.6f, 0.9f, 0.15f, 1);
 				// Great hollows nobody made.
 				case "cavern": return Make(DungeonDirection.Down, 0, 1, 5, 1, 5, 1, 2, 0.05f, 1.4f, 0.7f);
 				// A crack in the ground: narrow, deep, open on one side.
 				case "rift": return Make(DungeonDirection.Down, 1, 0, 1, 2, 8, 1, 6, 0.1f, 1.1f, 0.75f);
 				// More gaps than walls.
-				case "ruin": return Make(DungeonDirection.Wander, 1, 2, 5, 1, 5, 1, 10, 0.15f, 1.15f, 0.9f);
+				case "ruin": return Make(DungeonDirection.Wander, 1, 2, 5, 1, 5, 1, 10, 0.15f, 1.15f, 0.9f, 1);
 				// Built to be lost in.
 				case "maze": return Make(DungeonDirection.Wander, 2, 6, 8, 0, 1, 1, 0, 0.5f, 0.8f, 0.3f);
 				// A town's worth of rooms and as many ways back.
-				case "sprawl": return Make(DungeonDirection.Wander, 3, 4, 5, 4, 3, 3, 5, 0.25f, 1.05f, 0.45f);
+				case "sprawl": return Make(DungeonDirection.Wander, 3, 4, 5, 4, 3, 3, 5, 0.25f, 1.05f, 0.45f, 3);
 				// Few rooms, each of them grand.
-				case "sanctum": return Make(DungeonDirection.Up, 2, 4, 0, 1, 0, 2, 2, 0.35f, 1.45f, 0.1f);
+				case "sanctum": return Make(DungeonDirection.Up, 2, 4, 0, 1, 0, 2, 2, 0.35f, 1.45f, 0.1f, 2);
 				default: throw new FormatException($"There is no kind of place called '{kind}'.");
 			}
 		}
 
 		private static DungeonSettings Make(DungeonDirection direction, int locks, int secrets, int loops, int shortcuts, int holes, int champions, int vistas,
-			float traps, float scale, float ruin)
+			float traps, float scale, float ruin, int lifts = 0)
 		{
 			return new DungeonSettings
 			{
 				Direction = direction, LockedDoors = locks, SecretRooms = secrets, Loops = loops, Shortcuts = shortcuts, Holes = holes, MiniBosses = champions,
-				Vistas = vistas, Traps = traps, RoomScale = scale, Ruin = ruin,
+				Vistas = vistas, Traps = traps, RoomScale = scale, Ruin = ruin, Lifts = lifts,
 			};
 		}
 

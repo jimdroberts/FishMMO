@@ -99,7 +99,7 @@ namespace FishMMO.Shared.Dungeons
 			foreach (TrapKind kind in Enum.GetValues(typeof(TrapKind)))
 			{
 				GameObject trap = fixtures.Trap(kind);
-				if (trap == null || trap.GetComponent<Region>() == null || trap.GetComponent<BoxCollider>() == null || trap.GetComponent<Region>().OnRegionStay.Count == 0)
+				if (trap == null || trap.GetComponent<Region>() == null || trap.GetComponent<BoxCollider>() == null || !trap.GetComponent<Region>().OnRegionStay.Exists(t => t != null))
 				{
 					problems.Add($"The {TrapName(kind)} trap is missing or hurts nobody.");
 				}

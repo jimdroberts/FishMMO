@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using Unity.Collections;
 using Unity.Jobs;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -22,6 +23,8 @@ namespace FishMMO.Shared.Modular
 		public struct Drawn
 		{
 			public int Group, Level;
+			/// <summary>The part of its group it is; the group's own number when that is one.</summary>
+			public int Part;
 			public Mesh Mesh;
 			public Material[] Materials;
 		}
@@ -42,7 +45,7 @@ namespace FishMMO.Shared.Modular
 		public readonly List<Drawn> Meshes = new List<Drawn>();
 		public readonly List<Block> Blocks = new List<Block>();
 		public readonly List<Slope> Slopes = new List<Slope>();
-		/// <summary>Solid faces that are no boxes, one mesh for each group.</summary>
+		/// <summary>Solid faces that are no boxes, one mesh for each part.</summary>
 		public readonly List<Mesh> Shells = new List<Mesh>();
 		/// <summary>Pieces that stay objects of their own.</summary>
 		public readonly List<ModularPiece> Loose = new List<ModularPiece>();
@@ -73,9 +76,32 @@ namespace FishMMO.Shared.Modular
 
 		public IReadOnlyList<ModularPiece> Pieces => pieces;
 
-		private IEnumerable<(ModularPiece Piece, ModularKit Kit, ModularPrefab Prefab)> Joined()
+		private int PartOf(in ModularPiece piece) => design.SplitGroups ? design.PartOf(piece.Group, piece.Position) : 0;
+
+		/// <summary>The pieces of each part, for a building whose parts come and go.</summary>
+		private Dictionary<int, List<ModularPiece>> byPart;
+
+		private List<ModularPiece> PiecesOf(int part)
 		{
-			foreach (ModularPiece piece in pieces)
+			if (byPart == null)
+			{
+				byPart = new Dictionary<int, List<ModularPiece>>();
+				foreach (ModularPiece piece in pieces)
+				{
+					int at = PartOf(piece);
+					if (!byPart.TryGetValue(at, out List<ModularPiece> some))
+					{
+						byPart.Add(at, some = new List<ModularPiece>());
+					}
+					some.Add(piece);
+				}
+			}
+			return byPart.TryGetValue(part, out List<ModularPiece> found) ? found : new List<ModularPiece>();
+		}
+
+		private IEnumerable<(ModularPiece Piece, ModularKit Kit, ModularPrefab Prefab)> Joined(List<ModularPiece> some = null)
+		{
+			foreach (ModularPiece piece in some ?? pieces)
 			{
 				ModularKit kit = design.KitOf(piece);
 				if (kit == null || kit.IsLoose(piece.Slot))
@@ -128,10 +154,10 @@ namespace FishMMO.Shared.Modular
 		public IEnumerator<int> BuildSolidSlowly() => BuildSolidSteps(true);
 #endif
 
-		internal IEnumerator<int> BuildSolidSteps(bool aside)
+		/// <param name="grown">Off when what is grown comes part by part, where a player is.</param>
+		internal IEnumerator<int> BuildSolidSteps(bool aside, bool grown = true)
 		{
 			var hard = new List<Hard>(pieces.Count);
-			bool split = design.SplitGroups;
 			foreach ((ModularPiece piece, _, ModularPrefab prefab) in Joined())
 			{
 				if (prefab.Boxes.Count == 0 && prefab.Shells.Count == 0)
@@ -143,41 +169,70 @@ namespace FishMMO.Shared.Modular
 				{
 					faces[i] = ModularPrefab.Of(prefab.Shells[i].Mesh);
 				}
-				hard.Add(new Hard { Place = piece.Place, Group = split ? piece.Group : 0, Prefab = prefab, Faces = faces });
+				hard.Add(new Hard { Place = piece.Place, Group = PartOf(piece), Prefab = prefab, Faces = faces });
 				yield return pieces.Count;
 			}
-			growth ??= Sprout();
 			var shells = new SortedDictionary<int, (List<Vector3> Positions, List<int> Triangles)>();
 			if (aside)
 			{
+				// Two at it, each with its own: a great cavern is some seconds' work.
+				ModularGrowth one = grown ? Sprout() : null, two = one != null && one.Count > 8 ? Sprout() : null;
+				var other = new SortedDictionary<int, (List<Vector3> Positions, List<int> Triangles)>();
 				Task gathering = Task.Run(() =>
 				{
 					Gather(hard, shells);
-					for (int i = 0; growth != null && i < growth.Count; i++)
+					for (int i = 0; one != null && i < one.Count; i += two != null ? 2 : 1)
 					{
-						Grow(i, shells);
+						Grow(one, i, shells);
 					}
 				});
-				while (!gathering.IsCompleted)
+				Task beside = two == null ? Task.CompletedTask : Task.Run(() =>
+				{
+					for (int i = 1; i < two.Count; i += 2)
+					{
+						Grow(two, i, other);
+					}
+				});
+				while (!gathering.IsCompleted || !beside.IsCompleted)
 				{
 					yield return Waiting;
 				}
 				gathering.GetAwaiter().GetResult();
+				beside.GetAwaiter().GetResult();
+				foreach (KeyValuePair<int, (List<Vector3> Positions, List<int> Triangles)> pair in other)
+				{
+					if (!shells.TryGetValue(pair.Key, out (List<Vector3> Positions, List<int> Triangles) into))
+					{
+						shells.Add(pair.Key, pair.Value);
+						continue;
+					}
+					int first = into.Positions.Count;
+					into.Positions.AddRange(pair.Value.Positions);
+					foreach (int corner in pair.Value.Triangles)
+					{
+						into.Triangles.Add(first + corner);
+					}
+				}
 			}
 			else
 			{
 				Gather(hard, shells);
-				for (int i = 0; growth != null && i < growth.Count; i++)
+				ModularGrowth one = grown ? Sprout() : null;
+				for (int i = 0; one != null && i < one.Count; i++)
 				{
-					Grow(i, shells);
-					yield return growth.Count;
+					Grow(one, i, shells);
+					yield return one.Count;
 				}
+				// What is seen is made from it next.
+				growth = one;
 			}
 			foreach (KeyValuePair<int, (List<Vector3> Positions, List<int> Triangles)> pair in shells)
 			{
-				var mesh = new Mesh { name = $"{design.name} solid {pair.Key}", indexFormat = pair.Value.Positions.Count > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16, hideFlags = HideFlags.DontSave };
-				mesh.SetVertices(pair.Value.Positions);
-				mesh.SetTriangles(pair.Value.Triangles, 0);
+				if (pair.Value.Triangles.Count == 0)
+				{
+					continue;
+				}
+				Mesh mesh = Shell(pair.Key, pair.Value.Positions, pair.Value.Triangles);
 				Shells.Add(mesh);
 				if (aside)
 				{
@@ -196,8 +251,60 @@ namespace FishMMO.Shared.Modular
 			}
 		}
 
+		private Mesh Shell(int part, List<Vector3> positions, List<int> triangles)
+		{
+			var mesh = new Mesh { name = $"{design.name} solid {part}", indexFormat = positions.Count > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16, hideFlags = HideFlags.DontSave };
+			mesh.SetVertices(positions);
+			mesh.SetTriangles(triangles, 0);
+			return mesh;
+		}
+
+		/// <summary>What is grown of one part and solid, worked out and cooked on another thread where there is one.</summary>
+		internal IEnumerator<int> BuildShell(int part, ModularGrowth of, List<Mesh> into)
+		{
+			var shells = new SortedDictionary<int, (List<Vector3> Positions, List<int> Triangles)>();
+			for (int i = 0; of != null && i < of.Count; i++)
+			{
+				if (of.PartAt(i) != part)
+				{
+					continue;
+				}
+#if UNITY_WEBGL && !UNITY_EDITOR
+				Grow(of, i, shells);
+				yield return i;
+#else
+				int index = i;
+				Task work = Task.Run(() => Grow(of, index, shells));
+				while (!work.IsCompleted)
+				{
+					yield return Waiting;
+				}
+				work.GetAwaiter().GetResult();
+#endif
+			}
+			foreach (KeyValuePair<int, (List<Vector3> Positions, List<int> Triangles)> pair in shells)
+			{
+				if (pair.Value.Triangles.Count == 0)
+				{
+					continue;
+				}
+				Mesh mesh = Shell(part, pair.Value.Positions, pair.Value.Triangles);
+				into.Add(mesh);
+#if !UNITY_WEBGL || UNITY_EDITOR
+				JobHandle cook = new Cook { Mesh = mesh.GetEntityId() }.Schedule();
+				JobHandle.ScheduleBatchedJobs();
+				while (!cook.IsCompleted)
+				{
+					yield return Waiting;
+				}
+				cook.Complete();
+#endif
+				yield return part;
+			}
+		}
+
 		/// <summary>What the design grows; nothing when that goes wrong, and the building stands without it.</summary>
-		private ModularGrowth Sprout()
+		internal ModularGrowth Sprout()
 		{
 			try
 			{
@@ -210,10 +317,10 @@ namespace FishMMO.Shared.Modular
 			}
 		}
 
-		/// <summary>Adds the solid faces of something grown to those of its group. Any thread.</summary>
-		private void Grow(int index, SortedDictionary<int, (List<Vector3> Positions, List<int> Triangles)> shells)
+		/// <summary>Adds the solid faces of something grown to those of its part. Any thread.</summary>
+		private void Grow(ModularGrowth growth, int index, SortedDictionary<int, (List<Vector3> Positions, List<int> Triangles)> shells)
 		{
-			int group = design.SplitGroups ? growth.Group(index) : 0;
+			int group = design.SplitGroups ? growth.PartAt(index) : 0;
 			if (!shells.TryGetValue(group, out (List<Vector3> Positions, List<int> Triangles) part))
 			{
 				shells.Add(group, part = (new List<Vector3>(), new List<int>()));
@@ -309,19 +416,53 @@ namespace FishMMO.Shared.Modular
 			public readonly List<Laid> Parts = new List<Laid>();
 		}
 
-		/// <summary>Joins the meshes, one group and level a step, so a caller can spread the work over frames.</summary>
+		/// <summary>Joins the meshes, one part and level a step, so a caller can spread the work over frames.</summary>
 		public IEnumerator<int> BuildLook()
 		{
+			Triangles = 0;
+			growth ??= Sprout();
+			Measure();
+			IEnumerator<int> work = Build(null, -1, 0, LevelCount - 1, growth, Meshes);
+			while (work.MoveNext())
+			{
+				yield return work.Current;
+			}
+			growth = null;
+		}
+
+		/// <summary>One part at one level of detail.</summary>
+		internal IEnumerator<int> BuildPart(int part, int level, ModularGrowth of, List<Drawn> into)
+		{
+			if (!measured)
+			{
+				growth = of;
+				Measure();
+				growth = null;
+			}
+			return Build(PiecesOf(part), part, level, level, of, into);
+		}
+
+		private bool measured;
+
+		private void Measure()
+		{
+			measured = true;
 			LevelCount = 1;
 			foreach ((_, _, ModularPrefab prefab) in Joined())
 			{
 				LevelCount = Mathf.Max(LevelCount, prefab.Levels.Count);
 			}
-			growth ??= Sprout();
 			LevelCount = Mathf.Min(Mathf.Max(LevelCount, growth != null && growth.Count > 0 ? growth.LevelCount : 1), design.LevelHeights.Length);
-			var buckets = new SortedDictionary<(int Group, int Level), List<Worn>>();
+		}
+
+		/// <param name="some">The pieces; all of them when null.</param>
+		/// <param name="only">The one part to be grown; all when less than nothing.</param>
+		private IEnumerator<int> Build(List<ModularPiece> some, int only, int from, int to, ModularGrowth growth, List<Drawn> into)
+		{
+			var buckets = new SortedDictionary<(int Part, int Level), List<Worn>>();
+			var groups = new Dictionary<int, int>();
 			var inks = new Dictionary<Material, (bool Inked, ModularInk Ink, Material Shared)>();
-			void Lay(ModularKit kit, Material source, int group, int level, ModularPrefab.Faces faces, int sub, in Matrix4x4 at)
+			void Lay(ModularKit kit, Material source, int group, int part, int level, ModularPrefab.Faces faces, int sub, in Matrix4x4 at)
 			{
 				if (source == null || faces.Triangles[sub].Length == 0)
 				{
@@ -333,30 +474,32 @@ namespace FishMMO.Shared.Modular
 					known.Inked = design.TryInk(material, out known.Ink, out known.Shared);
 					inks.Add(material, known);
 				}
-				(int, int) key = (design.SplitGroups ? group : 0, level);
+				(int, int) key = (design.SplitGroups ? part : 0, level);
 				if (!buckets.TryGetValue(key, out List<Worn> worn))
 				{
 					buckets.Add(key, worn = new List<Worn>());
+					groups[key.Item1] = design.SplitGroups ? group : 0;
 				}
 				Material drawn = known.Inked ? known.Shared : material;
-				Worn part = worn.Find(w => w.Material == drawn);
-				if (part == null)
+				Worn wearing = worn.Find(w => w.Material == drawn);
+				if (wearing == null)
 				{
-					worn.Add(part = new Worn { Material = drawn, Inked = known.Inked });
+					worn.Add(wearing = new Worn { Material = drawn, Inked = known.Inked });
 				}
-				part.Parts.Add(new Laid { Faces = faces, Sub = sub, At = at, Ink = known.Ink });
+				wearing.Parts.Add(new Laid { Faces = faces, Sub = sub, At = at, Ink = known.Ink });
 			}
-			foreach ((ModularPiece piece, ModularKit kit, ModularPrefab prefab) in Joined())
+			foreach ((ModularPiece piece, ModularKit kit, ModularPrefab prefab) in Joined(some))
 			{
 				Matrix4x4 place = piece.Place;
-				for (int level = 0; level < LevelCount; level++)
+				int part = PartOf(piece);
+				for (int level = from; level <= to; level++)
 				{
 					foreach (ModularPrefab.Look look in prefab.Level(level))
 					{
 						ModularPrefab.Faces faces = ModularPrefab.Of(look.Mesh);
 						for (int sub = 0; faces != null && sub < faces.Triangles.Length && look.Materials.Length > 0; sub++)
 						{
-							Lay(kit, look.Materials[Mathf.Min(sub, look.Materials.Length - 1)], piece.Group, level, faces, sub, place * look.Place);
+							Lay(kit, look.Materials[Mathf.Min(sub, look.Materials.Length - 1)], piece.Group, part, level, faces, sub, place * look.Place);
 						}
 					}
 				}
@@ -364,12 +507,20 @@ namespace FishMMO.Shared.Modular
 			yield return buckets.Count;
 			if (growth != null)
 			{
-				var grown = new List<ModularGrowth.Part>[growth.Count];
-				IEnumerator<int> growing = Grow(grown);
+				var indices = new List<int>();
+				for (int i = 0; i < growth.Count; i++)
+				{
+					if (only < 0 || growth.PartAt(i) == only)
+					{
+						indices.Add(i);
+					}
+				}
+				var grown = new List<ModularGrowth.Part>[indices.Count];
+				IEnumerator<int> growing = Grow(growth, indices, from, to, grown);
 #if UNITY_WEBGL && !UNITY_EDITOR
 				// There is no other thread in a browser: a few milliseconds of every frame.
 				var clock = new System.Diagnostics.Stopwatch();
-				bool more = true;
+				bool more = indices.Count > 0;
 				while (more)
 				{
 					clock.Restart();
@@ -380,32 +531,34 @@ namespace FishMMO.Shared.Modular
 					yield return Waiting;
 				}
 #else
-				Task work = Task.Run(() =>
+				if (indices.Count > 0)
 				{
-					while (growing.MoveNext())
+					Task work = Task.Run(() =>
 					{
+						while (growing.MoveNext())
+						{
+						}
+					});
+					while (!work.IsCompleted)
+					{
+						yield return Waiting;
 					}
-				});
-				while (!work.IsCompleted)
-				{
-					yield return Waiting;
+					work.GetAwaiter().GetResult();
 				}
-				work.GetAwaiter().GetResult();
 #endif
 				for (int i = 0; i < grown.Length; i++)
 				{
 					foreach (ModularGrowth.Part part in grown[i])
 					{
-						for (int list = 0; part.Level < LevelCount && list < part.Faces.Triangles.Length; list++)
+						for (int list = 0; list < part.Faces.Triangles.Length; list++)
 						{
-							Lay(growth.Kit(i), growth.Wears(i, list), growth.Group(i), part.Level, part.Faces, list, Matrix4x4.identity);
+							Lay(growth.Kit(indices[i]), growth.Wears(indices[i], list), growth.Group(indices[i]), growth.PartAt(indices[i]), part.Level, part.Faces, list, Matrix4x4.identity);
 						}
 					}
 				}
-				growth = null;
 			}
 			int left = buckets.Count;
-			foreach (KeyValuePair<(int Group, int Level), List<Worn>> bucket in buckets)
+			foreach (KeyValuePair<(int Part, int Level), List<Worn>> bucket in buckets)
 			{
 				bool inked = bucket.Value.Exists(w => w.Inked);
 				var materials = new Material[bucket.Value.Count];
@@ -414,38 +567,46 @@ namespace FishMMO.Shared.Modular
 					materials[i] = bucket.Value[i].Material;
 				}
 				Mesh mesh = inked ? Join<Inked>(bucket.Value, InkedLayout, SetInked) : Join<Plain>(bucket.Value, PlainLayout, SetPlain);
-				mesh.name = $"{design.name} {bucket.Key.Group} {bucket.Key.Level}";
+				int group = groups[bucket.Key.Part];
+				mesh.name = $"{design.name} {group} {bucket.Key.Level}";
 				if (bucket.Key.Level == 0)
 				{
-					Triangles += mesh.triangles.Length / 3;
+					for (int i = 0; i < mesh.subMeshCount; i++)
+					{
+						Triangles += (int)(mesh.GetIndexCount(i) / 3);
+					}
 				}
 				mesh.UploadMeshData(Application.isPlaying);
-				Meshes.Add(new Drawn { Group = bucket.Key.Group, Level = bucket.Key.Level, Mesh = mesh, Materials = materials });
+				into.Add(new Drawn { Group = group, Part = bucket.Key.Part, Level = bucket.Key.Level, Mesh = mesh, Materials = materials });
 				yield return --left;
 			}
 		}
 
-		private IEnumerator<int> Grow(List<ModularGrowth.Part>[] into)
+		private static IEnumerator<int> Grow(ModularGrowth growth, List<int> indices, int from, int to, List<ModularGrowth.Part>[] into)
 		{
 			for (int i = 0; i < into.Length; i++)
 			{
 				into[i] = new List<ModularGrowth.Part>();
-				IEnumerator<int> work = growth.Look(i, into[i]);
-				bool more = true;
-				while (more)
+				for (int level = from; level <= to && level < growth.LevelCount; level++)
 				{
-					try
+					int before = into[i].Count;
+					IEnumerator<int> work = growth.Look(indices[i], level, into[i]);
+					bool more = true;
+					while (more)
 					{
-						more = work.MoveNext();
+						try
+						{
+							more = work.MoveNext();
+						}
+						catch (Exception exception)
+						{
+							// The rest of the building is seen without it.
+							into[i].RemoveRange(before, into[i].Count - before);
+							more = false;
+							Debug.LogException(exception);
+						}
+						yield return i;
 					}
-					catch (Exception exception)
-					{
-						// The rest of the building is seen without it.
-						into[i].Clear();
-						more = false;
-						Debug.LogException(exception);
-					}
-					yield return i;
 				}
 			}
 		}
@@ -527,8 +688,11 @@ namespace FishMMO.Shared.Modular
 					indices += laid.Faces.Triangles[laid.Sub].Length;
 				}
 			}
-			var data = new T[vertices];
-			var order = new int[indices];
+			// Not from the managed heap, which a browser never gives back.
+			using var data = new NativeArray<T>(vertices, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
+			using var order = new NativeArray<int>(indices, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
+			Span<T> corners = data.AsSpan();
+			Span<int> turns = order.AsSpan();
 			var subs = new SubMeshDescriptor[worn.Count];
 			int v = 0, t = 0;
 			Vector3 low = Vector3.positiveInfinity, high = Vector3.negativeInfinity;
@@ -561,15 +725,15 @@ namespace FishMMO.Shared.Modular
 						Vector3 tangent = at.MultiplyVector(along).normalized;
 						low = Vector3.Min(low, position);
 						high = Vector3.Max(high, position);
-						set(ref data[v], position, Signed(normal, 0f), Signed(tangent, mirrored ? -along.w : along.w), faces.Uv.Length > from ? faces.Uv[from] : Vector2.zero, ink);
+						set(ref corners[v], position, Signed(normal, 0f), Signed(tangent, mirrored ? -along.w : along.w), faces.Uv.Length > from ? faces.Uv[from] : Vector2.zero, ink);
 						place[from] = v++;
 					}
 					int[] triangles = faces.Triangles[laid.Sub];
 					for (int i = 0; i < triangles.Length; i += 3)
 					{
-						order[t++] = place[triangles[i]];
-						order[t++] = place[triangles[mirrored ? i + 2 : i + 1]];
-						order[t++] = place[triangles[mirrored ? i + 1 : i + 2]];
+						turns[t++] = place[triangles[i]];
+						turns[t++] = place[triangles[mirrored ? i + 2 : i + 1]];
+						turns[t++] = place[triangles[mirrored ? i + 1 : i + 2]];
 					}
 				}
 				subs[s] = new SubMeshDescriptor(start, t - start);
@@ -580,10 +744,11 @@ namespace FishMMO.Shared.Modular
 			const MeshUpdateFlags quiet = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices;
 			if (vertices <= ushort.MaxValue)
 			{
-				var small = new ushort[indices];
+				using var small = new NativeArray<ushort>(indices, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
+				Span<ushort> shorts = small.AsSpan();
 				for (int i = 0; i < indices; i++)
 				{
-					small[i] = (ushort)order[i];
+					shorts[i] = (ushort)turns[i];
 				}
 				mesh.SetIndexBufferParams(indices, IndexFormat.UInt16);
 				mesh.SetIndexBufferData(small, 0, 0, indices, quiet);

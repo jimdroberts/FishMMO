@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Salt Flat - Built
     Name: Salt Cutters' Hall
     Form: 0
-    Weight: 0.66
-    Share: 0.35
+    Weight: 0.75
+    Share: 0.43
     Where: 0
   - Kit: Dungeons/Kit/Salt Flat - Cave
     Name: Halite Galleries
     Form: 1
-    Weight: 0.66
-    Share: 0.7
+    Weight: 0.75
+    Share: 0.6
     Where: 0
   - Kit: Dungeons/Kit/Salt Flat - Open
     Name: The White Floor
     Form: 2
-    Weight: 0.66
+    Weight: 0.5
     Share: 0.45
     Where: 0
   Presets:
@@ -39,9 +39,9 @@ MonoBehaviour:
     Size: 1
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 11
       SideRooms: 8
-      Floors: 4
+      Floors: 7
       Direction: 0
       LockedDoors: 2
       SecretRooms: 4
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Salt Flat - Built
@@ -86,12 +91,12 @@ MonoBehaviour:
     - Library
   - Name: Brine Deep
     About: The lower the gallery, the older the sea.
-    Size: 1
+    Size: 2
     Weight: 1
     Settings:
-      MainRooms: 9
+      MainRooms: 13
       SideRooms: 9
-      Floors: 5
+      Floors: 9
       Direction: 0
       LockedDoors: 3
       SecretRooms: 2
@@ -111,6 +116,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 3
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Salt Flat - Cave
@@ -137,7 +147,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 14
       SideRooms: 1
-      Floors: 1
+      Floors: 3
       Direction: 2
       LockedDoors: 1
       SecretRooms: 1
@@ -157,6 +167,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Salt Flat - Open
@@ -174,18 +189,75 @@ MonoBehaviour:
     - mummy
     Boss: sand giant
     Uses: []
+  - Name: The White Drop
+    About: The floor to the sky has a hole in it.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 5
+      Floors: 7
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 4
+      Loops: 6
+      Shortcuts: 2
+      Holes: 4
+      MiniBosses: 3
+      Vistas: 3
+      Traps: 0.2
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.5
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Salt Flat - Built
+          Share: 0.6
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Salt Flat - Cave
+          Share: 0.4
+          Where: 0
+          Forms: 01y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - glimmerling
+    - mummy
+    Boss: living statue
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: 'Everything here was dissolved once: salt halls, brine galleries, a white floor to the sky.'
   - Entry: kits/Dungeons/Kit/Salt Flat - Built
-    Print: "Dungeons/Kit/Salt Flat - Built\xB7Salt Cutters' Hall\xB7Built\xB70.66\xB70.35\xB7Anywhere"
+    Print: "Dungeons/Kit/Salt Flat - Built\xB7Salt Cutters' Hall\xB7Built\xB70.75\xB70.43\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Salt Flat - Cave
-    Print: "Dungeons/Kit/Salt Flat - Cave\xB7Halite Galleries\xB7Cave\xB70.66\xB70.7\xB7Anywhere"
+    Print: "Dungeons/Kit/Salt Flat - Cave\xB7Halite Galleries\xB7Cave\xB70.75\xB70.6\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Salt Flat - Open
-    Print: "Dungeons/Kit/Salt Flat - Open\xB7The White Floor\xB7Open\xB70.66\xB70.45\xB7Anywhere"
+    Print: "Dungeons/Kit/Salt Flat - Open\xB7The White Floor\xB7Open\xB70.5\xB70.45\xB7Anywhere"
   - Entry: presets/Brine Deep
-    Print: "Brine Deep\xB7The lower the gallery, the older the sea.\xB7Normal\xB71\xB7crystal golem\xB7ooze,sand elemental\xB7Mine\xB79\xB79\xB75\xB7Down\xB73\xB72\xB71\xB73\xB75\xB71\xB70\xB70.25\xB70.95\xB70\xB70.5\xB70\xB70\xB73.1\xB71|style Cavern|Dungeons/Kit/Salt Flat - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Salt Flat - Open\xB70.1\xB7Start\xB7Open"
+    Print: "Brine Deep\xB7The lower the gallery, the older the sea.\xB7Large\xB71\xB7crystal golem\xB7ooze,sand elemental\xB7Mine\xB713\xB79\xB79\xB7Down\xB73\xB72\xB71\xB73\xB75\xB71\xB70\xB70.25\xB70.95\xB70\xB70.5\xB70\xB70\xB73.1\xB71|style Cavern|lifts 3|Dungeons/Kit/Salt Flat - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Salt Flat - Open\xB70.1\xB7Start\xB7Open"
   - Entry: presets/Mirage Road
-    Print: "Mirage Road\xB7A caravan on the horizon, always, and it is always waiting.\xB7Normal\xB71\xB7sand giant\xB7dust wraith,mummy\xB7\xB714\xB71\xB71\xB7Wander\xB71\xB71\xB70\xB72\xB72\xB74\xB71\xB70.3\xB71.3\xB70\xB70.35\xB70\xB70\xB75.1\xB71|style Rift|Dungeons/Kit/Salt Flat - Open\xB70.8\xB7Anywhere\xB7Open|Dungeons/Kit/Salt Flat - Built\xB70.2\xB7End\xB7Built"
+    Print: "Mirage Road\xB7A caravan on the horizon, always, and it is always waiting.\xB7Normal\xB71\xB7sand giant\xB7dust wraith,mummy\xB7\xB714\xB71\xB73\xB7Wander\xB71\xB71\xB70\xB72\xB72\xB74\xB71\xB70.3\xB71.3\xB70\xB70.35\xB70\xB70\xB75.1\xB71|style Rift|Dungeons/Kit/Salt Flat - Open\xB70.8\xB7Anywhere\xB7Open|Dungeons/Kit/Salt Flat - Built\xB70.2\xB7End\xB7Built"
   - Entry: presets/The Cutters' Cathedral
-    Print: "The Cutters' Cathedral\xB7They carved saints of it, then a nave for the saints.\xB7Normal\xB71\xB7living statue\xB7glimmerling,mummy\xB7Chapel,Mine,Library\xB79\xB78\xB74\xB7Down\xB72\xB74\xB70\xB71\xB70\xB71\xB72\xB70.15\xB71.45\xB70\xB70.1\xB70\xB70\xB70\xB75|style Monument|Dungeons/Kit/Salt Flat - Built\xB70.5\xB7Anywhere\xB7Built|Dungeons/Kit/Salt Flat - Cave\xB70.5\xB7Anywhere\xB7Cave"
+    Print: "The Cutters' Cathedral\xB7They carved saints of it, then a nave for the saints.\xB7Normal\xB71\xB7living statue\xB7glimmerling,mummy\xB7Chapel,Mine,Library\xB711\xB78\xB77\xB7Down\xB72\xB74\xB70\xB71\xB70\xB71\xB72\xB70.15\xB71.45\xB70\xB70.1\xB70\xB70\xB70\xB75|style Monument|lifts 2|Dungeons/Kit/Salt Flat - Built\xB70.5\xB7Anywhere\xB7Built|Dungeons/Kit/Salt Flat - Cave\xB70.5\xB7Anywhere\xB7Cave"
+  - Entry: presets/The White Drop
+    Print: "The White Drop\xB7The floor to the sky has a hole in it.\xB7Normal\xB71\xB7living statue\xB7glimmerling,mummy\xB7Chapel,Store,Den\xB710\xB75\xB77\xB7Down\xB70\xB74\xB76\xB72\xB74\xB73\xB73\xB70.2\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Rift|areas 1\xB7|Dungeons/Kit/Salt Flat - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Salt Flat - Cave\xB70.4\xB7Anywhere\xB7Cave"

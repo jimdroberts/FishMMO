@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Tholin Plain - Built
     Name: Red Dome
     Form: 0
-    Weight: 0.66
-    Share: 0.47
+    Weight: 0.75
+    Share: 0.51
     Where: 0
   - Kit: Dungeons/Kit/Tholin Plain - Cave
     Name: Soft Red Halls
     Form: 1
-    Weight: 0.66
-    Share: 0.65
+    Weight: 0.75
+    Share: 0.56
     Where: 0
   - Kit: Dungeons/Kit/Tholin Plain - Open
     Name: Red Drift Plain
     Form: 2
-    Weight: 0.33
+    Weight: 0.25
     Share: 0.75
     Where: 0
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 9
       SideRooms: 7
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 3
       SecretRooms: 2
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Tholin Plain - Built
@@ -91,7 +96,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 15
       SideRooms: 4
-      Floors: 4
+      Floors: 7
       Direction: 2
       LockedDoors: 0
       SecretRooms: 2
@@ -111,6 +116,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Tholin Plain - Cave
@@ -131,7 +141,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 12
       SideRooms: 1
-      Floors: 1
+      Floors: 3
       Direction: 2
       LockedDoors: 3
       SecretRooms: 1
@@ -151,6 +161,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Tholin Plain - Open
@@ -172,18 +187,75 @@ MonoBehaviour:
     Uses:
     - Barracks
     - Store
+  - Name: The Red Vault
+    About: Tar snow on the roof, and under the roof, no tar, no snow.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 6
+      Floors: 6
+      Direction: 0
+      LockedDoors: 0
+      SecretRooms: 4
+      Loops: 5
+      Shortcuts: 1
+      Holes: 4
+      MiniBosses: 1
+      Vistas: 5
+      Traps: 0.1
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.2
+      Style: 4
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Tholin Plain - Built
+          Share: 0.6
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Tholin Plain - Cave
+          Share: 0.4
+          Where: 0
+          Forms: 01y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - sporeling
+    - flesh weaver
+    Boss: blightbloom
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Rust-red tar snow on ice as hard as granite.
   - Entry: kits/Dungeons/Kit/Tholin Plain - Built
-    Print: "Dungeons/Kit/Tholin Plain - Built\xB7Red Dome\xB7Built\xB70.66\xB70.47\xB7Anywhere"
+    Print: "Dungeons/Kit/Tholin Plain - Built\xB7Red Dome\xB7Built\xB70.75\xB70.51\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Tholin Plain - Cave
-    Print: "Dungeons/Kit/Tholin Plain - Cave\xB7Soft Red Halls\xB7Cave\xB70.66\xB70.65\xB7Anywhere"
+    Print: "Dungeons/Kit/Tholin Plain - Cave\xB7Soft Red Halls\xB7Cave\xB70.75\xB70.56\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Tholin Plain - Open
-    Print: "Dungeons/Kit/Tholin Plain - Open\xB7Red Drift Plain\xB7Open\xB70.33\xB70.75\xB7Anywhere"
+    Print: "Dungeons/Kit/Tholin Plain - Open\xB7Red Drift Plain\xB7Open\xB70.25\xB70.75\xB7Anywhere"
   - Entry: presets/Give and Take
-    Print: "Give and Take\xB7The passage behind has closed. It was only breathing.\xB7Normal\xB71\xB7hivemind\xB7flesh weaver,gloomcrawler\xB7\xB715\xB74\xB74\xB7Wander\xB70\xB72\xB78\xB71\xB76\xB73\xB70\xB70.1\xB71.05\xB70\xB70.5\xB70\xB70\xB70\xB70|style Cavern|Dungeons/Kit/Tholin Plain - Cave\xB71\xB7Anywhere\xB7Cave"
+    Print: "Give and Take\xB7The passage behind has closed. It was only breathing.\xB7Normal\xB71\xB7hivemind\xB7flesh weaver,gloomcrawler\xB7\xB715\xB74\xB77\xB7Wander\xB70\xB72\xB78\xB71\xB76\xB73\xB70\xB70.1\xB71.05\xB70\xB70.5\xB70\xB70\xB70\xB70|style Cavern|Dungeons/Kit/Tholin Plain - Cave\xB71\xB7Anywhere\xB7Cave"
   - Entry: presets/Red Crossing
-    Print: "Red Crossing\xB7Dome to dome, by the poles, if the poles are still up.\xB7Normal\xB71\xB7sand worm\xB7void spawn,dust wraith\xB7Barracks,Store\xB712\xB71\xB71\xB7Wander\xB73\xB71\xB71\xB72\xB72\xB74\xB74\xB70.2\xB71.4\xB70\xB70.35\xB70\xB70\xB73.3\xB75|style Rift|Dungeons/Kit/Tholin Plain - Open\xB70.75\xB7Anywhere\xB7Open|Dungeons/Kit/Tholin Plain - Built\xB70.25\xB7Anywhere\xB7Built"
+    Print: "Red Crossing\xB7Dome to dome, by the poles, if the poles are still up.\xB7Normal\xB71\xB7sand worm\xB7void spawn,dust wraith\xB7Barracks,Store\xB712\xB71\xB73\xB7Wander\xB73\xB71\xB71\xB72\xB72\xB74\xB74\xB70.2\xB71.4\xB70\xB70.35\xB70\xB70\xB73.3\xB75|style Rift|Dungeons/Kit/Tholin Plain - Open\xB70.75\xB7Anywhere\xB7Open|Dungeons/Kit/Tholin Plain - Built\xB70.25\xB7Anywhere\xB7Built"
   - Entry: presets/Something Growing in the Dome
-    Print: "Something Growing in the Dome\xB7The first door was barred from within, and grown over from within.\xB7Normal\xB71\xB7blightbloom\xB7sporeling,flesh weaver\xB7Study,Study,Library\xB79\xB77\xB72\xB7Wander\xB73\xB72\xB74\xB72\xB70\xB73\xB70\xB70.25\xB70.9\xB70\xB70.55\xB70\xB70\xB70\xB71|style Vault|Dungeons/Kit/Tholin Plain - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/Tholin Plain - Cave\xB70.3\xB7End\xB7Cave"
+    Print: "Something Growing in the Dome\xB7The first door was barred from within, and grown over from within.\xB7Normal\xB71\xB7blightbloom\xB7sporeling,flesh weaver\xB7Study,Study,Library\xB79\xB77\xB74\xB7Wander\xB73\xB72\xB74\xB72\xB70\xB73\xB70\xB70.25\xB70.9\xB70\xB70.55\xB70\xB70\xB70\xB71|style Vault|lifts 1|Dungeons/Kit/Tholin Plain - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/Tholin Plain - Cave\xB70.3\xB7End\xB7Cave"
+  - Entry: presets/The Red Vault
+    Print: "The Red Vault\xB7Tar snow on the roof, and under the roof, no tar, no snow.\xB7Normal\xB71\xB7blightbloom\xB7sporeling,flesh weaver\xB7Chapel,Store,Den\xB710\xB76\xB76\xB7Down\xB70\xB74\xB75\xB71\xB74\xB71\xB75\xB70.1\xB71\xB70.2\xB70.7\xB70\xB70\xB70\xB73|style Cavern|areas 1\xB7|Dungeons/Kit/Tholin Plain - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Tholin Plain - Cave\xB70.4\xB7Anywhere\xB7Cave"

@@ -127,8 +127,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>A traveller at a deed post goes back through the gate that brought it here.</summary>
 		private void OnServerHousingGateReturn(Connection conn, HousingGateReturnBroadcast msg, Channel channel)
 		{
-			if (!TryDebounceHousingRequest(conn, HousingOperation.GateReturn) ||
-				!TryGetActingPlayer(conn, out IPlayerCharacter player))
+			if (!TryBeginHousingRequest(conn, HousingOperation.GateReturn, msg.PlotID, out IPlayerCharacter player))
 			{
 				return;
 			}

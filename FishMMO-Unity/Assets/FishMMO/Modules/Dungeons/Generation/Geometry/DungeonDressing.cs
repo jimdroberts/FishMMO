@@ -111,6 +111,7 @@ namespace FishMMO.Shared.Dungeons
 				{
 					yield return row[0];
 				}
+				yield return DungeonLifts.Piece;
 			}
 		}
 
@@ -205,7 +206,7 @@ namespace FishMMO.Shared.Dungeons
 			foreach (DungeonFlame flame in build.Flames)
 			{
 				Cell c = CellOf(flame.Position);
-				if (flame.Trap || flame.Standing && shapes.LandmarkAt(c, out _))
+				if (flame.Trap || flame.Glow || flame.Standing && shapes.LandmarkAt(c, out _))
 				{
 					continue;
 				}
@@ -297,6 +298,22 @@ namespace FishMMO.Shared.Dungeons
 		{
 			Cell c = landmark.Cell;
 			int side = landmark.Side & 3, back = Sides.Back(side), kit = plan.KitAt(c);
+			if (DungeonLifts.Is(landmark))
+			{
+				// It is no furniture: the building stands it up (DungeonPillars). Nothing hangs where it passes.
+				for (int up = 0; up <= DungeonLifts.MostStoreys; up++)
+				{
+					for (int k = 0; k < 4; k++)
+					{
+						used.Add((c.Up(up), k));
+					}
+				}
+				return;
+			}
+			if (DungeonAddOn.IsOwned(plan, landmark))
+			{
+				return;
+			}
 			string piece = null;
 			Measure size = default;
 			foreach (string name in Stands(landmark.Piece))
@@ -729,7 +746,7 @@ namespace FishMMO.Shared.Dungeons
 			return cells.Count > 0;
 		}
 
-		private bool HasLandmark(DungeonSpace space) => plan.Landmarks.Exists(landmark => landmark.Space == space.Id);
+		private bool HasLandmark(DungeonSpace space) => plan.Landmarks.Exists(landmark => landmark.Space == space.Id && !DungeonLifts.Is(landmark));
 
 		/// <summary>A chest where the room's preset has a place for one: against a wall of that cell, or in one of its corners.</summary>
 		private bool Chest(DungeonSpace space)
@@ -1022,8 +1039,16 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>A place on a cell's floor, on the ground as it lies there.</summary>
 		private Vector3 Settled(Cell cell, Vector3 at, float hx, float hz) => shapes.Rock(cell) is SculptGround rock ? at + Vector3.up * rock.Settle(cell, at, hx, hz) : at;
 
-		/// <summary>Where a body is put down on a cell's floor: over whatever ground lies there.</summary>
-		private Vector3 Upon(Cell cell, Vector3 at) => shapes.Rock(cell) is SculptGround rock ? at + Vector3.up * rock.Over(cell, at, 0.45f) : at;
+		/// <summary>Where a body is put down on a cell's floor: beside any rock that is in the way, over whatever ground lies there.</summary>
+		private Vector3 Upon(Cell cell, Vector3 at)
+		{
+			if (!(shapes.Rock(cell) is SculptGround rock))
+			{
+				return at;
+			}
+			at = rock.Free(cell, at, 0.45f);
+			return at + Vector3.up * rock.Over(cell, at, 0.45f);
+		}
 
 		private float Mount(Cell cell) => DungeonMesher.MountDepth(Walls(plan, set, cell));
 		private float Stand(Cell cell) => DungeonMesher.StandDepth(Walls(plan, set, cell));

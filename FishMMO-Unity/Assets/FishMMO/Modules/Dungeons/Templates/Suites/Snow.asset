@@ -18,19 +18,19 @@ MonoBehaviour:
   - Kit: Dungeons/Kit/Snow - Built
     Name: Snowed-in Lodge
     Form: 0
-    Weight: 0.33
-    Share: 0.8
+    Weight: 0.5
+    Share: 0.57
     Where: 0
   - Kit: Dungeons/Kit/Snow - Cave
     Name: Winter Den
     Form: 1
-    Weight: 0.66
-    Share: 0.67
+    Weight: 0.75
+    Share: 0.66
     Where: 0
   - Kit: Dungeons/Kit/Snow - Open
     Name: Deep Drifts
     Form: 2
-    Weight: 1
+    Weight: 0.75
     Share: 0.28
     Where: 1
   Presets:
@@ -41,7 +41,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 9
       SideRooms: 7
-      Floors: 1
+      Floors: 3
       Direction: 0
       LockedDoors: 2
       SecretRooms: 2
@@ -61,6 +61,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Snow - Built
@@ -90,7 +95,7 @@ MonoBehaviour:
     Settings:
       MainRooms: 11
       SideRooms: 5
-      Floors: 2
+      Floors: 4
       Direction: 2
       LockedDoors: 0
       SecretRooms: 3
@@ -110,6 +115,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Snow - Open
@@ -129,12 +139,12 @@ MonoBehaviour:
     Uses: []
   - Name: Troll Larder
     About: Everything they caught since autumn hangs at the back.
-    Size: 0
+    Size: 1
     Weight: 1
     Settings:
-      MainRooms: 7
+      MainRooms: 10
       SideRooms: 4
-      Floors: 3
+      Floors: 6
       Direction: 0
       LockedDoors: 0
       SecretRooms: 1
@@ -154,6 +164,11 @@ MonoBehaviour:
       Presets: 1
       Passages: 0.4
       OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Areas: 0
+      AreaKinds: 
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Snow - Cave
@@ -170,18 +185,74 @@ MonoBehaviour:
     - snow troll
     Boss: snow troll
     Uses: []
+  - Name: Under All of It
+    About: The white stops after forty metres. After that it is black.
+    Size: 1
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 10
+      Floors: 8
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 4
+      Loops: 3
+      Shortcuts: 3
+      Holes: 0
+      MiniBosses: 1
+      Vistas: 3
+      Traps: 0.3
+      RoomScale: 1
+      Ruin: 0.7
+      Fits: 3
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0.4
+      Style: 3
+      Presets: 1
+      Passages: 0.4
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 2
+      Areas: 1
+      AreaKinds: 
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Snow - Cave
+          Share: 0.65
+          Where: 0
+          Forms: 01y
+        - Kit: Dungeons/Kit/Snow - Built
+          Share: 0.35
+          Where: 0
+          Forms: 00y
+        Changes: 3
+      Uses:
+      - Chapel
+      - Store
+      - Den
+    Races:
+    - snow troll
+    Boss: snow troll
+    Uses:
+    - Chapel
+    - Store
+    - Den
   marks:
   - Entry: texts/about
     Print: Lodges, dens and barrows under a white that hides them all alike.
   - Entry: kits/Dungeons/Kit/Snow - Built
-    Print: "Dungeons/Kit/Snow - Built\xB7Snowed-in Lodge\xB7Built\xB70.33\xB70.8\xB7Anywhere"
+    Print: "Dungeons/Kit/Snow - Built\xB7Snowed-in Lodge\xB7Built\xB70.5\xB70.57\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Snow - Cave
-    Print: "Dungeons/Kit/Snow - Cave\xB7Winter Den\xB7Cave\xB70.66\xB70.67\xB7Anywhere"
+    Print: "Dungeons/Kit/Snow - Cave\xB7Winter Den\xB7Cave\xB70.75\xB70.66\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Snow - Open
-    Print: "Dungeons/Kit/Snow - Open\xB7Deep Drifts\xB7Open\xB71\xB70.28\xB7Start"
+    Print: "Dungeons/Kit/Snow - Open\xB7Deep Drifts\xB7Open\xB70.75\xB70.28\xB7Start"
   - Entry: presets/The Long Lodge
-    Print: "The Long Lodge\xB7A clan's winter house, one hall leading to the next.\xB7Normal\xB71\xB7werewolf\xB7wolffolk\xB7Barracks,Store,Armoury\xB79\xB77\xB71\xB7Down\xB72\xB72\xB72\xB72\xB70\xB71\xB76\xB70.25\xB71.1\xB70\xB70.3\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Snow - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Snow - Open\xB70.2\xB7Start\xB7Open"
+    Print: "The Long Lodge\xB7A clan's winter house, one hall leading to the next.\xB7Normal\xB71\xB7werewolf\xB7wolffolk\xB7Barracks,Store,Armoury\xB79\xB77\xB73\xB7Down\xB72\xB72\xB72\xB72\xB70\xB71\xB76\xB70.25\xB71.1\xB70\xB70.3\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Snow - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Snow - Open\xB70.2\xB7Start\xB7Open"
   - Entry: presets/Troll Larder
-    Print: "Troll Larder\xB7Everything they caught since autumn hangs at the back.\xB7Small\xB71\xB7snow troll\xB7snow troll\xB7\xB77\xB74\xB73\xB7Down\xB70\xB71\xB75\xB71\xB75\xB73\xB72\xB70.05\xB71.4\xB70\xB70.7\xB73\xB70\xB70\xB72|style Cavern|Dungeons/Kit/Snow - Cave\xB70.75\xB7Anywhere\xB7Cave|Dungeons/Kit/Snow - Open\xB70.25\xB7Middle\xB7Open"
+    Print: "Troll Larder\xB7Everything they caught since autumn hangs at the back.\xB7Normal\xB71\xB7snow troll\xB7snow troll\xB7\xB710\xB74\xB76\xB7Down\xB70\xB71\xB75\xB71\xB75\xB73\xB72\xB70.05\xB71.4\xB70\xB70.7\xB73\xB70\xB70\xB72|style Cavern|Dungeons/Kit/Snow - Cave\xB70.75\xB7Anywhere\xB7Cave|Dungeons/Kit/Snow - Open\xB70.25\xB7Middle\xB7Open"
+  - Entry: presets/Under All of It
+    Print: "Under All of It\xB7The white stops after forty metres. After that it is black.\xB7Normal\xB71\xB7snow troll\xB7snow troll\xB7Chapel,Store,Den\xB710\xB710\xB78\xB7Down\xB72\xB74\xB73\xB73\xB70\xB71\xB73\xB70.3\xB71\xB70.4\xB70.7\xB73\xB70\xB70\xB73|style Shaft|lifts 2|areas 1\xB7|Dungeons/Kit/Snow - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Snow - Built\xB70.35\xB7Anywhere\xB7Built"
   - Entry: presets/Wolf Winter
-    Print: "Wolf Winter\xB7Tracks lead over the drifts, into the rock, and not out again.\xB7Normal\xB71\xB7dire wolf\xB7frost wolf,wolffolk\xB7\xB711\xB75\xB72\xB7Wander\xB70\xB73\xB75\xB71\xB73\xB71\xB70\xB70.1\xB70.95\xB70\xB70.5\xB70\xB70\xB70\xB73|style Rift|Dungeons/Kit/Snow - Open\xB70.4\xB7Start\xB7Open|Dungeons/Kit/Snow - Cave\xB70.6\xB7Anywhere\xB7Cave"
+    Print: "Wolf Winter\xB7Tracks lead over the drifts, into the rock, and not out again.\xB7Normal\xB71\xB7dire wolf\xB7frost wolf,wolffolk\xB7\xB711\xB75\xB74\xB7Wander\xB70\xB73\xB75\xB71\xB73\xB71\xB70\xB70.1\xB70.95\xB70\xB70.5\xB70\xB70\xB70\xB73|style Rift|Dungeons/Kit/Snow - Open\xB70.4\xB7Start\xB7Open|Dungeons/Kit/Snow - Cave\xB70.6\xB7Anywhere\xB7Cave"

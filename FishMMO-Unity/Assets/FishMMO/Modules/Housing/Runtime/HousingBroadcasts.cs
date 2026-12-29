@@ -73,6 +73,64 @@ namespace FishMMO.Shared
 
 		/// <summary>The gate that brought the player to this plot has closed.</summary>
 		GateClosed = 17,
+
+		/// <summary>Another structure already stands there.</summary>
+		SpaceTaken = 18,
+
+		/// <summary>The ground there is too uneven to build on.</summary>
+		GroundNotLevel = 19,
+
+		/// <summary>The request made no sense: a position that is not a number, a turn nobody can pick.</summary>
+		BadRequest = 20,
+
+		/// <summary>The plot already holds as many structures as it may (<see cref="PlotBuildRules.MaxStructuresPerPlot"/>).</summary>
+		PlotFull = 21,
+
+		/// <summary>The request came too soon after the last one of its kind. Nothing was done.</summary>
+		TooFast = 22,
+
+		/// <summary>The requester's character can do nothing right now: it is dead, loading or travelling.</summary>
+		CannotAct = 23,
+
+		/// <summary>The structure would stand on the plot's deed post.</summary>
+		BlocksPost = 24,
+
+		/// <summary>Somebody else is building on the plot.</summary>
+		SomeoneBuilding = 25,
+
+		/// <summary>The requester has no build session on the plot: none was opened, or it has closed.</summary>
+		NotBuilding = 26,
+
+		/// <summary>The requester carries no kit of that structure.</summary>
+		NoKit = 27,
+
+		/// <summary>No such structure stands on the plot.</summary>
+		NoSuchStructure = 28,
+	}
+
+	/// <summary>
+	/// Which request a <see cref="HousingResultBroadcast"/> answers, for the windows that must tell them apart.
+	/// </summary>
+	/// <remarks>
+	/// The plot window reads the plot again after any answer, and the build window acts on the answers to its own requests
+	/// alone. Without this a refused placement would also bring the plot window back over the build window.
+	/// </remarks>
+	public enum HousingRequest : byte
+	{
+		/// <summary>Any request the build window does not make.</summary>
+		Other = 0,
+
+		/// <summary><see cref="HousingBeginBuildingBroadcast"/>.</summary>
+		BeginBuilding = 1,
+
+		/// <summary><see cref="HousingEndBuildingBroadcast"/>.</summary>
+		EndBuilding = 2,
+
+		/// <summary><see cref="HousingPlaceStructureBroadcast"/>.</summary>
+		PlaceStructure = 3,
+
+		/// <summary><see cref="HousingRemoveStructureBroadcast"/>.</summary>
+		RemoveStructure = 4,
 	}
 
 	/// <summary>
@@ -91,10 +149,13 @@ namespace FishMMO.Shared
 
 		/// <summary>How it went.</summary>
 		public HousingResult Result;
+
+		/// <summary>Which request this answers.</summary>
+		public HousingRequest Request;
 	}
 
 	/// <summary>
-	/// Asks to open a build session on a plot the sender owns.
+	/// Asks to open a build session on a plot the sender owns, or may place or remove things on.
 	/// </summary>
 	/// <remarks>
 	/// The plot is named by its database identity rather than by a network object. A foundation is a
@@ -149,7 +210,9 @@ namespace FishMMO.Shared
 	/// <remarks>
 	/// Names a template by identifier and nothing else. The client never says which prefab to spawn,
 	/// only which of the pieces the server offers it wants — so a forged request can only ever ask
-	/// for something that already exists in shipped content.
+	/// for something that already exists in shipped content. Everything here is a wish: the server
+	/// measures the ground itself, and works out the height and the exact turn from its own rules
+	/// (<see cref="PlotBuildRules"/>).
 	/// </remarks>
 	[NetworkType]
 	public struct HousingPlaceStructureBroadcast : IMessage
@@ -163,8 +226,37 @@ namespace FishMMO.Shared
 		/// <summary>Where to put it, relative to the plot's origin.</summary>
 		/// <remarks>
 		/// Plot-relative rather than world-space, so moving a foundation in the editor carries the
-		/// house with it instead of leaving it standing in a field.
+		/// house with it instead of leaving it standing in a field. The height is ignored: a structure
+		/// stands on the ground the server finds under it.
 		/// </remarks>
+		public Vector3 LocalPosition;
+
+		/// <summary>Which way it faces, in degrees about the vertical axis (<see cref="PlotBuildRules.TurnStep"/>).</summary>
+		public float Yaw;
+
+		/// <summary>
+		/// The price the window showed; refused with <see cref="HousingResult.PriceChanged"/> when it is not the
+		/// structure's. Ignored for a kit.
+		/// </summary>
+		public long QuotedPrice;
+
+		/// <summary>True to use a kit from the bags instead of paying (<see cref="PlotStructureTemplate.Kit"/>).</summary>
+		public bool UseKit;
+	}
+
+	/// <summary>
+	/// One structure standing on a plot, as everybody near it sees it (<see cref="PlotFoundationComponent.Structures"/>).
+	/// </summary>
+	[NetworkType]
+	public struct HousingPlacedStructure
+	{
+		/// <summary>The structure's row, named when removing it.</summary>
+		public long StructureID;
+
+		/// <summary>Which structure it is.</summary>
+		public int TemplateID;
+
+		/// <summary>Where it stands, relative to the plot's origin.</summary>
 		public Vector3 LocalPosition;
 
 		/// <summary>Which way it faces, in degrees about the vertical axis.</summary>
@@ -172,7 +264,7 @@ namespace FishMMO.Shared
 	}
 
 	/// <summary>
-	/// Asks to take a structure back off a plot.
+	/// Asks to take a structure back off a plot. It goes to the plot owner's house vault, whoever asks.
 	/// </summary>
 	[NetworkType]
 	public struct HousingRemoveStructureBroadcast : IMessage
