@@ -242,6 +242,7 @@ mark foe 2,4 7,6
 				s.Cut = cell.Cut;
 				s.Wet = cell.Wet;
 				s.Rubble = cell.Rubble;
+				s.Made = cell.Made;
 				if (cell.Use == CellUse.Floor)
 				{
 					room.Floors.Add(In(c));

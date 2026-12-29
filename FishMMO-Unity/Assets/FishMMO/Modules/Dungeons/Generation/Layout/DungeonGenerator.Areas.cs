@@ -18,6 +18,7 @@ namespace FishMMO.Shared.Dungeons
 		private int areaNow = -1;
 		private int areasLaid;
 		/// <summary>How many storeys high each area is and which storey its highest gate is on, in the order one comes to them.</summary>
+		private const int MonumentLow = 28;
 		private int[] areaHeights = new int[0], areaTops = new int[0];
 		/// <summary>The storey one comes into each area on, and after them the one the last is left on: the rooms between two areas lie on it, and both have a gate there.</summary>
 		private int[] areaPasses = new int[0];
@@ -40,6 +41,10 @@ namespace FishMMO.Shared.Dungeons
 			{
 				// Any height there is, the greatest least often.
 				areaHeights[i] = Math.Max(settings.Floors + 3, Math.Min(numbers.Range(AreaLow, AreaHigh), numbers.Range(AreaLow, AreaHigh)));
+				if (settings.AreaKinds.Count > 0 && settings.AreaKinds.TrueForAll(kind => AreaDesigns.Get(kind)?.Walk == AreaWalk.Monument))
+				{
+					areaHeights[i] = Math.Max(areaHeights[i], MonumentLow + numbers.Range(0, 8));
+				}
 			}
 			Array.Sort(areaHeights);
 			if (settings.Direction != DungeonDirection.Up)
@@ -180,6 +185,9 @@ namespace FishMMO.Shared.Dungeons
 			return false;
 		}
 
+		/// <summary>How much wider than another a hall is that a building stands in, in hundredths: there is room to walk round it.</summary>
+		private static int Wider(AreaDesign design) => design.Walk != AreaWalk.Monument ? 100 : design.Monument == MonumentKind.Castle ? 160 : 135;
+
 		/// <summary>The ground one takes up, in cells.</summary>
 		private static float AreaGround(DungeonSettings settings, int height)
 		{
@@ -254,7 +262,35 @@ namespace FishMMO.Shared.Dungeons
 				areaKinds.Add(KindFor(room, kinds));
 			}
 			AreaLevels();
+			Broaden();
 		}
+
+		/// <summary>
+		/// Wider ground for a dungeon with a building's hall in it. The way in lies in the middle of one edge: the hall has to go
+		/// to either side of it, with the rooms before it in between, and as its gates are in the middle of its walls, half of it
+		/// lies further out than the room one comes from. Nothing is laid yet.
+		/// </summary>
+		private void Broaden()
+		{
+			int widest = 0;
+			for (int i = 0; i < areaKinds.Count; i++)
+			{
+				if (areaKinds[i].Walk == AreaWalk.Monument)
+				{
+					widest = Math.Max(widest, (int)((double)settings.RoomScale * 100.0) * (AreaMost + areaHeights[i] / 12) * Wider(areaKinds[i]) / 10000);
+				}
+			}
+			int edge = Math.Min(160, widest * 2 + 24);
+			if (widest > 0 && edge > plan.SizeX)
+			{
+				plan = new DungeonPlan(edge, plan.SizeY, edge);
+				router = new DungeonRouter(plan, settings.Floors);
+			}
+			inland = widest / 2;
+		}
+
+		/// <summary>How many cells further in than usual the first room lies.</summary>
+		private int inland;
 
 		/// <summary>
 		/// The kind of area for a room of the way: one at home in the land the dungeon is built from there, so that a way from a
@@ -273,8 +309,10 @@ namespace FishMMO.Shared.Dungeons
 				bool made = stretch.Roofed && stretch.Inside == kinds[i].Form;
 				// At home only where that land has a kit to make it of.
 				bool home = kinds[i].Suits(kit) && (made || Array.Exists(stretchOf, one => one.Roofed && one.Inside == kinds[i].Form && AreaDesign.LandOf(settings.Mix.Names()[one.Kit]) == land));
-				// There is a labyrinth for every land, but not one in every dungeon.
-				int maze = kinds[i].Walk == AreaWalk.Labyrinth && numbers.Chance(0.75f) ? 700 : 0;
+				// There is a labyrinth for every land, and a building, but not one in every dungeon.
+				int maze = kinds[i].Walk == AreaWalk.Labyrinth && numbers.Chance(0.75f) || kinds[i].Walk == AreaWalk.Monument && numbers.Chance(0.4f) ? 700 : 0;
+				// Under a low roof there is no room for one.
+				maze += kinds[i].Walk == AreaWalk.Monument && areaHeights[areaKinds.Count] < MonumentLow ? 6000 : 0;
 				int score = -i - maze - (areaKinds.Contains(kinds[i]) ? 1000 : 0) + (home ? 4000 : 0) + (made ? 500 : 0);
 				if (score > most)
 				{
@@ -322,7 +360,10 @@ namespace FishMMO.Shared.Dungeons
 				sizeX = sizeX * 118 / 100;
 				sizeZ = sizeZ * 118 / 100;
 			}
-			var wish = new AreaWish { SizeX = Math.Max(14, sizeX * scale / 10000), SizeZ = Math.Max(14, sizeZ * scale / 10000), Levels = height, Top = areaTops[order], Gates = Math.Min(26, 7 + height / 4), In = areaPasses[order], Out = areaPasses[order + 1] };
+			sizeX = sizeX * Wider(areaKinds[order]) / 100;
+			sizeZ = sizeZ * Wider(areaKinds[order]) / 100;
+			int least = areaKinds[order].Walk == AreaWalk.Monument ? areaKinds[order].Monument == MonumentKind.Castle ? areaSize < 2 ? 41 : 38 : 38 : 14;
+			var wish = new AreaWish { SizeX = Math.Max(least, sizeX * scale / 10000), SizeZ = Math.Max(least, sizeZ * scale / 10000), Levels = height, Top = areaTops[order], Gates = Math.Min(26, 7 + height / 4), In = areaPasses[order], Out = areaPasses[order + 1] };
 			RoomPreset area = shelf.Area(areaKinds[order], wish, DungeonRandom.Mix(own, (ulong)areaSize));
 			for (int turn = 0; turn < 8 && area != null; turn += 4)
 			{

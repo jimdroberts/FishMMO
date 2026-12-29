@@ -58,6 +58,9 @@ namespace FishMMO.Shared.Dungeons
 	{
 		/// <summary>Surfaces from here on are the furniture's and, from <see cref="SignSurface"/> on, the locks' colours: past every <see cref="DungeonSurface"/>.</summary>
 		public const int FurnitureSurface = 100, SignSurface = 200;
+		/// <summary>Some of the furniture's: whole stone, stone in blocks, yellow stone, marble and slate.</summary>
+		public const int Smooth = FurnitureSurface + 4, Blocks = FurnitureSurface + 6, Sandstone = FurnitureSurface + 15, Marble = FurnitureSurface + 16, Slate = FurnitureSurface + 17,
+			Timber = FurnitureSurface, Thatch = FurnitureSurface + 11, Bark = FurnitureSurface + 20, Flesh = FurnitureSurface + 21, Cap = FurnitureSurface + 22;
 		/// <summary>The colour of the light in a way out, counted with the locks'.</summary>
 		public const int WayOutSign = 1000;
 

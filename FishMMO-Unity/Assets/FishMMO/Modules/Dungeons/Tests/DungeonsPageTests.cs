@@ -207,12 +207,47 @@ namespace FishMMO.UnitTests
 			Assert.AreEqual("The Frozen Test", design.DisplayName, "one that has a name keeps it");
 		}
 
+		private sealed class OneDungeonMore : DungeonAddOn
+		{
+			public override IReadOnlyList<(string name, string words)> Dungeons { get; } = new[] { ("The Test Deep", "Only here") };
+
+			public override DungeonSettings SettingsOf(string name, DungeonMix mix) => name != "The Test Deep" ? null : new DungeonSettings
+			{
+				MainRooms = 6, Mix = mix, OwnRooms = new List<string> { "room Only Here\nrole Normal\nstyle Any\nform Any\nlevel 0\n....\n....\n....\n...." },
+			};
+		}
+
+		[Test]
+		public void ADungeonOfTheGamesOwn_HasACard_AndIsTakenWithItsRooms()
+		{
+			DungeonAddOn before = DungeonAddOn.Current;
+			try
+			{
+				DungeonAddOn.Current = new OneDungeonMore();
+				DungeonsPage page = Page();
+				Button card = page.Query<Button>(className: "dungeons-card").ToList().Last();
+				Assert.AreEqual("The Test Deep", card.Q<Label>(className: "dungeons-card__name").text);
+				page.Refresh();
+				Assert.IsFalse(card.ClassListContains("dungeons-card--on"));
+				page.TakeOwn("The Test Deep");
+				page.Refresh();
+				Assert.AreEqual(1, design.Settings.OwnRooms.Count);
+				Assert.IsTrue(card.ClassListContains("dungeons-card--on"), "the page shows which it is");
+				page.TakePreset(DungeonPresets.Raid);
+				Assert.AreEqual(DungeonPresets.Raid.Make().MainRooms, design.Settings.MainRooms);
+			}
+			finally
+			{
+				DungeonAddOn.Current = before;
+			}
+		}
+
 		[Test]
 		public void APresetCard_ChangesTheDesign_AndUndoBringsItBack()
 		{
 			DungeonsPage page = Page();
 			int before = design.Settings.MainRooms;
-			Assert.AreEqual(DungeonPresets.All.Count, page.Query<Button>(className: "dungeons-card").ToList().Count);
+			Assert.AreEqual(DungeonPresets.All.Count + (DungeonAddOn.Current?.Dungeons.Count ?? 0), page.Query<Button>(className: "dungeons-card").ToList().Count);
 			page.TakePreset(DungeonPresets.Raid);
 			page.Refresh();
 			Assert.AreSame(DungeonPresets.Raid, DungeonPresets.Of(design.Settings));
@@ -392,8 +427,8 @@ namespace FishMMO.UnitTests
 				Assert.GreaterOrEqual(design.Settings.Floors, DungeonSettings.AreaFloors);
 				Assert.AreEqual("Any that suits its land", DungeonsPage.AreaWords(design.Settings));
 				List<DungeonPicker.Entry> entries = DungeonsPage.AreaEntries(design, number => { if (number == 0) design.Settings.AreaKinds.Clear(); else DungeonsPage.Toggle(design.Settings, number); });
-				CollectionAssert.AreEqual(new[] { "Any that suits its land", "Labyrinths only" }, entries.Where(entry => entry.Group == null).Select(entry => entry.Name));
-				Assert.AreEqual(AreaDesigns.All.Count + 2, entries.Count);
+				CollectionAssert.AreEqual(new[] { "Any that suits its land", "Labyrinths only", "Great buildings only" }, entries.Where(entry => entry.Group == null).Select(entry => entry.Name));
+				Assert.AreEqual(AreaDesigns.All.Count + 3, entries.Count);
 				entries.First(entry => entry.Name == "Ghast Abyss").Pick();
 				Assert.AreEqual("Ghast Abyss", DungeonsPage.AreaWords(design.Settings));
 				Assert.IsTrue(DungeonsPage.AreaEntries(design, null).Any(entry => entry.Name == "Ghast Abyss (in it)"));

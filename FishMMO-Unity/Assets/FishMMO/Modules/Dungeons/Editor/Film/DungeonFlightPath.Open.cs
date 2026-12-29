@@ -119,7 +119,7 @@ namespace FishMMO.Shared.Dungeons
 				}
 			}
 			(float, float) shines = Below(building, area, scale);
-			Vector4 stands = Stands(building, plan, area.Space, scale);
+			Standing stands = Stands(building, plan, area.Space, scale);
 			glide = CinematicWay.Glide(line, Views(physics, line, scale, _ => shines, _ => false, _ => stands), wish.OpenSpeed * scale, OpenView * scale, wish.Longest);
 			return line;
 		}
@@ -140,17 +140,24 @@ namespace FishMMO.Shared.Dungeons
 			return (at - 0.75f * scale, at + 0.75f * scale);
 		}
 
-		/// <summary>The foot of what stands in the middle of a hall, in the world, and in W about how high that is; W 0 where nothing does.</summary>
-		private static Vector4 Stands(DungeonBuilding building, DungeonPlan plan, DungeonSpace space, float scale)
+		/// <summary>What stands in the middle of a hall, in the world.</summary>
+		private struct Standing
+		{
+			public Vector3 At;
+			public float High, Wide;
+		}
+
+		/// <summary>The foot of what stands in the middle of a hall, in the world, about how high that is and how far it reaches; nothing where nothing does.</summary>
+		private static Standing Stands(DungeonBuilding building, DungeonPlan plan, DungeonSpace space, float scale)
 		{
 			AreaSurface look = AreaSurface.Furnished(plan).Find(each => each.Space == space);
 			AreaWorks works = look != null ? AreaWorks.Of(look) : null;
 			if (!(works?.LandmarkAt is Vector3 at))
 			{
-				return Vector4.zero;
+				return default;
 			}
 			at = building.transform.TransformPoint(at);
-			return new Vector4(at.x, at.y, at.z, Mathf.Min(works.LandmarkHigh, 75f) * scale);
+			return new Standing { At = at, High = Mathf.Min(works.LandmarkHigh, 75f) * scale, Wide = works.LandmarkWide * scale };
 		}
 
 		/// <summary>How many places of a line are nearer to something solid than so many metres, or inside it: for tests, and to say so.</summary>
@@ -196,7 +203,7 @@ namespace FishMMO.Shared.Dungeons
 		/// <param name="shining">By the line's points between which heights in the world lies what is worth looking at below, or not numbers: what shines there, or a labyrinth.</param>
 		/// <param name="narrow">By the line's points whether the way leads through a passage there, where all there is to see lies ahead.</param>
 		/// <param name="mark">By the line's points the foot of what stands in the middle there, and in W how high that may be; W 0 for nothing.</param>
-		private static List<Vector3> Views(PhysicsScene physics, List<Vector3> line, float scale, Func<int, (float low, float high)> shining, Func<int, bool> narrow, Func<int, Vector4> mark)
+		private static List<Vector3> Views(PhysicsScene physics, List<Vector3> line, float scale, Func<int, (float low, float high)> shining, Func<int, bool> narrow, Func<int, Standing> mark)
 		{
 			const int Yaws = 24, Pitches = 5, All = Yaws * Pitches;
 			const float Apart = 4f, Far = 110f;
@@ -212,9 +219,9 @@ namespace FishMMO.Shared.Dungeons
 				Vector3 at = line[Mathf.Min(line.Count - 1, k * step)], ahead = line[Mathf.Min(line.Count - 1, k * step + step * 3)] - line[Mathf.Max(0, Mathf.Min(line.Count - 1, k * step) - step)];
 				ahead.y = 0f;
 				(float low, float high) = shining(Mathf.Min(line.Count - 1, k * step));
-				Vector4 stands = mark(Mathf.Min(line.Count - 1, k * step));
-				Vector3 toward = new Vector3(stands.x, Mathf.Clamp(at.y - 4f * scale, stands.y + Mathf.Min(8f * scale, stands.w * 0.4f), stands.y + stands.w * 0.7f), stands.z) - at;
-				bool seenThere = stands.w > 0f && toward.magnitude < 130f * scale && (!physics.Raycast(at, toward, out RaycastHit before, toward.magnitude, ~0, QueryTriggerInteraction.Ignore) || before.distance > toward.magnitude - 0.25f * stands.w - 4f * scale);
+				Standing stands = mark(Mathf.Min(line.Count - 1, k * step));
+				Vector3 toward = new Vector3(stands.At.x, Mathf.Clamp(at.y - 4f * scale, stands.At.y + Mathf.Min(8f * scale, stands.High * 0.4f), stands.At.y + stands.High * 0.7f), stands.At.z) - at;
+				bool seenThere = stands.High > 0f && toward.magnitude < (stands.Wide > 0f ? 260f : 130f) * scale && (!physics.Raycast(at, toward, out RaycastHit before, toward.magnitude, ~0, QueryTriggerInteraction.Ignore) || before.distance > toward.magnitude - 0.25f * stands.High - stands.Wide * 1.4f - 4f * scale);
 				bool ends = k >= count - 8, within = narrow(Mathf.Min(line.Count - 1, k * step));
 				for (int i = 0; i < All; i++)
 				{
@@ -229,7 +236,7 @@ namespace FishMMO.Shared.Dungeons
 						sum += Mathf.Sqrt(seen) * (ray == 4 ? 2f : 1f);
 					}
 					float off = ahead.sqrMagnitude < 1e-4f ? 0f : Vector3.Angle(ahead, new Vector3(ways[i].x, 0f, ways[i].z));
-					worth[k, i] = sum / 10f + (high - low > 3f * scale ? glow * 0.6f : Mathf.Min(glow, 5f) * 0.45f) - (i < Yaws ? 0.6f : 0f) - (i / Yaws == 4 ? glow > 5f && high - low > 3f * scale ? 1f : 4f : 0f) - Mathf.Max(0f, 14f - nearest) * 0.35f - (within ? Mathf.Max(0f, off - 12f) * 0.3f + (i / Yaws == 2 ? 0f : i / Yaws == 1 ? 1f : 3f) : ends ? 0f : Mathf.Max(0f, off - 35f) * 0.035f) + (seenThere ? 4f * Mathf.Clamp01(1.3f - Vector3.Angle(ways[i], toward) / 32f) : 0f);
+					worth[k, i] = sum / 10f + (high - low > 3f * scale ? glow * 0.6f : Mathf.Min(glow, 5f) * 0.45f) - (i < Yaws ? 0.6f : 0f) - (i / Yaws == 4 ? glow > 5f && high - low > 3f * scale ? 1f : 4f : 0f) - Mathf.Max(0f, 14f - nearest) * 0.35f - (within ? Mathf.Max(0f, off - 12f) * 0.3f + (i / Yaws == 2 ? 0f : i / Yaws == 1 ? 1f : 3f) : ends ? 0f : Mathf.Max(0f, off - 35f) * 0.035f) + (seenThere ? (stands.Wide > 0f ? 9f : 4f) * Mathf.Clamp01(1.3f - Vector3.Angle(ways[i], toward) / 32f) : 0f);
 				}
 			}
 			var from = new int[count, All];
@@ -531,7 +538,7 @@ namespace FishMMO.Shared.Dungeons
 				{
 					float share = i / (float)count, round = angle + share * turns * 2f * Mathf.PI;
 					// Wide, then through the middle's neighbourhood, then wide again: near things and far ones by turns.
-					float out_ = 0.56f + 0.16f * Mathf.Cos(i * 2.2f);
+					float out_ = Wide ? 0.82f + 0.06f * Mathf.Cos(i * 2.2f) : 0.56f + 0.16f * Mathf.Cos(i * 2.2f);
 					var want = new Vector3(middle.x + Mathf.Cos(round) * wideX * out_, Mathf.Lerp(from, to, Mathf.Pow(share, 0.85f)), middle.z + Mathf.Sin(round) * wideZ * out_);
 					int stop = Nearest(whole, want, 9f);
 					if (stop >= 0 && stop != stops[stops.Count - 1])
@@ -541,6 +548,9 @@ namespace FishMMO.Shared.Dungeons
 				}
 				return stops;
 			}
+
+			/// <summary>Whether a building fills the middle of it, so that one goes round near the walls.</summary>
+			public bool Wide;
 
 			/// <summary>Where it goes by from one gate of it to another: round and down, past as much of it as there is time for.</summary>
 			/// <param name="before">The cell one comes from.</param>
@@ -573,7 +583,7 @@ namespace FishMMO.Shared.Dungeons
 				for (int i = 1; i <= count; i++)
 				{
 					float share = i / (float)count, now = angle + share * round * way;
-					float out_ = 0.56f + 0.16f * Mathf.Cos(i * 2.2f);
+					float out_ = Wide ? 0.82f + 0.06f * Mathf.Cos(i * 2.2f) : 0.56f + 0.16f * Mathf.Cos(i * 2.2f);
 					var want = new Vector3(middle.x + Mathf.Cos(now) * wideX * out_, Mathf.Lerp(from, to, Mathf.Pow(share, 0.85f)), middle.z + Mathf.Sin(now) * wideZ * out_);
 					int stop = Nearest(whole, want, 9f * Mathf.Min(1f, sizeX / 20f));
 					if (stop >= 0 && stop != stops[stops.Count - 1])

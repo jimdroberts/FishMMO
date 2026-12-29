@@ -149,6 +149,9 @@ namespace FishMMO.Shared.Dungeons
 			if (height.Foot)
 			{
 				Rooted(cast, proud);
+				// Rock goes down farther, which is well where a wall stands on a wall; these cross the middle of a cell, and under
+				// it the ceiling of another is near.
+				cast.Move(p => p.y < Under ? new Vector3(p.x, Under, p.z) : p);
 			}
 		}
 

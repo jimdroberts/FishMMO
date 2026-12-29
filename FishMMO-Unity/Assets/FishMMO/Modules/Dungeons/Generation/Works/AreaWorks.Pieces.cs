@@ -165,7 +165,7 @@ namespace FishMMO.Shared.Dungeons
 					for (int i = Mathf.Max(1, Mathf.RoundToInt(sites.Heads.Count * piece.Share * work.Much)); i > 0; i--)
 					{
 						Vector3 near = sites.Middle + new Vector3(random.Range(-0.5f, 0.5f) * Surface.CountX * Size, 0f, random.Range(-0.5f, 0.5f) * Surface.CountZ * Size);
-						if (!sites.Take(piece.Storeys, piece.Round, near, random, 12f, out Vector3 at, out int free))
+						if (!sites.Take(piece.Storeys, piece.Round, near, random, 12f, out Vector3 at, out int free, Dry && piece.Place == PiecePlace.Open && !piece.Passes))
 						{
 							break;
 						}

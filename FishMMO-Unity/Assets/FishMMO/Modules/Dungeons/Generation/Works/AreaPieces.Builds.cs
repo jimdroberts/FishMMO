@@ -12,6 +12,11 @@ namespace FishMMO.Shared.Dungeons
 			const int Pipes = 15;
 			for (int i = 0; i < Pipes; i++)
 			{
+				if (i == Pipes / 2 || i == Pipes / 2 + 1)
+				{
+					// Open at the back, where they are lowest: one can walk in between them.
+					continue;
+				}
 				float a = i / (float)Pipes, wave = 0.5f + 0.5f * Mathf.Cos(a * Mathf.PI * 2f), tall = s.High * Mathf.Lerp(0.38f, 0.8f, wave), wide = s.Wide * Mathf.Lerp(0.12f, 0.17f, wave), up = w.Design.Surface;
 				Vector3 foot = s.At + s.Turn * Round(a, s.Wide * 0.86f) - Vector3.up;
 				w.Stone.Lathe(W.Trim, foot, 16, new[] { new Vector2(0f, wide * 1.5f), new Vector2(up + 1.5f, wide * 1.3f), new Vector2(up + 1.9f, wide * 0.7f), new Vector2(up + 3f, wide * 0.7f) }, (t, turn) => 0.92f + 0.16f * AreaWorks.Noise((int)(turn * 16f), (int)(t * 4f), 3, s.Seed + i));

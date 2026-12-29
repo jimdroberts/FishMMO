@@ -44,8 +44,11 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>The materials the structure kit's furniture wears, in the order of their surfaces: append, never move.</summary>
 		private static readonly string[] Cloth =
 		{
-			"Timber", "Iron", "Canvas", "Dyed", "Monolith", "Fieldstone", "Stone", "Ash", "Earth", "Bone", "Lamplight", "Thatch", "Glass", "Runelight", "Plaster", "Sandstone", "Marble", "Slate", "Log", "Adobe",
+			"Timber", "Iron", "Canvas", "Dyed", "Monolith", "Fieldstone", "Stone", "Ash", "Earth", "Bone", "Lamplight", "Thatch", "Glass", "Runelight", "Plaster", "Sandstone", "Marble", "Slate", "Log", "Adobe", "Bark", "Flesh", "Cap",
 		};
+
+		/// <summary>Those of them that the buildings of a great area are made of.</summary>
+		private static readonly string[] Walls = { "Monolith", "Stone", "Sandstone", "Marble", "Slate", "Bark", "Flesh", "Cap" };
 
 		public static string PathOf(KitRecipe recipe) => $"{Folder}/{(string.IsNullOrEmpty(recipe.Textures) ? "Any" : WorldEditorAssets.Sanitize(recipe.Textures))}/{recipe.Id}.asset";
 
@@ -639,6 +642,11 @@ namespace FishMMO.Shared.Dungeons
 
 			private KitLook ClothLook(string cloth, StructureFinish finish)
 			{
+				if (finish is StructureFinish.Charred or StructureFinish.Algae && Array.IndexOf(Walls, cloth) >= 0)
+				{
+					// Whole buildings are made of these: soot from floor to spire is no soot. Theirs is laid on by the shader.
+					finish = StructureFinish.None;
+				}
 				string look = $"Structure_{cloth}_{finish}";
 				return finish != StructureFinish.None && System.IO.File.Exists(KitLook.PathOf(look)) ? KitLook.Of(look, Notes) : KitLook.Of("Structure_" + cloth, Notes);
 			}

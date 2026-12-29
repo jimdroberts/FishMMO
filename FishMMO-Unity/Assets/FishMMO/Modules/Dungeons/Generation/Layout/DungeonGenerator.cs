@@ -37,7 +37,7 @@ namespace FishMMO.Shared.Dungeons
 			DungeonSettings wanted = (settings ?? new DungeonSettings()).Clamped();
 			string last = null;
 			DungeonPlan best = null;
-			int bestMissing = int.MaxValue, seen = 0;
+			int bestMissing = int.MaxValue, bestLacks = 0, seen = 0;
 			RoomShelf shelf = wanted.Presets > 0f ? new RoomShelf(wanted, seed) : null;
 			List<DungeonFlow> flows = DungeonFlow.For(wanted.Style);
 			int from = (int)(DungeonRandom.Mix(seed, 0x466C6F77) % (ulong)flows.Count);
@@ -72,13 +72,15 @@ namespace FishMMO.Shared.Dungeons
 					last = report.Errors[0];
 					continue;
 				}
-				if (builder.Missing < bestMissing)
+				int lacks = DungeonAddOn.MissingFrom(plan), missing = builder.Missing + lacks;
+				if (missing < bestMissing)
 				{
 					best = plan;
-					bestMissing = builder.Missing;
+					bestMissing = missing;
+					bestLacks = lacks;
 				}
-				// A dungeon of great areas without any is none: rather look on.
-				if (bestMissing == 0 || ++seen >= FlowChoices && bestMissing < DungeonBuilder.NoArea)
+				// A dungeon of great areas without any is none, nor is one without what the game wants in it: rather look on.
+				if (bestMissing == 0 || ++seen >= FlowChoices && bestMissing < DungeonBuilder.NoArea && bestLacks == 0)
 				{
 					return best;
 				}
@@ -134,8 +136,8 @@ namespace FishMMO.Shared.Dungeons
 	{
 		private readonly DungeonSettings settings;
 		private DungeonRandom random;
-		private readonly DungeonPlan plan;
-		private readonly DungeonRouter router;
+		private DungeonPlan plan;
+		private DungeonRouter router;
 		private readonly List<RouteEnd> starts = new List<RouteEnd>(), ends = new List<RouteEnd>();
 		private readonly List<DungeonSpace> main = new List<DungeonSpace>();
 		private readonly List<(int a, int b)> joins = new List<(int, int)>();
@@ -442,7 +444,7 @@ namespace FishMMO.Shared.Dungeons
 		private DungeonSpace PlaceFirst(RoomShape shape, int sizeX, int sizeZ, int height, int level)
 		{
 			// The entrance is on the outer edge of the plot, so the rest of the dungeon lies before it.
-			int x = (plan.SizeX - sizeX) / 2 + random.Range(-3, 3), z = random.Range(3, 5);
+			int x = (plan.SizeX - sizeX) / 2 + random.Range(-3, 3), z = random.Range(3, 5) + inland;
 			return Carve(RoomRole.Start, shape, x, z, sizeX, sizeZ, height, level, 0, 2);
 		}
 

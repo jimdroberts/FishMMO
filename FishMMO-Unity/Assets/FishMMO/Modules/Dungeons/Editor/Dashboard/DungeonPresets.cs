@@ -34,6 +34,8 @@ namespace FishMMO.Shared.Dungeons
 				made.Style = current.Style;
 				made.Presets = current.Presets;
 				made.Passages = current.Passages;
+				made.Links = current.Links;
+				made.LinkKinds = current.LinkKinds != null ? new List<int>(current.LinkKinds) : new List<int>();
 				made.Areas = current.Areas;
 				made.AreaKinds = current.AreaKinds != null ? new List<int>(current.AreaKinds) : new List<int>();
 				made.Flood = current.Flood;

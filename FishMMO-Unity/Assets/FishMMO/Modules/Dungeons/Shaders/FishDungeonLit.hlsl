@@ -227,7 +227,18 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
         {
             ways = float3x3(normalize(_FishDungeonToGrid[0].xyz), normalize(_FishDungeonToGrid[1].xyz), normalize(_FishDungeonToGrid[2].xyz));
         }
-        float3 faces = mul(ways, (float3)plain), size = abs(faces);
+        float3 faces = mul(ways, (float3)plain);
+        // A thin wall is lit as if it were round. The pattern is laid by how its faces really lie, or it would be drawn out
+        // down the length of them.
+        float3 flatly = cross(placeDown, placeAcross);
+        float even = dot(flatly, flatly);
+        if (even > 1e-16)
+        {
+            flatly *= rsqrt(even);
+            float same = dot(flatly, faces);
+            faces = normalize(lerp(same < 0.0 ? -flatly : flatly, faces, smoothstep(0.62, 0.86, abs(same))));
+        }
+        float3 size = abs(faces);
         uint most = size.x > size.y && size.x > size.z ? 0u : size.y > size.z ? 1u : 2u;
         uint least = size.x < size.y && size.x <= size.z ? 0u : size.y <= size.z ? 1u : 2u;
         // A face square to an axis is that axis's own whichever of the others is called the least.
@@ -254,34 +265,30 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
         mask = lerp(mask, otherMask, less);
         n = lerp(n, otherTS.x * other.along + otherTS.y * other.up + otherTS.z * plain, less);
     }
+    // Near by, the grit and the pores every surface has (the first layer of each set), so that nothing is smooth close to.
+    half close = (half)saturate(1.4 - length(GetWorldSpaceViewDir(input.positionWS)) * 0.07);
+    [branch] if (close > 0.0h)
+    {
+        float2 fine = laid.uv * 5.3, fineAcross = laid.across * 5.3, fineDown = laid.down * 5.3;
+        half3 grain = UnpackNormalScale(SAMPLE_TEXTURE2D_ARRAY_GRAD(_FishLookNormal, sampler_FishLookColour, fine, 0.0, fineAcross, fineDown), close);
+        half tone = SAMPLE_TEXTURE2D_ARRAY_GRAD(_FishLookColour, sampler_FishLookColour, fine, 0.0, fineAcross, fineDown).g;
+        n += grain.x * laid.along + grain.y * laid.up;
+        albedo *= lerp(1.0h, 2.0h * tone, close);
+    }
     [branch] if (abs(input.tangentWS.w) < 0.5h)
     {
-        // Grown rock is large: near by the same pattern again, much finer, so that no face of it is smooth; and over the whole of it beds
-        // and stains, so that no two stretches look alike.
-        half close = (half)saturate(1.4 - length(GetWorldSpaceViewDir(input.positionWS)) * 0.045);
-        [branch] if (close > 0.0h)
-        {
-            DungeonLaid fine = laid;
-            fine.uv = laid.uv * 3.7 + 0.37;
-            fine.across *= 3.7;
-            fine.down *= 3.7;
-            half4 fineMask;
-            half3 fineTS;
-            half3 fineColour = DungeonPattern(fine, slices, bumps, fineMask, fineTS);
-            n += (fineTS.x * laid.along + fineTS.y * laid.up) * (0.75h * close);
-            albedo = lerp(albedo, albedo * 0.55h + fineColour * 0.45h, close) * lerp(1.0h, 0.62h + 0.45h * fineMask.g, close);
-        }
+        // Grown rock is large: over the whole of it lie beds and stains, so that no two stretches look alike.
         float3 q = place + 1.7 * sin(place.zxy * 0.23 + 1.3);
         float stain = sin(q.x * 0.31 + q.y * 0.17) * sin(q.z * 0.27 - q.y * 0.21) + 0.5 * sin(q.x * 0.83 - q.z * 0.61) * sin(q.y * 0.74 + q.z * 0.35);
         // Beds of harder and softer stone, each of its own thickness and hardness: a hard one ends in an edge that catches the light, with
-        // its shade under it. In patches, and nowhere that a bed is smaller than a pixel or two.
+        // dirt under it. In patches, and nowhere that a bed is smaller than a pixel or two.
         float lies = q.y * 0.95 + 0.8 * sin(q.x * 0.19 + 0.6) + 0.7 * sin(q.z * 0.17) + 0.22 * sin(q.x * 0.9 + q.z * 0.7) + 0.35 * sin(q.y * 0.41);
         float layer = floor(lies), across = lies - layer;
         float3 hard = frac(sin(float3(layer - 1.0, layer, layer + 1.0) * 12.9898) * 437.585);
         float edge = 0.10 + 0.12 * hard.y, foot = saturate(1.0 - across / edge), turn = foot * foot * (3.0 - 2.0 * foot);
         float upright = saturate(1.25 - 1.6 * abs(plain.y)) * saturate(1.5 - fwidth(lies) * 5.0) * saturate(0.75 + 0.8 * stain);
         float step_ = (hard.x - hard.y) * upright, tone = lerp(hard.y, hard.x, turn) - 0.5;
-        albedo *= (half)((1.0 + 0.28 * stain + 0.26 * tone * upright) * (1.0 - 0.55 * saturate(step_) * foot * (1.0 - foot) * 4.0));
+        albedo *= (half)((1.0 + 0.28 * stain + 0.26 * tone * upright) * (1.0 - 0.2 * saturate(step_) * foot * (1.0 - foot) * 4.0));
         half3 upward = standing ? (half3)normalize(_FishDungeonToGrid[1].xyz) : half3(0.0h, 1.0h, 0.0h);
         n += upward * (half)(1.5 * step_ * foot * (1.0 - foot) * 4.0 * -1.0);
     }
@@ -295,10 +302,28 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
         albedo *= half3(painted & 31u, painted >> 5 & 31u, painted >> 10 & 31u) / 31.0h;
         half3 cover = half3(painted >> 15 & 15u, painted >> 19 & 15u, painted >> 23 & 15u) / 15.0h;
         half covered = half(painted >> 27) / 31.0h;
-        half patches = (half)(sin(place.x * 0.71 + 1.3 * sin(place.z * 0.37)) * sin(place.z * 0.63 + 1.1 * sin(place.y * 0.45 + place.x * 0.29)));
-        // On what faces up, in patches, and first in the hollows of the stone.
-        matted = smoothstep(1.0h - covered, 1.45h - covered, saturate(n.y * 0.55h + plain.y * 0.45h) + 0.22h * patches + 0.3h * (0.5h - mask.g)) * step(0.01h, covered);
-        albedo = lerp(albedo, cover * cover * (0.65h + 0.7h * mask.g), matted);
+        [branch] if (covered > 0.01h)
+        {
+            half patches = (half)(sin(place.x * 0.71 + 1.3 * sin(place.z * 0.37)) * sin(place.z * 0.63 + 1.1 * sin(place.y * 0.45 + place.x * 0.29)));
+            half drift = (half)(sin(place.x * 0.23 + 1.7 * sin(place.z * 0.19 + 2.0)) * sin(place.z * 0.29 + 1.4 * sin(place.x * 0.17)));
+            // It grows in clumps: the grit of every set, drawn large, is as good a clump as any.
+            float2 clumpAt = laid.uv * 1.7 + laid.uv.yx * float2(0.31, -0.31);
+            float2 clumpAcross = laid.across * 1.75, clumpDown = laid.down * 1.75;
+            half clump = SAMPLE_TEXTURE2D_ARRAY_GRAD(_FishLookColour, sampler_FishLookColour, clumpAt, 0.0, clumpAcross, clumpDown).g;
+            half3 tuft = UnpackNormalScale(SAMPLE_TEXTURE2D_ARRAY_GRAD(_FishLookNormal, sampler_FishLookColour, clumpAt, 0.0, clumpAcross, clumpDown), 1.0h);
+            // On what faces up, in patches, and first in the hollows of the stone: what is trodden stays bare.
+            covered *= 0.86h;
+            half reach = saturate(n.y * 0.55h + plain.y * 0.45h) + 0.26h * patches + 0.42h * (0.5h - mask.g) + 0.5h * (clump - 0.5h);
+            matted = smoothstep(1.0h - covered, 1.4h - covered, reach) * 0.94h;
+            half3 grown = cover * cover;
+            // What is green is not one green: old growth goes brown and dull, fresh growth is dark.
+            half green = saturate((grown.g - max(grown.r, grown.b)) * 14.0h);
+            half3 old = dot(grown, half3(0.3h, 0.5h, 0.2h)) * half3(1.25h, 1.02h, 0.5h);
+            grown = lerp(grown, old, green * saturate(0.45h + 0.4h * drift + 0.25h * patches));
+            grown *= 0.35h + 1.0h * clump + 0.3h * mask.g;
+            albedo = lerp(albedo, grown, matted);
+            n = normalize(n + (tuft.x * laid.along + tuft.y * laid.up) * (matted * 1.1h));
+        }
     }
     half3 emission = _EmissionColor.rgb;
     if (_FishLookEmissionSlice >= 0.0)
@@ -370,7 +395,7 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
     shine *= fires;
     // A flame right at a corner reaches into it; what comes from all round does not.
     half madeOut = FishDungeonMadeOut(albedo);
-    half3 colour = albedo * ((lit + carried) * lerp(0.6h, 1.0h, occlusion) + around * (occlusion * madeOut));
+    half3 colour = albedo * ((lit + carried) * lerp(0.8h, 1.0h, occlusion) + around * (occlusion * madeOut));
     // A glossy face mirrors the lit room round it, most at a glance.
     half facingEye = saturate(dot(n, eye));
     half glance = (1.0h - facingEye) * (1.0h - facingEye);

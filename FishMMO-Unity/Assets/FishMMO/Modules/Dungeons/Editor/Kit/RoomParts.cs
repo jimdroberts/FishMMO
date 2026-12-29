@@ -159,6 +159,8 @@ namespace FishMMO.Shared.Dungeons
 			float wide = Mathf.Clamp(most + forth + 0.006f, 0.07f, 0.12f), flat = Mathf.Min(1f, (wide - forth - 0.004f) / Mathf.Max(most, 0.001f));
 			cast.Move(p => new Vector3(p.x, p.y - height, p.z > -Face ? p.z + Face - forth : (p.z + Face) * flat - forth));
 			Ends(cast, 0f);
+			// It stands out over the edge of the floor it rises from, and there may be nothing under that.
+			cast.Close(Vector3.down, -cast.Foot(), Vector3.right, Vector3.back, 0f);
 			cast.Turn(2).Put(m);
 			m.Turned(Vector3.zero, 180f);
 			// Near by the floor's stones have sides of their own down to their joints; from afar it is one sheet.
@@ -196,6 +198,7 @@ namespace FishMMO.Shared.Dungeons
 			cast.Move(p => new Vector3(p.x, p.y - height, -Mathf.Clamp(-p.z - line, 0.02f, 0.4f)));
 			cast.Close(Vector3.up, top, Vector3.right, Vector3.back, 0f);
 			Ends(cast, 0f);
+			cast.Close(Vector3.down, -cast.Foot(), Vector3.right, Vector3.back, 0f);
 			cast.Turn(2).Put(m);
 			m.Solid(-Half, Half, -height, 0f, -0.25f, 0.08f);
 			return m.Piece;

@@ -327,7 +327,9 @@ namespace FishMMO.Shared.Dungeons
 				}
 				// What is behind it: as good as dark.
 				stone.Four(Roof, face.At(-2.5f, y, back), face.At(2.5f, y, back), face.At(2.5f, y + Storey, back), face.At(-2.5f, y + Storey, back), face.At(0f, y + 2f, 0f), 0.14f, 0.04f);
-				int parts = stone.Afar ? 4 : stone.Far ? 6 : 12;
+				// Twenty-five metres up, the small stones are too small to see.
+				bool small = !stone.Far && level < 5;
+				int parts = stone.Afar ? 4 : stone.Far ? 6 : small ? 12 : 8;
 				float crown = y + Storey - 0.42f, archHigh = crown - (y + Spring) - 0.35f;
 				for (int i = 0; i < parts; i++)
 				{
@@ -346,7 +348,10 @@ namespace FishMMO.Shared.Dungeons
 				for (int k = 0; k < 9 && !stone.Far; k++)
 				{
 					// Dentils under the cornice, balusters along the foot.
-					Slab(Trim, face, -2.4f + k * 0.56f, -2.12f + k * 0.56f, crown - 0.17f, crown, front, front + 0.11f, 0f);
+					if (small)
+					{
+						Slab(Trim, face, -2.4f + k * 0.56f, -2.12f + k * 0.56f, crown - 0.17f, crown, front, front + 0.11f, 0f);
+					}
 					if (k > 0 && k < 8 && level > 0)
 					{
 						Slab(Trim, face, -2.3f + k * 0.51f, -2.16f + k * 0.51f, y + 0.1f, y + 0.85f, front - 0.28f, front - 0.14f, 0f);
@@ -442,13 +447,13 @@ namespace FishMMO.Shared.Dungeons
 		// ── Kings ─────────────────────────────────────────────────────
 
 		/// <summary>A robed figure on a foot, high as it is said to be, that holds what its seed gives it.</summary>
-		public void King(Vector3 at, Vector3 way, float high, DungeonRandom random, int seed, bool pours = true)
+		public void King(Vector3 at, Vector3 way, float high, DungeonRandom random, int seed, bool pours = true, bool jars = false)
 		{
 			Quaternion turn = Quaternion.LookRotation(way, Vector3.up);
 			Vector3 P(float x, float y, float z) => at + turn * new Vector3(x * high, y * high, z * high);
 			float yaw = turn.eulerAngles.y;
 			FallKind falls = FallOf(Design);
-			bool jar = pours && Design.Under != AreaBelow.Ground && Design.Under != AreaBelow.Abyss && !Design.IsRoom && (seed % 10 < 6 || Design.Under == AreaBelow.Water);
+			bool jar = jars || pours && Design.Under != AreaBelow.Ground && Design.Under != AreaBelow.Abyss && !Design.IsRoom && (seed % 10 < 6 || Design.Under == AreaBelow.Water);
 			int holds = jar ? 0 : 1 + seed % 3;
 			stone.Block(Rock, P(0f, 0.02f, 0f), new Vector3(0.17f, 0.045f, 0.155f) * high, turn, 0.02f * high);
 			stone.Block(Trim, P(0f, 0.075f, 0f), new Vector3(0.148f, 0.018f, 0.135f) * high, turn, 0.008f * high);
@@ -461,7 +466,7 @@ namespace FishMMO.Shared.Dungeons
 			}.Scaled(high), (t, a) => 1f + 0.085f * Mathf.Clamp01(1f - t * 1.7f) * Mathf.Sin(a * Mathf.PI * 2f * folds) + 0.025f * Mathf.Clamp01(1f - t * 1.2f) * Mathf.Sin(a * Mathf.PI * 2f * (folds * 2 + 1)), 0.6f, 0.78f, yaw);
 			// The belt, and its end hanging down before.
 			stone.Lathe(Trim, P(0f, 0.495f, 0f), 24, new[] { new Vector2(0f, 0.088f), new Vector2(0.004f, 0.097f), new Vector2(0.026f, 0.097f), new Vector2(0.03f, 0.088f) }.Scaled(high), null, 0.9f, 0.8f, yaw);
-			stone.Block(Trim, P(0f, 0.40f, 0.088f), new Vector3(0.016f, 0.10f, 0.006f) * high, turn * Quaternion.Euler(-6f, 0f, 0f), 0.003f * high);
+			stone.Block(Trim, P(0f, 0.40f, 0.081f), new Vector3(0.016f, 0.10f, 0.006f) * high, turn * Quaternion.Euler(-3.5f, 0f, 0f), 0.003f * high);
 			for (int hand = -1; hand <= 1; hand += 2)
 			{
 				// Shoulder, elbow, wrist; a wide sleeve that hangs from the arm.

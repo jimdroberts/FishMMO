@@ -76,7 +76,8 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void NoTwoDesigns_AreLaidOutAlike()
 		{
-			IEnumerable<string> twice = AreaDesigns.All.GroupBy(design => (design.Plan, design.Plan == AreaPlan.Own ? design.Hollow : AreaHollow.Cavern, design.Rise, design.Walk))
+			// What tells those with a building in them apart is the building.
+			IEnumerable<string> twice = AreaDesigns.All.Where(design => design.Monument == MonumentKind.None).GroupBy(design => (design.Plan, design.Plan == AreaPlan.Own ? design.Hollow : AreaHollow.Cavern, design.Rise, design.Walk))
 				.Where(alike => alike.Count() > 1).Select(alike => string.Join(" and ", alike.Select(design => design.Name)));
 			Assert.That(twice, Is.Empty);
 		}

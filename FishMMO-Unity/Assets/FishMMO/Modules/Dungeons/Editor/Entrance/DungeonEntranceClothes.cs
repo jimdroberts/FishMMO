@@ -169,7 +169,7 @@ namespace FishMMO.Shared.Dungeons
 			{
 				return null;
 			}
-			KitLook look = KitLook.Of(AssetDatabase.GetAssetPath(ground), notes);
+			KitLook look = KitLook.Outside(AssetDatabase.GetAssetPath(ground), notes);
 			var turf = new Material(Source(Plain)) { name = FacePrefix + "Ground" };
 			Bare(turf);
 			Paint(turf, ground.diffuseTexture, ground.normalMapTexture, ground.maskMapTexture);
@@ -214,7 +214,7 @@ namespace FishMMO.Shared.Dungeons
 			Vector2 repeats;
 			if (worn.TryGetValue(surface, out KitSurface own))
 			{
-				KitLook look = KitLook.Of(own.Look, notes);
+				KitLook look = KitLook.Outside(own.Look, notes);
 				UnityEngine.Object asset = AssetDatabase.LoadMainAssetAtPath(KitLook.PathOf(Drawn(own.Look)));
 				if (asset is TerrainLayer ground)
 				{

@@ -49,17 +49,33 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>What tells it from every other in a set of textures.</summary>
 		public string Key => $"{Colour}|{Normal}|{Mask}|{Glow}";
 
+		/// <summary>What every surface shows from a hand's breadth.</summary>
+		public static readonly KitLook Grain = new KitLook
+		{
+			Name = "Grain", Colour = new KitTile(KitPaintStore.Grain, 0), Normal = new KitTile(KitPaintStore.Grain, 0), Mask = new KitTile(KitPaintStore.Grain, 0),
+		};
+
 		private static readonly Dictionary<string, KitLook> known = new Dictionary<string, KitLook>();
 
-		public static void Forget() => known.Clear();
+		public static void Forget()
+		{
+			known.Clear();
+			KitTextures.Forget();
+		}
 
 		/// <summary>The path of a look's asset (<see cref="KitSurface.Look"/>).</summary>
 		public static string PathOf(string look) => look.StartsWith("Assets/", System.StringComparison.Ordinal) ? look : $"{Materials}{look}.mat";
 
 		/// <summary>Reads a look; plain stone, with a note, for one the project does not have.</summary>
-		public static KitLook Of(string look, List<string> notes)
+		public static KitLook Of(string look, List<string> notes) => Of(look, notes, true);
+
+		/// <summary>Reads a look with the biome's own pictures, as whatever stands out on the land shows it: nothing painted anew.</summary>
+		public static KitLook Outside(string look, List<string> notes) => Of(look, notes, false);
+
+		private static KitLook Of(string look, List<string> notes, bool painted)
 		{
-			if (known.TryGetValue(look, out KitLook made))
+			string key = painted ? look : "Outside " + look;
+			if (known.TryGetValue(key, out KitLook made))
 			{
 				return made;
 			}
@@ -68,27 +84,48 @@ namespace FishMMO.Shared.Dungeons
 			if (asset is TerrainLayer ground)
 			{
 				made = Of(ground);
+				if (painted && KitPaintStore.ForGround(ground.name, out string floor, out float across))
+				{
+					made.InItsColour(floor, across);
+					if (floor.EndsWith(KitPaint.SwardBody, System.StringComparison.Ordinal))
+					{
+						// Moss under open sky is a bright green; in lamplight it is a deep one.
+						float grey = (made.Tint.r + made.Tint.g + made.Tint.b) / 3f;
+						made.Tint = Color.Lerp(made.Tint, new Color(grey, grey, grey * 0.8f, 1f), 0.3f) * 0.72f;
+						made.Tint.a = 1f;
+					}
+				}
 			}
 			else if (asset is Material material)
 			{
 				made = Of(material);
+				if (painted)
+				{
+					made.Painted(material.name);
+				}
 				if (material.name.StartsWith("Cave_", System.StringComparison.Ordinal))
 				{
-					made.Tile(material.name.StartsWith("Cave_Magma", System.StringComparison.Ordinal), notes);
+					made.Tile(material.name.StartsWith("Cave_Magma", System.StringComparison.Ordinal), notes, painted);
 				}
-				else if (material.name.StartsWith("Structure_Fieldstone", System.StringComparison.Ordinal))
+				else if (material.name.StartsWith("Structure_Fieldstone", System.StringComparison.Ordinal) && !KitPaintStore.Is(made.Colour.Path))
 				{
 					// Laid for the walls of a town, seen from the road: from inside a room its stones were taller than people.
 					made.Tiling *= 2f;
 				}
 			}
+			else if (painted && KitPaintStore.For(look, out _, out _, out _))
+			{
+				// Only dungeons have it: there is no material of it to read.
+				made = new KitLook();
+				made.Painted(look);
+			}
 			else
 			{
 				notes?.Add($"There is no look '{look}' (author the biome art first); plain stone is used.");
-				made = look == "Structure_Stone" ? new KitLook() : Of("Structure_Stone", null);
+				made = look == "Structure_Stone" ? new KitLook() : Of("Structure_Stone", null, painted);
 			}
 			made.Name = look;
-			known.Add(look, made);
+			known.Add(key, made);
 			return made;
 		}
 
@@ -96,9 +133,9 @@ namespace FishMMO.Shared.Dungeons
 		/// A crystal's or a mushroom's art is one gradient along its own shape: on anything else it is a row of stripes. It gives
 		/// its colour, and a mineral that repeats gives the grain; what glows does so faintly all over, lava in its cracks.
 		/// </summary>
-		private void Tile(bool magma, List<string> notes)
+		private void Tile(bool magma, List<string> notes, bool painted)
 		{
-			KitLook grain = Of(magma ? "Rock_Hyaloclastite" : "Rock_Halite", notes);
+			KitLook grain = Of(magma ? "Rock_Hyaloclastite" : "Rock_Halite", notes, painted);
 			Colour = grain.Colour;
 			Normal = grain.Normal;
 			Mask = grain.Mask;
@@ -108,6 +145,43 @@ namespace FishMMO.Shared.Dungeons
 			Emission *= magma ? 3f : 0.06f;
 			Smoothness = Mathf.Min(1f, 0.4f + Smoothness);
 			Bump = grain.Bump;
+		}
+
+		/// <summary>Painted anew in the colour it has on the land over the dungeon: how it is broken or trodden shows from a step away.</summary>
+		private void InItsColour(string painted, float metres)
+		{
+			Color own = KitTextures.MeanOf(Colour) * Tint.linear * (1f / KitPaintStore.Pale);
+			float light = Mathf.Max(1f, own.maxColorComponent);
+			Tint = new Color(own.r / light, own.g / light, own.b / light, 1f).gamma;
+			Colour = Normal = Mask = new KitTile(painted, 0);
+			Glow = default;
+			Tiling = Vector2.one / metres;
+			Smoothness = Bump = 1f;
+		}
+
+		/// <summary>The structure kit's bodies as a dungeon shows them, from a step away: painted anew, in the palette's own colour.</summary>
+		private void Painted(string material)
+		{
+			if (KitPaintStore.ForRock(material, out string rock, out float laid))
+			{
+				InItsColour(rock, laid);
+				return;
+			}
+			if (!KitPaintStore.For(material, out string path, out Color? colour, out float metres))
+			{
+				return;
+			}
+			Colour = Normal = Mask = new KitTile(path, 0);
+			Tiling = Vector2.one / metres;
+			Smoothness = Bump = 1f;
+			if (colour.HasValue)
+			{
+				// So that the surface as a whole is of the palette's colour.
+				Color light = colour.Value.linear * (0.9f / KitPaintStore.Pale);
+				float most = Mathf.Max(1f, light.maxColorComponent);
+				Tint = new Color(light.r / most, light.g / most, light.b / most, 1f).gamma;
+				Tint.a = 1f;
+			}
 		}
 
 		private static KitLook Of(TerrainLayer ground)

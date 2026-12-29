@@ -19,12 +19,14 @@ namespace FishMMO.Shared.Dungeons
 			AddFirst(made);
 			AddMore(made);
 			AddMazes(made);
+			AddMonuments(made);
 			return Sorted(made);
 		}
 
 		static partial void AddFirst(List<AreaDesign> into);
 		static partial void AddMore(List<AreaDesign> into);
 		static partial void AddMazes(List<AreaDesign> into);
+		static partial void AddMonuments(List<AreaDesign> into);
 
 		private static AreaDesign[] Sorted(List<AreaDesign> designs)
 		{

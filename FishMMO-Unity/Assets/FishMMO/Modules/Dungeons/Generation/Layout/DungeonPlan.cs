@@ -349,6 +349,8 @@ namespace FishMMO.Shared.Dungeons
 		public bool Wet;
 		/// <summary>Whether a pile of rubble lies on its floor, beside its middle: cover, and no hindrance.</summary>
 		public bool Rubble;
+		/// <summary>Whether hands made it, in a place that is rock all round: its floor is level and its walls are straight, for the masonry on them.</summary>
+		public bool Made;
 
 		public EdgeKind this[int side]
 		{

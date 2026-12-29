@@ -31,9 +31,12 @@ namespace FishMMO.Shared.Dungeons
 			Mason m = CaveWalls.Begin(far, DungeonRole.Stair, "Rock Steps " + (variant + 1));
 			float[] xs = far ? new[] { -Half, Half } : new[] { -Half, -1.25f, 0.1f, 1.35f, Half };
 			int seed = 41 + variant * 3;
-			float X(int k, int step) => k == 0 || k == xs.Length - 1 ? xs[k] : xs[k] + 0.5f * (CaveRock.Hash(k, step, seed + 2) - 0.5f);
-			float Nose(int k, int step) => step >= Count ? Length : step * Run + (far ? 0f : 0.09f * (CaveRock.Hash(k, step, seed) - 0.5f));
-			float Tread(int k, int step, bool nose) => (step + 1) * Rise - (far || step == Count - 1 ? 0f : (nose ? 0.045f : 0.02f) * CaveRock.Hash(k, step, seed + 1) + (k == 0 || k == xs.Length - 1 ? 0f : 0.015f));
+			bool Side(int k) => k == 0 || k == xs.Length - 1;
+			// Every flight has the same sides: two of them lie beside each other and meet step for step.
+			float Chance(int k, int step, int of) => Side(k) ? CaveRock.Hash(0, step, 41 + of) : CaveRock.Hash(k, step, seed + of);
+			float X(int k, int step) => Side(k) ? xs[k] : xs[k] + 0.5f * (Chance(k, step, 2) - 0.5f);
+			float Nose(int k, int step) => step >= Count ? Length : step * Run + (far ? 0f : 0.09f * (Chance(k, step, 0) - 0.5f));
+			float Tread(int k, int step, bool nose) => (step + 1) * Rise - (far || step == Count - 1 ? 0f : (nose ? 0.045f : 0.02f) * Chance(k, step, 1) + (Side(k) ? 0f : 0.015f));
 			for (int i = 0; i < Count; i++)
 			{
 				for (int k = 0; k + 1 < xs.Length; k++)

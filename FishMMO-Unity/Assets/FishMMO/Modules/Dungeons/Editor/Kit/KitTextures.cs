@@ -28,6 +28,11 @@ namespace FishMMO.Shared.Dungeons
 			internal string Wanted;
 			private Color[] means;
 
+			public Order()
+			{
+				Add(KitLook.Grain);
+			}
+
 			public void Add(KitLook look)
 			{
 				if (!Keys.Contains(look.Key))
@@ -43,7 +48,11 @@ namespace FishMMO.Shared.Dungeons
 			/// <summary>The average colour of a look's picture, as light. Once the set is made.</summary>
 			public Color Mean(KitLook look)
 			{
-				means ??= Means(PathOf(KitFiles.Textures, Name, ProceduralArtLookArrays.Kind.Colour), Tiles[0].Count);
+				if (means == null)
+				{
+					ProceduralArtLookArrays.Grid(Tiles[0].Count, ColourSide, out int columns, out int rows);
+					means = Means(PathOf(KitFiles.Textures, Name, ProceduralArtLookArrays.Kind.Colour), columns, rows);
+				}
 				return means[Layer(look)];
 			}
 
@@ -55,10 +64,10 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>A browser is given no more than this of any prop's texture either; how smooth and how hollow a place is needs less.</summary>
-		private const int ColourSide = 512, NormalSide = 512, MaskSide = 256;
-		private const int Version = 1;
+		private const int ColourSide = 1024, NormalSide = 1024, MaskSide = 512;
+		private const int Version = 2;
 		/// <summary>Most cut squares held at once: a quarter of a gigabyte.</summary>
-		private const int MostHeld = 256;
+		private const int MostHeld = 64;
 
 		private static readonly ProceduralArtLookArrays.Kind[] Kinds = ProceduralArtLookArrays.Kinds;
 
@@ -133,19 +142,19 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>The average of every square of a set's image; a sixteenth of the pixels tell it.</summary>
-		private static Color[] Means(string path, int count)
+		private static Color[] Means(string path, int columns, int rows)
 		{
-			var means = new Color[count];
+			var means = new Color[columns * rows];
 			var image = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
 			try
 			{
-				if (!File.Exists(path) || !image.LoadImage(File.ReadAllBytes(path)) || !ProceduralArtLookArrays.Grid(count, ColourSide, out int columns, out int rows))
+				if (!File.Exists(path) || !image.LoadImage(File.ReadAllBytes(path)))
 				{
 					throw new InvalidOperationException($"{path} cannot be read.");
 				}
 				Color32[] pixels = image.GetPixels32();
 				int wide = image.width / columns, high = image.height / rows;
-				for (int i = 0; i < count; i++)
+				for (int i = 0; i < means.Length; i++)
 				{
 					Color sum = Color.clear;
 					int taken = 0;
@@ -166,10 +175,37 @@ namespace FishMMO.Shared.Dungeons
 			return means;
 		}
 
+		private static readonly Dictionary<string, Color[]> whole = new Dictionary<string, Color[]>();
+
+		public static void Forget() => whole.Clear();
+
+		/// <summary>The average colour, as light, of a picture of the project's art or of one of its squares.</summary>
+		public static Color MeanOf(KitTile tile)
+		{
+			if (tile.Path == null)
+			{
+				return Color.white;
+			}
+			if (!whole.TryGetValue(tile.Path, out Color[] means))
+			{
+				int columns = 1, rows = 1;
+				if (tile.Slice >= 0 && AssetImporter.GetAtPath(tile.Path) is TextureImporter importer)
+				{
+					var settings = new TextureImporterSettings();
+					importer.ReadTextureSettings(settings);
+					columns = Mathf.Max(1, settings.flipbookColumns);
+					rows = Mathf.Max(1, settings.flipbookRows);
+				}
+				// All of them at once: the picture is large, and a kit asks for more than one.
+				whole.Add(tile.Path, means = Means(tile.Path, columns, rows));
+			}
+			return means[Mathf.Clamp(tile.Slice, 0, means.Length - 1)];
+		}
+
 		/// <summary>Everything the arrays depend on: which squares in which order, and how old the images they are cut from are.</summary>
 		private static string Print(Order order, Dictionary<string, string> stamps)
 		{
-			var text = new StringBuilder().Append(Version).Append(' ').Append(ColourSide).Append(' ').Append(NormalSide).Append(' ').Append(MaskSide);
+			var text = new StringBuilder().Append(Version).Append('.').Append(KitPaintStore.Version).Append(' ').Append(ColourSide).Append(' ').Append(NormalSide).Append(' ').Append(MaskSide);
 			foreach (List<KitTile> tiles in order.Tiles)
 			{
 				foreach (KitTile tile in tiles)
@@ -208,6 +244,11 @@ namespace FishMMO.Shared.Dungeons
 			var cut = new Dictionary<(string, int), Color32[]>();
 			foreach (KeyValuePair<string, HashSet<int>> image in wanted)
 			{
+				if (KitPaintStore.Is(image.Key))
+				{
+					cut.Add((image.Key, 0), KitPaintStore.Map(image.Key, kind, side));
+					continue;
+				}
 				Cut(image.Key, image.Value, side, cut);
 			}
 			var plain = new Color32[side * side];

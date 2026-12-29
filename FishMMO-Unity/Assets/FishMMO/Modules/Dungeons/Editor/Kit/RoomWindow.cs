@@ -76,6 +76,8 @@ namespace FishMMO.Shared.Dungeons
 			KitCast whole = KitCast.Of(wall).Drop(p => p.z > -0.001f);
 			whole.Solid.Clear();
 			RoomWalls.Rooted(whole, 0f);
+			// Seen from a storey below, up through a hole beside it.
+			whole.Close(Vector3.down, -whole.Foot(), Vector3.right, Vector3.back, 0f);
 			KitCast left = whole.Copy().Keep(Vector3.right, -Wide), right = whole.Copy().Keep(Vector3.left, -Wide);
 			KitCast middle = whole.Copy().Keep(Vector3.right, Wide).Keep(Vector3.left, Wide);
 			KitCast under = middle.Copy().Keep(Vector3.up, Low), over = middle.Copy().Keep(Vector3.down, -Top);

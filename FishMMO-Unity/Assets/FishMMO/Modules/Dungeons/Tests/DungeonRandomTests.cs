@@ -666,6 +666,9 @@ namespace FishMMO.UnitTests
 				+ string.Join(", ", System.Linq.Enumerable.Select(hits, h => $"{h.point.y - at.y:0.000} ({h.collider.GetType().Name})"));
 		}
 
+		/// <summary>As deep as uneven ground may lie under the level it is planned at (0.17), and the gap a body keeps to it.</summary>
+		private const float Dip = 0.185f;
+
 		[Test]
 		public void APlayer_WalksFromTheArrivalToTheBossAndBack([NUnit.Framework.Range(0, 11)] int number)
 		{
@@ -689,8 +692,8 @@ namespace FishMMO.UnitTests
 					Assert.IsTrue(body.Grounded, $"arrival {i} has a floor; {found}");
 					// Never in the ground. How far over it goes by the size of the dungeon: ground dips a little, and more where all is larger.
 					float down = host.World(arrival.Position).y - body.Feet.y;
-					Assert.Less(-down, 0.15f, $"arrival {i} is in the ground; {found}");
-					Assert.Less(down, 0.15f * host.Scale, $"arrival {i} is over the ground; {found}");
+					Assert.Less(-down, Dip, $"arrival {i} is in the ground; {found}");
+					Assert.Less(down, Dip * host.Scale, $"arrival {i} is over the ground; {found}");
 					Assert.IsTrue(host.Holds(body.Feet));
 					Vector3 under = body.Feet;
 					under.y = host.Origin.y - 3f;

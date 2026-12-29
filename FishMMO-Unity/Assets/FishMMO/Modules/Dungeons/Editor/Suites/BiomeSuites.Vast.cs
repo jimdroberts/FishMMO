@@ -127,6 +127,24 @@ Woodland|The Way under the Way|So deep the trees close over it, and then the gro
 						}
 					}
 				}
+				else if (i % 9 == 1)
+				{
+					// Buildings one goes into: those of the lands it is built from, or all there are where these have none.
+					var own = new List<int>();
+					var all = new List<int>();
+					foreach (AreaDesign design in AreaDesigns.All)
+					{
+						if (design.Monument != MonumentKind.None)
+						{
+							all.Add(design.Number);
+							if (made.Mix.Kits.Exists(kit => design.Suits(kit.Kit)))
+							{
+								own.Add(design.Number);
+							}
+						}
+					}
+					made.AreaKinds.AddRange(own.Count > 0 ? own : all);
+				}
 				made.Fits = like.Settings.Fits;
 				made.FitsWide = like.Settings.FitsWide;
 				made.BossFits = like.Settings.BossFits;

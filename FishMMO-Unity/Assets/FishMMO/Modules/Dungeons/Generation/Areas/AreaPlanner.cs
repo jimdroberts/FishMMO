@@ -105,16 +105,31 @@ namespace FishMMO.Shared.Dungeons
 		/// <param name="planner">What it was laid by, for what stands where.</param>
 		public static RoomLayout Lay(AreaDesign design, in AreaWish wish, ulong seed, out AreaPlanner planner)
 		{
-			planner = new AreaPlanner(design, wish, seed);
 			// Every gate has a way of its own to it: with fewer of them the great ways are seen for what they are.
-			return planner.Lay(design.Walk == AreaWalk.Strewn ? wish.Gates : Math.Max(7, wish.Gates * 7 / 10));
+			int gates = design.Walk == AreaWalk.Strewn ? wish.Gates : Math.Max(7, wish.Gates * 7 / 10);
+			planner = new AreaPlanner(design, wish, seed);
+			RoomLayout layout = planner.Lay(gates);
+			// A hall that is there for its building is laid again when that found no room in it, or no way led to it.
+			for (int again = 1; again < 4 && !planner.HasItsMonument; again++)
+			{
+				var other = new AreaPlanner(design, wish, DungeonRandom.Mix(seed, 0xA4ED00UL + (ulong)again));
+				RoomLayout another = other.Lay(gates);
+				if (another != null && (layout == null || other.HasItsMonument))
+				{
+					planner = other;
+					layout = another;
+				}
+			}
+			return layout;
 		}
 
 		private RoomLayout Lay(int gates)
 		{
 			Hollow();
 			Maze();
+			Raise();
 			Measure();
+			MonumentFloors();
 			MazeGround();
 			if (!Gates(gates))
 			{
@@ -361,7 +376,7 @@ namespace FishMMO.Shared.Dungeons
 		private bool Fits(int x, int z, int high)
 		{
 			int y = high >> 2;
-			if (high < Least || alcove != null && alcove[Column(x, z)] || !Air(x, z, y) || !Air(x, z, y + 1) || gaps.Count > 0 && (Gapped(x, z, y - 1) || Gapped(x, z, y) || Gapped(x, z, y + 1)))
+			if (high < Least || !Within(x, z) || Built(Column(x, z), y) || alcove != null && alcove[Column(x, z)] || !Air(x, z, y) || !Air(x, z, y + 1) || gaps.Count > 0 && (Gapped(x, z, y - 1) || Gapped(x, z, y) || Gapped(x, z, y + 1)))
 			{
 				return false;
 			}
@@ -524,7 +539,7 @@ namespace FishMMO.Shared.Dungeons
 								break;
 							}
 							// Nothing of the hollow behind it, there or right over or under, all the way out.
-							good = !Air(ox, oz, y) && !Air(ox, oz, y + 1) && !Air(ox, oz, y - 1);
+							good = !Built(Column(ox, oz)) && !Air(ox, oz, y) && !Air(ox, oz, y + 1) && !Air(ox, oz, y - 1);
 						}
 						if (good)
 						{

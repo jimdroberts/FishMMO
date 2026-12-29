@@ -123,6 +123,13 @@ namespace FishMMO.Shared.Dungeons
 				// Closed from below too: there may be a hole in the floor beside it.
 				m.SolidFace(Q(a, 0f), Q(b, 0f), Vector3.zero, Vector3.zero, Vector3.down);
 			}
+			if (!height.Crown)
+			{
+				// Its flat sides too, close under its top, where a flight beside it comes up to it.
+				float under = top - 0.35f;
+				m.SolidFace(new Vector3(0f, under, -Solid), new Vector3(0f, top, -Solid), new Vector3(0f, top, 0f), new Vector3(0f, under, 0f), Vector3.right);
+				m.SolidFace(new Vector3(-Solid, under, 0f), new Vector3(-Solid, top, 0f), new Vector3(0f, top, 0f), new Vector3(0f, under, 0f), Vector3.forward);
+			}
 		}
 
 		// ── Pillars ───────────────────────────────────────────────────

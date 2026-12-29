@@ -79,11 +79,67 @@ namespace FishMMO.Shared.Dungeons
 				d.Settings.AreaKinds = AreaDesigns.All.Where(each => each.Walk == AreaWalk.Labyrinth).Select(each => each.Number).OrderBy(each => each).ToList();
 				return;
 			}
+			if (number == Buildings)
+			{
+				d.Settings.AreaKinds = AreaDesigns.All.Where(each => each.Monument != MonumentKind.None).Select(each => each.Number).OrderBy(each => each).ToList();
+				return;
+			}
 			Toggle(d.Settings, number);
 		}, true);
 
+		/// <summary>How much of the way leads through chambers of its own, and which kinds those are.</summary>
+		private void LinkControls(VisualElement section)
+		{
+			Part(section, "Linking chambers", "How many of the crossings are whole chambers laid for this dungeon alone: a causeway over still water, a hall of piers, a stair down a well.", 0f, 1f, d => d.Settings.Links, (d, v) => d.Settings.Links = v, true);
+			Button pick = Press(section, string.Empty, "Which kinds of linking chamber it may have. Pick one again to take it out.", null);
+			pick.AddToClassList("dungeons-pick");
+			pick.clicked += () => DungeonPicker.Show(pick.worldBound, "Linking chambers", LinkEntries(design.Settings, number => Change("Pick a linking chamber", d => ToggleLink(d.Settings, number), true)));
+			refreshers.Add(() =>
+			{
+				pick.text = LinkWords(design.Settings);
+				pick.style.display = design.Settings.Links > 0f && design.Settings.Passages > 0f ? DisplayStyle.Flex : DisplayStyle.None;
+			});
+		}
+
+		/// <summary>Takes a kind of linking chamber into a dungeon, or out of it when it has it; 0 for any.</summary>
+		public static void ToggleLink(DungeonSettings settings, int number)
+		{
+			settings.LinkKinds = settings.LinkKinds ?? new List<int>();
+			if (number == 0)
+			{
+				settings.LinkKinds.Clear();
+			}
+			else if (!settings.LinkKinds.Remove(number))
+			{
+				settings.LinkKinds.Add(number);
+				settings.LinkKinds.Sort();
+			}
+		}
+
+		/// <summary>The kinds of linking chamber as the list shows them.</summary>
+		public static List<DungeonPicker.Entry> LinkEntries(DungeonSettings settings, Action<int> pick)
+		{
+			var entries = new List<DungeonPicker.Entry> { new DungeonPicker.Entry(null, "Any there are", () => pick(0)) };
+			foreach (LinkKind kind in Enum.GetValues(typeof(LinkKind)))
+			{
+				int number = (int)kind;
+				string name = LinkChambers.NameOf(kind);
+				entries.Add(new DungeonPicker.Entry("Kinds", settings.LinkKinds != null && settings.LinkKinds.Contains(number) ? name + " (in it)" : name, () => pick(number)));
+			}
+			return entries;
+		}
+
+		public static string LinkWords(DungeonSettings settings)
+		{
+			List<string> names = (settings.LinkKinds ?? new List<int>()).Where(number => Enum.IsDefined(typeof(LinkKind), (byte)number)).Select(number => LinkChambers.NameOf((LinkKind)number)).ToList();
+			return names.Count == 0 ? "Any kind of linking chamber" : names.Count <= 2 ? string.Join(", ", names) : $"{names[0]}, {names[1]} and {names.Count - 2} more";
+		}
+
 		/// <summary>Stands for every labyrinth there is, where a list asks for one kind of area.</summary>
 		public const int Labyrinths = -1;
+
+		/// <summary>Stands for every area with a building in it.</summary>
+		public const int Buildings = -2;
 
 		/// <summary>The lands a dungeon can end in.</summary>
 		public static List<DungeonPicker.Entry> EndEntries(Action<string> pick)
@@ -100,7 +156,7 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>The kinds of area as the list shows them: those of the dungeon's own lands first.</summary>
 		public static List<DungeonPicker.Entry> AreaEntries(DungeonDesign design, Action<int> pick)
 		{
-			var entries = new List<DungeonPicker.Entry> { new DungeonPicker.Entry(null, "Any that suits its land", () => pick(0)), new DungeonPicker.Entry(null, "Labyrinths only", () => pick(Labyrinths)) };
+			var entries = new List<DungeonPicker.Entry> { new DungeonPicker.Entry(null, "Any that suits its land", () => pick(0)), new DungeonPicker.Entry(null, "Labyrinths only", () => pick(Labyrinths)), new DungeonPicker.Entry(null, "Great buildings only", () => pick(Buildings)) };
 			List<string> kits = design.Settings.Mix?.Kits?.Select(kit => kit.Kit).ToList() ?? new List<string>();
 			List<int> has = design.Settings.AreaKinds ?? new List<int>();
 			foreach (AreaDesign each in AreaDesigns.All.OrderBy(one => one.Name, StringComparer.OrdinalIgnoreCase))

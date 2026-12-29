@@ -17,6 +17,8 @@ namespace FishMMO.Shared.Dungeons
 			public int Part;
 			/// <summary>What stands in a great area, in place of its rock.</summary>
 			public AreaWorks Works;
+			/// <summary>They are of a building's own stone, whatever the land around it is of.</summary>
+			public bool Hewn;
 			/// <summary>Which of them.</summary>
 			public List<int> Things;
 			public bool Read;
@@ -52,12 +54,13 @@ namespace FishMMO.Shared.Dungeons
 			foreach (AreaSurface surface in AreaSurface.Furnished(plan))
 			{
 				AreaWorks works = AreaWorks.Of(surface);
+				// By the block they are of and, within it, the land's own first.
 				var where = new SortedDictionary<int, List<int>>();
 				for (int i = 0; i < works.Count; i++)
 				{
 					if (works.Stops(i) || works.Stands(i))
 					{
-						int part = sectors.Of(surface.Space.Id, works.PlaceOf(i));
+						int part = sectors.Of(surface.Space.Id, works.PlaceOf(i)) * 2 + (works.Hewn(i) ? 1 : 0);
 						if (!where.TryGetValue(part, out List<int> things))
 						{
 							where.Add(part, things = new List<int>());
@@ -67,7 +70,7 @@ namespace FishMMO.Shared.Dungeons
 				}
 				foreach (KeyValuePair<int, List<int>> some in where)
 				{
-					skins.Add(new Skin { Space = surface.Space.Id, Kit = surface.Space.Kit, Part = some.Key, Works = works, Things = some.Value });
+					skins.Add(new Skin { Space = surface.Space.Id, Kit = surface.Space.Kit, Part = some.Key / 2, Hewn = (some.Key & 1) != 0, Works = works, Things = some.Value });
 				}
 			}
 			DungeonSculptBake saved = layout.Baked;
@@ -135,7 +138,41 @@ namespace FishMMO.Shared.Dungeons
 		public override Material Wears(int index, int list)
 		{
 			ModularKit kit = Kit(index);
+			if (kit != null && skins[index].Hewn)
+			{
+				int own = Masonry(skins[index].Works.Design.Masonry, list);
+				Material stone = own >= 0 ? kit.MaterialOf(own) : null;
+				if (stone != null)
+				{
+					return stone;
+				}
+			}
 			return kit != null ? kit.MaterialOf((int)(skins[index].Works != null ? WorkMesh.Surfaces : SculptSkin.Surfaces)[list]) : null;
+		}
+
+		/// <summary>The surface a building's stone is, for one of the lists of a <see cref="WorkMesh"/>; below zero for the kit's own.</summary>
+		private static int Masonry(MonumentStone stone, int list)
+		{
+			if (stone == MonumentStone.Bark)
+			{
+				return list == WorkMesh.Rock ? DungeonKit.Bark : list == WorkMesh.Roof ? DungeonKit.Thatch : list == WorkMesh.Trim || list == WorkMesh.Wood ? DungeonKit.Timber : -1;
+			}
+			if (stone == MonumentStone.Flesh)
+			{
+				return list == WorkMesh.Roof ? DungeonKit.Cap : list == WorkMesh.Wood ? DungeonKit.Timber : list < WorkMesh.Roof ? DungeonKit.Flesh : -1;
+			}
+			if (list > WorkMesh.Roof)
+			{
+				return -1;
+			}
+			switch (stone)
+			{
+				case MonumentStone.Yellow: return DungeonKit.Sandstone;
+				case MonumentStone.White: return DungeonKit.Marble;
+				case MonumentStone.Dark: return list == WorkMesh.Trim ? DungeonKit.Smooth : DungeonKit.Slate;
+				// The mouldings and the blocks of the walls are cut one by one: they need no joints of their own.
+				default: return list == WorkMesh.Trim ? DungeonKit.Smooth : list == WorkMesh.Roof ? DungeonKit.Slate : DungeonKit.Blocks;
+			}
 		}
 
 		public override void Solid(int index, List<Vector3> positions, List<int> triangles)

@@ -415,6 +415,24 @@ namespace FishMMO.Shared.Dungeons
 					m.Facet(Steps, Vector3.up, Vector3.right, new Vector3(a, y - da, z0 - nose + c), new Vector3(b, y - db, z0 - nose + c), new Vector3(b, y - db * 0.4f, z1), new Vector3(a, y - da * 0.4f, z1));
 					m.Facet(Steps, new Vector3(0f, 1f, -1f), Vector3.right, new Vector3(a, y - da - c, z0 - nose), new Vector3(b, y - db - c, z0 - nose), new Vector3(b, y - db, z0 - nose + c), new Vector3(a, y - da, z0 - nose + c));
 					m.Facet(Steps, Vector3.back, Vector3.right, new Vector3(a, y - Rise - 0.03f, z0), new Vector3(b, y - Rise - 0.03f, z0), new Vector3(b, y - db - c, z0 - nose), new Vector3(a, y - da - c, z0 - nose));
+					for (int s = -1; s <= 1; s += 2)
+					{
+						// The side of its nose, which stands out before the wall under it.
+						float x = s < 0 ? a : b;
+						if (Mathf.Abs(x) < Half)
+						{
+							continue;
+						}
+						Vector3 foot = new Vector3(x, y - Rise, z0), front = new Vector3(x, y - c, z0 - nose);
+						if (c < nose)
+						{
+							m.Facet(Steps, Vector3.right * s, Vector3.forward, foot, front, new Vector3(x, y, z0 - nose + c), new Vector3(x, y, z0));
+						}
+						else
+						{
+							m.Facet(Steps, Vector3.right * s, Vector3.forward, foot, front, new Vector3(x, y - c + nose, z0));
+						}
+					}
 				}
 			}
 			// A floor's edge lies a joint lower than the last step ends: from the landing one would look in under it.

@@ -419,6 +419,23 @@ namespace FishMMO.Shared.Dungeons
 					{
 						m.Facet(Trim, side * e + Vector3.down * 0.7f, way, P(i, e * foot, drop), P(i + 1, e * foot, drop), P(i + 1, e * w, -0.03f), P(i, e * w, -0.03f));
 					}
+					for (int e = -1; e <= 1; e += 2)
+					{
+						// Its ends, seen where a higher ceiling lies beside this one's corner.
+						if (e < 0 ? i > 0 : i < n - 1)
+						{
+							continue;
+						}
+						int at = e < 0 ? 0 : n;
+						if (m.Far)
+						{
+							m.Facet(Trim, way * e, side, P(at, -w, -0.03f), P(at, 0f, drop), P(at, w, -0.03f));
+						}
+						else
+						{
+							m.Facet(Trim, way * e, side, P(at, -w, -0.03f), P(at, -foot, drop), P(at, foot, drop), P(at, w, -0.03f));
+						}
+					}
 				}
 			}
 			if (!m.Far)
@@ -628,9 +645,26 @@ namespace FishMMO.Shared.Dungeons
 			}
 			else
 			{
+				// Before the joints of the floor's own stones, which end at the edge.
+				const float proud = 0.012f;
 				m.Moulding(Trim, -Half, 0.4f, line, false, true);
 				m.Moulding(Trim, 1.1f, Half, line, true);
-				m.Moulding(Rubble, 0.4f, 1.1f, new[] { new Vector2(0f, low), new Vector2(0f, m.Far ? 0f : -0.004f) });
+				m.Moulding(Rubble, 0.4f, 1.1f, new[] { new Vector2(0f, low), new Vector2(-proud, low), new Vector2(-proud, m.Far ? 0f : -0.004f), new Vector2(0f, m.Far ? 0f : -0.004f) }, true, true);
+				if (!m.Far)
+				{
+					// It stands higher than the joint behind it, and is seen from the floor as well.
+					m.Face(Rubble, Vector3.forward, Vector3.right, new Vector3(0.4f, -Joint - 0.01f, 0f), new Vector3(1.1f, -Joint - 0.01f, 0f), new Vector3(1.1f, -0.004f, 0f), new Vector3(0.4f, -0.004f, 0f));
+				}
+			}
+			for (int s = -1; s <= 1; s += 2)
+			{
+				// Round the corner of a floor there is another edge, not the rest of this one: its mouldings are closed there.
+				float x = s * Half;
+				m.Facet(Trim, Vector3.right * s, Vector3.forward, new Vector3(x, -0.2f, 0f), new Vector3(x, -0.13f, -0.07f), new Vector3(x, -Joint, -0.07f), new Vector3(x, m.Far ? 0f : -Joint, 0f));
+				if (!m.Far)
+				{
+					m.Facet(Trim, Vector3.right * s, Vector3.forward, new Vector3(x, low, 0f), new Vector3(x, low, -0.04f), new Vector3(x, low + 0.1f, -0.04f), new Vector3(x, low + 0.14f, 0f));
+				}
 			}
 			m.Home();
 			m.Solid(-Half, Half, low, 0f, -0.25f, 0f);
@@ -641,8 +675,13 @@ namespace FishMMO.Shared.Dungeons
 		{
 			Mason m = Begin(far, DungeonRole.WallHem, "Wall Hem");
 			const float z = -DungeonMesher.HalfWall, low = -DungeonMesher.Slab;
-			m.Moulding(Trim, -Half, Half, new[] { new Vector2(z - 0.06f, low), new Vector2(z - 0.06f, low + 0.16f), new Vector2(z, low + 0.24f), new Vector2(z, 0f) });
+			m.Moulding(Trim, -Half, Half, new[] { new Vector2(z - 0.06f, low), new Vector2(z - 0.06f, low + 0.16f), new Vector2(z, low + 0.24f), new Vector2(z, 0f) }, true, true);
 			m.Face(Trim, Vector3.down, Vector3.right, new Vector3(-Half, low, z - 0.06f), new Vector3(Half, low, z - 0.06f), new Vector3(Half, low, 0f), new Vector3(-Half, low, 0f));
+			for (int s = -1; s <= 1; s += 2)
+			{
+				// Where two of them stand round a corner from each other their ends are seen past the post.
+				m.Face(Trim, Vector3.right * s, Vector3.forward, new Vector3(s * Half, low, z), new Vector3(s * Half, low, 0f), new Vector3(s * Half, 0f, 0f), new Vector3(s * Half, 0f, z));
+			}
 			m.Solid(-Half, Half, low, 0f, z, 0f);
 			return m.Piece;
 		}

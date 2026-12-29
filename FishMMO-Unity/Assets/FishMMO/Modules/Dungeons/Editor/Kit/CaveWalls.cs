@@ -240,6 +240,7 @@ namespace FishMMO.Shared.Dungeons
 				high[i] = Mathf.Min(high[i], shy);
 				low[i] = height.Foot ? Mathf.Clamp(low[i], high[i], Mathf.Max(high[i], shin)) : high[i];
 			}
+			Vector3 P2(float x, float deep, float y) => new Vector3(x, y, -deep);
 			for (int i = 0; i < n; i++)
 			{
 				float a = -Half + i * DungeonPlan.CellSize / n, b = a + DungeonPlan.CellSize / n;
@@ -272,6 +273,13 @@ namespace FishMMO.Shared.Dungeons
 				if (!height.Crown)
 				{
 					m.SolidFace(P(i, even, Storey), P(i + 1, even, Storey), new Vector3(b, Storey, 0f), new Vector3(a, Storey, 0f), Vector3.up);
+					if (i == 0 || i == n - 1)
+					{
+						// A flight that comes up beside it lies a little under its top: there its end is reached.
+						int k = i == 0 ? 0 : n;
+						float x = k == 0 ? -Half : Half;
+						m.SolidFace(P2(x, high[k], to), P2(x, even[k], Storey), new Vector3(x, Storey, 0f), new Vector3(x, to, 0f), k == 0 ? Vector3.left : Vector3.right);
+					}
 				}
 			}
 		}

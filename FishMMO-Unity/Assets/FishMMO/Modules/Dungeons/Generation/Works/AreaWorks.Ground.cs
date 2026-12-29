@@ -222,13 +222,21 @@ namespace FishMMO.Shared.Dungeons
 			Vector3 at = Lies(thing.At);
 			float high = random.Range(2.6f, 3.6f) * thing.Wide;
 			var way = new Vector3(thing.Way.x, 0f, thing.Way.z);
-			// It looks in over the walk, and there is no need to see its every fold.
-			bool far = stone.Far;
-			stone.Far = true;
-			stone.Block(Rock, at + Vector3.up * 0.3f, new Vector3(0.62f, 0.4f, 0.62f), Quaternion.LookRotation(way), 0.05f);
-			King(at + Vector3.up * 0.68f, -way, high, random, thing.Seed, false);
-			stone.Far = far;
-			stone.Stop(at, high, 0.62f, 8);
+			// It looks in over the walk.
+			// The foot is as large as the figure asks for: two steps, a block with a sunk panel on each side, and a cap that the figure's own slab stands on.
+			Quaternion turn = Quaternion.LookRotation(way);
+			float half = high * 0.205f, foot = Mathf.Min(high * 0.2f, 0.95f);
+			stone.Block(Trim, at + Vector3.up * (foot * 0.04f), new Vector3(half * 1.3f, foot * 0.14f, half * 1.3f), turn, 0.03f);
+			stone.Block(Rock, at + Vector3.up * (foot * 0.22f), new Vector3(half * 1.14f, foot * 0.1f, half * 1.14f), turn, 0.03f);
+			stone.Block(Rock, at + Vector3.up * (foot * 0.58f), new Vector3(half * 0.94f, foot * 0.32f, half * 0.94f), turn, 0.02f);
+			for (int side = 0; side < 4 && !stone.Far; side++)
+			{
+				Quaternion face = turn * Quaternion.Euler(0f, side * 90f, 0f);
+				stone.Block(Trim, at + Vector3.up * (foot * 0.58f) + face * new Vector3(0f, 0f, half * 0.94f), new Vector3(half * 0.66f, foot * 0.17f, half * 0.03f), face, half * 0.02f);
+			}
+			stone.Block(Trim, at + Vector3.up * (foot * 0.94f), new Vector3(half * 1.06f, foot * 0.07f, half * 1.06f), turn, 0.02f);
+			King(at + Vector3.up * (foot - high * 0.02f), -way, high, random, thing.Seed, false);
+			stone.Stop(at, high, half * 1.1f, 8);
 		}
 
 		private void Weapons(in Thing thing, DungeonRandom random)

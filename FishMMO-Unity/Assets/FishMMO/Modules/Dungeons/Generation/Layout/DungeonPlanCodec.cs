@@ -180,15 +180,15 @@ namespace FishMMO.Shared.Dungeons
 		// ── Settings ──────────────────────────────────────────────────
 
 		/// <summary>What the settings' first byte, less one, says is written of them besides what always is.</summary>
-		private const int Sized = 1, Flooded = 2, Lifted = 4, Vast = 8;
+		private const int Sized = 1, Flooded = 2, Lifted = 4, Vast = 8, Linked = 16;
 
 		private static void WriteSettings(Writer w, DungeonSettings s)
 		{
 			// The sizes are written only when one is asked for: most dungeons are of the usual size.
 			bool sized = s != null && (s.Fits != 0f || s.FitsWide != 0f || s.BossFits != 0f || s.ShortWays != 0f);
 			// So are the water, the lifts and the great areas: a dungeon without them has the bytes it had before there were any.
-			bool flooded = s != null && s.Flood > 0f, lifted = s != null && s.Lifts != 0, vast = s != null && s.Areas != 0;
-			w.Byte((byte)(s == null ? 0 : 1 + (sized ? Sized : 0) + (flooded ? Flooded : 0) + (lifted ? Lifted : 0) + (vast ? Vast : 0)));
+			bool flooded = s != null && s.Flood > 0f, lifted = s != null && s.Lifts != 0, vast = s != null && s.Areas != 0, linked = s != null && (s.Links != 0f || (s.LinkKinds?.Count ?? 0) > 0);
+			w.Byte((byte)(s == null ? 0 : 1 + (sized ? Sized : 0) + (flooded ? Flooded : 0) + (lifted ? Lifted : 0) + (vast ? Vast : 0) + (linked ? Linked : 0)));
 			if (s == null)
 			{
 				return;
@@ -251,6 +251,15 @@ namespace FishMMO.Shared.Dungeons
 					w.Signed(s.AreaKinds[i]);
 				}
 			}
+			if (linked)
+			{
+				w.Float(s.Links);
+				w.Int(s.LinkKinds?.Count ?? 0);
+				for (int i = 0; i < (s.LinkKinds?.Count ?? 0); i++)
+				{
+					w.Signed(s.LinkKinds[i]);
+				}
+			}
 		}
 
 		private static void WriteTexts(Writer w, List<string> texts)
@@ -278,7 +287,7 @@ namespace FishMMO.Shared.Dungeons
 				return null;
 			}
 			int parts = kind - 1;
-			if (parts > (Sized | Flooded | Lifted | Vast))
+			if (parts > (Sized | Flooded | Lifted | Vast | Linked))
 			{
 				throw new FormatException("The dungeon plan's settings are of no known kind.");
 			}
@@ -330,6 +339,15 @@ namespace FishMMO.Shared.Dungeons
 				for (int i = 0, count = r.Count(); i < count; i++)
 				{
 					s.AreaKinds.Add(r.Signed());
+				}
+			}
+			s.Links = 0f;
+			if ((parts & Linked) != 0)
+			{
+				s.Links = r.Float();
+				for (int i = 0, count = r.Count(); i < count; i++)
+				{
+					s.LinkKinds.Add(r.Signed());
 				}
 			}
 			return s;
@@ -409,7 +427,7 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
-		private const int Wet = 1 << 9, Rubble = 1 << 10;
+		private const int Wet = 1 << 9, Rubble = 1 << 10, Made = 1 << 11;
 
 		/// <summary>How the floors are raised, cut, flooded and littered, as runs of the same over the cells that are in use.</summary>
 		private static void WriteLooks(Writer w, DungeonPlan plan)
@@ -426,7 +444,7 @@ namespace FishMMO.Shared.Dungeons
 				{
 					throw new ArgumentException($"The floor at {c} has a height or a corner that cannot be.");
 				}
-				int look = s.Rise | s.Climb << 2 | s.StepSide << 4 | (int)s.Cut << 6 | (s.Wet ? Wet : 0) | (s.Rubble ? Rubble : 0);
+				int look = s.Rise | s.Climb << 2 | s.StepSide << 4 | (int)s.Cut << 6 | (s.Wet ? Wet : 0) | (s.Rubble ? Rubble : 0) | (s.Made ? Made : 0);
 				if (look != last)
 				{
 					w.Int(run);
@@ -451,7 +469,7 @@ namespace FishMMO.Shared.Dungeons
 				}
 				if (run == 0)
 				{
-					look = r.Int(Rubble * 2 - 1);
+					look = r.Int(Made * 2 - 1);
 					run = r.Int(int.MaxValue);
 					if (run == 0 || (look >> 6 & 7) > (int)CellCut.Arc)
 					{
@@ -464,6 +482,7 @@ namespace FishMMO.Shared.Dungeons
 				s.Cut = (CellCut)(look >> 6 & 7);
 				s.Wet = (look & Wet) != 0;
 				s.Rubble = (look & Rubble) != 0;
+				s.Made = (look & Made) != 0;
 				run--;
 			}
 			if (run != 0)

@@ -63,7 +63,8 @@ namespace FishMMO.UnitTests
 		{
 			var problems = new List<string>();
 			KitPieceSet plain = Set(SpaceForm.Built), mixed = Set(SpaceForm.Built, SpaceForm.Cave, SpaceForm.Open);
-			for (int i = 0; i < 8; i++)
+			// Far versions are seen from far: fewer do.
+			for (int i = 0; i < (far ? 8 : 24); i++)
 			{
 				bool mix = i % 2 == 1;
 				DungeonBuild build = DungeonPlacer.Place(DungeonGenerator.Generate(DungeonProofTests.Settings(i, mix), (ulong)i), mix ? mixed : plain);

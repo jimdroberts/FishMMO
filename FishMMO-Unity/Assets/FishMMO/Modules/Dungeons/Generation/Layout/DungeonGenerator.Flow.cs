@@ -274,7 +274,14 @@ namespace FishMMO.Shared.Dungeons
 			else if (drawn && !node.First && node.Role != RoomRole.Hub && random.Chance((float)(settings.Passages * (float)(1f - settings.ShortWays))) && shelf.For(RoomRole.Passage, open ? SpaceForm.Open : now.Inside).Count > 0)
 			{
 				// Something worth crossing on the way there.
-				DungeonSpace passage = Attach(new Wish { Role = RoomRole.Passage, Level = levels[i], Zone = zone, Parents = parents, Toward = Toward(i), Pull = Pull(i) });
+				DungeonSpace passage = null;
+				if (!open && settings.Links > 0f && random.Chance(settings.Links))
+				{
+					linking = true;
+					passage = Attach(new Wish { Role = RoomRole.Passage, Level = levels[i], Zone = zone, Parents = parents, Toward = Toward(i), Pull = Pull(i), Tries = 120 });
+					linking = false;
+				}
+				passage = passage ?? Attach(new Wish { Role = RoomRole.Passage, Level = levels[i], Zone = zone, Parents = parents, Toward = Toward(i), Pull = Pull(i) });
 				if (passage != null)
 				{
 					parents.Insert(0, passage);
@@ -329,6 +336,13 @@ namespace FishMMO.Shared.Dungeons
 			{
 				// The room everything leads up to had better not be a plain hall.
 				Missing += 2;
+			}
+			for (int more = 0; more < 3 && drawn && room == null && shelf.HasOwn(role); more++)
+			{
+				// The game's own rooms are few, and the next ones asked for are no smaller: looked for longer, and a storey off as well.
+				wish.Tries = 420;
+				wish.Level = more == 0 ? level : Math.Max(0, Math.Min(settings.Floors - 1, level + (more == 1 ? -1 : 1)));
+				room = Attach(wish);
 			}
 			// Nor one that the game has rooms of its own for.
 			Missing += room == null && shelf.HasOwn(role) ? 4 : 0;
@@ -432,7 +446,7 @@ namespace FishMMO.Shared.Dungeons
 						continue;
 					}
 					int middle = plan.SizeX / 2, x = middle - block.Layout.SizeX / 2 + random.Range(-3, 3);
-					var at = new Cell(x, levels[0], random.Range(3, 5));
+					var at = new Cell(x, levels[0], random.Range(3, 5) + inland);
 					if (FitsBlock(block, at))
 					{
 						return CarveBlock(block, RoomRole.Start, at, 0);

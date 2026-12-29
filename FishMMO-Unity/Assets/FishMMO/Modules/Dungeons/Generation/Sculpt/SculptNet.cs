@@ -712,7 +712,7 @@ namespace FishMMO.Shared.Dungeons
 		/// Whether a triangle is only a line. Such ones are left out last of all: where two points lie in one place and only one of
 		/// them is moved, it is such a triangle that closes the slit.
 		/// </summary>
-		private static bool Line(List<Vector3> at, int a, int b, int c) => Vector3.Cross(at[b] - at[a], at[c] - at[a]).sqrMagnitude < 1e-9f;
+		private static bool Line(List<Vector3> at, int a, int b, int c) => Vector3.Cross(at[b] - at[a], at[c] - at[a]).sqrMagnitude < 1e-12f;
 
 		/// <summary>A square across every line of the net that goes from the open into the rock.</summary>
 		private void Join()

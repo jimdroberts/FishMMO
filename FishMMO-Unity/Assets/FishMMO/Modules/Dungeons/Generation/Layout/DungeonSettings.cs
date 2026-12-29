@@ -74,6 +74,10 @@ namespace FishMMO.Shared.Dungeons
 		[Range(0f, 1f)] public float Presets = 1f;
 		[Tooltip("How often the way from one room to the next leads over something worth crossing: a bridge, a winding stair, a stepped hall.")]
 		[Range(0f, 1f)] public float Passages = 0.4f;
+		[Tooltip("How many of these crossings are whole chambers laid for this dungeon alone: a causeway over water, a hall of piers, a stair down a well. 0: only the drawn ones.")]
+		[Range(0f, 1f)] public float Links = 0.7f;
+		[Tooltip("Which kinds of linking chamber these are, by their numbers. Empty: any there are.")]
+		public List<int> LinkKinds = new List<int>();
 		[Tooltip("Room presets of its own, as text, besides the game's.")]
 		public List<string> OwnRooms = new List<string>();
 
@@ -103,6 +107,7 @@ namespace FishMMO.Shared.Dungeons
 			copy.Mix = Mix?.Clone();
 			copy.Uses = Uses != null ? new List<string>(Uses) : null;
 			copy.AreaKinds = AreaKinds != null ? new List<int>(AreaKinds) : null;
+			copy.LinkKinds = LinkKinds != null ? new List<int>(LinkKinds) : null;
 			copy.OwnRooms = OwnRooms != null ? new List<string>(OwnRooms) : null;
 			return copy;
 		}
@@ -131,6 +136,8 @@ namespace FishMMO.Shared.Dungeons
 			s.ShortWays = Size(s.ShortWays, 1f);
 			s.Presets = Size(s.Presets, 1f);
 			s.Passages = Size(s.Passages, 1f);
+			s.Links = Size(s.Links, 1f);
+			s.LinkKinds = s.LinkKinds ?? new List<int>();
 			s.Flood = Size(s.Flood, 1f);
 			s.Lifts = Mathf.Clamp(s.Lifts, 0, 8);
 			// Great areas are laid among rooms from presets, and want depth to look into.

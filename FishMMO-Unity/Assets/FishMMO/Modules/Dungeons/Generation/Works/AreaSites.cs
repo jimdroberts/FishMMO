@@ -17,6 +17,8 @@ namespace FishMMO.Shared.Dungeons
 			public bool Walk, Roof, Foot;
 			/// <summary>Whether there is a door in it or right beside it.</summary>
 			public bool Door;
+			/// <summary>Whether it is a building's.</summary>
+			public bool Made;
 		}
 
 		/// <summary>A column of air under the roof.</summary>
@@ -25,6 +27,8 @@ namespace FishMMO.Shared.Dungeons
 			public int X, Z, Storey;
 			/// <summary>How many storeys of nothing are under it.</summary>
 			public int Clear;
+			/// <summary>Whether a building stands under it.</summary>
+			public bool Built;
 		}
 
 		internal readonly DungeonPlan Plan;
@@ -34,10 +38,15 @@ namespace FishMMO.Shared.Dungeons
 		internal readonly List<Head> Heads = new List<Head>();
 		/// <summary>Level floors, and those with nothing under them.</summary>
 		internal readonly List<Cell> Decks = new List<Cell>(), Isles = new List<Cell>();
+		/// <summary>The same of a building that stands in it, and its flights: what grows or falls down elsewhere keeps off them.</summary>
+		internal readonly List<Wall> MadeWalls = new List<Wall>();
+		internal readonly List<Cell> MadeDecks = new List<Cell>(), MadeSteps = new List<Cell>();
 		/// <summary>The middle of it, at its bottom.</summary>
 		internal readonly Vector3 Middle;
 		private readonly int[] free;
 		private readonly bool[] taken;
+		/// <summary>By column: whether something stands on the ground there that nobody walks through.</summary>
+		private readonly bool[] stood;
 
 		internal AreaSites(AreaSurface surface)
 		{
@@ -46,6 +55,7 @@ namespace FishMMO.Shared.Dungeons
 			Space = surface.Space.Id;
 			free = new int[surface.CountX * surface.CountZ];
 			taken = new bool[free.Length];
+			stood = new bool[free.Length];
 			long sumX = 0, sumZ = 0, count = 0;
 			for (int z = surface.FromZ; z < surface.FromZ + surface.CountZ; z++)
 			{
@@ -59,6 +69,11 @@ namespace FishMMO.Shared.Dungeons
 					sumX += x;
 					sumZ += z;
 					count++;
+					bool built = false;
+					for (int y = surface.Bottom; y <= roof && !built; y++)
+					{
+						built = Mine(new Cell(x, y, z)) && Plan[new Cell(x, y, z)].Made;
+					}
 					// Under its roof, and under every ceiling below that.
 					for (int from = roof; from >= surface.Bottom; from--)
 					{
@@ -69,7 +84,7 @@ namespace FishMMO.Shared.Dungeons
 						}
 						if (clear > 0)
 						{
-							Heads.Add(new Head { X = x, Z = z, Storey = from, Clear = clear });
+							Heads.Add(new Head { X = x, Z = z, Storey = from, Clear = clear, Built = built });
 							from -= clear;
 						}
 					}
@@ -95,14 +110,25 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>How many storeys are free over the bottom of a column; 0 where something stands on it.</summary>
 		internal int Free(int x, int z) => x < Surface.FromX || z < Surface.FromZ || x >= Surface.FromX + Surface.CountX || z >= Surface.FromZ + Surface.CountZ ? 0 : free[At(x, z)];
 
-		private static bool Way(EdgeKind kind) => kind == EdgeKind.Arch || kind == EdgeKind.Locked || kind == EdgeKind.OneWay || kind == EdgeKind.Secret || kind == EdgeKind.Vista || kind == EdgeKind.Window;
+		internal static bool Way(EdgeKind kind) => kind == EdgeKind.Arch || kind == EdgeKind.Locked || kind == EdgeKind.OneWay || kind == EdgeKind.Secret || kind == EdgeKind.Vista || kind == EdgeKind.Window;
 
 		private void Column(int x, int z, int roof)
 		{
 			for (int y = Surface.Bottom; y <= roof; y++)
 			{
 				var c = new Cell(x, y, z);
-				if (Mine(c) && Plan[c].Use == CellUse.Floor)
+				if (Mine(c) && Plan[c].Made)
+				{
+					if (Plan[c].Use == CellUse.Floor)
+					{
+						MadeDecks.Add(c);
+					}
+					else if (Plan[c].Use == CellUse.Step)
+					{
+						MadeSteps.Add(c);
+					}
+				}
+				else if (Mine(c) && Plan[c].Use == CellUse.Floor)
 				{
 					Decks.Add(c);
 					if (Mine(c.Up(-1)) && Plan[c.Up(-1)].Use == CellUse.Air)
@@ -119,7 +145,7 @@ namespace FishMMO.Shared.Dungeons
 				{
 					if (on)
 					{
-						Walls.Add(wall);
+						(wall.Made ? MadeWalls : Walls).Add(wall);
 					}
 					on = false;
 				}
@@ -134,7 +160,7 @@ namespace FishMMO.Shared.Dungeons
 						continue;
 					}
 					CellUse use = Plan[c].Use;
-					if (on && use != CellUse.Air)
+					if (on && (use != CellUse.Air || wall.Made != Plan[c].Made))
 					{
 						End();
 					}
@@ -146,8 +172,9 @@ namespace FishMMO.Shared.Dungeons
 							Cell beside = c.Step(side + 1 & 3, k);
 							door = Mine(beside) && Way(Plan[beside][side]);
 						}
-						wall = new Wall { X = x, Z = z, Side = side, Low = y, High = y, Walk = use != CellUse.Air, Foot = y == Surface.Bottom && Surface.Open(x, z), Door = door };
-						on = use != CellUse.Step;
+						wall = new Wall { X = x, Z = z, Side = side, Low = y, High = y, Walk = use != CellUse.Air && use != CellUse.Step, Foot = y == Surface.Bottom && Surface.Open(x, z), Door = door, Made = Plan[c].Made };
+						// Beside a short flight there is wall as well, but of a building only: rock needs none.
+						on = use != CellUse.Step || Plan[c].Made;
 						if (!on)
 						{
 							// Beside a slope only what is over it.
@@ -168,7 +195,8 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>Free air over the depth, wide and high enough, as near to a place as there is; nothing else gets it afterwards.</summary>
-		internal bool Take(int storeys, int round, Vector3 near, DungeonRandom random, float loose, out Vector3 at, out int high)
+		/// <param name="stands">Whether nobody walks through it: then no ground is cut off from the rest by it.</param>
+		internal bool Take(int storeys, int round, Vector3 near, DungeonRandom random, float loose, out Vector3 at, out int high, bool stands = false)
 		{
 			at = default;
 			high = 0;
@@ -191,7 +219,7 @@ namespace FishMMO.Shared.Dungeons
 							good = i * i + j * j > round * round + 1 || Free(x + i, z + j) >= storeys && !taken[At(x + i, z + j)];
 						}
 					}
-					if (good)
+					if (good && (!stands || PassedBy(x, z, round)))
 					{
 						best = score;
 						bestX = x;
@@ -215,8 +243,116 @@ namespace FishMMO.Shared.Dungeons
 					}
 				}
 			}
+			if (stands)
+			{
+				Stand(bestX, bestZ, round);
+			}
 			at = new Vector3((bestX + 0.5f) * Size, Surface.Bottom * DungeonPlan.StoreyHeight, (bestZ + 0.5f) * Size);
 			return true;
+		}
+
+		/// <summary>Remembers that something stands at a place: nothing else closes the way round it.</summary>
+		internal void Stand(int x, int z, int round)
+		{
+			for (int j = -round - 1; j <= round + 1; j++)
+			{
+				for (int i = -round - 1; i <= round + 1; i++)
+				{
+					if (Reached(i, j, round) && Free(x + i, z + j) > 0)
+					{
+						stood[At(x + i, z + j)] = true;
+					}
+				}
+			}
+		}
+
+		// A foot is wider than its own cells: it reaches into those at its sides.
+		private static bool Reached(int i, int j, int round) => i * i + j * j <= (round + 1) * (round + 1);
+
+		/// <summary>
+		/// Whether the ground next to a place still hangs together when something stands there: one gets from every side of it to
+		/// every other without going farther than two cells from it.
+		/// </summary>
+		private bool PassedBy(int x, int z, int round)
+		{
+			int reach = round + 2, wide = reach * 2 + 1, first = -1, sides = 0;
+			// 1: ground to walk on; 2: that too, and beside what would stand there; 0: neither, or seen already.
+			var ground = new byte[wide * wide];
+			bool Ground(int i, int j) => Free(x + i, z + j) > 0 && !stood[At(x + i, z + j)];
+			bool Joined(int i, int j, int side)
+			{
+				EdgeKind way = Plan.Way(new Cell(x + i, Surface.Bottom, z + j), side);
+				return way == EdgeKind.Open || Way(way);
+			}
+			for (int j = -reach; j <= reach; j++)
+			{
+				for (int i = -reach; i <= reach; i++)
+				{
+					if (Free(x + i, z + j) == 0)
+					{
+						continue;
+					}
+					if (Reached(i, j, round))
+					{
+						if (stood[At(x + i, z + j)])
+						{
+							return false;
+						}
+						// What is left of a cell it only reaches into is not shut in between it and a wall.
+						bool joins = i * i + j * j <= round * round + 1 && Math.Abs(i) <= round && Math.Abs(j) <= round;
+						for (int side = 0; side < 4 && !joins; side++)
+						{
+							int toX = i + Sides.X[side], toZ = j + Sides.Z[side];
+							joins = !Reached(toX, toZ, round) && Ground(toX, toZ) && Joined(i, j, side);
+						}
+						if (!joins)
+						{
+							return false;
+						}
+						continue;
+					}
+					if (stood[At(x + i, z + j)])
+					{
+						continue;
+					}
+					bool beside = Reached(i - 1, j, round) || Reached(i + 1, j, round) || Reached(i, j - 1, round) || Reached(i, j + 1, round);
+					int at = (j + reach) * wide + i + reach;
+					ground[at] = (byte)(beside ? 2 : 1);
+					if (beside)
+					{
+						sides++;
+						first = at;
+					}
+				}
+			}
+			if (sides < 2)
+			{
+				return true;
+			}
+			var open = new Stack<int>();
+			open.Push(first);
+			ground[first] = 0;
+			sides--;
+			while (open.Count > 0 && sides > 0)
+			{
+				int from = open.Pop();
+				for (int side = 0; side < 4; side++)
+				{
+					int i = from % wide + Sides.X[side], j = from / wide + Sides.Z[side], to = j * wide + i;
+					if (i < 0 || j < 0 || i >= wide || j >= wide || ground[to] == 0)
+					{
+						continue;
+					}
+					if (!Joined(from % wide - reach, from / wide - reach, side))
+					{
+						continue;
+					}
+					sides -= ground[to] == 2 ? 1 : 0;
+					ground[to] = 0;
+					open.Push(to);
+				}
+			}
+			return sides == 0;
 		}
 
 		/// <summary>

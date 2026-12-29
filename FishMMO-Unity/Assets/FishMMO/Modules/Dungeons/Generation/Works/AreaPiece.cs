@@ -95,6 +95,8 @@ namespace FishMMO.Shared.Dungeons
 		public bool Hangs;
 		/// <summary>Whether any of it is of the kit's stone, wood or iron; whether any shines or is painted; whether it stops a body.</summary>
 		public bool Stone = true, Shines, Stops;
+		/// <summary>In the open: whether nobody is stopped by it, as it lies along an edge or hangs overhead. Anything else there stops a body as wide as its foot is.</summary>
+		public bool Passes;
 
 		public AreaPiece(string name, PiecePlace place, Maker make)
 		{

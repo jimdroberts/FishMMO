@@ -337,6 +337,19 @@ namespace FishMMO.Shared.Dungeons
 			return CanWiden(c, side) && n.X >= 2 && n.Z >= 2 && n.X < plan.SizeX - 2 && n.Z < plan.SizeZ - 2;
 		}
 
+		/// <summary>Whether a cell of rock is a wall that somebody built: nothing falls out of it as it does out of a cave's.</summary>
+		private bool OfABuilding(Cell c)
+		{
+			for (int side = 0; side < 4; side++)
+			{
+				if (plan[c.Step(side)].Made)
+				{
+					return true;
+				}
+			}
+			return plan[c.Up()].Made || plan[c.Up(-1)].Made;
+		}
+
 		private void RoughenRoom(DungeonSpace room)
 		{
 			int add = Math.Max(1, room.Floors.Count / 4);
@@ -344,7 +357,7 @@ namespace FishMMO.Shared.Dungeons
 			{
 				Cell c = random.Pick(room.Floors);
 				int side = random.Range(0, 3);
-				if (!CanHollow(c, side) || room.Preset != null && (Stands(c) || !Plainly(room, c.Step(side))))
+				if (!CanHollow(c, side) || room.Preset != null && (Stands(c) || !Plainly(room, c.Step(side)) || OfABuilding(c.Step(side))))
 				{
 					continue;
 				}

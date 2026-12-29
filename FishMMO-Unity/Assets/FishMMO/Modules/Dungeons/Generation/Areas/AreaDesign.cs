@@ -114,6 +114,8 @@ namespace FishMMO.Shared.Dungeons
 		Floors,
 		/// <summary>Passages between high walls on its floor, with open places among them, and walks above from which one sees how they go.</summary>
 		Labyrinth,
+		/// <summary>None of its own: a building stands in it that is walked into, through and up onto (<see cref="AreaDesign.Monument"/>).</summary>
+		Monument,
 	}
 
 	/// <summary>What lies at the bottom of a great area.</summary>
@@ -211,6 +213,10 @@ namespace FishMMO.Shared.Dungeons
 		public AreaPlan Plan = AreaPlan.Own;
 		public AreaRise Rise = AreaRise.Own;
 		public AreaWalk Walk = AreaWalk.Strewn;
+		/// <summary>The building in it, for <see cref="AreaWalk.Monument"/>.</summary>
+		public MonumentKind Monument;
+		/// <summary>What that building is made of.</summary>
+		public MonumentStone Masonry;
 		public AreaBelow Below = AreaBelow.Ground;
 		public AreaWays Ways = AreaWays.Shelves | AreaWays.Bridges;
 		public SpaceForm Form = SpaceForm.Cave;

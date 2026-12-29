@@ -1065,6 +1065,11 @@ namespace FishMMO.Shared.Dungeons
 			{
 				depth = Mathf.Min(1.2f, rock.Face(c, side, Vector3.Dot(aside, Sides.Right(side)), 0.1f, TorchHeight - 0.5f, TorchHeight - 0.35f));
 			}
+			if (plan[c].Made && AreaDesign.Of(plan, plan.Spaces[plan[c].Space]) is AreaDesign design && design.Monument != MonumentKind.None)
+			{
+				// Before the blocks its walls are faced with (AreaPieces.Ashlar); the lowest of a terrace lean out.
+				depth = Mathf.Max(depth, design.Monument == MonumentKind.Pyramid && tall > 2 ? 0.62f : 0.42f);
+			}
 			build.Flames.Add(new DungeonFlame
 			{
 				Space = plan[c].Space, Facing = -outward, Colour = Firelight * set.Fire(plan.KitAt(c)), Reach = DungeonFlame.TorchReach + Mathf.Min(3, tall - 1) * 1.8f,

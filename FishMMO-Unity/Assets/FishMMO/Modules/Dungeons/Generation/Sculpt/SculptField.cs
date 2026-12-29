@@ -84,6 +84,9 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>How far the rock stands in round a way through. On a coarse net it has to be thicker to be found.</summary>
 		internal float Collar = 0.52f;
 
+		/// <summary>How far the face of a wall that hands made stands into its cell, and that of a step up to a higher floor.</summary>
+		internal const float MadeOut = 0.28f, MadeEdge = 0.06f;
+
 		internal readonly DungeonPlan Plan;
 		internal readonly int Space, Kit;
 		internal readonly SculptLook Look;
@@ -463,6 +466,11 @@ namespace FishMMO.Shared.Dungeons
 					{
 						Put(flatsAt, c, along);
 					}
+					else if (!s.Made && Owns(n) && Plan[n].Made)
+					{
+						// Up to what is level.
+						Put(flatsAt, c, along);
+					}
 					if (kind == EdgeKind.Low || kind == EdgeKind.Rail && Parapet(area))
 					{
 						Put(lowsAt, c, along);
@@ -629,7 +637,7 @@ namespace FishMMO.Shared.Dungeons
 			{
 				level = Mathf.Min(level, Away(line, x, z));
 			}
-			at.Still = SculptNoise.Smooth(0.75f, 2.3f, Mathf.Sqrt(level));
+			at.Still = Plan.At(new Cell(p.Cx, span.Low, p.Cz)).Made ? 0f : SculptNoise.Smooth(0.75f, 2.3f, Mathf.Sqrt(level));
 			at.Even = 1f;
 			// Cut to four millimetres, so that a server and a player's machine stand on the same ground.
 			float rest = Unrest(Mathf.RoundToInt(x * Units), Mathf.RoundToInt(z * Units), seed) * (1f / 65536f);
@@ -667,7 +675,13 @@ namespace FishMMO.Shared.Dungeons
 			}
 			int storeys = span.High - span.Low + 1;
 			at.Roof = span.Top - Hang(x, z, storeys);
-			if (area != null)
+			if (Plan.At(new Cell(p.Cx, span.Slab ? span.High + 1 : span.High, p.Cz)).Made)
+			{
+				// A ceiling somebody laid.
+				at.Roof = span.Top;
+				at.Even = 0.02f;
+			}
+			else if (area != null)
 			{
 				at.Roof = span.Slab ? Underside(x, z, p, span, at) : Vault(x, z, p, span, at);
 			}
@@ -833,7 +847,7 @@ namespace FishMMO.Shared.Dungeons
 				}
 				if (ledge)
 				{
-					float out_ = e - Brow(p, at.Way, y, brink - here, brink), high = y - brink;
+					float out_ = e - (state.Made ? MadeEdge : Brow(p, at.Way, y, brink - here, brink)), high = y - brink;
 					ledges = Mathf.Min(ledges, high < 0f ? out_ < 0f ? Mathf.Max(out_, high) : out_ : out_ <= 0f ? high : Mathf.Sqrt(out_ * out_ + high * high));
 					continue;
 				}
@@ -847,6 +861,12 @@ namespace FishMMO.Shared.Dungeons
 					rock = Cut(p, y, over, span.Sky);
 				}
 				shut |= 1 << side;
+				if (state.Made)
+				{
+					// Dressed stone: as straight as the plan has it.
+					walls = Mathf.Min(walls, e - MadeOut);
+					continue;
+				}
 				bool thin = Owns(new Cell(nx, storey, nz));
 				float deep = Deep(p, rock, Sides.X[side], Sides.Z[side], over, lean, thin);
 				if (Ends(cell, side, side + 1 & 3) && Ends(cell, side, side + 3 & 3))
@@ -1066,7 +1086,7 @@ namespace FishMMO.Shared.Dungeons
 			}
 			if (ledge)
 			{
-				float high = y - brink, brow = Brow(p, down, y, brink - here, brink), da = Mathf.Max(0f, a - brow), db = Mathf.Max(0f, b - brow), out_ = Mathf.Sqrt(da * da + db * db);
+				float high = y - brink, brow = Plan.At(cell).Made ? MadeEdge : Brow(p, down, y, brink - here, brink), da = Mathf.Max(0f, a - brow), db = Mathf.Max(0f, b - brow), out_ = Mathf.Sqrt(da * da + db * db);
 				if (out_ <= 0f)
 				{
 					out_ = Mathf.Max(a - brow, b - brow);
@@ -1078,6 +1098,12 @@ namespace FishMMO.Shared.Dungeons
 			{
 				float at = Mathf.Sqrt(a * a + b * b) - (0.5f + 0.5f * lean), high = y - ((span.High + 1) * Storey - 0.12f - Crest(p, side, Mathf.Min(a, b)));
 				walls = Mathf.Min(walls, SculptNoise.Most(at, high, 1.2f));
+				return;
+			}
+			if (Plan.At(cell).Made)
+			{
+				float da = Mathf.Max(0f, a - MadeOut), db = Mathf.Max(0f, b - MadeOut), away_ = Mathf.Sqrt(da * da + db * db);
+				walls = Mathf.Min(walls, away_ > 0f ? away_ : Mathf.Max(a, b) - MadeOut);
 				return;
 			}
 			Rock rock = Cut(p, y, over, span.Sky);

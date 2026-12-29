@@ -11,6 +11,10 @@ namespace FishMMO.Shared.Dungeons
 	public static partial class DungeonFit
 	{
 		private const int Ways = 96, Threads = 6;
+		/// <summary>Farther than any hall is long.</summary>
+		private const float Sight = 1500f;
+		/// <summary>Nearer than this no piece of a cell's size is drawn as it is from afar.</summary>
+		private const float FarFrom = 20f;
 		/// <summary>Tags of what is not a piece.</summary>
 		private const int Sky = -1, Way = -2;
 
@@ -20,7 +24,8 @@ namespace FishMMO.Shared.Dungeons
 		/// <see cref="DungeonProof"/>: that it can be finished.
 		/// </summary>
 		/// <param name="most">The most gaps to name.</param>
-		public static List<string> Whole(DungeonBuild build, Func<ModularPiece, KitPiece> piece, int most = 20)
+		/// <param name="nearest">From how near these versions are ever seen: what is smaller than a dot from there is no gap.</param>
+		public static List<string> Whole(DungeonBuild build, Func<ModularPiece, KitPiece> piece, int most = 20, float nearest = 0f)
 		{
 			List<string> problems = DungeonProof.Check(build);
 			DungeonPlan plan = build.Plan;
@@ -76,7 +81,7 @@ namespace FishMMO.Shared.Dungeons
 				}
 			}
 			var found = new List<string>[eyes.Count];
-			Parallel.For(0, eyes.Count, new ParallelOptions { MaxDegreeOfParallelism = Threads }, e => found[e] = Around(eyes[e].Cell, eyes[e].At, e, seen, solid, plan, build, shapes));
+			Parallel.For(0, eyes.Count, new ParallelOptions { MaxDegreeOfParallelism = Threads }, e => found[e] = Around(eyes[e].Cell, eyes[e].At, e, seen, solid, plan, build, shapes, nearest));
 			var said = new HashSet<string>();
 			int gaps = 0;
 			foreach (List<string> list in found)
@@ -107,7 +112,7 @@ namespace FishMMO.Shared.Dungeons
 			{
 				IReadOnlyList<KitPiece> list = set.Kit(p.Kit).Of((DungeonRole)p.Slot);
 				return p.Variant >= list.Count ? null : far ? list[p.Variant].Far : list[p.Variant];
-			}, most);
+			}, most, far ? FarFrom : 0f);
 		}
 
 		/// <summary>The same with every other room as it is seen from far away: the two versions stand side by side while one walks towards a room.</summary>
@@ -167,7 +172,14 @@ namespace FishMMO.Shared.Dungeons
 						}
 						if (!Gone(at.Up()))
 						{
-							Pane(seen, near - along + over, near + along + over, far + along + over, far - along + over);
+							// Under the floor that may lie over it, and the feet of the walls on that.
+							Vector3 top = over + Vector3.down * 0.27f;
+							Pane(seen, near - along + top, near + along + top, far + along + top, far - along + top);
+							for (int s = -1; s <= 1; s += 2)
+							{
+								// And up its sides from there, where the bay beside it goes on higher.
+								Pane(seen, near + along * s + top, far + along * s + top, far + along * s + over, near + along * s + over);
+							}
 						}
 						for (int s = -1; s <= 1; s += 2)
 						{
@@ -197,7 +209,7 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>What is wrong round one pair of eyes. The text before the bar is where from, the rest is what.</summary>
-		private static List<string> Around(Cell cell, Vector3 eye, int seed, KitRays seen, KitRays solid, DungeonPlan plan, DungeonBuild build, KitPiece[] shapes)
+		private static List<string> Around(Cell cell, Vector3 eye, int seed, KitRays seen, KitRays solid, DungeonPlan plan, DungeonBuild build, KitPiece[] shapes, float nearest)
 		{
 			List<string> problems = null;
 			void Say(string what) => (problems ??= new List<string>()).Add($"From {cell}|{what}");
@@ -206,13 +218,13 @@ namespace FishMMO.Shared.Dungeons
 			{
 				float y = 1f - 2f * (i + 0.5f) / Ways, r = Mathf.Sqrt(1f - y * y), a = i * 2.39996323f + turn;
 				var way = new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r);
-				KitRays.Hit hit = seen.Look(eye, way, 200f, true);
-				if (Bad(hit) && Sure(seen, eye, way, hit.Any ? hit.Distance : 0f))
+				KitRays.Hit hit = seen.Look(eye, way, Sight, true);
+				if (Bad(hit) && Sure(seen, eye, way, Mathf.Max(nearest, hit.Any ? hit.Distance : 0f)))
 				{
 					Say(Gap(hit, eye, way, build, shapes, "one looks"));
 				}
-				hit = solid.Look(eye, way, 200f, true);
-				if (Bad(hit) && Sure(solid, eye, way, hit.Any ? hit.Distance : 0f))
+				hit = solid.Look(eye, way, Sight, true);
+				if (Bad(hit) && Sure(solid, eye, way, Mathf.Max(nearest, hit.Any ? hit.Distance : 0f)))
 				{
 					Say(Gap(hit, eye, way, build, shapes, "a body gets"));
 				}
@@ -230,7 +242,7 @@ namespace FishMMO.Shared.Dungeons
 			float aside = Mathf.Max(0.004f, distance * 0.001f);
 			for (int k = 0; k < 4; k++)
 			{
-				if (!Bad(rays.Look(eye + ((k & 1) == 0 ? side : over) * (k < 2 ? aside : -aside), way, 200f, true)))
+				if (!Bad(rays.Look(eye + ((k & 1) == 0 ? side : over) * (k < 2 ? aside : -aside), way, Sight, true)))
 				{
 					return false;
 				}

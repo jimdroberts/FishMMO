@@ -70,7 +70,7 @@ namespace FishMMO.UnitTests
 			foreach (DungeonSpace space in plan.Spaces.Where(s => s.IsRoom))
 			{
 				Cell cell = space.Floors.First(c => plan[c].Use == CellUse.Floor);
-				Vector3 over = root.transform.TransformPoint(DungeonPlan.World(cell) + Vector3.up * 2f);
+				Vector3 over = root.transform.TransformPoint(DungeonPlan.World(cell) + Vector3.up * (2f + plan[cell].Rise * DungeonPlan.Quarter));
 				Assert.IsTrue(Physics.Raycast(over, Vector3.down, 3f), $"a floor under {cell}");
 			}
 		}

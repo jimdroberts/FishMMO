@@ -108,7 +108,7 @@ namespace FishMMO.Shared.Dungeons
 				{
 					foreach (Deck deck in decks[Column(x, z)])
 					{
-						if (deck.Climb != 0 || deck.Gate || deck.Solid || firm.Contains(Key(Column(x, z), deck.High)) || deck.Level <= lowest[Column(x, z)] + 1)
+						if (Built(Column(x, z)) || deck.Climb != 0 || deck.Gate || deck.Solid || firm.Contains(Key(Column(x, z), deck.High)) || deck.Level <= lowest[Column(x, z)] + 1)
 						{
 							continue;
 						}

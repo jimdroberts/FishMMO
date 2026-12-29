@@ -101,6 +101,10 @@ namespace FishMMO.Shared.Dungeons
 			{
 				text.Append("|areas ").Append(Line(s.Areas, Join(s.AreaKinds)));
 			}
+			if (s.Links != usual.Links || s.LinkKinds != null && s.LinkKinds.Count > 0)
+			{
+				text.Append("|links ").Append(Line(s.Links, Join(s.LinkKinds)));
+			}
 			foreach (string room in s.OwnRooms ?? new List<string>())
 			{
 				text.Append("|room ").Append(room);

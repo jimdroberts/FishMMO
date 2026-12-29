@@ -48,6 +48,9 @@ namespace FishMMO.Shared.Dungeons
 
 		public int Count => things.Count;
 
+		/// <summary>What one is called, for whoever counts them.</summary>
+		public string NameOf(int index) => things[index].Piece?.Name ?? things[index].Kind.ToString();
+
 		/// <summary>Where one stands or hangs.</summary>
 		public Vector3 PlaceOf(int index) => things[index].At;
 
@@ -81,9 +84,21 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>Where its landmark stands or hangs, and how high that may be; nothing when it has none, or found no room.</summary>
 		public Vector3? LandmarkAt { get; private set; }
 		public float LandmarkHigh { get; private set; }
+		/// <summary>How far a building reaches from there to each side; 0 for anything smaller.</summary>
+		public float LandmarkWide { get; private set; }
 
 		private void Mark()
 		{
+			if (Design.Link != 0)
+			{
+				Carved(new DungeonRandom(DungeonRandom.Mix(plan.Seed, (ulong)(Surface.Space.Id * 131 + 7))));
+				return;
+			}
+			if (Design.Walk == AreaWalk.Monument && sites.MadeDecks.Count > 0)
+			{
+				Masonry(new DungeonRandom(DungeonRandom.Mix(plan.Seed, (ulong)(Surface.Space.Id * 131 + 5))));
+				return;
+			}
 			if (Design.Mark == AreaMark.None && Design.Landmark == null)
 			{
 				return;
@@ -103,22 +118,27 @@ namespace FishMMO.Shared.Dungeons
 				return;
 			}
 			int most = Math.Max(2, Surface.Top - Surface.Bottom);
-			// As large as there is room for: the widest place that is free to near the roof, then lower ones.
-			for (int round = 3; round >= 0; round--)
+			// As large as there is room for: the widest place that is free to near the roof, then lower ones. Where one walks on the
+			// bottom it is kept out of the way, unless there is no such place.
+			for (int turn = Dry ? 0 : 1; turn < 2; turn++)
 			{
-				for (int storeys = most; storeys >= Math.Max(2, most / 2); storeys--)
+				for (int round = 3; round >= 0; round--)
 				{
-					if (!sites.Take(storeys, round, sites.Middle, random, 0f, out Vector3 at, out int high))
+					for (int storeys = most; storeys >= Math.Max(2, most / 2); storeys--)
 					{
-						continue;
+						if (!sites.Take(storeys, round, sites.Middle, random, 0f, out Vector3 at, out int high, turn == 0))
+						{
+							continue;
+						}
+						at.y = Bottom;
+						float room = Mathf.Min(high * Storey - Design.Surface - 1f, RoofOver(at) - Bottom - 3f);
+						float wide = (round + 0.5f) * Size * 0.92f;
+						LandmarkAt = at;
+						LandmarkHigh = room;
+						sites.Stand(Mathf.FloorToInt(at.x / Size), Mathf.FloorToInt(at.z / Size), round);
+						things.Add(new Thing { Kind = kind, Piece = Design.Landmark, Mark = mark, At = at, High = room, Wide = wide, Way = Toward(at), Seed = random.Range(0, 99999) });
+						return;
 					}
-					at.y = Bottom;
-					float room = Mathf.Min(high * Storey - Design.Surface - 1f, RoofOver(at) - Bottom - 3f);
-					float wide = (round + 0.5f) * Size * 0.92f;
-					LandmarkAt = at;
-					LandmarkHigh = room;
-					things.Add(new Thing { Kind = kind, Piece = Design.Landmark, Mark = mark, At = at, High = room, Wide = wide, Way = Toward(at), Seed = random.Range(0, 99999) });
-					return;
 				}
 			}
 			// Nowhere free: over the middle place, if it can hang.
@@ -396,7 +416,7 @@ namespace FishMMO.Shared.Dungeons
 			foreach (AreaSites.Head head in sites.Heads)
 			{
 				float x = (head.X + random.Range(0.15f, 0.85f)) * Size, z = (head.Z + random.Range(0.15f, 0.85f)) * Size;
-				if (head.Clear < 2 || !random.Chance(share * work.Much) || grove && !Grove(x, z, work.Much, 10 + (int)work.Kind, 0.11f))
+				if (head.Clear < 2 || head.Built || UnderCap(x, z) || !random.Chance(share * work.Much) || grove && !Grove(x, z, work.Much, 10 + (int)work.Kind, 0.11f))
 				{
 					continue;
 				}
@@ -456,7 +476,7 @@ namespace FishMMO.Shared.Dungeons
 			}
 			foreach (AreaSites.Head head in sites.Heads)
 			{
-				if (head.Clear >= 3 && random.Chance(0.035f * work.Much))
+				if (head.Clear >= 3 && !head.Built && random.Chance(0.035f * work.Much))
 				{
 					things.Add(new Thing { Kind = work.Kind, At = new Vector3((head.X + 0.5f) * Size, (head.Storey + 1) * Storey - 0.8f, (head.Z + 0.5f) * Size), Way = Vector3.down, High = random.Range(3f, 7f) * work.Size, Wide = work.Size * 1.3f, Seed = random.Range(0, 99999) });
 				}
@@ -482,7 +502,8 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>As many cells one can walk on are furnished as thickly as a design asks for; more of them share the same number of things.</summary>
 		private const float MostDecks = 2000f;
 
-		private float Thinned => Mathf.Min(1f, MostDecks / Mathf.Max(1f, sites.Decks.Count));
+		/// <summary>A great building brings walls, doors and furniture of its own, so less is strewn about it.</summary>
+		private float Thinned => Mathf.Min(1f, (Building == MonumentKind.None ? MostDecks : MostDecks * 0.42f) / Mathf.Max(1f, sites.Decks.Count));
 
 		private void OnCorners(in AreaWork work, DungeonRandom random)
 		{
@@ -536,8 +557,13 @@ namespace FishMMO.Shared.Dungeons
 				var foot = new Cell(head.X, under, head.Z);
 				bool deck = sites.Mine(foot) && DungeonPlan.IsFloor(plan[foot].Use);
 				bool chain = work.Kind == WorkKind.Chains;
+				// In a building hang its own candles, and nothing hangs from the cavern's roof in front of one.
+				if (Building != MonumentKind.None && (plan[foot].Made || head.Clear > 8))
+				{
+					continue;
+				}
 				// Chains hold the isles up by their rims; lamps hang anywhere over the walks and beside them.
-				if (head.Clear < 3 || !random.Chance((chain ? deck ? 0.3f : 0.03f : deck ? 0.16f : 0.05f) * work.Much))
+				if (head.Clear < 3 || head.Built && (chain || head.Clear > 5) || UnderCap((head.X + 0.5f) * Size, (head.Z + 0.5f) * Size) || !random.Chance((chain ? deck ? 0.3f : 0.03f : deck ? 0.16f : 0.05f) * work.Much))
 				{
 					continue;
 				}
@@ -611,9 +637,19 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>Whether nothing stands before a cliff's foot, so that what falls there falls free.</summary>
 		private bool Level(in AreaSites.Wall wall) => sites.Free(wall.X - Sides.X[wall.Side], wall.Z - Sides.Z[wall.Side]) >= 2;
 
+		/// <summary>The most shafts of daylight round a building.</summary>
+		private const int MostShafts = 4;
+
 		private void Beaming(in AreaWork work, DungeonRandom random)
 		{
 			int wanted = Mathf.Max(1, Mathf.RoundToInt(sites.Heads.Count * 0.008f * work.Much));
+			float apart = 260f;
+			if (Building != MonumentKind.None)
+			{
+				// One sees a building by a few of them, and not at all behind many.
+				wanted = Mathf.Min(wanted, MostShafts);
+				apart = 2400f;
+			}
 			var last = new List<Vector3>();
 			for (int i = 0; i < wanted * 6 && last.Count < wanted && sites.Heads.Count > 0; i++)
 			{
@@ -622,7 +658,7 @@ namespace FishMMO.Shared.Dungeons
 				bool close = head.Clear < 4 || head.Storey != Surface.Roof(head.X, head.Z);
 				foreach (Vector3 other in last)
 				{
-					close |= new Vector2(other.x - at.x, other.z - at.z).sqrMagnitude < 260f;
+					close |= new Vector2(other.x - at.x, other.z - at.z).sqrMagnitude < apart;
 				}
 				if (close)
 				{
@@ -636,6 +672,11 @@ namespace FishMMO.Shared.Dungeons
 					even &= Surface.Roof(head.X + k % 3 - 1, head.Z + k / 3 - 1) == head.Storey;
 				}
 				float wide = random.Range(1.2f, 2.8f) * work.Size * (even ? 1f + Mathf.Min(1.6f, head.Clear * 0.06f) : 1f);
+				if (Building != MonumentKind.None)
+				{
+					// The roof has come down there: a great hole, not a chink.
+					wide = Mathf.Max(wide, random.Range(3.6f, 5.2f));
+				}
 				things.Add(new Thing { Kind = WorkKind.Beams, At = at, Way = new Vector3(0.16f, -1f, 0.1f).normalized, High = head.Clear * Storey, Wide = wide, Seed = random.Range(0, 99999) });
 			}
 		}
@@ -653,10 +694,11 @@ namespace FishMMO.Shared.Dungeons
 				case WorkKind.Ribs: wanted = Mathf.Max(1, Mathf.RoundToInt(area * 0.005f * work.Much)); storeys = 3; round = 1; break;
 				default: wanted = Mathf.Max(1, Mathf.RoundToInt(area * 0.008f * work.Much)); storeys = 3; round = 1; break;
 			}
+			bool stands = Dry && work.Kind == WorkKind.Spires;
 			for (int i = 0; i < wanted; i++)
 			{
 				Vector3 near = sites.Middle + new Vector3(random.Range(-0.5f, 0.5f) * Surface.CountX * Size, 0f, random.Range(-0.5f, 0.5f) * Surface.CountZ * Size);
-				if (!sites.Take(storeys, round, near, random, 12f, out Vector3 at, out int high) && (round == 0 || !sites.Take(storeys, 0, near, random, 12f, out at, out high)))
+				if (!sites.Take(storeys, round, near, random, 12f, out Vector3 at, out int high, stands) && (round == 0 || !sites.Take(storeys, 0, near, random, 12f, out at, out high, stands)))
 				{
 					continue;
 				}
@@ -688,13 +730,16 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
+		/// <summary>How many of the windows of a building give light, at the least where it has them.</summary>
+		private const int MostPanes = 110;
+
 		// ── Their light ───────────────────────────────────────────────
 
 		/// <summary>The light of what shines here, as far as there may be more lights.</summary>
 		public void Glows(List<DungeonFlame> into)
 		{
 			// More of them the more there is to light.
-			int left = Mathf.Clamp(sites.Heads.Count * (Surface.Top - Surface.Bottom + 1) / 90, 90, 260);
+			int left = Mathf.Clamp(sites.Heads.Count * (Surface.Top - Surface.Bottom + 1) / 90, 90, 260), windows = 0;
 			Color own = Magic;
 			void Add(Vector3 at, Color colour, float reach, bool lamp = false)
 			{
@@ -771,10 +816,25 @@ namespace FishMMO.Shared.Dungeons
 					case WorkKind.Hoops:
 						Add(thing.At, own * 0.8f, 16f);
 						break;
+					case WorkKind.Piece when thing.Piece == AreaPieces.LitWindow || thing.Piece == AreaPieces.Oriel:
+						windows++;
+						break;
 					case WorkKind.Piece:
 						thing.Piece.Light?.Invoke(new PieceSpot(thing.At, thing.To, thing.Way, thing.High, thing.Wide, thing.Seed, thing.Wall), this, (at, colour, reach) => Add(at, colour, reach, true));
 						break;
 				}
+			}
+			// Behind the panes somebody has a fire: it lies on the wall round some of them, as many as there may be.
+			left = Mathf.Max(left, Mathf.Min(windows, MostPanes));
+			int every = left > 0 ? Mathf.Max(1, (windows + left - 1) / left) : 0, count = 0;
+			for (int i = 0; i < things.Count && every > 0 && windows > 0; i++)
+			{
+				Thing thing = things[i];
+				if (thing.Kind != WorkKind.Piece || thing.Piece != AreaPieces.LitWindow && thing.Piece != AreaPieces.Oriel || AreaPieces.Dark(thing.Seed) || count++ % every != 0)
+				{
+					continue;
+				}
+				Add(thing.At + thing.Way * 2.1f + Vector3.up * 2.2f, LampLight * 0.8f, 11f, true);
 			}
 		}
 
@@ -804,7 +864,15 @@ namespace FishMMO.Shared.Dungeons
 				}
 				else if (thing.Mark == AreaMark.None && thing.Kind == WorkKind.Beams)
 				{
-					into(thing.At, 0.9f * thing.Wide * thing.Wide, true);
+					// Through a great hole the day comes from much of the sky, and falls aslant into every corner.
+					int round = Building != MonumentKind.None ? 4 : 0;
+					for (int z = -round; z <= round; z++)
+					{
+						for (int x = -round; x <= round; x++)
+						{
+							into(thing.At + new Vector3(x * Size, 0f, z * Size), 0.9f * thing.Wide * thing.Wide, true);
+						}
+					}
 				}
 			}
 		}

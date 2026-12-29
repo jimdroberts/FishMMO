@@ -13,6 +13,8 @@ namespace FishMMO.Shared.Dungeons
 		public CellCut Cut;
 		/// <summary>Water stands on its floor.</summary>
 		public bool Wet;
+		/// <summary>Made by hands, in an area that is not: its rock is dressed, floor and walls.</summary>
+		public bool Made;
 		/// <summary>Its drops have no railing: they are <see cref="EdgeKind.Ledge"/>.</summary>
 		public bool Open;
 		/// <summary>Whether a door may be on its outer sides (<see cref="RoomLayout.DoorSide"/>). Already worked out for presets that name no places for doors.</summary>

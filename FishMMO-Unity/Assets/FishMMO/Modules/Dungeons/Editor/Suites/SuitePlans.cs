@@ -49,6 +49,8 @@ namespace FishMMO.Shared.Dungeons
 					// Rooms from the presets, and halls between them: only said where the usual share does not suit.
 					case "rooms": s.Presets = Part(value); break;
 					case "passages": s.Passages = Part(value); break;
+					// How many of those halls are chambers laid for the dungeon alone.
+					case "links": s.Links = Part(value); break;
 					// Laid round great areas: how many of them.
 					case "areas": s.Areas = Whole(value); break;
 					case "lifts": s.Lifts = Whole(value); break;

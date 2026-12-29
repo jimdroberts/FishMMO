@@ -27,7 +27,8 @@ namespace FishMMO.Shared.Dungeons
 				case AreaWalk.Ribs: Ribs(); break;
 				case AreaWalk.Chain: Chain(); break;
 				case AreaWalk.Floors: Floors(); break;
-				case AreaWalk.Labyrinth: Galleries(); break;
+				case AreaWalk.Labyrinth:
+				case AreaWalk.Monument: Galleries(); break;
 			}
 		}
 

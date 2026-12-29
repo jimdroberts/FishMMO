@@ -472,7 +472,7 @@ namespace FishMMO.UnitTests
 				CellState s = a[c], t = b[c];
 				if (s.Use != t.Use || s.Space != t.Space || s.Stair != t.Stair || s.North != t.North || s.East != t.East || s.South != t.South || s.West != t.West
 					|| a.KitAt(c) != b.KitAt(c) || a.FormAt(c) != b.FormAt(c)
-					|| (s.Rise, s.Climb, s.StepSide, s.Cut, s.Wet, s.Rubble) != (t.Rise, t.Climb, t.StepSide, t.Cut, t.Wet, t.Rubble))
+					|| (s.Rise, s.Climb, s.StepSide, s.Cut, s.Wet, s.Rubble, s.Made) != (t.Rise, t.Climb, t.StepSide, t.Cut, t.Wet, t.Rubble, t.Made))
 				{
 					Assert.Fail($"{at}: the cell at {c} differs");
 				}
@@ -714,14 +714,14 @@ namespace FishMMO.UnitTests
 			settings.OwnRooms.Add("room My Hall\nrole Boss\nstyle Shaft\nform Built\nweight 100\nlevel 1\n:::::\n:::::\n:::::\n:::::\n:::::\nlevel 0\n.....\n.....\n.....\n.....\n.....\n");
 			settings.OwnRooms.Add("room Nothing\nthis is no room");
 			int mine = 0;
-			for (ulong seed = 0; seed < 10; seed++)
+			for (ulong seed = 0; seed < 30; seed++)
 			{
 				DungeonPlan plan = DungeonGenerator.Generate(settings, seed);
 				Assert.IsTrue(DungeonValidator.Check(plan).Ok);
 				mine += plan.Spaces[plan.BossSpace].Preset == "My Hall" ? 1 : 0;
 			}
 			// The rooms laid for this dungeon alone take their share as well.
-			Assert.Greater(mine, 5);
+			Assert.Greater(mine, 15);
 		}
 
 		[Test]
@@ -745,10 +745,18 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void TheCheck_FindsRaisedFloorsThatDoNotMeet()
 		{
-			DungeonPlan plan = Copy(Find(p => p.AllCells().Any(c => p[c].Use == CellUse.Step)));
-			Cell step = plan.AllCells().First(c => plan[c].Use == CellUse.Step);
-			plan.At(step).Climb = 3;
-			AssertFound(plan, "height nothing is made for");
+			DungeonPlan stepped = Find(p => p.AllCells().Any(c => p[c].Use == CellUse.Step)), plan;
+			bool named = false;
+			foreach (Cell step in stepped.AllCells().Where(c => stepped[c].Use == CellUse.Step))
+			{
+				// Some are found by another fault first, such as a way that ends there: refused they all are.
+				plan = Copy(stepped);
+				plan.At(step).Climb = 3;
+				DungeonReport report = DungeonValidator.Check(plan);
+				Assert.IsFalse(report.Ok, $"{step}");
+				named |= report.Errors.Any(e => e.Contains("height nothing is made for"));
+			}
+			Assert.IsTrue(named, "one of them is said to be of a height nothing is made for");
 			plan = Copy(plan = Find(p => p.AllCells().Any(c => p[c].Rise > 0 && p[c].Use == CellUse.Floor)));
 			Cell raised = plan.AllCells().First(c => plan[c].Rise > 0 && plan[c].Use == CellUse.Floor);
 			plan.At(raised).Rise = 0;

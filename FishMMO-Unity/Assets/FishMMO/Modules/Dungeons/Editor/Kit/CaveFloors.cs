@@ -210,6 +210,17 @@ namespace FishMMO.Shared.Dungeons
 				out_ += i == 0 || i == nu ? 0f : Mathf.Sin(t * Mathf.PI) * CaveRock.Smooth(0f, 0.4f, Half - Mathf.Abs(x)) * 0.45f * (CaveRock.Beds(x, t * 0.7f, 950 + variant * 3, 0.35f) - 0.25f);
 				return new Vector3(x, Mathf.Lerp(low, 0f, t), Mathf.Clamp(out_, 0f, 0.38f));
 			}, (i, j) => new Vector2(-xs[i], j * 0.12f - 0.72f), (i, j) => j == 0 ? CaveRock.Sample(xs[i]) : j < nv || CaveRock.Sample(xs[i]), null).Thin(far ? 24 : 80, far).Put(m, Wall, Vector3.forward, CaveWalls.Crease);
+			for (int s = -1; s <= 1; s += 2)
+			{
+				// Round the corner of a floor there is another brink, not the rest of this one: it is closed there.
+				var side = new Vector3[nv + 1];
+				for (int j = 0; j <= nv; j++)
+				{
+					float t = j / (float)nv;
+					side[j] = new Vector3(s * Half, Mathf.Lerp(RockProfile.Ceiling(s * Half, far) - Storey, 0f, t), Mathf.Sin(t * Mathf.PI) * 0.12f);
+				}
+				m.Facet(Wall, Vector3.right * s, Vector3.up, side);
+			}
 			m.Solid(-Half, Half, -DungeonMesher.Slab, 0f, -0.25f, 0f);
 			return m.Piece;
 		}
@@ -291,6 +302,9 @@ namespace FishMMO.Shared.Dungeons
 				}
 				m.Face(Wall, Vector3.right * s, Vector3.forward, end);
 			}
+			// And its foot, seen from a lower floor beside a step.
+			Vector3 front = P(0, 0), back = P(0, nv);
+			m.Face(Wall, Vector3.down, Vector3.right, front, new Vector3(Half, front.y, front.z), new Vector3(Half, back.y, back.z), back);
 			m.Solid(-Half, Half, 0f, DungeonMesher.RailHeight, -0.36f, -0.04f);
 			return m.Piece;
 		}

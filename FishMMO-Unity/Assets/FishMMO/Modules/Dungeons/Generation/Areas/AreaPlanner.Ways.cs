@@ -15,6 +15,13 @@ namespace FishMMO.Shared.Dungeons
 		private const int MostLooked = 150000;
 		/// <summary>How many times more may be spent on one: through the one hole in a floor there is only one way, and all that lies under it hangs on that.</summary>
 		private int patience = 5;
+		/// <summary>
+		/// How many states one hall looks at in all before it stops trying again: a crowded one would go on for half a minute,
+		/// for a way or two more. Most halls never look at half as many.
+		/// </summary>
+		private const int Enough = 6000000;
+		private int looks;
+		private bool Weary => looks > Enough;
 		private bool eager, gaveUp;
 		private int heights;
 		/// <summary>What the search of that round knows of a state: the least it costs to get there, and from where.</summary>
@@ -102,7 +109,7 @@ namespace FishMMO.Shared.Dungeons
 			// Found hugging the walls, and found away from them, and neither could be laid: a third look would find one of the two again.
 			// Not so in a labyrinth, whose floor is laid anew under a way that failed.
 			bool along = false, away = false;
-			for (int attempt = 0; attempt < (part ? 9 : 3); attempt++)
+			for (int attempt = 0; attempt < (Weary ? 2 : part ? 9 : 3); attempt++)
 			{
 				int end = Search(to, hug, most, from);
 				if (end < 0)
@@ -152,9 +159,10 @@ namespace FishMMO.Shared.Dungeons
 					}
 				}
 			}
-			for (int looked = 0; heap.Count > 0; looked++)
+			int bound = eager ? MostLooked * 6 : Weary ? MostLooked / 3 : MostLooked;
+			for (int looked = 0; heap.Count > 0; looked++, looks++)
 			{
-				if (looked >= (eager ? MostLooked * 6 : MostLooked))
+				if (looked >= bound)
 				{
 					gaveUp = true;
 					break;
@@ -437,7 +445,7 @@ namespace FishMMO.Shared.Dungeons
 			gaveUp = false;
 			haste = place.Great ? 6 : 4;
 			bool led = Way(place, hug, solid, 1400);
-			if (!led && gaveUp && patience > 0)
+			if (!led && gaveUp && patience > 0 && !Weary)
 			{
 				patience--;
 				eager = true;
@@ -642,7 +650,7 @@ namespace FishMMO.Shared.Dungeons
 			{
 				int column = i;
 				decks[i].RemoveAll(deck => !stays.Contains(Key(column, deck.High)));
-				if (!ground || lowest[i] < 0 || Walled(i) || alcove != null && alcove[i])
+				if (!ground || lowest[i] < 0 || Walled(i) || Built(i) || alcove != null && alcove[i])
 				{
 					continue;
 				}
@@ -708,7 +716,7 @@ namespace FishMMO.Shared.Dungeons
 						cell.StepSide = deck.Side;
 						cell.Open = deck.Bare;
 						cell.Wet = isArena && i == 0 && wet[Column(x, z)];
-						if (!deck.Solid && !(deck.Level - lowest[Column(x, z)] == 1 && i == 0))
+						if (Built(Column(x, z)) || !deck.Solid && !(deck.Level - lowest[Column(x, z)] == 1 && i == 0))
 						{
 							continue;
 						}
@@ -726,6 +734,7 @@ namespace FishMMO.Shared.Dungeons
 			{
 				return null;
 			}
+			Dress(layout, fromX, fromZ);
 			layout.FindCores();
 			foreach (Place place in places)
 			{

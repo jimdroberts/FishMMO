@@ -190,8 +190,8 @@ namespace FishMMO.Shared.Dungeons
 				var speeds = new List<Vector3>();
 				var shines = new List<(float low, float high)>();
 				var narrow = new List<bool>();
-				var marks = new List<Vector4>();
-				Vector4 stands = Vector4.zero;
+				var marks = new List<Standing>();
+				Standing stands = default;
 				void Add(List<Vector3> part, float speed, (float low, float high) shine, bool passage, bool corners = false)
 				{
 					if (part.Count == 0)
@@ -206,7 +206,7 @@ namespace FishMMO.Shared.Dungeons
 							speeds.Add(new Vector3(speed, corners ? 1f : 0f, 0f));
 							shines.Add(shine);
 							narrow.Add(passage);
-							marks.Add(passage ? Vector4.zero : stands);
+							marks.Add(passage ? default : stands);
 						}
 					}
 					foreach (Vector3 point in part)
@@ -215,7 +215,7 @@ namespace FishMMO.Shared.Dungeons
 						speeds.Add(new Vector3(speed, corners ? 1f : 0f, 0f));
 						shines.Add(shine);
 						narrow.Add(passage);
-						marks.Add(passage ? Vector4.zero : stands);
+						marks.Add(passage ? default : stands);
 					}
 				}
 				Vector3 seat = Vector3.zero;
@@ -226,7 +226,7 @@ namespace FishMMO.Shared.Dungeons
 					AreaSurface area = hall.Design != null && !hall.Design.IsRoom ? AreaSurface.Of(plan).Find(each => each.Space == hall.Space) : null;
 					bool last = i == halls.Count - 1;
 					stands = Stands(building, plan, hall.Space, scale);
-					var room = area != null ? new OpenRoomMap(building, plan, area, physics, scale) : new OpenRoomMap(building, plan, hall.Space, physics, scale);
+					var room = area != null ? new OpenRoomMap(building, plan, area, physics, scale) { Wide = area.Design.Monument != MonumentKind.None } : new OpenRoomMap(building, plan, hall.Space, physics, scale);
 					if (hall.Space.Id == plan.BossSpace)
 					{
 						// With what stands behind it, where something does.
@@ -244,7 +244,7 @@ namespace FishMMO.Shared.Dungeons
 					if (mazes[i] != null)
 					{
 						// Nothing that is drawn there either: walls let one by where chains and beams do not.
-						Add(KeepOff(physics, mazes[i], scale), MazeSpeed * scale, (float.NaN, float.NaN), true, true);
+						Add(KeepOff(physics, mazes[i], scale), (hall.Design.Monument != MonumentKind.None ? PassageSpeed : MazeSpeed) * scale, (float.NaN, float.NaN), true, true);
 					}
 				}
 				if (all.Count < 100)

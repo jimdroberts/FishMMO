@@ -300,6 +300,15 @@ namespace FishMMO.Shared.Dungeons
 					words.text = on && DungeonSizes.IsResized(design.Settings) ? "Resized" : preset.Words;
 				});
 			}
+			foreach ((string name, string words) in DungeonAddOn.Current?.Dungeons ?? Array.Empty<(string, string)>())
+			{
+				string own = name;
+				Button card = Press(cards, string.Empty, "One of this game's own dungeons, with rooms made only for it. Another seed lays them out anew.", () => TakeOwn(own));
+				card.AddToClassList("dungeons-card");
+				Text(card, own, "dungeons-card__name").pickingMode = PickingMode.Ignore;
+				Text(card, words, "dungeons-card__words").pickingMode = PickingMode.Ignore;
+				refreshers.Add(() => card.EnableInClassList("dungeons-card--on", IsOwn(own, design.Settings)));
+			}
 
 			Choice(section, "Laid out as", "How its rooms are laid out: a tomb's chambers, a tower's landings, a cave's hollows.", styles, DungeonStyles.Name, d => d.Settings.Style, (d, v) => d.Settings.Style = v, true);
 			Label style = Text(section, string.Empty, "dungeons-small");
@@ -335,6 +344,7 @@ namespace FishMMO.Shared.Dungeons
 			section.Add(all);
 			Part(all, "Drawn rooms", "How many of its rooms come from the room library: 0 none, only plain halls; 1 every one there is a room for.", 0f, 1f, d => d.Settings.Presets, (d, v) => d.Settings.Presets = v, true);
 			Part(all, "Crossings", "How often the way to the next room leads over something worth crossing: a bridge, a winding stair, a stepped hall.", 0f, 1f, d => d.Settings.Passages, (d, v) => d.Settings.Passages = v, true);
+			LinkControls(all);
 			Button library = Press(all, "Choose its rooms…", "Opens the room library: leave rooms out of this dungeon, use some more, or draw your own.", () => ShowPart(DungeonsPart.Rooms));
 			library.AddToClassList("dungeons-pick");
 			Whole(all, "Hidden rooms", "Rooms behind false walls.", 0, 8, s => s.SecretRooms, (s, v) => s.SecretRooms = v);
@@ -361,6 +371,36 @@ namespace FishMMO.Shared.Dungeons
 
 		/// <summary>Gives the design a preset's numbers.</summary>
 		public void TakePreset(DungeonPreset preset) => Change(preset.Name, d => d.Settings = preset.Make(d.Settings), true);
+
+		/// <summary>Gives the design all of one of the game's own dungeons: its rooms with its numbers. Its kits stay the design's.</summary>
+		public void TakeOwn(string name)
+		{
+			DungeonSettings made = DungeonAddOn.Current?.SettingsOf(name, design.Settings.Mix?.Clone());
+			if (made == null)
+			{
+				Say("dungeons-notice--bad", $"There is no {name} any more.", null);
+				return;
+			}
+			Change(name, d => d.Settings = made, true);
+		}
+
+		/// <summary>Whether settings hold the rooms of one of the game's own dungeons.</summary>
+		private static bool IsOwn(string name, DungeonSettings settings)
+		{
+			List<string> rooms = DungeonAddOn.Current?.SettingsOf(name, settings.Mix)?.OwnRooms;
+			if (rooms == null || rooms.Count == 0 || settings.OwnRooms == null || settings.OwnRooms.Count != rooms.Count)
+			{
+				return false;
+			}
+			for (int i = 0; i < rooms.Count; i++)
+			{
+				if (rooms[i] != settings.OwnRooms[i])
+				{
+					return false;
+				}
+			}
+			return true;
+		}
 
 		private void PasteSeed()
 		{

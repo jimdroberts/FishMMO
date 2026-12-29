@@ -80,7 +80,7 @@ namespace FishMMO.Shared.Dungeons
 		private static bool AsSeen(in Thing thing) => thing.Mark != AreaMark.None ? thing.Mark != AreaMark.Column && thing.Mark != AreaMark.Orb : thing.Kind == WorkKind.Piece && thing.Piece.Place == PiecePlace.Middle;
 
 		// What stands in the open stops a body with its foot.
-		private bool Standing(in Thing thing) => thing.Mark == AreaMark.None && Dry && (thing.Kind == WorkKind.Spires || thing.Kind == WorkKind.Piece && thing.Piece.Place == PiecePlace.Open);
+		private bool Standing(in Thing thing) => thing.Mark == AreaMark.None && Dry && (thing.Kind == WorkKind.Spires || thing.Kind == WorkKind.Piece && thing.Piece.Place == PiecePlace.Open && !thing.Piece.Passes);
 
 		// Whether one can be on the bottom.
 		private bool Dry => Design.Below == AreaBelow.Ground || Design.Below == AreaBelow.Water;

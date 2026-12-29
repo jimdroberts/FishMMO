@@ -356,11 +356,11 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
-		/// <summary>Dark where the rock is close on all sides.</summary>
+		/// <summary>Dirt gathers where the rock is close on all sides. Only that: how dark it is there is for the light to say.</summary>
 		private byte Shade(Vector3 at, Vector3 normal)
 		{
 			float near = Number(at + normal * 0.7f) / 0.6f, wide = Number(at + normal * 1.7f) / 1.4f;
-			return (byte)(150f + 105f * (Mathf.Clamp01(near) * 0.55f + Mathf.Clamp01(wide) * 0.45f));
+			return (byte)(214f + 41f * (Mathf.Clamp01(near) * 0.55f + Mathf.Clamp01(wide) * 0.45f));
 		}
 
 		/// <summary>The field's number between the samples.</summary>

@@ -48,7 +48,8 @@ namespace FishMMO.Shared.Dungeons
 		{
 			Positions.Add(at);
 			Normals.Add(normal);
-			Shade.Add((byte)Mathf.Clamp(shade * 255f, 0f, 255f));
+			// A stain, not a shadow: that is for the light to throw.
+			Shade.Add((byte)Mathf.Clamp((1f - (1f - shade) * 0.45f) * 255f, 0f, 255f));
 			return Positions.Count - 1;
 		}
 
@@ -103,6 +104,31 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		// ── Straight things ───────────────────────────────────────────
+
+		/// <summary>
+		/// The face of a block that sits in a wall or a floor: an oblong with its edges cut off slanting, open behind. From afar
+		/// there is nothing of it, the wall behind it is enough.
+		/// </summary>
+		/// <param name="at">Its middle, on the surface it stands out of.</param>
+		/// <param name="right">Half of it one way, and <paramref name="up"/> half of it the other.</param>
+		public void Boss(int list, Vector3 at, Vector3 right, Vector3 up, Vector3 out_, float cut, float shade = 1f)
+		{
+			if (Far)
+			{
+				return;
+			}
+			float r = right.magnitude, u = up.magnitude;
+			cut = Mathf.Min(cut, Mathf.Min(r, u) * 0.4f);
+			Vector3 inR = right * ((r - cut) / r), inU = up * ((u - cut) / u), inside = at - out_, top = at + out_;
+			Vector3 a = at - right - up, b = at + right - up, c = at + right + up, d = at - right + up;
+			Vector3 e = top - inR - inU, f = top + inR - inU, g = top + inR + inU, h = top - inR + inU;
+			Four(list, e, f, g, h, inside, shade, shade);
+			Four(list, a, b, f, e, inside, shade, shade);
+			Four(list, b, c, g, f, inside, shade, shade);
+			Four(list, c, d, h, g, inside, shade, shade);
+			Four(list, d, a, e, h, inside, shade, shade);
+		}
+
 
 		/// <summary>A block round a middle, turned any way, its edges cut off a little so that they catch the light.</summary>
 		public void Block(int list, Vector3 middle, Vector3 half, Quaternion turn, float cut = 0.05f, float low = 0.85f)
@@ -526,8 +552,8 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
-		/// <summary>A block nobody walks through.</summary>
-		public void Stop(Vector3 middle, Vector3 half, float yaw)
+		/// <summary>A block nobody walks through. One that <paramref name="stands"/> on something needs no underside.</summary>
+		public void Stop(Vector3 middle, Vector3 half, float yaw, bool stands = false)
 		{
 			Quaternion turn = Quaternion.Euler(0f, yaw, 0f);
 			int first = SolidPositions.Count;
@@ -535,9 +561,14 @@ namespace FishMMO.Shared.Dungeons
 			{
 				SolidPositions.Add(middle + turn * new Vector3((i & 1) == 0 ? -half.x : half.x, (i & 2) == 0 ? -half.y : half.y, (i & 4) == 0 ? -half.z : half.z));
 			}
-			foreach (int corner in blockFaces)
+			for (int i = 0; i < blockFaces.Length; i += 3)
 			{
-				SolidTriangles.Add(first + corner);
+				if (!stands || ((blockFaces[i] | blockFaces[i + 1] | blockFaces[i + 2]) & 2) != 0)
+				{
+					SolidTriangles.Add(first + blockFaces[i]);
+					SolidTriangles.Add(first + blockFaces[i + 1]);
+					SolidTriangles.Add(first + blockFaces[i + 2]);
+				}
 			}
 		}
 

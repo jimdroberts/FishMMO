@@ -20,6 +20,10 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>The cells one walks through a labyrinth, from an open place where there is room to come down into it, by its middle, to the way on; null for a hall that is none.</summary>
 		public static List<Cell> Turnings(DungeonPlan plan, TourHall hall)
 		{
+			if (hall.Design != null && hall.Design.Monument != MonumentKind.None)
+			{
+				return Indoors(plan, hall);
+			}
 			if (hall.Design == null || hall.Design.Walk != AreaWalk.Labyrinth)
 			{
 				return null;

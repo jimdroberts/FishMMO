@@ -49,6 +49,7 @@ namespace FishMMO.Shared.Dungeons
 						to.Cut = from.Cut;
 						to.Wet = from.Wet;
 						to.Rubble = from.Rubble;
+						to.Made = from.Made;
 						if (to.Use == CellUse.Floor)
 						{
 							room.Floors.Add(c);

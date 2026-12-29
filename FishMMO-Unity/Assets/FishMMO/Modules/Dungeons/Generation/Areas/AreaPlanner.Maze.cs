@@ -24,7 +24,7 @@ namespace FishMMO.Shared.Dungeons
 		{
 			for (int i = 0; mazeWall != null && i < decks.Length; i++)
 			{
-				if (lowest[i] >= 0 && !mazeWall[i])
+				if (lowest[i] >= 0 && !mazeWall[i] && !OfMonument(i))
 				{
 					MazeGround(i);
 				}

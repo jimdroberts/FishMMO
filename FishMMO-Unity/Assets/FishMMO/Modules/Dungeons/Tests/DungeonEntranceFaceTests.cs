@@ -417,7 +417,7 @@ namespace FishMMO.UnitTests
 			{
 				Assert.Fail($"{which}: the project has no look {own.Look}");
 			}
-			Color tint = KitLook.Of(own.Look, null).Tint * own.Tint, worn = material.GetColor("_BaseColor");
+			Color tint = KitLook.Outside(own.Look, null).Tint * own.Tint, worn = material.GetColor("_BaseColor");
 			Assert.AreEqual(0f, Mathf.Abs(tint.r - worn.r) + Mathf.Abs(tint.g - worn.g) + Mathf.Abs(tint.b - worn.b), 0.01f, which);
 		}
 

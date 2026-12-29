@@ -228,6 +228,41 @@ namespace FishMMO.Shared.Dungeons
 			return list;
 		}
 
+		private readonly Dictionary<(int, int), List<RoomPreset>> links = new Dictionary<(int, int), List<RoomPreset>>();
+
+		/// <summary>How many of each kind of linking chamber are laid for one dungeon to choose from.</summary>
+		private const int LinksOfAKind = 2;
+
+		/// <summary>Chambers between two rooms that this dungeon alone has.</summary>
+		/// <param name="kinds">Their numbers; empty for all.</param>
+		public List<RoomPreset> Links(List<int> kinds, int levels, int highest)
+		{
+			if (!links.TryGetValue((levels, highest), out List<RoomPreset> list))
+			{
+				links[(levels, highest)] = list = new List<RoomPreset>();
+				ulong own = DungeonRandom.Mix(Seed, 0x117BUL);
+				for (int k = LinkWish.First; k <= LinkWish.Last; k++)
+				{
+					if (kinds.Count > 0 && !kinds.Contains(k) || !LinkWish.Fits((LinkKind)k, levels, highest))
+					{
+						continue;
+					}
+					var numbers = new DungeonRandom(DungeonRandom.Mix(own, (ulong)k));
+					for (int i = 0, laid = 0; i < LinksOfAKind * 5 && laid < LinksOfAKind; i++)
+					{
+						LinkWish wish = LinkWish.Of((LinkKind)k, levels, highest, numbers);
+						RoomLayout layout = LinkPlanner.Lay(wish, DungeonRandom.Mix(own, (ulong)(k * 64 + i)));
+						if (layout != null)
+						{
+							list.Add(RoomPreset.Of(wish.Name, $"{wish.Name} {levels} {highest} {i}", layout));
+							laid++;
+						}
+					}
+				}
+			}
+			return list;
+		}
+
 		public RoomBlock Block(RoomPreset preset, int turn, int extraX, int extraZ, bool open)
 		{
 			(string, int) key = (preset.Key, ((extraX * 64 + extraZ) * 8 + turn) * 2 + (open ? 1 : 0));
@@ -293,6 +328,11 @@ namespace FishMMO.Shared.Dungeons
 			if (areaNow >= 0)
 			{
 				AreaBlocks(into);
+				return;
+			}
+			if (linking)
+			{
+				Links(into);
 				return;
 			}
 			if ((role == RoomRole.Boss || role == RoomRole.MiniBoss) && !nowOpen)
@@ -377,6 +417,31 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
+		/// <summary>Whether only chambers laid to lead from room to room are looked at just now.</summary>
+		private bool linking;
+
+		private void Links(List<RoomBlock> into)
+		{
+			var left = new List<RoomPreset>(shelf.Links(settings.LinkKinds, Math.Min(9, settings.Floors + 2), settings.Floors - 1));
+			random.Shuffle(left);
+			// Of a kind that was not there yet, as long as there is one.
+			for (int times = 0; times < 24 && into.Count < Chosen; times++)
+			{
+				foreach (RoomPreset preset in left)
+				{
+					if (into.Count >= Chosen || usedPresets.FindAll(used => used == preset.Id).Count != times)
+					{
+						continue;
+					}
+					RoomBlock block = shelf.Block(preset, random.Range(0, 7), 0, 0, false);
+					if (block.DoorCount > 1)
+					{
+						into.Add(block);
+					}
+				}
+			}
+		}
+
 		/// <summary>How many columns or rows more than it has at least: fewer in a cramped dungeon, more in a grand one.</summary>
 		private int Extra(int most)
 		{
@@ -405,7 +470,8 @@ namespace FishMMO.Shared.Dungeons
 				// It goes down as far as the dungeon does: nothing can lie under what one falls into.
 				return false;
 			}
-			if (at.Y < 0 || at.Y + block.Height > plan.SizeY || at.Y + block.TopFloor > Math.Max(1, settings.Floors)
+			// The floors of a building in a great hall go on over its highest gate: that is what rooms are joined at, not them.
+			if (at.Y < 0 || at.Y + block.Height > plan.SizeY || block.Preset.Area == null && at.Y + block.TopFloor > Math.Max(1, settings.Floors)
 				|| at.X < 2 || at.Z < 2 || at.X + block.Layout.SizeX > plan.SizeX - 2 || at.Z + block.Layout.SizeZ > plan.SizeZ - 2)
 			{
 				return false;
@@ -799,6 +865,7 @@ namespace FishMMO.Shared.Dungeons
 				s.Cut = cell.Cut;
 				s.Wet = cell.Wet;
 				s.Rubble = cell.Rubble;
+				s.Made = cell.Made;
 				if (cell.Use == CellUse.Floor)
 				{
 					room.Floors.Add(c);

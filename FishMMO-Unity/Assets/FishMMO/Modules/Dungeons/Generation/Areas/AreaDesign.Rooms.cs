@@ -30,17 +30,33 @@ namespace FishMMO.Shared.Dungeons
 			{
 				return own;
 			}
+			LinkKind link = great == null ? LinkWish.KindOf(space.Preset) : 0;
+			if (link != 0)
+			{
+				return OfLink(plan, space, link);
+			}
 			if (great != null || !IsFight(space))
 			{
 				return great;
 			}
+			List<AreaDesign> from = InLand(plan, space);
+			int order = 0;
+			foreach (DungeonSpace each in plan.Spaces)
+			{
+				order += each.Id < space.Id && each.Kit == space.Kit && IsFight(each) ? 1 : 0;
+			}
+			return from.Count == 0 ? null : from[(int)((DungeonRandom.Mix(plan.Seed, 0xD2E5) % (ulong)from.Count + (ulong)order) % (ulong)from.Count)].Room;
+		}
+
+		/// <summary>The great areas of the land a space lies in, by their numbers.</summary>
+		private static List<AreaDesign> InLand(DungeonPlan plan, DungeonSpace space)
+		{
 			List<string> names = plan.Settings?.Mix?.Names();
 			string kit = names != null && space.Kit >= 0 && space.Kit < names.Count ? names[space.Kit] : null;
 			// None that the dungeon has a whole area of, where the land has others; and no two rooms alike before each was there once.
 			var others = new List<AreaDesign>();
 			var used = new List<AreaDesign>();
 			var here = new List<AreaDesign>();
-			int order = 0;
 			foreach (DungeonSpace each in plan.Spaces)
 			{
 				AreaDesign design = OfPreset(each.Preset);
@@ -48,7 +64,6 @@ namespace FishMMO.Shared.Dungeons
 				{
 					here.Add(design);
 				}
-				order += each.Id < space.Id && each.Kit == space.Kit && IsFight(each) ? 1 : 0;
 			}
 			foreach (AreaDesign design in AreaDesigns.All)
 			{
@@ -58,12 +73,8 @@ namespace FishMMO.Shared.Dungeons
 				}
 			}
 			List<AreaDesign> from = others.Count > 0 ? others : used.Count > 0 ? used : here;
-			if (from.Count == 0)
-			{
-				return null;
-			}
 			from.Sort((a, b) => a.Number.CompareTo(b.Number));
-			return from[(int)((DungeonRandom.Mix(plan.Seed, 0xD2E5) % (ulong)from.Count + (ulong)order) % (ulong)from.Count)].Room;
+			return from;
 		}
 
 		private static bool IsFight(DungeonSpace space) => space.IsRoom && space.Form != SpaceForm.Open && (space.Role == RoomRole.Boss || space.Role == RoomRole.MiniBoss);
