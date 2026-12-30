@@ -393,9 +393,38 @@ namespace FishMMO.Shared.Dungeons
 					}
 				}
 				var at = new Vector3((x + 0.5f) * Size, (top + 1) * Storey, (z + 0.5f) * Size);
+				float broad = (wide + 0.5f) * Size, tall = Mathf.Max(6f, Mathf.Min(RoofOver(at) - at.y - 2f, 22f));
+				if (Building != MonumentKind.Trees)
+				{
+					broad = Mathf.Max(broad * 0.6f, Mathf.Min(broad, FreeOfPaths(plan, sites, x, top, z, wide, tall)));
+				}
 				caps.Add(new Vector4(at.x, at.y, at.z, (wide + 1f) * Size * 1.2f));
-				things.Add(new Thing { Kind = WorkKind.Piece, Piece = Building == MonumentKind.Trees ? AreaPieces.TreeCrown : AreaPieces.MushroomCap, At = at, Way = Vector3.forward, High = Mathf.Max(6f, Mathf.Min(RoofOver(at) - at.y - 2f, 22f)), Wide = (wide + 0.5f) * Size, Seed = random.Range(0, 99999) });
+				things.Add(new Thing { Kind = WorkKind.Piece, Piece = Building == MonumentKind.Trees ? AreaPieces.TreeCrown : AreaPieces.MushroomCap, At = at, Way = Vector3.forward, High = tall, Wide = broad, Seed = random.Range(0, 99999) });
 			}
+		}
+
+		/// <summary>How broad a cap may be before its rim reaches a path on the cliffs around it, where one would walk about inside it.</summary>
+		private static float FreeOfPaths(DungeonPlan plan, AreaSites sites, int x, int top, int z, int deck, float tall)
+		{
+			float free = float.MaxValue;
+			int far = (int)(deck * 1.4f) + 3;
+			for (int y = top - 2; y <= top + 1 + (int)(tall / Storey); y++)
+			{
+				float up = Mathf.Clamp01(((y - top - 1) * Storey - 3f) / tall), share = Mathf.Sqrt(Mathf.Max(0.04f, 1f - up * up));
+				for (int dx = -far; dx <= far; dx++)
+				{
+					for (int dz = -far; dz <= far; dz++)
+					{
+						float away = Mathf.Sqrt(dx * dx + dz * dz);
+						var c = new Cell(x + dx, y, z + dz);
+						if (away > deck + 1.5f && sites.Mine(c) && plan[c].Use == CellUse.Floor)
+						{
+							free = Mathf.Min(free, (away * Size - 7f) / (1.19f * share));
+						}
+					}
+				}
+			}
+			return free;
 		}
 	}
 }

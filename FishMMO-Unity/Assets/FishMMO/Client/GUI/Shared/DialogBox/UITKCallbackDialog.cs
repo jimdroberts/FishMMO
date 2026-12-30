@@ -57,6 +57,11 @@ namespace FishMMO.Client
 		protected bool RequestArmed { get; private set; }
 
 		/// <summary>
+		/// True while a request is on screen or about to be, so another <c>Open</c> would be refused.
+		/// </summary>
+		public bool IsBusy => RequestArmed || Visible;
+
+		/// <summary>
 		/// Guards against a second resolution while one is in flight.
 		/// </summary>
 		/// <remarks>
@@ -79,6 +84,12 @@ namespace FishMMO.Client
 			}
 
 			RequestArmed = true;
+
+			/* Every one of these panels is answered with a click, and any of them can open while the
+			 * player is steering with the cursor captured: a refused journey is the everyday case.
+			 * Claimed here rather than authored on each panel, so none can be left out. The cursor is
+			 * recaptured by itself once no visible panel claims it. */
+			ReleasesCursor = true;
 			return true;
 		}
 

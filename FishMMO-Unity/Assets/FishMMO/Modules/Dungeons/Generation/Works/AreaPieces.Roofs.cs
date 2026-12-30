@@ -37,6 +37,13 @@ namespace FishMMO.Shared.Dungeons
 						}
 					}
 				}
+				// Boards under the eaves, along both sides and at both ends, or one would see the sky through them from below.
+				Vector3 over = P(0f, high * 3f + 10f, 0f);
+				w.Stone.Four(W.Wood, P(hand * (half + Eaves), Down(half + Eaves) - 0.06f, -end), P(hand * (half + Eaves), Down(half + Eaves) - 0.06f, end), P(hand * (half - 0.3f), Down(half - 0.3f) - 0.12f, end), P(hand * (half - 0.3f), Down(half - 0.3f) - 0.12f, -end), over, 0.6f, 0.6f);
+				for (int face = -1; face <= 1; face += 2)
+				{
+					w.Stone.Four(W.Wood, P(hand * half, Down(half) - 0.06f, face * (along - 0.3f)), P(hand * half, Down(half) - 0.06f, face * end), P(0f, high - 0.06f, face * end), P(0f, high - 0.06f, face * (along - 0.3f)), over, 0.6f, 0.6f);
+				}
 				// Boards along the gable's edges, and the ends of the rafters under the eaves.
 				for (int face = -1; face <= 1; face += 2)
 				{
@@ -162,6 +169,8 @@ namespace FishMMO.Shared.Dungeons
 				}
 				for (int face = -1; face <= 1; face += 2)
 				{
+					// What one sees of the roof from under its end.
+					w.Stone.Four(W.Trim, P(hand * edge, Up(edge) - 0.04f, face * (along - 0.2f)), P(hand * edge, Up(edge) - 0.04f, face * end), P(0f, Foot + high - 0.04f, face * end), P(0f, Foot + high - 0.04f, face * (along - 0.2f)), P(0f, Foot + high * 3f + 10f, 0f), 0.75f, 0.75f);
 					// The cornice that climbs both sides of the pediment.
 					Vector3 low = P(hand * edge, Up(edge) - 0.02f, face * (end - 0.22f)), top = P(0f, Foot + high - 0.02f, face * (end - 0.22f)), line = top - low;
 					w.Stone.Boss(W.Trim, (low + top) * 0.5f, line * 0.5f, Vector3.Cross(line.normalized, way * face) * 0.2f, way * (face * 0.24f), far ? 0f : 0.05f);

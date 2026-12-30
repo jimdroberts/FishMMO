@@ -64,7 +64,7 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>Six-sided cells up a wall, some of them full.</summary>
 		public static readonly AreaPiece Comb = new AreaPiece("Comb", PiecePlace.Wall, (s, w, r) =>
 		{
-			float size = 0.62f * s.Wide, step = size * 1.76f, foot = s.Walked ? 3.1f : 0.2f, back = Mathf.Min(1.6f, w.Depth(s, foot, Mathf.Min(s.High, foot + 12f), true));
+			float size = 0.62f * s.Wide, step = size * 1.76f, foot = s.Walked ? 3.1f + s.Lift : 0.2f, back = Mathf.Min(1.6f, w.Depth(s, foot, Mathf.Min(s.High, foot + 12f), true));
 			int row = 0;
 			for (float up = foot + size; up < s.High - size && row < 24; up += size * 1.53f, row++)
 			{
@@ -270,7 +270,7 @@ namespace FishMMO.Shared.Dungeons
 		{
 			for (int i = r.Range(3, 6); i > 0; i--)
 			{
-				float along = r.Range(-2f, 2f), up = r.Range(s.Walked ? 3.2f : 0.5f, Mathf.Max(3.4f, Mathf.Min(s.High - 1f, 16f))), size = r.Range(0.3f, 0.85f) * s.Wide;
+				float along = r.Range(-2f, 2f), up = r.Range(s.Walked ? 3.2f + s.Lift : 0.5f, Mathf.Max(3.4f + s.Lift, Mathf.Min(s.High - 1f, 16f))), size = r.Range(0.3f, 0.85f) * s.Wide;
 				Vector3 at = w.OnCliff(s, along, up, w.Depth(s, along, up) + size * 0.45f);
 				w.Clear.Pivot = new Vector4(at.x, at.y, at.z, 0f);
 				w.Clear.Axis = new Vector4(0f, 1f, 0f, 0.04f);

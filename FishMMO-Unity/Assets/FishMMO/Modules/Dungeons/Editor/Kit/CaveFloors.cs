@@ -291,7 +291,8 @@ namespace FishMMO.Shared.Dungeons
 				float y = P(i, j).y;
 				return new Vector2(i, (j <= nv / 2 ? y : 2f * P(i, nv / 2).y - y) / 0.2f + j * 0.05f);
 			}
-			new CaveSheet(nu, nv, P, (i, j) => new Vector2(xs[i], j <= nv / 2 ? j * 0.2f : (nv - j) * 0.2f), (i, j) => i == 0 || i == nu ? j % 2 == 0 : false, null, null, Lie).Thin(far ? 40 : 110, far).Put(m, Wall, Vector3.zero, CaveWalls.Crease, true, null, default, p => new Vector3(0f, p.y - 0.4f, p.z + 0.2f));
+			// Its paint runs on up one side and down the other. With both feet at one height nothing between them would have any height either, and it was all streaks.
+			new CaveSheet(nu, nv, P, (i, j) => new Vector2(xs[i], j * 2.4f / nv), (i, j) => i == 0 || i == nu ? j % 2 == 0 : false, null, null, Lie).Thin(far ? 40 : 110, far).Put(m, Wall, Vector3.zero, CaveWalls.Crease, true, null, default, p => new Vector3(0f, p.y - 0.4f, p.z + 0.2f));
 			// Broken off square, where another kind of railing goes on.
 			for (int s = -1; s <= 1; s += 2)
 			{

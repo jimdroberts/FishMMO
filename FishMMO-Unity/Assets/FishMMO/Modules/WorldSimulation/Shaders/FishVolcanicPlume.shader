@@ -97,6 +97,7 @@ Shader "FishMMO/Weather/Volcanic Plume"
                 float2 uv : TEXCOORD0;
                 float4 color : TEXCOORD1;
                 float fogCoord : TEXCOORD2;
+                float4 puff : TEXCOORD3;    // steam and smoke: xy the corner, -1..1, z its own number, w how torn it is (0: not one of these)
             };
 
             static const float TAU = 6.2831853;
@@ -358,6 +359,11 @@ Shader "FishMMO/Weather/Volcanic Plume"
                 output.positionCS = TransformWorldToHClip(worldPos);
                 float tile = floor(frac(r.w * 5.17 + r.y) * 4.0);
                 float row = _PlumeForm.w;
+                // Up close a flake of the ash row is a flake: steam and smoke are shaped in the fragment instead, turned each its own way.
+                float twist = r.w * 91.7;
+                float2 off = input.corner * 2.0 - 1.0;
+                output.puff = float4(off.x * cos(twist) - off.y * sin(twist), off.x * sin(twist) + off.y * cos(twist), r.y * 57.0 + r.x * 13.0 + 0.35 * into / period,
+                    population == 4 ? 0.55 + 0.45 * frac(into / period + r.x) : 0.0);
                 output.uv = float2((input.corner.x + tile) * 0.25, 1.0 - (row + 1.0 - input.corner.y) * 0.125);
                 float3 lit = _PlumeColor.rgb * light + float3(1.0, 0.45, 0.15) * (_PlumeColor.a * glow);
                 output.color = float4(lit, saturate(alpha * _PlumeForm.z));
@@ -365,9 +371,35 @@ Shader "FishMMO/Weather/Volcanic Plume"
                 return output;
             }
 
+            float PuffHash(float2 p)
+            {
+                p = frac(p * float2(0.1031, 0.1137));
+                p += dot(p, p.yx + 33.33);
+                return frac((p.x + p.y) * p.x);
+            }
+
+            float PuffNoise(float2 p)
+            {
+                float2 i = floor(p);
+                float2 f = p - i;
+                f = f * f * (3.0 - 2.0 * f);
+                return lerp(lerp(PuffHash(i), PuffHash(i + float2(1.0, 0.0)), f.x), lerp(PuffHash(i + float2(0.0, 1.0)), PuffHash(i + float2(1.0, 1.0)), f.x), f.y);
+            }
+
+            // A puff of steam or smoke: thick in the middle, gone well before the quad's edge, its rim torn by the turning air and more so with age.
+            float Puff(float4 puff)
+            {
+                float reach = dot(puff.xy, puff.xy);
+                float2 at = puff.xy * 1.7 + float2(puff.z, puff.z * 0.61);
+                float torn = 0.6 * PuffNoise(at) + 0.28 * PuffNoise(at * 2.3 + 11.7) + 0.12 * PuffNoise(at * 5.1 + 3.1);
+                float body = saturate(1.0 - reach);
+                return body * body * saturate(1.0 + (torn - 0.62) * 2.6 * puff.w);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 half4 texel = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
+                texel.a = input.puff.w > 0.0 ? (half)Puff(input.puff) : texel.a;
                 half4 color = half4((half3)input.color.rgb, (half)input.color.a * texel.a);
                 clip(color.a - 0.002);
                 color.rgb = MixFog(color.rgb, input.fogCoord);

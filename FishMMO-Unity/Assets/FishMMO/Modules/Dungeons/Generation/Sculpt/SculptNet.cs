@@ -905,6 +905,17 @@ namespace FishMMO.Shared.Dungeons
 			}
 			var block = new List<int>();
 			bool solid = thin == Thin.Solid;
+			// Ground that a steep face comes up to or falls away from: moved along with the ground beside it, it would pull that face
+			// out across the way.
+			var brink = new bool[solid ? points.Count : 0];
+			for (int t = 0; t < corners.Count && solid; t += 3)
+			{
+				Vector3 a = points[corners[t]], n = Vector3.Cross(points[corners[t + 1]] - a, points[corners[t + 2]] - a);
+				for (int e = 0; e < 3 && n.y < Level * n.magnitude; e++)
+				{
+					brink[corners[t + e]] |= lean[corners[t + e]].y > Level;
+				}
+			}
 			for (int size = thin == Thin.Distant ? 8 : 4; size > 1; size /= 2)
 			{
 				for (int k = 0; k < countZ; k += size)
@@ -952,6 +963,7 @@ namespace FishMMO.Shared.Dungeons
 							float turned = loose ? 0.4f : side ? 0.86f : thin == Thin.Distant ? 0.6f : 0.95f, most = loose ? FarOff : side ? SideOff : off;
 							foreach (int p in block)
 							{
+								free &= !solid || loose || !brink[p];
 								free &= Vector3.Dot(way, lean[p]) > turned && Mathf.Abs(Vector3.Dot(points[p] - middle, way)) < most;
 							}
 							if (!free)

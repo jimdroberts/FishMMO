@@ -44,6 +44,8 @@ namespace FishMMO.Shared.Dungeons
 		private static DungeonLamps hazeOf;
 		private static Vector4 haze, deep, deepColour;
 		private static float hazeTime;
+		/// <summary>How light it is round the camera, for the haze: what is lit more has brighter haze before it.</summary>
+		private static float hazeLight;
 		private static bool hooked;
 
 		/// <summary>
@@ -190,7 +192,7 @@ namespace FishMMO.Shared.Dungeons
 			int drawn = lamps.Ready && PipelineDrawsLights != null && !PipelineDrawsLights() ? Carry(lamps, eye) : 0;
 			Vector4 air = HazeAt(lamps, eye, camera.cameraType == CameraType.Game && Application.isPlaying);
 			Shader.SetGlobalVector(NowId, new Vector4(Now, lamps.Scale, drawn, air.w));
-			Shader.SetGlobalVector(HazeId, new Vector4(air.x, air.y, air.z, 0f));
+			Shader.SetGlobalVector(HazeId, new Vector4(air.x, air.y, air.z, hazeLight));
 			Shader.SetGlobalVector(DeepId, deep);
 			Shader.SetGlobalVector(DeepColourId, deepColour);
 			if (lamps.Ready)
@@ -295,6 +297,7 @@ namespace FishMMO.Shared.Dungeons
 		private static Vector4 HazeAt(DungeonLamps lamps, Vector3 eye, bool eases)
 		{
 			Vector4 wanted = Vector4.zero;
+			float bright = 0f;
 			AreaSurface area = null;
 			if (lamps.Ready && lamps.AirAt(eye, out DungeonAir air, out Vector4 light))
 			{
@@ -303,11 +306,13 @@ namespace FishMMO.Shared.Dungeons
 				Color sky = Shader.GetGlobalColor(AmbientSkyId), own = air.Haze.linear;
 				float fires = 1.3f * ByDay(sky, light.w);
 				wanted = new Vector4(own.r * (light.x * fires + sky.r * light.w), own.g * (light.y * fires + sky.g * light.w), own.b * (light.z * fires + sky.b * light.w), air.HazeMetres > 0f ? 1f / (air.HazeMetres * lamps.Scale) : 0f);
+				bright = (0.2126f * light.x + 0.7152f * light.y + 0.0722f * light.z) * fires / 1.3f;
 				area = lamps.AreaHere;
 			}
 			DeepAt(area, lamps.Scale, eases && hazeOf == lamps ? 1f - Mathf.Exp(-HazeEases * Mathf.Clamp(Time.unscaledTime - hazeTime, 0f, 0.5f)) : 1f);
 			if (!eases)
 			{
+				hazeLight = bright;
 				return wanted;
 			}
 			if (wanted.w <= 0f && haze.w > 0f)
@@ -319,9 +324,11 @@ namespace FishMMO.Shared.Dungeons
 			{
 				hazeOf = lamps;
 				haze = wanted;
+				hazeLight = bright;
 			}
-			float now = Time.unscaledTime;
-			haze = Vector4.Lerp(haze, wanted, 1f - Mathf.Exp(-HazeEases * Mathf.Clamp(now - hazeTime, 0f, 0.5f)));
+			float now = Time.unscaledTime, share = 1f - Mathf.Exp(-HazeEases * Mathf.Clamp(now - hazeTime, 0f, 0.5f));
+			haze = Vector4.Lerp(haze, wanted, share);
+			hazeLight = Mathf.Lerp(hazeLight, bright, share);
 			hazeTime = now;
 			return haze;
 		}

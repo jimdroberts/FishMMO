@@ -73,6 +73,11 @@ namespace FishMMO.Collision
 			{
 				return true;
 			}
+			if (Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount == 0)
+			{
+				// A browser: nobody else would ever do them.
+				waitingFor.Complete();
+			}
 			if (!waitingFor.IsCompleted)
 			{
 				return false;
@@ -1937,6 +1942,85 @@ namespace FishMMO.Collision
 					yield return making.Current;
 				}
 			}
+		}
+
+		/// <summary>
+		/// Makes in pieces the shapes of the colliders that have come into the copy since it was built, and has the next
+		/// <see cref="Rebuild"/> look through every root: with it the motors have all that is there now.
+		/// </summary>
+		internal IEnumerator<JobHandle> GatherSteps()
+		{
+			var wanted = new List<(UnityEngine.Mesh mesh, int layer, float3 scale)>();
+			var found = new List<UnityEngine.Collider>();
+			int seen = 0;
+			foreach (Scene scene in scenes.ToArray())
+			{
+				if (!scene.IsValid() || !scene.isLoaded)
+				{
+					continue;
+				}
+				foreach (GameObject root in scene.GetRootGameObjects())
+				{
+					yield return default;
+					if (root == null || root.TryGetComponent(out BaseCharacter _) || root.name == PropColliderStreamer.RootName)
+					{
+						continue;
+					}
+					root.GetComponentsInChildren(true, found);
+					foreach (UnityEngine.Collider each in found)
+					{
+						if ((++seen & 63) == 0)
+						{
+							yield return default;
+						}
+						if (each == null || each is UnityEngine.TerrainCollider || each is CharacterController || each is WheelCollider ||
+							((1 << each.gameObject.layer) & ExcludedLayers) != 0)
+						{
+							continue;
+						}
+						if (!(each is UnityEngine.MeshCollider collider))
+						{
+							usedPrimitives.Add(each);
+							shapes.Primitive(each);
+							continue;
+						}
+						float3 scale = collider.transform.lossyScale;
+						bool uniform = scale.x > 0f && scale.x == scale.y && scale.y == scale.z;
+						var key = (collider.sharedMesh, collider.gameObject.layer, uniform ? new float3(1f) : scale);
+						if (!shapes.Has(key))
+						{
+							wanted.Add(key);
+						}
+						shapes.UseMesh(key, usedMeshes);
+					}
+				}
+			}
+			using (IEnumerator<JobHandle> making = shapes.MeshShapeSteps(wanted))
+			{
+				while (making.MoveNext())
+				{
+					yield return making.Current;
+				}
+			}
+			refreshIn = 0;
+			foreach (RootColliders held in knownRoots.Values)
+			{
+				held.Objects = -1;
+			}
+		}
+
+		/// <summary>The solid colliders that are in neither world because no shape could be made of them: motors walk through those.</summary>
+		public List<UnityEngine.Collider> WithoutShape()
+		{
+			var without = new List<UnityEngine.Collider>();
+			for (int i = 0; i < candidates.Count; ++i)
+			{
+				if (states[i].Solid && !TryLocateSlot(slotOf.TryGetValue(candidates[i], out int slot) ? slot : -1, out _, out _))
+				{
+					without.Add(candidates[i]);
+				}
+			}
+			return without;
 		}
 
 		/// <summary>Brings both worlds up to the copy's colliders as they stand.</summary>

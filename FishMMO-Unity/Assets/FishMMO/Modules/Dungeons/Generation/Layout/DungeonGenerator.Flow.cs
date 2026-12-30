@@ -298,12 +298,15 @@ namespace FishMMO.Shared.Dungeons
 				areaNow = i;
 				KitStretch before = now;
 				now = Hollowed(areaKinds[areas.IndexOf(i)].Form, i);
+				// It has walls and a roof of its own even where the way to it is under the sky.
+				nowOpen = false;
 				for (areaSize = 0; areaSize < 3 && room == null; areaSize++)
 				{
 					room = Attach(new Wish { Role = node.Role, Level = 0, Zone = zone, Lock = behind, Parents = parents, Toward = Toward(i), Pull = 1, Tries = 300 });
 				}
 				areaNow = -1;
 				now = before;
+				nowOpen = open;
 				Missing += room == null ? 3 : 0;
 				areasLaid += room == null ? 0 : 1;
 			}

@@ -35,6 +35,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 			Standing,
 			Laying,
 			Furnishing,
+			/// <summary>The characters' own collision world takes it in.</summary>
+			Gathering,
 			Peopling,
 			Open,
 			/// <summary>It could not be made: its instance is closed as soon as the server knows it.</summary>
@@ -204,7 +206,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 			{
 				Run run = runs[i];
 				// One dungeon a frame is stood up; the others wait their turn.
-				bool stands = run.Step == Step.Standing || run.Step == Step.Furnishing;
+				bool stands = run.Step == Step.Standing || run.Step == Step.Furnishing || run.Step == Step.Gathering;
 				if (run.Step == Step.Open || stands && stood)
 				{
 					continue;
@@ -275,12 +277,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 						if (!run.Furnishing.MoveNext())
 						{
 							run.Furnishing = null;
-							run.Step = Step.Peopling;
+							run.Step = Step.Gathering;
 							return;
 						}
 						run.Objects = run.Furnishing.Current;
 					}
 					while (Time.realtimeSinceStartupAsDouble < until);
+					return;
+				case Step.Gathering:
+					if (FishMMO.Collision.MotorCollisionWorlds.Gather(run.Scene, StandMilliseconds))
+					{
+						run.Step = Step.Peopling;
+					}
 					return;
 				case Step.Peopling:
 					People(run);
@@ -514,7 +522,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 				}
 			}
 			Log.Error("RandomDungeonSystem", run != null
-				? $"A client built another dungeon than {run.Scene.name}'s and leaves it: {message.Hash:X16} (one that is open: seed {run.Seed}, {run.Host.Dungeon.Hash:X16})."
+				? $"A client built another dungeon than {run.Scene.name}'s and leaves it: {message.Hash:X16} (one that is open: seed {run.Seed}, {run.Host.Dungeon.HashWords})."
 				: $"A client could not build a random dungeon (design {message.Design}) and leaves it.");
 		}
 	}

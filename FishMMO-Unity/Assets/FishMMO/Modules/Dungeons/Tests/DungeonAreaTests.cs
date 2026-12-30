@@ -448,6 +448,29 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
+		public void AGreatArea_HasWallsAndARoof_EvenWhereTheWayToItIsUnderTheSky([Values(1, 79)] int design)
+		{
+			var kits = new List<DungeonMixKit>
+			{
+				new DungeonMixKit { Kit = "Cave", Share = 1f, Forms = new List<SpaceForm> { SpaceForm.Cave, SpaceForm.Open } },
+				new DungeonMixKit { Kit = "Built", Share = 1f, Forms = new List<SpaceForm> { SpaceForm.Built, SpaceForm.Open } },
+			};
+			int laid = 0, open = 0;
+			for (ulong seed = 1; seed <= 8; seed++)
+			{
+				DungeonPlan plan = DungeonGenerator.Generate(new DungeonSettings { MainRooms = 7, SideRooms = 3, Floors = 4, Areas = 1, AreaKinds = new List<int> { design }, Mix = new DungeonMix { Kits = kits, Changes = 2 } }, seed);
+				open += plan.Spaces.Count(space => space.Form == SpaceForm.Open);
+				foreach (DungeonSpace space in plan.Spaces.Where(space => AreaDesign.OfPreset(space.Preset) != null))
+				{
+					laid++;
+					Assert.AreNotEqual(SpaceForm.Open, space.Form, $"seed {seed}: it has neither walls nor a roof");
+				}
+			}
+			Assert.Greater(laid, 5, "too few areas to say anything");
+			Assert.Greater(open, 0, "no way of theirs is under the sky");
+		}
+
+		[Test]
 		public void AGlide_NeitherJumpsNorJerks()
 		{
 			var line = new List<Vector3>();

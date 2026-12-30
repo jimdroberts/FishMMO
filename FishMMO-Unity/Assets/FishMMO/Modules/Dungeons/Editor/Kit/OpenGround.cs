@@ -196,6 +196,12 @@ namespace FishMMO.Shared.Dungeons
 			}
 			Vector3 middle = (p[0] + p[7]) * 0.5f;
 			m.Paint = new Vector2(random.Range(0f, 2f), random.Range(0f, 2f));
+			if (!m.Far)
+			{
+				m.Broken(surface, p, middle, Mathf.Min(size.x, Mathf.Min(size.y, size.z)), Mathf.RoundToInt(m.Paint.x * 4096f), 3, 0.42f);
+				m.Paint = Vector2.zero;
+				return;
+			}
 			void Side(int a, int b, int c, int d, Vector3 along)
 			{
 				Vector3 toward = (p[a] + p[b] + p[c] + p[d]) * 0.25f - middle;

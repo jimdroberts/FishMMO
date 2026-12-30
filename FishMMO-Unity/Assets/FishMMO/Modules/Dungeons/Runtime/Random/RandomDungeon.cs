@@ -196,6 +196,9 @@ namespace FishMMO.Shared.Dungeons
 		private readonly DungeonSectors sectors;
 		private HashSet<(int, int)> neighbours;
 
+		/// <summary>What <see cref="Hash"/> is made of, for a log: where two do not agree, this says what differs.</summary>
+		public string HashWords { get; }
+
 		/// <param name="bytes">The plan's, when somebody has them already.</param>
 		public RandomDungeon(RandomDungeonOrder order, DungeonPlan plan, DungeonBuild build, byte[] bytes = null)
 		{
@@ -206,11 +209,14 @@ namespace FishMMO.Shared.Dungeons
 			PlanBytes = bytes ?? DungeonPlanCodec.Write(plan);
 			sectors = new DungeonSectors(plan);
 			Scale = DungeonScale.Of(plan.Settings);
-			Hash = DungeonRandom.Mix(DungeonPlanCodec.Hash(PlanBytes), (ulong)build.Pieces.Count);
+			ulong planned = DungeonPlanCodec.Hash(PlanBytes), shaped = 0UL;
+			Hash = DungeonRandom.Mix(planned, (ulong)build.Pieces.Count);
 			if (order.pieces is IDungeonSculptLooks sculpted)
 			{
-				Hash = DungeonRandom.Mix(Hash, DungeonSculpt.Hash(plan, sculpted.Sculpts));
+				shaped = DungeonSculpt.Hash(plan, sculpted.Sculpts);
+				Hash = DungeonRandom.Mix(Hash, shaped);
 			}
+			HashWords = $"{Hash:X16} (plan {planned:X16}, {build.Pieces.Count} pieces, shapes {shaped:X16})";
 		}
 
 		/// <summary>Works out beforehand what only somebody who looks at it asks for. Any thread, before anybody else has it.</summary>

@@ -144,6 +144,12 @@ namespace FishMMO.Shared.Dungeons
 						Vector3 inside = s.At + up * high;
 						w.Stone.Four(W.Roof, s.At + turn * new Vector3(-a, ya, a), s.At + turn * new Vector3(a, ya, a), s.At + turn * new Vector3(b + 0.04f, yb + 0.05f, b + 0.04f), s.At + turn * new Vector3(-b - 0.04f, yb + 0.05f, b + 0.04f), inside);
 						w.Stone.Four(W.Roof, s.At + turn * new Vector3(-a, ya, a), s.At + turn * new Vector3(a, ya, a), s.At + turn * new Vector3(a, ya - 0.07f, a), s.At + turn * new Vector3(-a, ya - 0.07f, a), inside);
+						if (k == 0)
+						{
+							// The boards under its eaves.
+							float inner = wide + 0.5f;
+							w.Stone.Four(W.Wood, s.At + turn * new Vector3(-a, ya - 0.07f, a), s.At + turn * new Vector3(a, ya - 0.07f, a), s.At + turn * new Vector3(inner, high + 0.72f, inner), s.At + turn * new Vector3(-inner, high + 0.72f, inner), s.At + up * (high + 3f), 0.7f, 0.7f);
+						}
 						// The hip.
 						w.Stone.Turned(W.Trim, new[] { s.At + turn * new Vector3(a, ya, a), s.At + turn * new Vector3(b, yb, b) }, new[] { 0.12f, 0.12f }, 6);
 					}

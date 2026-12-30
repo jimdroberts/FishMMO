@@ -53,7 +53,9 @@ namespace FishMMO.Shared.Dungeons
 
 		/// <summary>Every entrance of the scenes gets its dungeon. False when one of them still leads nowhere.</summary>
 		/// <param name="seeds">How many dungeons of each are then made and walked through; 0 for none.</param>
-		public static bool Open(IReadOnlyList<string> scenes, int seeds = 0)
+		/// <param name="report">Gets a line for each entrance, and each thing worth knowing about it.</param>
+		/// <param name="going">Told which entrance is next and how much is done; false stops before it.</param>
+		public static bool Open(IReadOnlyList<string> scenes, int seeds = 0, List<string> report = null, Func<string, float, bool> going = null)
 		{
 			bool fine = true, deferred = NetworkedSceneFinish.DeferNetworkContent;
 			// Once at the end does for all.
@@ -65,8 +67,14 @@ namespace FishMMO.Shared.Dungeons
 				{
 					List<DungeonPlace> places = DungeonPlaces.EntrancesOf(scene);
 					Debug.Log($"{Log} {scene}: {places.Count} entrances.");
+					int next = 0;
 					foreach (DungeonPlace place in places)
 					{
+						if (going != null && !going(place.Name, next++ / (float)places.Count))
+						{
+							report?.Add("Stopped. The entrances after this keep what they had.");
+							return false;
+						}
 						var notes = new List<string>();
 						var clock = Stopwatch.StartNew();
 						string path = null, problem;
@@ -81,6 +89,8 @@ namespace FishMMO.Shared.Dungeons
 						}
 						notes.ForEach(note => Debug.Log($"{Log} NOTE {place}: {note}"));
 						Debug.Log(problem == null ? $"{Log} OK {place}: {Words(place, path)} {clock.Elapsed.TotalSeconds:0} s." : $"{Log} FAILED {place}: {problem}");
+						report?.Add(problem == null ? $"{place.Name} {Words(place, path)}" : $"{place.Name} leads nowhere yet: {problem}");
+						notes.ForEach(note => report?.Add($"{place.Name}: {note}"));
 						fine &= problem == null;
 						if (problem == null && path != null)
 						{

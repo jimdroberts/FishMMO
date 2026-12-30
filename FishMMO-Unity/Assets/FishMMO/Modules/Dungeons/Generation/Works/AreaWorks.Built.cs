@@ -303,7 +303,7 @@ namespace FishMMO.Shared.Dungeons
 		private void Arcade(in Thing thing, DungeonRandom random)
 		{
 			var face = new Face(thing.Wall);
-			int levels = thing.Wall.High - thing.Wall.Low + 1, first = thing.Wall.Walk ? 1 : 0;
+			int levels = thing.Wall.High - thing.Wall.Low + 1, first = thing.Wall.Walk ? thing.Wall.Lift > 1.3f ? 2 : 1 : 0;
 			for (int level = first; level < levels; level++)
 			{
 				float y = level * Storey, front = Farthest(thing, y, y + Storey) + 0.75f, most = thing.Wall.Walk ? 2f : 4f;
@@ -327,6 +327,22 @@ namespace FishMMO.Shared.Dungeons
 				}
 				// What is behind it: as good as dark.
 				stone.Four(Roof, face.At(-2.5f, y, back), face.At(2.5f, y, back), face.At(2.5f, y + Storey, back), face.At(-2.5f, y + Storey, back), face.At(0f, y + 2f, 0f), 0.14f, 0.04f);
+				// Its sides, back to the cliff: the last of a row is seen from beside it, and where the rock falls back one would look in.
+				for (int hand = -1; hand <= 1; hand += 2)
+				{
+					float a = hand * 2.5f;
+					Vector3 within = face.At(0f, y + 2f, back * 0.5f);
+					stone.Four(Rock, face.At(a, y, -0.4f), face.At(a, y, back), face.At(a, y + Storey, back), face.At(a, y + Storey, -0.4f), within, 0.8f);
+					stone.Four(Rock, face.At(a, y + Spring, back), face.At(a, y + Spring, front), face.At(a, y + Storey - 0.42f, front), face.At(a, y + Storey - 0.42f, back), within, 0.85f);
+					// The wall on the pier, beside where the arch springs.
+					stone.Four(Rock, face.At(hand * Reach, y + Spring, front), face.At(a, y + Spring, front), face.At(a, y + Storey - 0.42f, front), face.At(hand * Reach, y + Storey - 0.42f, front), within, 0.85f);
+				}
+				if (level > 0 || !thing.Wall.Foot)
+				{
+					// The floor one would stand on under the arch.
+					stone.Four(Trim, face.At(-2.5f, y + 0.02f, back), face.At(2.5f, y + 0.02f, back), face.At(2.5f, y + 0.02f, front), face.At(-2.5f, y + 0.02f, front), face.At(0f, y - 2f, 0f), 0.6f);
+					stone.Four(Rock, face.At(-2.5f, y, -0.4f), face.At(2.5f, y, -0.4f), face.At(2.5f, y, front), face.At(-2.5f, y, front), face.At(0f, y + 2f, 0f), 0.6f);
+				}
 				// Twenty-five metres up, the small stones are too small to see.
 				bool small = !stone.Far && level < 5;
 				int parts = stone.Afar ? 4 : stone.Far ? 6 : small ? 12 : 8;
@@ -379,20 +395,25 @@ namespace FishMMO.Shared.Dungeons
 			while (bottom < thing.High - 2.4f)
 			{
 				float high = Mathf.Min(4.8f, thing.High - bottom - 0.3f), front = Farthest(thing, bottom, bottom + high) + 0.42f;
-				if (front > (bottom < 3.5f ? most : 3.6f))
+				if (front > (bottom < 3.5f + thing.Wall.Lift ? most : 3.6f))
 				{
 					bottom += 1.25f;
 					continue;
 				}
 				float back = front - 0.4f;
 				stone.Four(Wood, face.At(-2.45f, bottom, back), face.At(2.45f, bottom, back), face.At(2.45f, bottom + high, back), face.At(-2.45f, bottom + high, back), face.At(0f, bottom + 1f, 0f), 0.22f, 0.22f);
+				if (bottom > from)
+				{
+					// Hung on the cliff: a board under it, or whoever stands below looks in behind the books.
+					Slab(Wood, face, -2.5f, 2.5f, bottom - 0.12f, bottom, 0f, front + 0.05f, stone.Afar ? 0f : 0.02f);
+				}
 				if (stone.Afar)
 				{
 					// Rows of books, and what stands between them.
 					for (int k = 0; k < 4; k++)
 					{
 						float a = -2.45f + k * 4.9f / 3f;
-						Slab(Wood, face, a - 0.07f, a + 0.07f, bottom, bottom + high, front - 0.1f, front + 0.05f);
+						Slab(Wood, face, a - 0.07f, a + 0.07f, bottom, bottom + high, k == 0 || k == 3 ? 0f : front - 0.1f, front + 0.05f);
 					}
 					Slab(Wood, face, -2.55f, 2.55f, bottom + high, bottom + high + 0.18f, 0f, front + 0.14f);
 					for (float shelf = bottom + 0.1f; shelf < bottom + high - 0.35f; shelf += 0.56f)

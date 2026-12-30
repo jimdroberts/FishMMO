@@ -319,18 +319,35 @@ namespace FishMMO.Shared.Dungeons
 					wrong.Add("its navigation mesh could not be made");
 				}
 				mesh.Add(clock.Elapsed.TotalMilliseconds);
-				List<Vector3> joined = Joined(host, way, host.World(dungeon.Arrival(0).Position), out string apart);
-				if (apart != null)
+				Dictionary<Cell, Vector3> joined = Joined(host, dungeon, out HashSet<Cell> walked);
+				if (joined.Count == 0)
 				{
-					wrong.Add(apart);
+					wrong.Add("there is no navigation mesh at the arrival");
 				}
+				int apart = 0;
 				foreach (DungeonMark mark in dungeon.Build.Marks)
 				{
-					if ((mark.Kind == DungeonMarkKind.Enemies || mark.Kind == DungeonMarkKind.Lookout || mark.Kind == DungeonMarkKind.StrongEnemy || mark.Kind == DungeonMarkKind.Boss)
-						&& !Joins(host.World(mark.Position), joined, scale))
+					if (mark.Kind != DungeonMarkKind.Enemies && mark.Kind != DungeonMarkKind.Lookout && mark.Kind != DungeonMarkKind.StrongEnemy && mark.Kind != DungeonMarkKind.Boss)
 					{
-						wrong.Add($"no path from the {mark.Kind} in space {mark.Space} to the way between the arrival and the boss");
+						continue;
 					}
+					Cell at = CellOf(mark.Position);
+					if (Joins(host.World(mark.Position), at, joined, scale))
+					{
+						continue;
+					}
+					if (walked.Contains(at) || mark.Kind == DungeonMarkKind.Boss)
+					{
+						wrong.Add($"no path from the {mark.Kind} in space {mark.Space}, {at}, to the arrival");
+					}
+					else
+					{
+						apart++;
+					}
+				}
+				if (apart > 0)
+				{
+					Debug.Log($"{Log} NOTE {design.SceneName}, seed {dungeon.Seed}: {apart} creatures stand where one only comes by a leap, a drop or a ride, and stay there.");
 				}
 			}
 			finally
@@ -356,38 +373,61 @@ namespace FishMMO.Shared.Dungeons
 			return spawners;
 		}
 
+		private static Cell CellOf(Vector3 grid)
+			=> new Cell(Mathf.FloorToInt(grid.x / DungeonPlan.CellSize), Mathf.FloorToInt((grid.y + 0.3f) / DungeonPlan.StoreyHeight), Mathf.FloorToInt(grid.z / DungeonPlan.CellSize));
+
 		/// <summary>
-		/// The places on the navigation mesh along the way to the boss and back, as far as each is joined to the one before. Leg by leg,
-		/// because one search does not reach through a large dungeon: it gives up after so many steps, whether or not there is a way.
+		/// The cells creatures can walk to from the arrival, with a place on the navigation mesh in each. From cell to cell, because
+		/// one search does not reach through a large dungeon: it gives up after so many steps, whether or not there is a way.
 		/// </summary>
-		private static List<Vector3> Joined(RandomDungeonHost host, List<Cell> way, Vector3 start, out string apart)
+		/// <param name="walked">Those the plan says can be walked to and back from, without a leap, a drop or a ride.</param>
+		private static Dictionary<Cell, Vector3> Joined(RandomDungeonHost host, RandomDungeon dungeon, out HashSet<Cell> walked)
 		{
-			apart = null;
-			var joined = new List<Vector3>();
-			float reach = 1.5f * host.Scale;
-			if (!NavMesh.SamplePosition(start, out NavMeshHit first, reach, NavMesh.AllAreas))
+			DungeonPlan plan = dungeon.Plan;
+			var walk = new DungeonWalk(plan);
+			var means = new DungeonWalk.Means { Keys = ~0, OneWaysOpen = true, Secrets = true };
+			var joined = new Dictionary<Cell, Vector3>();
+			Cell first = walk.StandIn(plan.Spaces[plan.StartSpace]);
+			walked = new HashSet<Cell> { first };
+			if (!On(host, first, out Vector3 start))
 			{
-				apart = "there is no navigation mesh at the arrival";
 				return joined;
 			}
-			joined.Add(first.position);
-			for (int i = 0; i < way.Count; i++)
+			joined.Add(first, start);
+			var queue = new Queue<Cell>();
+			List<Cell> next = new List<Cell>(), back = new List<Cell>();
+			queue.Enqueue(first);
+			while (queue.Count > 0)
 			{
-				// Over a flight or a broken floor it goes on at the next floor.
-				if (!NavMesh.SamplePosition(host.World(DungeonFooting.Standing(host.Dungeon.Plan, way[i])), out NavMeshHit here, reach, NavMesh.AllAreas))
+				Cell c = queue.Dequeue();
+				walk.Next(c, means, next);
+				foreach (Cell n in next)
 				{
-					continue;
-				}
-				if (Leads(joined[joined.Count - 1], here.position))
-				{
-					joined.Add(here.position);
-				}
-				else if (apart == null)
-				{
-					apart = $"creatures cannot walk on to {way[i]} on the way to the boss and back";
+					if (joined.ContainsKey(n))
+					{
+						continue;
+					}
+					walk.Next(n, means, back);
+					if (!back.Contains(c))
+					{
+						continue;
+					}
+					walked.Add(n);
+					if (On(host, n, out Vector3 there) && Leads(joined[c], there))
+					{
+						joined.Add(n, there);
+						queue.Enqueue(n);
+					}
 				}
 			}
 			return joined;
+		}
+
+		private static bool On(RandomDungeonHost host, Cell c, out Vector3 place)
+		{
+			bool found = NavMesh.SamplePosition(host.World(DungeonFooting.Standing(host.Dungeon.Plan, c)), out NavMeshHit hit, 1.5f * host.Scale, NavMesh.AllAreas);
+			place = hit.position;
+			return found;
 		}
 
 		private static bool Leads(Vector3 from, Vector3 to)
@@ -396,18 +436,16 @@ namespace FishMMO.Shared.Dungeons
 			return NavMesh.CalculatePath(from, to, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
 		}
 
-		/// <summary>Whether a place is joined to one of those: the nearest are tried first, and not many.</summary>
-		private static bool Joins(Vector3 place, List<Vector3> joined, float scale)
+		/// <summary>Whether a place in a cell is joined to those, by its own cell or one beside it.</summary>
+		private static bool Joins(Vector3 place, Cell at, Dictionary<Cell, Vector3> joined, float scale)
 		{
 			if (!NavMesh.SamplePosition(place, out NavMeshHit from, 1.5f * scale, NavMesh.AllAreas))
 			{
 				return false;
 			}
-			var near = new List<Vector3>(joined);
-			near.Sort((a, b) => (a - from.position).sqrMagnitude.CompareTo((b - from.position).sqrMagnitude));
-			for (int i = 0; i < near.Count && i < 24; i++)
+			for (int side = -1; side < 4; side++)
 			{
-				if (Leads(from.position, near[i]))
+				if (joined.TryGetValue(side < 0 ? at : at.Step(side), out Vector3 there) && Leads(from.position, there))
 				{
 					return true;
 				}

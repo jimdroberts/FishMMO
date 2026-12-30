@@ -7764,6 +7764,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6b37ae1103006cb40b0e77b011bdc863
+    m_Address: a skeleton warlord
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 6b3ea45be7211fa0cbc6737e7ae16ace
     m_Address: SeaCrystalFormation - Spires
     m_ReadOnly: 0

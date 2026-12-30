@@ -287,7 +287,9 @@ namespace FishMMO.Client
 				}
 				return;
 			}
-			if (hold != null && (host.Building.Complete || Time.realtimeSinceStartup - stoodAt > LookSeconds))
+			if (hold != null && (host.Building.Complete || Time.realtimeSinceStartup - stoodAt > LookSeconds) &&
+				// The ground is there for the own character before it is let go.
+				FishMMO.Collision.MotorCollisionWorlds.Gather(host.gameObject.scene, FrameMilliseconds))
 			{
 				hold.End();
 				hold = null;
@@ -354,7 +356,7 @@ namespace FishMMO.Client
 		/// <summary>Why a dungeon made here may not be walked in: it is not the one the server told of. Null when it is.</summary>
 		internal static string Differs(in RandomDungeonBroadcast server, RandomDungeon own)
 		{
-			return own.Hash == server.Hash ? null : $"it came out as {own.Hash:X16}, the server's is {server.Hash:X16}";
+			return own.Hash == server.Hash ? null : $"it came out as {own.HashWords}, the server's is {server.Hash:X16}";
 		}
 
 		// ── What only shows ──────────────────────────────────────────

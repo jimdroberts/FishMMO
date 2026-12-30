@@ -313,6 +313,7 @@ namespace FishMMO.Shared.Dungeons
 					{
 						w.Stone.Four(W.Iron, On(a, 0.56f, 0.1f), On(b, 0.56f, 0.1f), On(b, 0.48f, 0.11f), On(a, 0.48f, 0.11f), at - s.Way);
 						w.Stone.Four(W.Iron, On(a, 0.56f, 0.02f), On(b, 0.56f, 0.02f), On(b, 0.56f, 0.1f), On(a, 0.56f, 0.1f), at);
+						w.Stone.Four(W.Iron, On(a, 0.48f, 0.11f), On(b, 0.48f, 0.11f), On(b, 0.48f, 0.06f), On(a, 0.48f, 0.06f), On((a + b) * 0.5f, 0.7f, 0.08f));
 						w.Stone.Four(W.Iron, On(a, 0.13f, 0.16f), On(b, 0.13f, 0.16f), On(b, 0.02f, 0.26f), On(a, 0.02f, 0.26f), at - s.Way);
 					}
 				}

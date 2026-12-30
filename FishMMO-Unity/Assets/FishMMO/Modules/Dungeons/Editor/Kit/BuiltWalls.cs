@@ -119,11 +119,12 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>Stones a finger's breadth out of the face, on its courses.</summary>
-		private static void Proud(Mason m, Height height, int count, Func<float, float, bool> keep)
+		private static List<Rect> Proud(Mason m, Height height, int count, Func<float, float, bool> keep)
 		{
+			var set = new List<Rect>();
 			if (m.Far)
 			{
-				return;
+				return set;
 			}
 			float from = height.Foot ? 2f : 0f, to = Mathf.Floor((height.Top - (height.Crown ? 0.4f : 0.02f)) / Course) - 1f;
 			var taken = new HashSet<(int, int)>();
@@ -141,8 +142,51 @@ namespace FishMMO.Shared.Dungeons
 				}
 				taken.Add((row, column));
 				m.Boss(Wall, x + 0.01f, x + w - 0.01f, y + 0.01f, y + Course - 0.01f, Z, m.Random.Range(0.025f, 0.055f), 0.022f);
+				set.Add(new Rect(x, y, w, Course));
 				count--;
 			}
+			return set;
+		}
+
+		/// <summary>
+		/// The face of a wall that has stood for ages: it sags and leans back by up to a hand's thickness, never out into the room.
+		/// Along its edges, where another piece goes on, at every band and stone set out of it and where a torch hangs it is true.
+		/// </summary>
+		private static void Settled(Mason m, Height height, int seed, List<Rect> held, params (float From, float To)[] bands)
+		{
+			if (m.Far)
+			{
+				m.Plane(Wall, -Half, Half, 0f, height.Top, Z);
+				return;
+			}
+			const int Cells = 8;
+			const float Deepest = 0.075f, Soft = 0.7f, Cell = 5f / Cells;
+			held.Add(Rect.MinMaxRect(-0.7f, 1.2f, 0.7f, 2.7f));
+			float low = height.Foot ? 0.62f : 0f, high = height.Crown ? height.Top - 0.36f : height.Top;
+			Vector3 Point(int i, int j)
+			{
+				float x = Mathf.Lerp(-Half, Half, i / (float)Cells), y = height.Top * j / Cells;
+				float free = Mathf.Min(Mathf.Min(x + Half, Half - x), Mathf.Min(y - low, high - y));
+				foreach (Rect rect in held)
+				{
+					// A square of the sheet reaches as far as its next point.
+					free = Mathf.Min(free, Mathf.Max(Mathf.Max(rect.xMin - x, x - rect.xMax), Mathf.Max(rect.yMin - y, y - rect.yMax)) - Cell);
+				}
+				foreach ((float from, float to) in bands)
+				{
+					free = Mathf.Min(free, Mathf.Max(from - y, y - to) - Cell);
+				}
+				float sag = RockProfile.Noise(x * 0.75f + 11f, y * 0.75f + 7f, seed) * 0.7f + RockProfile.Noise(x * 1.9f + 5f, y * 1.9f + 3f, seed + 1) * 0.3f;
+				return new Vector3(x, y, Z + Deepest * RockProfile.Smooth(0.25f, 0.8f, sag) * RockProfile.Smooth(0f, Soft, free));
+			}
+			m.Sheet(Wall, Cells, Cells, Point, (i, j) => new Vector2(Mathf.Lerp(-Half, Half, i / (float)Cells), height.Top * j / Cells), Vector3.back, (i, j) =>
+			{
+				if (i == 0 || j == 0 || i == Cells || j == Cells)
+				{
+					return Vector3.back;
+				}
+				return Vector3.Cross(Point(i + 1, j) - Point(i - 1, j), Point(i, j - 1) - Point(i, j + 1)).normalized;
+			});
 		}
 
 		/// <summary>Where a torch or a lever hangs stays bare.</summary>
@@ -151,9 +195,9 @@ namespace FishMMO.Shared.Dungeons
 		private static KitPiece Plain(bool far, Height height, int variant, float weight, float worn)
 		{
 			Mason m = Begin(far, DungeonRole.Wall, height, $"Wall Plain {variant + 1}", weight, worn);
-			m.Plane(Wall, -Half, Half, 0f, height.Top, Z);
+			List<Rect> set = Proud(m, height, variant == 0 ? 2 : 4, OffMount);
+			Settled(m, height, height.Index * 7 + variant * 31 + 3, set, variant == 0 ? (2.42f, 2.57f) : (10 * Course, 11 * Course));
 			Dress(m, height, band: variant == 0);
-			Proud(m, height, variant == 0 ? 2 : 4, OffMount);
 			if (variant == 1)
 			{
 				// A course set out all along, as where a later hand built it up.
@@ -209,9 +253,9 @@ namespace FishMMO.Shared.Dungeons
 		private static KitPiece Frieze(bool far, Height height)
 		{
 			Mason m = Begin(far, DungeonRole.Wall, height, "Wall Frieze", 0.5f, -0.7f);
-			m.Plane(Wall, -Half, Half, 0f, height.Top, Z);
-			Dress(m, height, band: false);
 			const float y0 = 2.8125f, y1 = 3.4375f;
+			Settled(m, height, height.Index * 7 + 65, new List<Rect>(), (y0 - 0.12f, y1 + 0.12f));
+			Dress(m, height, band: false);
 			// Dressed stone between two mouldings, with points like cut gems along it.
 			m.Moulding(Trim, -Half, Half, m.Far
 				? new[] { new Vector2(Z - 0.04f, y0 - 0.1f), new Vector2(Z - 0.04f, y1 + 0.1f) }

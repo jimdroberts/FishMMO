@@ -412,7 +412,17 @@ Shader "FishMMO/Dungeon Air"
                 }
                 else if (shape == 2)
                 {
-                    a = saturate((1.0 - r2 - 0.35 * sin(p.x * 5.0 + input.kind.y)) * 3.0) * step(r2, 1.0);
+                    // A leaf, a petal or a scrap: a stalk, a point, an edge notched more on some than on others, curled along its rib.
+                    float along = p.x, across = p.y + 0.2 * sin(along * 1.7 + input.kind.y) * (1.0 - along * along);
+                    float notch = input.uv.z * input.uv.z * 0.2 * abs(sin(along * 8.0 + input.kind.y));
+                    float wide = pow(saturate(1.0 - along * along), 0.75) * (0.56 - 0.2 * along - notch);
+                    wide = max(wide, 0.045 * step(along, -0.6) * step(-1.0, along));
+                    float soft = max(fwidth(across), 0.03);
+                    a = saturate((wide - abs(across)) / soft);
+                    // Its rib and its veins are darker, and no two leaves are of one colour.
+                    float vein = saturate(1.0 - abs(across) / max(0.05, soft)) * 0.4 + 0.18 * smoothstep(0.75, 1.0, sin(along * 15.0 - abs(across) * 12.0));
+                    float tint = frac(input.uv.z * 7.3);
+                    input.colour.rgb *= (half)(1.0 - vein) * (half3)lerp(float3(0.62, 0.74, 0.6), float3(1.2, 1.02, 0.86), tint);
                 }
                 else if (shape == 3)
                 {
@@ -426,7 +436,12 @@ Shader "FishMMO/Dungeon Air"
                 else if (shape == 5)
                 {
                     float soft = saturate(1.0 - r2);
-                    a = soft * soft * (0.35 + 1.1 * Noise(p * 1.9 + input.uv.z * 50.0 + _FishDungeonNow.x * 0.02));
+                    // Torn into wisps that fold over one another as they go by.
+                    float2 at = p * 1.5 + input.uv.z * 50.0;
+                    float slow = _FishDungeonNow.x * 0.035;
+                    at += 1.3 * (Noise(at * 0.8 + float2(slow, -slow)) - 0.5) * float2(1.0, 0.6);
+                    float wisps = 0.6 * Noise(at + slow) + 0.28 * Noise(at * 2.3 - slow * 1.7) + 0.12 * Noise(at * 5.1 + slow * 2.6);
+                    a = soft * soft * (0.16 + 1.5 * smoothstep(0.24, 0.86, wisps));
                     // Thinner toward whatever stands there, by the plan: the walls, the floor and the ceiling cut no edge into it.
                     float3 q = input.inCell;
                     float size = _FishDungeonNow.y, wide = FISH_DUNGEON_CELL * size;

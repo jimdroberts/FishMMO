@@ -36,7 +36,7 @@ float4 _FishDungeonTiles;
 // x seconds, wrapped; y the world's metres to one of the dungeon's; z the carried lights to draw here, none on a quality that draws lights itself; w the haze per metre
 // of the world.
 float4 _FishDungeonNow;
-// The haze's own colour round the viewer.
+// The haze's own colour round the viewer, and in w how light it is there, 0 where that is not known.
 float4 _FishDungeonHaze;
 // The mist over the bottom of the great area the viewer is in: x the height of its surface, metres of the dungeon, y one over the
 // metres it thins out in, z how much of a view it takes a metre of the world at the surface, w how much the air trembles with heat.
@@ -528,9 +528,26 @@ half3 FishDungeonHazed(half3 colour, float distance)
     return lerp(_FishDungeonHaze.rgb, colour, through);
 }
 
+/// How much thicker than usual, or thinner, the haze is at a place: it lies in banks that draw by slowly.
+float FishDungeonBank(float3 at)
+{
+    float t = _FishDungeonNow.x;
+    return sin(at.x * 0.23 + 1.6 * sin(at.z * 0.14 + t * 0.06) + t * 0.05) * sin(at.z * 0.19 + 1.4 * sin(at.y * 0.27 - at.x * 0.11 - t * 0.04)) + 0.45 * sin(at.x * 0.61 - t * 0.11 + 1.3 * sin(at.y * 0.5)) * sin(at.z * 0.57 + at.y * 0.83 + t * 0.09);
+}
+
+/// The haze in its banks between the viewer and a place, taken at two places on the way.
+half3 FishDungeonBanked(half3 colour, float distance, float3 positionWS, half3 haze)
+{
+    float3 way = positionWS - _WorldSpaceCameraPos.xyz;
+    float reach = min(1.0, 40.0 / max(distance, 1e-3));
+    float banks = FishDungeonBank(_WorldSpaceCameraPos.xyz + way * (reach * 0.35)) + FishDungeonBank(_WorldSpaceCameraPos.xyz + way * (reach * 0.8));
+    half through = (half)exp(-_FishDungeonNow.w * distance * (1.0 + 0.32 * banks));
+    return lerp(haze, colour, through);
+}
+
 /// The same, and under it the mist that lies over a great area's bottom: thick down there, thinning out by the metre upward,
 /// summed along the whole way from the eye.
-half3 FishDungeonHazedAt(half3 colour, float distance, float3 positionWS)
+half3 FishDungeonHazedBy(half3 colour, float distance, float3 positionWS, half3 haze)
 {
     UNITY_BRANCH
     if (_FishDungeonDeep.z > 0.0)
@@ -541,7 +558,23 @@ half3 FishDungeonHazedAt(half3 colour, float distance, float3 positionWS)
         float mean = abs(apart) < 0.02 ? exp(-here) : (exp(-here) - exp(-there)) / apart;
         colour = lerp(_FishDungeonDeepColour.rgb, colour, (half)exp(-_FishDungeonDeep.z * distance * mean));
     }
-    return FishDungeonHazed(colour, distance);
+    return FishDungeonBanked(colour, distance, positionWS, haze);
+}
+
+half3 FishDungeonHazedAt(half3 colour, float distance, float3 positionWS)
+{
+    return FishDungeonHazedBy(colour, distance, positionWS, (half3)_FishDungeonHaze.rgb);
+}
+
+/// The same before a surface whose light is known: haze glows round what is lit, and is dark before what is not.
+half3 FishDungeonHazedLit(half3 colour, float distance, float3 positionWS, half3 around)
+{
+    half3 own = _FishDungeonHaze.rgb;
+    half there = dot(around, half3(0.2126h, 0.7152h, 0.0722h));
+    half share = _FishDungeonHaze.w > 1e-4 ? 0.6h : 0.0h;
+    half lighter = clamp(there / max((half)_FishDungeonHaze.w, 1e-3h), 0.35h, 2.6h);
+    half3 shade = around / max(there, 1e-3h);
+    return FishDungeonHazedBy(colour, distance, positionWS, lerp(own, own * lighter * lerp(half3(1.0h, 1.0h, 1.0h), min(shade, 2.0h), 0.45h), share));
 }
 
 /// Hot air: what is far off trembles, most of all low down. Moves a point across the picture by a pixel or two and never nearer

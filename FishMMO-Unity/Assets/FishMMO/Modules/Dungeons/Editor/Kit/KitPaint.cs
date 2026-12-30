@@ -203,7 +203,7 @@ namespace FishMMO.Shared.Dungeons
 			float wu = u + 0.03f * Rough(u, v, 7, 6, 0.6f, seed + 21), wv = v + 0.03f * Rough(u, v, 7, 6, 0.6f, seed + 22);
 			Cells(wu, wv, 4, 4, 0.95f, seed + 23, out _, out float border, out _);
 			float there = Step(0.12f - often, 0.42f - often, Rough(u, v, 3, 2, 0.5f, seed + 24));
-			float open = wide * there * there * (0.45f + 0.75f * Step(-0.3f, 0.4f, Rough(u, v, 12, 3, 0.6f, seed + 25)));
+			float open = wide * there * there * (0.1f + 1.15f * Step(-0.25f, 0.45f, Rough(u, v, 14, 4, 0.65f, seed + 25)));
 			return open < 1e-4f ? 0f : (1f - Step(0f, open, border * (Metres / 4f))) * Mathf.Sqrt(there);
 		}
 
@@ -213,14 +213,24 @@ namespace FishMMO.Shared.Dungeons
 		/// </summary>
 		private void Courses(int rows, int least, int most, float joint, float deep, float worn, float askew, float strokes)
 		{
-			float high = Metres / rows;
+			float uneven = polished ? 0f : 0.3f;
 			Each((i, u, v) =>
 			{
 				// The edges themselves are broken, not just drawn.
 				float su = u + (0.006f * Rough(u, v, 14, 4, 0.6f, seed + 1) + 0.0016f * Rough(u, v, 70, 2, 0.5f, seed + 3)) / Metres;
 				float sv = v + (0.006f * Rough(u, v, 14, 4, 0.6f, seed + 2) + 0.0016f * Rough(u, v, 70, 2, 0.5f, seed + 4)) / Metres;
+				// No two courses are as high as each other: the mason took the stones as they came.
+				float Bed(int k) => k + (Unit(Hash(Wrap(k, rows), 11, seed + 7)) - 0.5f) * uneven;
 				int row = Mathf.FloorToInt(sv * rows);
-				float y = (sv * rows - row - 0.5f) * high;
+				if (sv * rows < Bed(row))
+				{
+					row--;
+				}
+				else if (sv * rows >= Bed(row + 1))
+				{
+					row++;
+				}
+				float foot = Bed(row), tall = Bed(row + 1) - foot, high = tall * Metres / rows, y = ((sv * rows - foot) / tall - 0.5f) * high;
 				row = Wrap(row, rows);
 				uint rh = Hash(row, 7, seed);
 				int count = least + (int)(Unit(rh, 1) * (most - least + 0.999f));
@@ -243,11 +253,13 @@ namespace FishMMO.Shared.Dungeons
 				float gone = Step(0.24f, 0.5f, Rough(u, v, 6, 2, 0.5f, seed + 8)) * (0.35f + 0.65f * Unit(h, 4)), chip = gone * worn * 2.6f * (0.6f + 0.8f * Crests(u, v, 11, 3, 0.6f, seed + 9));
 				float face = Mathf.Sqrt(Mathf.Clamp01(inside / worn)), broken = Mathf.Clamp01((chip - inside) / worn) * worn * 0.7f;
 				float proud = (Unit(h, 5) - 0.5f) * askew + (Unit(h, 6) - 0.5f) * askew * 1.4f * x / wide + (Unit(h, 7) - 0.5f) * askew * 1.4f * y / high;
-				float mortar = -deep + 0.003f * Rough(u, v, 60, 3, 0.6f, seed + 10) + 0.004f * Rough(u, v, 9, 2, 0.5f, seed + 16);
+				float mortar = -deep + 0.0035f * Rough(u, v, 60, 3, 0.7f, seed + 10) + 0.004f * Rough(u, v, 9, 2, 0.5f, seed + 16);
+				// Here it was filled to the face, there the rain has washed it out.
+				mortar += polished ? 0f : deep * 0.75f * Step(-0.3f, 0.45f, Rough(u, v, 4, 4, 0.55f, seed + 31));
 				float block_ = Mathf.Lerp(-deep, proud, face) - broken + Dressed(u, v, h, strokes) * face;
 				Relief[i] = inside > 0f ? Mathf.Max(block_, mortar) : mortar;
 				stone[i] = inside > 0f && block_ > mortar ? Unit(h, 8) : -1f;
-				Relief[i] -= 0.009f * Cracked(u, v, polished ? 0.02f : 0.08f, polished ? 0.004f : 0.0085f) * (inside > 0f ? 1f : 0f);
+				Relief[i] -= 0.006f * Cracked(u, v, polished ? 0f : 0.02f, polished ? 0.003f : 0.006f) * (inside > 0f ? 1f : 0f);
 			});
 		}
 
@@ -262,10 +274,10 @@ namespace FishMMO.Shared.Dungeons
 				float inside = border * cell - joint * (0.6f + 0.8f * Unit(h, 3)), soft = 0.05f + 0.05f * Unit(h, 4);
 				float face = Mathf.Sqrt(Mathf.Clamp01(inside / soft));
 				float facets = Crests(u, v, 8, 4, 0.55f, seed + 6);
-				float mortar = -deep + 0.004f * Rough(u, v, 48, 3, 0.6f, seed + 7) + 0.006f * Rough(u, v, 8, 2, 0.5f, seed + 8);
+				float mortar = -deep + deep * 0.6f * Step(-0.35f, 0.4f, Rough(u, v, 4, 4, 0.55f, seed + 31)) + 0.0045f * Rough(u, v, 48, 3, 0.7f, seed + 7) + 0.006f * Rough(u, v, 8, 2, 0.5f, seed + 8);
 				float body = Mathf.Lerp(-deep, (Unit(h, 5) - 0.6f) * dome, face) + dome * (1f - near * near) * 0.5f * face + (facets - 0.5f) * 0.016f * face + Dressed(u, v, h, 0f) * 1.5f * face;
 				bool on = inside > 0f && body > mortar;
-				Relief[i] = on ? body - 0.01f * Cracked(u, v, 0.02f, 0.012f) : mortar;
+				Relief[i] = on ? body - 0.007f * Cracked(u, v, 0f, 0.007f) : mortar;
 				stone[i] = on ? Unit(h, 8) : -1f;
 			});
 		}
@@ -276,7 +288,7 @@ namespace FishMMO.Shared.Dungeons
 			Each((i, u, v) =>
 			{
 				float hollow = Step(0.12f, 0.6f, Rough(u, v, 5, 4, 0.55f, seed + 1));
-				Relief[i] = Dressed(u, v, 77u, strokes) * 1.3f + 0.006f * Rough(u, v, 3, 3, 0.5f, seed + 2) - 0.009f * hollow * (0.5f + 0.5f * Crests(u, v, 10, 3, 0.55f, seed + 3)) - 0.011f * Cracked(u, v, cracks, 0.011f);
+				Relief[i] = Dressed(u, v, 77u, strokes) * 1.3f + 0.006f * Rough(u, v, 3, 3, 0.5f, seed + 2) - 0.009f * hollow * (0.5f + 0.5f * Crests(u, v, 10, 3, 0.55f, seed + 3)) - 0.007f * Cracked(u, v, cracks * 0.5f, 0.007f);
 				stone[i] = 0.5f + 0.35f * Rough(u, v, 2, 2, 0.5f, seed + 4);
 			});
 		}

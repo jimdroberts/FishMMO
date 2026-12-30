@@ -4,6 +4,7 @@
     "references": [
         "FishMMO.Core",
         "FishMMO.Shared",
+        "FishMMO.Collision",
         "FishMMO.Client",
         "FishMMO.Modular",
         "FishMMO.Dungeons",

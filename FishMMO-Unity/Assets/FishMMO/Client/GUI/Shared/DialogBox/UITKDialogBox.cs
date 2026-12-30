@@ -147,6 +147,12 @@ namespace FishMMO.Client
 		}
 
 		/// <summary>
+		/// True while the dialog is open with exactly this message.
+		/// </summary>
+		/// <param name="text">The message to look for.</param>
+		public bool IsShowing(string text) => IsBusy && string.Equals(pendingText, text, StringComparison.Ordinal);
+
+		/// <summary>
 		/// Replaces the message without reopening the dialog.
 		/// </summary>
 		/// <remarks>

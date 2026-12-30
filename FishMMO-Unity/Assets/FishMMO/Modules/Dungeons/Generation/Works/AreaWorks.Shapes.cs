@@ -216,7 +216,7 @@ namespace FishMMO.Shared.Dungeons
 		private void Columns(in Thing thing, DungeonRandom random)
 		{
 			var face = new Face(thing.Wall);
-			float from = thing.Wall.Walk ? 3.7f : thing.Wall.Foot ? Design.Surface - 0.4f : 0.2f, room = thing.High - 0.6f;
+			float from = thing.Wall.Walk ? 3.7f + thing.Wall.Lift : thing.Wall.Foot ? Design.Surface - 0.4f : 0.2f, room = thing.High - 0.6f;
 			if (room - from < 1.5f)
 			{
 				return;
@@ -224,7 +224,8 @@ namespace FishMMO.Shared.Dungeons
 			float most = thing.Wall.Walk ? 1.9f : 3.4f;
 			for (float along = -2.5f + random.Range(0f, 0.4f); along < 2.5f;)
 			{
-				float wide = random.Range(0.42f, 0.78f) * thing.Wide;
+				// Slender in one stretch of the cliff and stout in the next, as slowly or as fast as the rock cooled there.
+				float wide = random.Range(0.42f, 0.78f) * thing.Wide * Mathf.Lerp(0.8f, 1.75f, Mathf.Clamp01(SculptNoise.Flat((face.Foot.x + face.Right.x * along) * 0.06f + 11f, (face.Foot.z + face.Right.z * along) * 0.06f + 7f, salt + 21) * 1.3f - 0.15f));
 				along += wide * 0.85f;
 				// Neighbours break off at about the same height, and every now and then one goes right up.
 				float x = face.Foot.x + face.Right.x * along, z = face.Foot.z + face.Right.z * along;
@@ -234,7 +235,7 @@ namespace FishMMO.Shared.Dungeons
 				float out_ = Mathf.Min(most, depth + random.Range(-0.15f, 0.5f)) - wide * 0.4f;
 				if (high - low > 1.2f && out_ + wide > depth - 0.1f)
 				{
-					Shaft(face.At(along, low, out_), high - low, wide, random, !thing.Wall.Foot);
+					Shaft(face.At(along, low, out_), high - low, wide, random, !thing.Wall.Foot || thing.Wall.Walk);
 					// A second row before the first, shorter.
 					if (!thing.Wall.Walk && thing.Wall.Foot && random.Chance(0.55f) && out_ + wide * 2f < most + 0.8f)
 					{
@@ -248,7 +249,7 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>One six-sided column in drums, some of them turned a little on the one below.</summary>
 		private void Shaft(Vector3 foot, float high, float wide, DungeonRandom random, bool hangs)
 		{
-			float yaw = 30f + random.Range(-6f, 6f), slant = random.Range(-0.35f, 0.35f);
+			float yaw = 30f + random.Range(-6f, 6f), slant = random.Range(-0.6f, 0.6f);
 			if (stone.Far)
 			{
 				stone.Post(Rock, foot, high, wide, 6, yaw, 1f, slant, 0.7f, true, hangs);
@@ -263,7 +264,7 @@ namespace FishMMO.Shared.Dungeons
 					drum = high - at;
 				}
 				bool last = at + drum >= high - 0.01f;
-				var off = new Vector3(random.Range(-0.03f, 0.03f), at, random.Range(-0.03f, 0.03f));
+				var off = new Vector3(random.Range(-0.05f, 0.05f), at, random.Range(-0.05f, 0.05f));
 				stone.Post(Rock, foot + off, drum - (last ? 0f : 0.035f), wide * random.Range(0.955f, 1.03f), 6, yaw + random.Range(-2.5f, 2.5f), 1f, last ? slant : 0f, 0.78f, true, at == 0f && hangs);
 				at += drum;
 			}
@@ -272,7 +273,7 @@ namespace FishMMO.Shared.Dungeons
 		private void Fans(in Thing thing, DungeonRandom random)
 		{
 			var face = new Face(thing.Wall);
-			float from = thing.Wall.Walk ? 4f : thing.Wall.Foot ? Design.Surface + 0.8f : 0.8f;
+			float from = thing.Wall.Walk ? 4f + thing.Wall.Lift : thing.Wall.Foot ? Design.Surface + 0.8f : 0.8f;
 			int own = thing.Seed;
 			for (float up = from + random.Range(0f, 1.5f); up < thing.High - 1f; up += random.Range(1.1f, 2.6f))
 			{

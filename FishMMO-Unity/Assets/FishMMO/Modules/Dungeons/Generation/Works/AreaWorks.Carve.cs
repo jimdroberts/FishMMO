@@ -94,10 +94,10 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>A wall round an arch: fills the oblong over its springing up to a height.</summary>
-		public void Spandrel(int list, PieceSpot spot, float along, float half, float up, float top, float wide, float front, float pointed, int parts)
+		public void Spandrel(int list, PieceSpot spot, float along, float half, float up, float top, float wide, float front, float pointed, int parts, bool behind = false)
 		{
 			var face = new Face(spot.Wall);
-			Vector3 inside = face.At(along, up, front - 0.5f);
+			Vector3 inside = face.At(along, up, front + (behind ? 0.5f : -0.5f));
 			for (int i = 0; i < parts; i++)
 			{
 				Bow((float)i / parts, wide, pointed, out Vector2 a, out _);

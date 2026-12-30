@@ -19,6 +19,8 @@ namespace FishMMO.Shared.Dungeons
 			public bool Door;
 			/// <summary>Whether it is a building's.</summary>
 			public bool Made;
+			/// <summary>How far the ground one walks on there lies over its storey: what hangs over heads hangs that much higher.</summary>
+			public float Lift;
 		}
 
 		/// <summary>A column of air under the roof.</summary>
@@ -185,7 +187,7 @@ namespace FishMMO.Shared.Dungeons
 							Cell beside = c.Step(side + 1 & 3, k);
 							door = Mine(beside) && Way(Plan[beside][side]);
 						}
-						wall = new Wall { X = x, Z = z, Side = side, Low = y, High = y, Walk = use != CellUse.Air && use != CellUse.Step, Foot = y == Surface.Bottom && Surface.Open(x, z), Door = door, Made = Plan[c].Made };
+						wall = new Wall { X = x, Z = z, Side = side, Low = y, High = y, Walk = use != CellUse.Air && use != CellUse.Step, Lift = use == CellUse.Floor ? Plan[c].Rise * DungeonPlan.Quarter : 0f, Foot = y == Surface.Bottom && Surface.Open(x, z), Door = door, Made = Plan[c].Made };
 						// Beside a short flight there is wall as well, but of a building only: rock needs none.
 						on = use != CellUse.Step || Plan[c].Made;
 						if (!on)

@@ -95,13 +95,13 @@ namespace FishMMO.Shared.Dungeons
 				case "Adobe":
 					p = new KitPaint(side, MetresOf(body), seed);
 					p.Courses(12, 4, 5, 0.014f, 0.012f, 0.02f, 0.008f, 0f);
-					p.Coat(0.016f, 0.3f, 0.12f);
+					p.Coat(0.016f, 0.46f, 0.12f);
 					p.Plastered(0xa8825a, 0x7d5a3a, 0x6b4c31, 0xa27c52, 0x3f2d1e, 0.55f);
 					break;
 				case "Plaster":
 					p = new KitPaint(side, MetresOf(body), seed);
 					p.Courses(12, 4, 5, 0.012f, 0.012f, 0.012f, 0.008f, 0f);
-					p.Coat(0.014f, 0.26f, 0.05f);
+					p.Coat(0.014f, 0.49f, 0.05f);
 					p.Plastered(0xcfc4ac, 0x9c8a6b, 0x6e5140, 0x9b7660, 0x453727, 0f);
 					break;
 				case "Earth":
@@ -131,7 +131,7 @@ namespace FishMMO.Shared.Dungeons
 					break;
 				case BedsBody:
 					p = new KitPaint(side, MetresOf(body), seed);
-					p.Beds(9);
+					p.Beds(7);
 					p.Stony(0x55504a, 0x9b9486, 0x37312a, 0.2f);
 					break;
 				case RubbleBody:
@@ -203,7 +203,7 @@ namespace FishMMO.Shared.Dungeons
 
 		private void Stony(int dark, int light, int dirt, float gloss, bool one = false)
 		{
-			Vector3 low = Hex(dark), high = Hex(light), soil = Hex(dirt);
+			Vector3 low = Hex(dark), high = Hex(light), soil = Hex(dirt), lime = Vector3.Lerp(soil, high, 0.5f);
 			float[] fine = Against(Relief, 0.008f), broad = Against(Relief, 0.05f);
 			Each((i, u, v) =>
 			{
@@ -219,8 +219,14 @@ namespace FishMMO.Shared.Dungeons
 				float iron = Step(0.3f, 0.62f, Rough(u, v, 7, 5, 0.6f, seed + 56));
 				c = Vector3.Lerp(c, Vector3.Scale(c, new Vector3(1.22f, 0.92f, 0.62f)), iron * 0.7f);
 				float hollow = Mathf.Clamp01(-broad[i] / 0.012f), pit = Mathf.Clamp01(-fine[i] / 0.0035f), edge = Mathf.Clamp01(fine[i] / 0.003f);
-				c = Vector3.Lerp(c, soil, Mathf.Clamp01(hollow * 0.62f + pit * 0.45f));
-				c *= 1f + 0.34f * edge;
+				if (which < 0f)
+				{
+					// What the joints are filled with is sand and lime, foul where the damp has stood in it.
+					float grit = Rough(u, v, 95, 3, 0.75f, seed + 60), foul = Step(-0.1f, 0.45f, Rough(u, v, 5, 5, 0.6f, seed + 61));
+					c = Vector3.Lerp(lime * (1f + 0.35f * grit), soil * (1f + 0.25f * grit), foul * 0.7f);
+				}
+				c = Vector3.Lerp(c, soil, Mathf.Clamp01(hollow * (which < 0f ? 0.22f : 0.42f) + pit * 0.4f));
+				c *= 1f + 0.17f * edge;
 				// Lichen, in small round crusts.
 				Cells(u, v, 26, 26, 1f, seed + 57, out float near, out _, out uint h);
 				float crust = Step(0.02f, 0.12f, 0.3f * Unit(h, 1) + 0.1f * Rough(u, v, 40, 2, 0.5f, seed + 58) - near) * Step(0.12f, 0.42f, Rough(u, v, 4, 3, 0.5f, seed + 59)) * (which < 0f ? 0f : 1f);
@@ -445,7 +451,10 @@ namespace FishMMO.Shared.Dungeons
 			return map;
 		}
 
-		/// <summary>Green how open a place is, blue the relief, alpha how smooth.</summary>
+		/// <summary>How much relief full red stands for, metres (FishDungeonLit.hlsl). Never over half red: more is metal, in other art.</summary>
+		private const float Deepest = 0.5f;
+
+		/// <summary>Red how deep the whole relief is, green how open a place is, blue the relief, alpha how smooth.</summary>
 		public Color32[] MaskMap()
 		{
 			float[] near = Against(Relief, 0.006f), wide = Against(Relief, 0.03f), told = this.open;
@@ -456,10 +465,11 @@ namespace FishMMO.Shared.Dungeons
 				high = Mathf.Max(high, r);
 			}
 			var map = new Color32[Side * Side];
+			byte deep = Byte(Mathf.Min(0.49f, (high - low) / Deepest));
 			Each((i, u, v) =>
 			{
-				float open = told != null ? told[i] : Mathf.Clamp01(1f - 0.45f * Mathf.Clamp01(-near[i] / 0.004f) - 0.6f * Mathf.Clamp01(-wide[i] / 0.018f));
-				map[i] = new Color32(0, Byte(open), Byte((Relief[i] - low) / Mathf.Max(1e-5f, high - low)), Byte(Gloss[i]));
+				float open = told != null ? told[i] : Mathf.Clamp(1f - 0.4f * Mathf.Clamp01(-near[i] / 0.005f) - 0.45f * Mathf.Clamp01(-wide[i] / 0.022f), 0.3f, 1f);
+				map[i] = new Color32(deep, Byte(open), Byte((Relief[i] - low) / Mathf.Max(1e-5f, high - low)), Byte(Gloss[i]));
 			});
 			return map;
 		}

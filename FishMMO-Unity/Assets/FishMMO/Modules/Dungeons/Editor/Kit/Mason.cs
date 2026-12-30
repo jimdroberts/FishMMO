@@ -185,6 +185,12 @@ namespace FishMMO.Shared.Dungeons
 
 		// ── Stones ────────────────────────────────────────────────────
 
+		/// <summary>Edges shorter than this, in metres, lose no pieces, and how many of the others do.</summary>
+		private const float Longest = 0.42f, Knocked = 0.2f;
+
+		/// <summary>Whether pieces break out of it: wood and iron wear another way.</summary>
+		private static bool Worn(DungeonSurface surface) => surface == DungeonSurface.Wall || surface == DungeonSurface.Floor || surface == DungeonSurface.Trim || surface == DungeonSurface.Rubble;
+
 		/// <summary>
 		/// A block with its seen edges cut off. A face that is not seen (against a wall, under a floor) is left out, and the
 		/// faces beside it run square into it.
@@ -197,6 +203,53 @@ namespace FishMMO.Shared.Dungeons
 				return;
 			}
 			bevel = Far ? 0f : Mathf.Min(bevel, Mathf.Min(size.x, Mathf.Min(size.y, size.z)) * 0.45f);
+			// Pieces knocked out of the long edges, more of them than stone was lost anywhere else. By where the block is: nothing is drawn for it.
+			var chips = new Dictionary<int, (float From, float To, float Deep)>();
+			if (bevel >= 0.02f && Mathf.Max(size.x, Mathf.Max(size.y, size.z)) >= Longest && Worn(surface))
+			{
+				Vector3 place = At(low) + At(high);
+				for (int e = 0; e < 12; e++)
+				{
+					// The edges by the way they run, and which of the four that run so.
+					float length = size[e >> 2];
+					float Own(int which) => RockProfile.Hash(Mathf.RoundToInt(place.x * 64f) + e * 131, Mathf.RoundToInt(place.y * 64f) + which * 977, Mathf.RoundToInt(place.z * 64f) + 5);
+					if (length < Longest || Own(0) > Knocked)
+					{
+						continue;
+					}
+					// Never past the middle of a thin block, nor into the chip round the corner.
+					float wide = Mathf.Min(0.1f + 0.22f * Own(1), length * 0.4f), thin = Mathf.Min(size[((e >> 2) + 1) % 3], size[((e >> 2) + 2) % 3]);
+					float gone = Mathf.Min(bevel * (0.7f + 1.1f * Own(3)), Mathf.Min(0.045f, thin * 0.35f - bevel));
+					if (gone < 0.008f || length < bevel * 4f + wide * 1.1f)
+					{
+						continue;
+					}
+					float at = Mathf.Lerp(bevel * 2f + wide * 0.5f, length - bevel * 2f - wide * 0.5f, Own(2));
+					chips.Add(e, (at - wide * 0.5f, at + wide * 0.5f, gone));
+				}
+			}
+			// The chip in the edge between the face at one end of an axis and that at an end of another.
+			bool Chip(int axis, int side, int other, int end, out (float From, float To, float Deep) chip)
+			{
+				int runs = 3 - axis - other, first = (runs + 1) % 3, one = axis == first ? side : end, two = axis == first ? end : side;
+				return chips.TryGetValue(runs * 4 + (one < 0 ? 0 : 1) + (two < 0 ? 0 : 2), out chip);
+			}
+			// What a chip takes out of a face's edge: where it begins, its deepest place and where it ends, along the edge.
+			void Chipped(int axis, int side, int other, int end, (float From, float To, float Deep) chip, List<Vector3> into)
+			{
+				int runs = 3 - axis - other;
+				for (int i = 0; i < 3; i++)
+				{
+					Vector3 q = Vector3.zero;
+					q[axis] = side < 0 ? low[axis] : high[axis];
+					q[other] = (end < 0 ? low[other] : high[other]) - (bevel + (i == 1 ? chip.Deep : 0f)) * end;
+					q[runs] = low[runs] + (i == 0 ? chip.From : i == 2 ? chip.To : Mathf.Lerp(chip.From, chip.To, 0.38f));
+					into.Add(q);
+				}
+			}
+			var rim = new List<Vector3>();
+			var near = new List<Vector3>();
+			var away = new List<Vector3>();
 			bool Seen(int axis, int side) => (seen & (Faces)(1 << (axis == 2 ? side < 0 ? 4 : 5 : axis * 2 + (side < 0 ? 0 : 1)))) != 0;
 			// A corner of the face at one end of an axis, drawn in from the edges it shares with other seen faces.
 			Vector3 P(int axis, int side, int sj, int sk)
@@ -220,7 +273,35 @@ namespace FishMMO.Shared.Dungeons
 					Vector3 normal = Vector3.zero;
 					normal[axis] = side;
 					Vector3 along = axis == 0 ? Vector3.forward : Vector3.right;
-					Face(surface, normal, along, P(axis, side, -1, -1), P(axis, side, 1, -1), P(axis, side, 1, 1), P(axis, side, -1, 1));
+					rim.Clear();
+					for (int e = 0; e < 4 && chips.Count > 0; e++)
+					{
+						// Round the face: along its first way at the low end of the second, up, back, down.
+						rim.Add(e == 0 ? P(axis, side, -1, -1) : e == 1 ? P(axis, side, 1, -1) : e == 2 ? P(axis, side, 1, 1) : P(axis, side, -1, 1));
+						int other = (e & 1) == 0 ? k : j, end = e == 1 || e == 2 ? 1 : -1;
+						if (Seen(other, end) && Chip(axis, side, other, end, out (float From, float To, float Deep) chip))
+						{
+							int from = rim.Count;
+							Chipped(axis, side, other, end, chip, rim);
+							if (e > 1)
+							{
+								rim.Reverse(from, 3);
+							}
+						}
+					}
+					if (rim.Count > 4)
+					{
+						// Cut from its middle: with pieces out of its rim no corner of it sees all the others.
+						Vector3 middle = (P(axis, side, -1, -1) + P(axis, side, 1, 1)) * 0.5f;
+						for (int e = 0; e < rim.Count; e++)
+						{
+							Face(surface, normal, along, middle, rim[e], rim[(e + 1) % rim.Count]);
+						}
+					}
+					else
+					{
+						Face(surface, normal, along, P(axis, side, -1, -1), P(axis, side, 1, -1), P(axis, side, 1, 1), P(axis, side, -1, 1));
+					}
 					if (bevel <= 0f)
 					{
 						continue;
@@ -238,7 +319,26 @@ namespace FishMMO.Shared.Dungeons
 						slope[j] = sj;
 						Vector3 edge = Vector3.zero;
 						edge[k] = 1f;
-						Face(surface, slope, edge, a0, a1, b1, b0);
+						if (Chip(axis, side, j, sj, out (float From, float To, float Deep) gone))
+						{
+							near.Clear();
+							away.Clear();
+							near.Add(a0);
+							away.Add(b0);
+							Chipped(axis, side, j, sj, gone, near);
+							Chipped(j, sj, axis, side, gone, away);
+							near.Add(a1);
+							away.Add(b1);
+							for (int e = 0; e + 1 < near.Count; e++)
+							{
+								Facet(surface, slope, edge, near[e], near[e + 1], away[e + 1]);
+								Facet(surface, slope, edge, near[e], away[e + 1], away[e]);
+							}
+						}
+						else
+						{
+							Face(surface, slope, edge, a0, a1, b1, b0);
+						}
 						for (int sk = -1; sk <= 1 && axis == 0; sk += 2)
 						{
 							if (Seen(k, sk))
@@ -397,28 +497,85 @@ namespace FishMMO.Shared.Dungeons
 				q = new Vector3(q.x * over * Random.Range(0.8f, 1.1f), q.y * Random.Range(0.75f, 1.1f), q.z * over * Random.Range(0.8f, 1.1f));
 				p[i] = at + x * q.x + y * q.y + z * q.z;
 			}
-			void Side(int a, int b, int c, int d, Vector3 toward, Vector3 along)
+			// Drawn whether used or not: whatever is cut after it stays as it is.
+			int own = 0;
+			for (int i = 0; i < 5; i++)
 			{
-				// Two facets: four corners pulled about are not flat.
-				if (Random.Chance(0.5f))
-				{
-					Facet(surface, toward, along, p[a], p[b], p[c]);
-					Facet(surface, toward, along, p[a], p[c], p[d]);
-				}
-				else
-				{
-					Facet(surface, toward, along, p[a], p[b], p[d]);
-					Facet(surface, toward, along, p[b], p[c], p[d]);
-				}
+				own = own * 2 + (Random.Chance(0.5f) ? 1 : 0);
 			}
-			Side(0, 1, 3, 2, -z, x);
-			Side(4, 5, 7, 6, z, x);
-			Side(0, 4, 6, 2, -x, z);
-			Side(1, 5, 7, 3, x, z);
-			Side(2, 3, 7, 6, y, x);
-			// Its underside too: it may lie tilted, or over the rim of a hole.
-			Facet(surface, -y, x, p[0], p[1], p[5]);
-			Facet(surface, -y, x, p[0], p[5], p[4]);
+			Broken(surface, p, at, size, own + (int)(yaw * 1000f), Far ? 1 : size < 0.16f ? 2 : size < 0.7f ? 3 : 4, 0.8f);
+		}
+
+		/// <summary>Noise in space, 0 to 1.</summary>
+		private static float Speck(float x, float y, float z, int seed)
+		{
+			int layer = Mathf.FloorToInt(z);
+			return Mathf.Lerp(RockProfile.Noise(x, y, seed + layer * 57), RockProfile.Noise(x, y, seed + (layer + 1) * 57), RockProfile.Smooth(0f, 1f, z - layer));
+		}
+
+		/// <summary>
+		/// A stone between eight corners as it lies in a scree: a block with its corners and edges broken off along flat faces, and
+		/// those a little uneven. The corners run along the first axis, then the second, then the third.
+		/// </summary>
+		/// <param name="cells">Squares along each side of each of its faces.</param>
+		/// <param name="gone">How much of a corner breaks off, from 0 for a hewn block to 1 for a pebble.</param>
+		internal void Broken(DungeonSurface surface, Vector3[] p, Vector3 middle, float size, int seed, int cells, float gone = 0.5f, float uneven = 0.05f)
+		{
+			// The faces it broke along: each takes off one corner or one edge, square to nothing.
+			var breaks = new List<(Vector3 N, float H)>();
+			for (int i = 0; i < 9; i++)
+			{
+				float Own(int which) => RockProfile.Hash(i, which, seed);
+				int corner = (int)(Own(0) * 7.99f);
+				Vector3 way = p[corner] - middle;
+				if (i > 4)
+				{
+					// The middle of an edge: that corner and the next one along an axis.
+					way = (way + p[corner ^ (1 << (int)(Own(1) * 2.99f))] - middle) * 0.5f;
+				}
+				Vector3 n = (way.normalized + new Vector3(Own(2) - 0.5f, Own(3) - 0.5f, Own(4) - 0.5f) * 0.7f).normalized;
+				breaks.Add((n, Vector3.Dot(way, n) * Mathf.Lerp(1f, Mathf.Lerp(0.62f, 0.95f, Own(5)), gone)));
+			}
+			Vector3 Skin(Vector3 c)
+			{
+				Vector3 q = Vector3.zero;
+				for (int i = 0; i < 8; i++)
+				{
+					q += p[i] * (((i & 1) == 0 ? 1f - c.x : 1f + c.x) * ((i & 2) == 0 ? 1f - c.y : 1f + c.y) * ((i & 4) == 0 ? 1f - c.z : 1f + c.z) * 0.125f);
+				}
+				Vector3 way = q - middle;
+				foreach ((Vector3 n, float h) in breaks)
+				{
+					float over = Vector3.Dot(way, n);
+					way *= over > h ? h / over : 1f;
+				}
+				float rough = Speck(c.x * 1.7f + 9f, c.y * 1.7f + 5f, c.z * 1.7f + 7f, seed + 11);
+				return middle + way - way.normalized * (size * uneven * rough);
+			}
+			for (int side = 0; side < 6; side++)
+			{
+				int axis = side >> 1, j = (axis + 1) % 3, k = (axis + 2) % 3;
+				float sign = (side & 1) == 0 ? -1f : 1f;
+				Vector3 Place(int u, int v)
+				{
+					Vector3 c = Vector3.zero;
+					c[axis] = sign;
+					// Closer together towards the edges, where most of it is broken.
+					c[j] = Mathf.Sin((u / (float)cells - 0.5f) * Mathf.PI);
+					c[k] = Mathf.Sin((v / (float)cells - 0.5f) * Mathf.PI);
+					return c;
+				}
+				Vector3 straight = Vector3.zero;
+				straight[axis] = sign;
+				Vector3 toward = (Skin(straight) - middle).normalized, facing = Way(toward.x, toward.y, toward.z).normalized;
+				bool level = Mathf.Abs(facing.y) > 0.7f;
+				Vector3 along = level ? Vector3.right : new Vector3(-facing.z, 0f, facing.x).normalized, up = level ? Vector3.forward : Vector3.up;
+				Sheet(surface, cells, cells, (u, v) => Skin(Place(u, v)), (u, v) =>
+				{
+					Vector3 q = At(Skin(Place(u, v)));
+					return new Vector2(Vector3.Dot(q, along), Vector3.Dot(q, up)) + Paint;
+				}, toward, crease: 24f);
+			}
 		}
 
 		// ── Rock ──────────────────────────────────────────────────────

@@ -36,29 +36,49 @@ namespace FishMMO.Shared.Dungeons
 			return (Unit(which, 6) - 0.5f) * step + (Mathf.Cos(a) * bx + Mathf.Sin(a) * by) * lean;
 		}
 
+		/// <summary>
+		/// One size of break as a hammer or the frost leaves it: faces that each lean their own way and run into one another, so that
+		/// they meet in edges that stand out and nowhere in a joint. In metres; <paramref name="lean"/> is how far one leans across itself.
+		/// </summary>
+		private static float Broken(float u, float v, int across, int up, float lean, int s)
+		{
+			float x = u * across, y = v * up, least = float.MaxValue;
+			int ci = Mathf.FloorToInt(x), cj = Mathf.FloorToInt(y);
+			for (int j = -2; j <= 2; j++)
+			{
+				for (int i = -2; i <= 2; i++)
+				{
+					uint h = Hash(Wrap(ci + i, across), Wrap(cj + j, up), s);
+					float px = x - (ci + i + Unit(h, 1)), py = y - (cj + j + Unit(h, 2)), a = Unit(h, 5) * Mathf.PI * 2f, own = 0.6f + 1.3f * Unit(h, 7);
+					least = Mathf.Min(least, 0.9f * Unit(h, 6) + own * (Mathf.Cos(a) * px + Mathf.Sin(a) * py) + 0.95f * (px * px + py * py));
+				}
+			}
+			return (least - 0.35f) * lean;
+		}
+
 		/// <summary>Rock as it broke: large faces, smaller ones on them, and the grain of the break over all.</summary>
 		private void Crag()
 		{
 			Each((i, u, v) =>
 			{
-				float wu = u + 0.035f * Rough(u, v, 4, 5, 0.55f, seed + 1), wv = v + 0.035f * Rough(u, v, 4, 5, 0.55f, seed + 2);
-				float r = Facets(wu, wv, 4, 6, 0.03f, 0.075f, seed + 30) + Facets(wu, wv, 11, 15, 0.012f, 0.026f, seed + 31) + Facets(wu, wv, 29, 37, 0.004f, 0.0085f, seed + 32);
-				r += (Crests(u, v, 13, 6, 0.6f, seed + 33) - 0.5f) * 0.016f + Rough(u, v, 3, 3, 0.5f, seed + 34) * 0.03f + Rough(u, v, 130, 2, 0.7f, seed + 35) * 0.0012f;
-				r -= 0.022f * Cracked(u, v, 0.1f, 0.012f) + 0.004f * Step(0.34f, 0.6f, Rough(u, v, 48, 3, 0.65f, seed + 36));
+				float wu = u + 0.035f * Rough(u, v, 4, 7, 0.6f, seed + 1), wv = v + 0.035f * Rough(u, v, 4, 7, 0.6f, seed + 2);
+				float sound = Step(-0.25f, 0.35f, Rough(u, v, 3, 3, 0.55f, seed + 38));
+				float r = Broken(wu, wv, 3, 4, 0.09f, seed + 30) + Broken(wu, wv, 7, 9, 0.042f, seed + 31) + Broken(wu, wv, 18, 23, 0.0115f, seed + 32) * (1.2f - 0.6f * sound) + Broken(u, v, 47, 61, 0.0058f, seed + 36) * (1.3f - 0.8f * sound);
+				r += Rough(u, v, 3, 5, 0.55f, seed + 34) * 0.04f + Rough(u, v, 41, 5, 0.72f, seed + 37) * 0.0045f + Rough(u, v, 130, 2, 0.7f, seed + 35) * 0.0016f;
+				r -= 0.013f * Cracked(u, v, 0.02f, 0.008f) + 0.004f * Step(0.34f, 0.6f, Rough(u, v, 48, 3, 0.65f, seed + 36));
 				Relief[i] = r;
-				Cells(wu, wv, 4, 6, 0.95f, seed + 30, out _, out _, out uint h);
-				stone[i] = 0.35f + 0.3f * Unit(h, 8);
+				stone[i] = 0.5f + 0.2f * Rough(wu, wv, 5, 3, 0.5f, seed + 40);
 			});
 		}
 
-		/// <summary>Rock laid down in beds: hard ones stand out, soft ones are eaten back, and all have come away in blocks.</summary>
+		/// <summary>Rock laid down in beds: hard ones stand out as ledges, soft ones are eaten back, and all of it has broken.</summary>
 		private void Beds(int beds)
 		{
 			Each((i, u, v) =>
 			{
-				float sv = v + 0.034f * Rough(u, v, 2, 4, 0.5f, seed + 1) + 0.006f * Rough(u, v, 19, 5, 0.62f, seed + 6), at = sv * beds + 0.35f * Rough(u, v, 3, 2, 2, 0.5f, seed + 3);
+				float sv = v + 0.03f * Rough(u, v, 2, 4, 0.5f, seed + 1) + 0.012f * Rough(u, v, 11, 6, 0.66f, seed + 6), at = sv * beds + 0.35f * Rough(u, v, 3, 2, 2, 0.5f, seed + 3);
 				int bed = Mathf.FloorToInt(at);
-				float Seam(int k) => k + (Unit(Hash(Wrap(k, beds), 5, seed)) - 0.5f) * 0.8f;
+				float Seam(int k) => k + (Unit(Hash(Wrap(k, beds), 5, seed)) - 0.5f) * 0.9f;
 				if (at < Seam(bed))
 				{
 					bed--;
@@ -68,21 +88,19 @@ namespace FishMMO.Shared.Dungeons
 					bed++;
 				}
 				float low = Seam(bed), thick = Seam(bed + 1) - low, up = (at - low) / thick, high = thick * Metres / beds;
-				uint h = Hash(Wrap(bed, beds), 6, seed);
-				// Every bed is broken across in its own places.
-				int blocks = 2 + (int)(Unit(h, 1) * 3.99f);
-				float along = (u + 0.045f * Rough(u, v, 5, 6, 0.6f, seed + 4)) * blocks + Unit(h, 2) + (Unit(h, 7) - 0.5f) * (up - 0.5f) * 0.5f;
-				int block = Mathf.FloorToInt(along);
-				uint b = Hash(Wrap(block, blocks), Wrap(bed, beds), seed + 9);
-				float fromEnd = (0.5f - Mathf.Abs(along - block - 0.5f)) * Metres / blocks, fromSeam = Mathf.Min(up, 1f - up) * high;
-				// Some lie so close on one another that they are one again, for a while.
-				float shut = Step(-0.1f, 0.35f, Rough(u, v, 5, 3, 3, 0.5f, seed + 5)), open = Step(0.35f, 0.7f, Unit(b, 6));
-				float edge = Mathf.Min(Mathf.Lerp(Mathf.Sqrt(Mathf.Clamp01(fromSeam / 0.03f)), 1f, shut * 0.75f), Mathf.Lerp(1f, Mathf.Sqrt(Mathf.Clamp01(fromEnd / 0.022f)), open * (1f - 0.5f * shut)));
-				float leaf = Rough(u, v, 3, 46, 3, 0.65f, seed + 40 + Wrap(bed, beds)), hard = Unit(h, 3);
-				float r = (hard - 0.5f) * 0.05f + (Unit(b, 4) - 0.5f) * 0.026f * open + (edge - 1f) * 0.034f + leaf * (0.011f - 0.007f * hard);
-				r += (Crests(u, v, 15, 5, 0.62f, seed + 33) - 0.5f) * 0.015f + Facets(u + 0.02f * leaf, sv, 7, 23, 0.008f, 0.021f, seed + 31) + Facets(u, sv, 19, 51, 0.003f, 0.007f, seed + 32) + Rough(u, v, 120, 2, 0.7f, seed + 35) * 0.0012f;
-				Relief[i] = r - 0.012f * Cracked(u, v, 0.05f, 0.009f);
-				stone[i] = 0.2f + 0.6f * hard + 0.12f * leaf;
+				float Hard(int k) => Unit(Hash(Wrap(k, beds), 6, seed), 3);
+				float hard = Hard(bed), under = Hard(bed - 1), over = Hard(bed + 1);
+				// A ledge breaks off here and there; between two like beds nothing is to be seen of the seam.
+				float worn = Step(-0.3f, 0.25f, Rough(u, v, 5, 4, 5, 0.6f, seed + 5 + Wrap(bed, beds))), stands = (hard - 0.5f) * (0.03f + 0.085f * worn);
+				float foot = up * high, head = (1f - up) * high, edge = 0f;
+				edge += Mathf.Max(0f, hard - under) * Mathf.Clamp01(1f - foot / 0.05f) * Mathf.Clamp01(1f - foot / 0.05f);
+				edge += Mathf.Max(0f, hard - over) * Mathf.Clamp01(1f - head / 0.09f) * Mathf.Clamp01(1f - head / 0.09f);
+				float wu = u + 0.03f * Rough(u, v, 4, 6, 0.6f, seed + 2), leaf = Rough(u, v, 5, 60, 3, 0.65f, seed + 40 + Wrap(bed, beds));
+				float r = stands - edge * (0.015f + 0.05f * worn) + leaf * (0.0045f - 0.003f * hard);
+				r += Broken(wu, sv, 4, 6, 0.06f, seed + 30) + Broken(wu, sv, 8, 15, 0.034f, seed + 31) + Broken(wu, sv, 19, 35, 0.0085f, seed + 32) + Broken(u, sv, 45, 79, 0.0036f, seed + 36) + Rough(u, v, 3, 5, 0.55f, seed + 34) * 0.03f;
+				r += Rough(u, v, 41, 5, 0.72f, seed + 37) * 0.004f + Rough(u, v, 120, 2, 0.7f, seed + 35) * 0.0013f - 0.007f * Cracked(u, v, -0.05f, 0.006f);
+				Relief[i] = r;
+				stone[i] = 0.3f + 0.4f * hard + 0.1f * leaf + 0.12f * Rough(wu, sv, 5, 3, 0.5f, seed + 41);
 			});
 		}
 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using W = FishMMO.Shared.Dungeons.WorkMesh;
 
@@ -53,6 +54,12 @@ namespace FishMMO.Shared.Dungeons
 			// One face behind all of its courses, or, from afar, in place of them: the rock there is not the building's, and would show in every joint.
 			float behind = w.Stone.Far ? Proud - 0.05f : Skin + 0.02f, tone = w.Stone.Far ? 1f : 0.62f;
 			w.Stone.Four(W.Rock, w.OnCliff(s, from, floor, behind), w.OnCliff(s, to, floor, behind), w.OnCliff(s, to, top, behind), w.OnCliff(s, from, top, behind), w.OnCliff(s, (from + to) * 0.5f, (floor + top) * 0.5f, 0f), 0.86f * tone, 0.96f * tone);
+			for (int hand = 0; hand < 2; hand++)
+			{
+				// Its two ends, where no other wall goes on from it.
+				float x = hand == 0 ? from : to;
+				w.Stone.Four(W.Rock, w.OnCliff(s, x, floor, -0.4f), w.OnCliff(s, x, floor, behind), w.OnCliff(s, x, top, behind), w.OnCliff(s, x, top, -0.4f), w.OnCliff(s, (from + to) * 0.5f, (floor + top) * 0.5f, 0f), 0.86f * tone, 0.96f * tone);
+			}
 			for (int i = 0; i < storeys; i++)
 			{
 				float low = Mathf.Max(floor, i * Tier), high = Mathf.Min(top, (i + 1) * Tier);
@@ -506,6 +513,7 @@ namespace FishMMO.Shared.Dungeons
 					float pointed = w.Building == MonumentKind.Castle ? 0.35f : 0f, high = Mathf.Sqrt((1.84f + 2f * 1.84f * pointed) * 1.84f);
 					springing = Mathf.Max(floor + 1.4f, crown - high - 0.05f);
 					w.Spandrel(W.Trim, s, 0f, 1.84f, springing, springing + high + 0.05f, 1.84f, Front - 0.12f, pointed, far ? 6 : 14);
+					w.Spandrel(W.Trim, s, 0f, 1.84f, springing, springing + high + 0.05f, 1.84f, In + 0.02f, pointed, far ? 6 : 14, true);
 					w.Arch(W.Trim, s, 0f, springing, 1.84f, 0f, pointed, far ? 6 : 14, V(0f, In), V(0f, Front - 0.02f), V(0.08f, Front + 0.06f), V(0.2f, Front + 0.06f), V(0.24f, Front), V(0.34f, Front), V(0.4f, Front + 0.08f), V(0.5f, Front + 0.08f), V(0.5f, 0.3f));
 					w.Block(W.Trim, s, -0.24f, 0.24f, springing + high - 0.2f, springing + high + 0.62f, 0.2f, Front + 0.2f, 0.05f);
 					break;
@@ -538,6 +546,8 @@ namespace FishMMO.Shared.Dungeons
 			// Bark or flesh between the ribs as well, and not the rock of the land.
 			float skin = w.Stone.Far ? Proud - 0.05f : Skin + 0.05f;
 			w.Stone.Four(W.Rock, w.OnCliff(s, left, floor, skin), w.OnCliff(s, right, floor, skin), w.OnCliff(s, right, top, skin), w.OnCliff(s, left, top, skin), w.OnCliff(s, 0f, (floor + top) * 0.5f, 0f), 0.7f, 0.8f);
+			// Its upper edge, where it ends at a floor or a rail.
+			w.Stone.Four(W.Rock, w.OnCliff(s, left, top - 0.03f, -0.3f), w.OnCliff(s, right, top - 0.03f, -0.3f), w.OnCliff(s, right, top - 0.03f, skin), w.OnCliff(s, left, top - 0.03f, skin), w.OnCliff(s, 0f, top - 1f, 0f), 0.8f, 0.8f);
 			for (int k = 0; k < ribs; k++)
 			{
 				float x = Mathf.Lerp(left, right, (k + 0.5f) / ribs), thick = (right - left) / ribs * (tree ? 0.68f : 0.6f) * (0.85f + 0.4f * Hash(k, 1, 1, s.Seed));
@@ -551,7 +561,7 @@ namespace FishMMO.Shared.Dungeons
 					line[i] = w.OnCliff(s, x + sway, up, Skin - thick * 0.35f + foot * (tree ? 1f : 0.45f));
 					wide[i] = thick * (1f + foot * (tree ? 0.7f : 0.35f)) * (0.92f + 0.16f * Hash(i, k, 2, s.Seed));
 				}
-				w.Stone.Turned(tree ? W.Rock : W.Trim, line, wide, 8, tree ? (t, turn) => 0.86f + 0.28f * Hash((int)(turn * 8f), 3, k, s.Seed) : null, 0.7f, 1f, false);
+				w.Stone.Turned(tree ? W.Rock : W.Trim, line, wide, 8, tree ? (t, turn) => 0.86f + 0.28f * Hash((int)(turn * 8f), 3, k, s.Seed) : null, 0.7f, 1f, !w.Stone.Far);
 			}
 		});
 
@@ -643,25 +653,43 @@ namespace FishMMO.Shared.Dungeons
 			w.Stone.Stop(s.At, 2.2f, 0.16f, 6);
 		}) { Stops = true, Shines = true, Light = (s, w, add) => add(s.At + Vector3.up * 2.35f + new Vector3(s.Way.x, 0f, s.Way.z).normalized * 0.55f, Lamplight * 1.05f, 20f) };
 
-		/// <summary>A round skin without ends, seen from outside or from within; smooth all round.</summary>
-		private static void Hull(AreaWorks w, int list, Vector3 foot, int sides, bool outside, System.Func<float, float, float> shape, params Vector2[] profile)
+		/// <summary>A round skin without ends; smooth all round and over every bend.</summary>
+		private static void Hull(AreaWorks w, int list, Vector3 foot, int sides, System.Func<float, float, float> shape, params Vector2[] profile)
 		{
-			for (int i = 0; i + 1 < profile.Length; i++)
+			// The line runs out from under the skin and up over it, or outwards beneath it: either way the open side lies to the same hand.
+			int rings = profile.Length;
+			var at = new Vector3[rings, sides];
+			for (int i = 0; i < rings; i++)
 			{
-				float t0 = (float)i / (profile.Length - 1), t1 = (i + 1f) / (profile.Length - 1);
 				for (int k = 0; k < sides; k++)
 				{
-					float a = (float)k / sides, b = (k + 1f) / sides;
-					Vector3 p = foot + Round(a, profile[i].y * shape(t0, a), profile[i].x), q = foot + Round(b, profile[i].y * shape(t0, b % 1f), profile[i].x);
-					Vector3 r = foot + Round(b, profile[i + 1].y * shape(t1, b % 1f), profile[i + 1].x), o = foot + Round(a, profile[i + 1].y * shape(t1, a), profile[i + 1].x);
-					// Across the skin at right angles to it, whichever way it leans.
-					Vector3 along = (o + r - p - q) * 0.5f, out_ = Vector3.Cross(q - p, along).normalized * (profile[i + 1].x >= profile[i].x == outside ? 1f : -1f);
-					Vector3 middle = (p + q + r + o) * 0.25f;
-					if (Vector3.Dot(out_, Round((a + b) * 0.5f, 1f, 0f)) < 0f == outside && Mathf.Abs(profile[i + 1].x - profile[i].x) > 0.01f)
-					{
-						out_ = -out_;
-					}
-					w.Stone.Four(list, p, q, r, o, middle - out_);
+					float a = (float)k / sides;
+					at[i, k] = foot + Round(a, profile[i].y * shape((float)i / (rings - 1), a), profile[i].x);
+				}
+			}
+			var points = new int[rings, sides];
+			for (int i = 0; i < rings; i++)
+			{
+				for (int k = 0; k < sides; k++)
+				{
+					Vector3 round = at[i, (k + 1) % sides] - at[i, (k + sides - 1) % sides];
+					Vector3 before = i > 0 ? (at[i, k] - at[i - 1, k]).normalized : Vector3.zero, after = i + 1 < rings ? (at[i + 1, k] - at[i, k]).normalized : Vector3.zero;
+					Vector3 normal = Vector3.Cross(before + after, round).normalized;
+					points[i, k] = w.Stone.Point(at[i, k], normal.sqrMagnitude < 0.5f ? Vector3.up : normal, 1f);
+				}
+			}
+			List<int> into = w.Stone.Triangles[list];
+			for (int i = 0; i + 1 < rings; i++)
+			{
+				for (int k = 0; k < sides; k++)
+				{
+					int a = points[i, k], b = points[i, (k + 1) % sides], c = points[i + 1, (k + 1) % sides], d = points[i + 1, k];
+					into.Add(a);
+					into.Add(c);
+					into.Add(b);
+					into.Add(a);
+					into.Add(d);
+					into.Add(c);
 				}
 			}
 		}
@@ -678,11 +706,11 @@ namespace FishMMO.Shared.Dungeons
 			w.Stone.Lathe(W.Trim, s.At - Vector3.up * 2.6f, w.Stone.Far ? 20 : 96, new[] { V(0.02f, 14.5f), V(1.1f, 12.4f), V(1.6f, 9.6f) }, (t, turn) => 1f + (1f - t) * (0.05f * Mathf.Cos(turn * Mathf.PI * 2f * 16f + seed) + 0.03f * Mathf.Sin(turn * Mathf.PI * 2f * 5f + seed)));
 			float Wave(float turn) => 1f + 0.05f * Mathf.Sin(turn * Mathf.PI * 2f * 3f + seed) + 0.03f * Mathf.Sin(turn * Mathf.PI * 2f * 7f + seed * 2f);
 			Vector3 foot = s.At + Vector3.up * 3.2f;
-			Hull(w, W.Roof, foot - Vector3.up * drop, sides, true, (t, turn) => Wave(turn),
+			Hull(w, W.Roof, foot - Vector3.up * drop, sides, (t, turn) => Wave(turn),
 				V(drop * 0.5f, wide * 0.9f), V(drop * 0.15f, wide * 0.955f), V(0f, wide * 0.985f), V(drop * 0.08f, wide * 0.997f), V(drop * 0.3f, wide * 1.002f), V(drop * 0.8f, wide * 0.985f), V(drop + high * 0.09f, wide * 0.962f), V(drop + high * 0.18f, wide * 0.93f), V(drop + high * 0.28f, wide * 0.882f), V(drop + high * 0.38f, wide * 0.82f), V(drop + high * 0.48f, wide * 0.75f),
 				V(drop + high * 0.58f, wide * 0.67f), V(drop + high * 0.67f, wide * 0.585f), V(drop + high * 0.76f, wide * 0.49f), V(drop + high * 0.84f, wide * 0.39f), V(drop + high * 0.9f, wide * 0.29f), V(drop + high * 0.95f, wide * 0.2f), V(drop + high * 0.98f, wide * 0.12f), V(drop + high, 0.02f));
 			// What one sees from under it.
-			Hull(w, W.Ground, foot, sides, false, (t, turn) => Mathf.Lerp(1f, Wave(turn), t), V(high * 0.22f, 9f), V(high * 0.16f, wide * 0.5f), V(0f, wide * 0.8f), V(-drop * 0.5f, wide * 0.9f));
+			Hull(w, W.Ground, foot, sides, (t, turn) => Mathf.Lerp(1f, Wave(turn), t), V(high * 0.22f, 9f), V(high * 0.2f, wide * 0.34f), V(high * 0.16f, wide * 0.5f), V(high * 0.09f, wide * 0.66f), V(0f, wide * 0.8f), V(-drop * 0.27f, wide * 0.86f), V(-drop * 0.5f, wide * 0.9f));
 			int gills = w.Stone.Far ? 72 : 120;
 			for (int k = 0; k < gills; k++)
 			{

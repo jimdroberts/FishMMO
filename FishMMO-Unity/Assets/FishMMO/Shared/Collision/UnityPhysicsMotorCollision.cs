@@ -78,6 +78,16 @@ namespace FishMMO.Collision
 		/// <summary>Bumped whenever <see cref="Current"/> made its worlds again (what the compiled step's copy of them is checked against).</summary>
 		private int dataVersion;
 
+		/// <summary>What has come into the open copy being gathered a little at a time (<see cref="MotorCollisionWorlds.Gather"/>).</summary>
+		internal SteppedWork Gathering;
+
+		/// <summary>The worlds as they stand now, whether or not they were asked for this tick already.</summary>
+		internal void Refresh()
+		{
+			refreshedFrame = -1;
+			Current();
+		}
+
 		/// <summary>The copy's own colliders being gathered a little at a time (<see cref="MotorCollisionWorlds.Prepare"/>), and whether they all are.</summary>
 		internal SteppedWork Preparing;
 		internal bool Prepared;
@@ -303,6 +313,45 @@ namespace FishMMO.Collision
 			return true;
 		}
 
+		/// <summary>
+		/// Something large was put into a scene that is open already: does about <paramref name="budgetMilliseconds"/> of the
+		/// work of taking it in, and returns true once the motors have all of it. Call it every frame until then, and only
+		/// after let anybody stand on it or let go of what its meshes were made from: a motor needs their triangles once.
+		/// Without this they are found within some seconds, and made into shapes all at once.
+		/// </summary>
+		public static bool Gather(Scene scene, double budgetMilliseconds) => !Enabled || TakeIn(scene, budgetMilliseconds);
+
+		/// <summary><see cref="Gather"/>, whether or not every motor is on these worlds.</summary>
+		public static bool TakeIn(Scene scene, double budgetMilliseconds)
+		{
+			if (!scene.IsValid() || !scene.isLoaded)
+			{
+				return true;
+			}
+			if (!Prepare(scene, budgetMilliseconds))
+			{
+				return false;
+			}
+			SceneMotorWorlds worlds = StreamRadius > 0f ? For(scene.GetPhysicsScene()) : ForScene(scene);
+			if (worlds == null)
+			{
+				return true;
+			}
+			worlds.Gathering ??= new SteppedWork(worlds.Copy.GatherSteps());
+			if (!worlds.Gathering.Step(budgetMilliseconds))
+			{
+				return false;
+			}
+			worlds.Gathering = null;
+			worlds.Refresh();
+			List<UnityEngine.Collider> without = worlds.Copy.Unsupported > 0 ? worlds.Copy.WithoutShape() : null;
+			if (without != null && without.Count > 0)
+			{
+				Debug.LogWarning($"[MotorCollisionWorlds] '{scene.name}': characters walk through {without.Count} of its colliders, whose meshes cannot be read; the first is '{without[0].name}'.");
+			}
+			return true;
+		}
+
 		/// <summary>The worlds of a loaded scene copy, built on first use.</summary>
 		public static SceneMotorWorlds ForScene(Scene scene)
 		{
@@ -343,6 +392,7 @@ namespace FishMMO.Collision
 			foreach (SceneMotorWorlds worlds in copies.Values)
 			{
 				worlds.Preparing?.Dispose();
+				worlds.Gathering?.Dispose();
 				worlds.DisposeKernel();
 				worlds.Copy.Dispose();
 				if (worlds.OwnsAsset)
@@ -353,6 +403,7 @@ namespace FishMMO.Collision
 			copies.Clear();
 			foreach (SceneMotorWorlds worlds in physicsScenes.Values)
 			{
+				worlds.Gathering?.Dispose();
 				worlds.DisposeKernel();
 				worlds.Copy.Dispose();
 				worlds.Asset.Dispose();
@@ -385,6 +436,7 @@ namespace FishMMO.Collision
 			{
 				SceneMotorWorlds streamed = physicsScenes[physicsScene];
 				physicsScenes.Remove(physicsScene);
+				streamed.Gathering?.Dispose();
 				streamed.DisposeKernel();
 				streamed.Copy.Dispose();
 				streamed.Asset.Dispose();
@@ -409,6 +461,7 @@ namespace FishMMO.Collision
 			{
 				copies.Remove(scene);
 				worlds.Preparing?.Dispose();
+				worlds.Gathering?.Dispose();
 				worlds.DisposeKernel();
 				worlds.Copy.Dispose();
 				if (worlds.OwnsAsset)

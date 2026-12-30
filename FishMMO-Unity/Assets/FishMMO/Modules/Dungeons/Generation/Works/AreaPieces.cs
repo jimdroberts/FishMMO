@@ -44,7 +44,7 @@ namespace FishMMO.Shared.Dungeons
 			int count = w.Stone.Far ? 4 : 7;
 			for (int i = 0; i < count; i++)
 			{
-				float along = Mathf.Lerp(-2.1f, 2.1f, i / (count - 1f)), wide = (0.22f + 0.13f * AreaWorks.Noise(i, 1, 0, s.Seed)) * s.Wide, up = s.Walked ? 3.4f : -0.4f, high = top * (0.45f + 0.55f * Mathf.Abs(Mathf.Sin(i * 0.8f + s.Seed % 7)));
+				float along = Mathf.Lerp(-2.1f, 2.1f, i / (count - 1f)), wide = (0.22f + 0.13f * AreaWorks.Noise(i, 1, 0, s.Seed)) * s.Wide, up = s.Walked ? 3.4f + s.Lift : -0.4f, high = top * (0.45f + 0.55f * Mathf.Abs(Mathf.Sin(i * 0.8f + s.Seed % 7)));
 				if (high - up < 2f)
 				{
 					continue;
@@ -201,7 +201,11 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>Scaffolding up a cliff.</summary>
 		public static readonly AreaPiece Scaffolds = new AreaPiece("Scaffolds", PiecePlace.Wall, (s, w, r) =>
 		{
-			float top = Mathf.Min(s.High - 1f, r.Range(7f, 24f)), foot = s.Walked ? 3.2f : -1f;
+			float top = Mathf.Min(s.High - 1f, r.Range(7f, 24f)), foot = s.Walked ? 3.2f + s.Lift : -1f;
+			if (top - foot < 2f)
+			{
+				return;
+			}
 			float back = w.Depth(s, foot, top, true) + 0.1f, front = back + 1.3f;
 			for (int k = -1; k <= 1; k++)
 			{
@@ -458,8 +462,8 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>What fell down a cliff and stood still: ice, or glass. Its colour is the design's glow.</summary>
 		public static readonly AreaPiece StillFalls = new AreaPiece("Still falls", PiecePlace.Wall, (s, w, r) =>
 		{
-			float foot = s.Walked ? 3f : -0.3f, top = s.High * r.Range(0.75f, 1f);
-			for (int i = 0; i < 9; i++)
+			float foot = s.Walked ? 3f + s.Lift : -0.3f, top = s.High * r.Range(0.75f, 1f);
+			for (int i = 0; i < 9 && top - foot > 1f; i++)
 			{
 				// Of its place on the plan, not of its own chance: falls that hang one under another run on as one.
 				int x = Mathf.RoundToInt(s.At.x * 2f), z = Mathf.RoundToInt(s.At.z * 2f) * 16 + i;

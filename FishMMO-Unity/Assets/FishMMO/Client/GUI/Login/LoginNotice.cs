@@ -81,6 +81,12 @@ namespace FishMMO.Client
 				}
 			}
 
+			// Or of the notice the player is reading now, which would only come back when dismissed.
+			if (UIManager.TryGetTK("UIDialogBox", out UITKDialogBox showing) && showing.IsShowing(message))
+			{
+				return;
+			}
+
 			pending.Enqueue(new Entry(message, linkUrl, linkLabel));
 			while (pending.Count > MaxQueued)
 			{
@@ -114,6 +120,12 @@ namespace FishMMO.Client
 				{
 					Log.Warning("LoginNotice", pending.Dequeue().Message);
 				}
+				return;
+			}
+
+			// Asked first: this runs every frame, and a refused Open writes a line in the log each time.
+			if (dialogBox.IsBusy)
+			{
 				return;
 			}
 

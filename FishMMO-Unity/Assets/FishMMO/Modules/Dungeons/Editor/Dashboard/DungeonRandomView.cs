@@ -69,6 +69,9 @@ namespace FishMMO.Shared.Dungeons
 			land.clicked += () => DungeonPicker.Show(land.worldBound, "Lands", LandEntries());
 			Button own = Press(left, "New, by hand", "An empty one: you choose which dungeons it can turn into.", () => New(null));
 			own.AddToClassList("dungeons-new");
+			Button doors = Press(left, "For a world scene's entrances…", "Gives every dungeon entrance of a world scene a random dungeon that suits the land it stands in and begins as its door looks. Entrances that lead somewhere made by hand are left alone.", null);
+			doors.AddToClassList("dungeons-new");
+			doors.clicked += () => DungeonPicker.Show(doors.worldBound, "World scenes", SceneEntries());
 			list = Rows(left, RowHeight, () =>
 			{
 				var row = new VisualElement();
@@ -181,6 +184,59 @@ namespace FishMMO.Shared.Dungeons
 				entries.Add(new DungeonPicker.Entry(null, DungeonKitBook.Spaced(biome), () => New(biome)));
 			}
 			return entries;
+		}
+
+		private List<DungeonPicker.Entry> SceneEntries()
+		{
+			var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
+			foreach (DungeonPlace place in DungeonPlaces.Entrances())
+			{
+				if (!string.IsNullOrEmpty(place.HostScene))
+				{
+					counts.TryGetValue(place.HostScene, out int count);
+					counts[place.HostScene] = count + 1;
+				}
+			}
+			var entries = new List<DungeonPicker.Entry>();
+			foreach (KeyValuePair<string, int> each in counts)
+			{
+				string scene = each.Key;
+				entries.Add(new DungeonPicker.Entry(null, $"{scene}, {each.Value} {DungeonFacts.Plural(each.Value, "entrance")}", () => OpenAll(scene)));
+			}
+			return entries;
+		}
+
+		/// <summary>Every entrance of a world scene gets its dungeon.</summary>
+		private void OpenAll(string scene)
+		{
+			if (!page.Services.Ask("Dungeons for " + scene, $"Every dungeon entrance of {scene} that has no dungeon made by hand gets a random one, with its scene. One it already has is built again. Each takes between a few seconds and a minute and a half.", "Make them"))
+			{
+				return;
+			}
+			Save();
+			if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+			{
+				return;
+			}
+			var report = new List<string>();
+			bool fine;
+			try
+			{
+				fine = RandomDungeonEntrances.Open(new[] { scene }, 0, report, (name, share) => !EditorUtility.DisplayCancelableProgressBar("Dungeons for " + scene, name, share));
+				EditorUtility.DisplayProgressBar("Dungeons for " + scene, "Telling the servers…", 0.95f);
+				FishMMO.Shared.WorldDesign.NetworkedSceneFinish.FinishCut(report);
+				if (!WorldSceneDetailsCacheBuilder.Rebuild())
+				{
+					fine = false;
+					report.Add("The world scene details could not be read again. The servers do not know these dungeons until they are.");
+				}
+			}
+			finally
+			{
+				EditorUtility.ClearProgressBar();
+			}
+			Refresh();
+			page.Say(fine ? "dungeons-notice--good" : "dungeons-notice--bad", fine ? $"Every dungeon entrance of {scene} leads to a dungeon." : $"Not every dungeon entrance of {scene} leads to a dungeon.", DungeonKitBook.Plain(report));
 		}
 
 		private void New(string biome)

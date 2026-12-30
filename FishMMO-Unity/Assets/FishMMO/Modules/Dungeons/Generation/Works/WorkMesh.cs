@@ -55,7 +55,7 @@ namespace FishMMO.Shared.Dungeons
 			return Math.Min(Round(sides), wide < 0.12f ? 3 : wide < 0.4f ? 5 : wide < 1f ? 6 : wide < 2.2f ? 8 : 12);
 		}
 
-		private int Point(Vector3 at, Vector3 normal, float shade)
+		internal int Point(Vector3 at, Vector3 normal, float shade)
 		{
 			Positions.Add(at);
 			Normals.Add(normal);
@@ -193,6 +193,12 @@ namespace FishMMO.Shared.Dungeons
 					Four(list, Edge(-1f, true), Edge(1f, true), Edge(1f, false), Edge(-1f, false), middle, low);
 				}
 			}
+			// And the small face at each corner, where three cut edges meet.
+			for (int i = 0; i < 8 && cut > 0.004f; i++)
+			{
+				float x = (i & 1) == 0 ? -1f : 1f, y = (i & 2) == 0 ? -1f : 1f, z = (i & 4) == 0 ? -1f : 1f;
+				Three(list, At(x * half.x, y * (half.y - cut), z * (half.z - cut)), At(x * (half.x - cut), y * half.y, z * (half.z - cut)), At(x * (half.x - cut), y * (half.y - cut), z * half.z), middle, low);
+			}
 		}
 
 		public void Block(int list, Vector3 middle, Vector3 half, float yaw = 0f, float cut = 0.05f) => Block(list, middle, half, Quaternion.Euler(0f, yaw, 0f), cut);
@@ -244,7 +250,10 @@ namespace FishMMO.Shared.Dungeons
 		/// A shape turned round a line through any points: a trunk, a root, a horn, a bowl. Its rings are square to the line, and
 		/// <paramref name="shape"/> says how much wider or narrower it is round each of them (0..1 along, turns round).
 		/// </summary>
-		public void Turned(int list, IReadOnlyList<Vector3> line, IReadOnlyList<float> wide, int sides, Func<float, float, float> shape = null, float foot = 0.75f, float head = 1f, bool ends = true)
+		public void Turned(int list, IReadOnlyList<Vector3> line, IReadOnlyList<float> wide, int sides, Func<float, float, float> shape = null, float foot = 0.75f, float head = 1f, bool ends = true) => Turned(list, line, wide, sides, shape, foot, head, ends, 0f);
+
+		/// <summary>The same; with a rise other than 0 the line is upright, may turn back down into the hollow of a bowl, and its skin keeps to one side all along.</summary>
+		private void Turned(int list, IReadOnlyList<Vector3> line, IReadOnlyList<float> wide, int sides, Func<float, float, float> shape, float foot, float head, bool ends, float rise)
 		{
 			int rings = line.Count;
 			if (rings < 2)
@@ -279,12 +288,12 @@ namespace FishMMO.Shared.Dungeons
 				wide = widths;
 			}
 			int first = Positions.Count;
-			Vector3 along = (line[1] - line[0]).normalized, side = Vector3.Cross(along, Mathf.Abs(along.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
+			Vector3 along = rise != 0f ? Vector3.up * rise : (line[1] - line[0]).normalized, side = Vector3.Cross(along, Mathf.Abs(along.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
 			var spots = new Vector3[rings, sides];
 			for (int r = 0; r < rings; r++)
 			{
 				Vector3 way = r == 0 ? line[1] - line[0] : r == rings - 1 ? line[r] - line[r - 1] : line[r + 1] - line[r - 1];
-				way = way.sqrMagnitude > 1e-10f ? way.normalized : along;
+				way = rise == 0f && way.sqrMagnitude > 1e-10f ? way.normalized : along;
 				// Turned on from the ring before with as little twist as there can be.
 				side = (side - way * Vector3.Dot(side, way)).normalized;
 				Vector3 up = Vector3.Cross(way, side);
@@ -301,12 +310,17 @@ namespace FishMMO.Shared.Dungeons
 				for (int i = 0; i < sides; i++)
 				{
 					Vector3 round = spots[r, (i + 1) % sides] - spots[r, (i + sides - 1) % sides], on = spots[Math.Min(rings - 1, r + 1), i] - spots[Math.Max(0, r - 1), i];
+					if (rise != 0f && r > 0 && r < rings - 1)
+					{
+						// Both of its neighbours say alike how a rim leans, however much longer the one side is than the other.
+						on = (spots[r + 1, i] - spots[r, i]).normalized + (spots[r, i] - spots[r - 1, i]).normalized;
+					}
 					Vector3 normal = Vector3.Cross(round, on);
 					if (normal.sqrMagnitude < 1e-12f)
 					{
-						normal = r > 0 ? line[r] - line[r - 1] : line[0] - line[1];
+						normal = rise != 0f ? Vector3.up * (r > 0 ? rise : -rise) : r > 0 ? line[r] - line[r - 1] : line[0] - line[1];
 					}
-					else if (Vector3.Dot(normal, spots[r, i] - line[r]) < 0f)
+					else if (rise == 0f && Vector3.Dot(normal, spots[r, i] - line[r]) < 0f)
 					{
 						normal = -normal;
 					}
@@ -320,7 +334,7 @@ namespace FishMMO.Shared.Dungeons
 				{
 					int a = first + r * sides + i, b = first + r * sides + (i + 1) % sides, c = b + sides, d = a + sides;
 					Vector3 out_ = (Positions[a] + Positions[c]) * 0.5f - (line[r] + line[r + 1]) * 0.5f;
-					if (Vector3.Dot(Vector3.Cross(Positions[c] - Positions[a], Positions[d] - Positions[b]), out_) < 0f)
+					if (rise == 0f && Vector3.Dot(Vector3.Cross(Positions[c] - Positions[a], Positions[d] - Positions[b]), out_) < 0f)
 					{
 						(b, d) = (d, b);
 					}
@@ -343,7 +357,7 @@ namespace FishMMO.Shared.Dungeons
 				{
 					continue;
 				}
-				Vector3 inside = line[end == 0 ? 1 : rings - 2];
+				Vector3 inside = rise != 0f ? line[r] + Vector3.up * (end == 0 ? rise : -rise) : line[end == 0 ? 1 : rings - 2];
 				for (int i = 1; i + 1 < sides; i++)
 				{
 					Three(list, spots[r, 0], spots[r, i], spots[r, i + 1], inside, end == 0 ? foot : head);
@@ -395,7 +409,13 @@ namespace FishMMO.Shared.Dungeons
 				line[i] = Vector3.up * profile[i].x;
 				wide[i] = Mathf.Max(0.005f, profile[i].y);
 			}
-			Turned(list, line, wide, sides, shape, low);
+			// What the outline goes round, up on the outside and down on the inside: which way out is.
+			float holds = 0f;
+			for (int i = 0; i + 1 < line.Length; i++)
+			{
+				holds += (line[i + 1].y - line[i].y) * (wide[i] * wide[i] + wide[i] * wide[i + 1] + wide[i + 1] * wide[i + 1]);
+			}
+			Turned(list, line, wide, sides, shape, low, 1f, true, holds < 0f ? -1f : 1f);
 			Quaternion turn = Quaternion.Euler(0f, yaw, 0f);
 			for (int i = first; i < Positions.Count; i++)
 			{

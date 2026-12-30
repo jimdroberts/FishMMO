@@ -71,6 +71,7 @@ struct DungeonVaryings
     half4 tint : TEXCOORD4;     // a the bumps' strength
     nointerpolation float4 layers : TEXCOORD5;   // w the gloss, less one under nought for a piece without a side of its own
 #endif
+    nointerpolation float2 tiling : TEXCOORD6;       // how often the pattern comes again in a metre
 };
 
 DungeonVaryings DungeonVertex(DungeonAttributes input)
@@ -110,7 +111,9 @@ DungeonVaryings DungeonVertex(DungeonAttributes input)
     // The tint is written as a screen colour, as a material's is before the engine reads it.
     o.tint = half4(SRGBToLinear(input.colour.rgb), (half)input.settings.z);
     o.layers = float4(round(input.layers.xyz * 255.0), built ? -1.0 - input.settings.w : input.settings.w);
+    o.tiling = input.settings.xy;
 #else
+    o.tiling = _DungeonTiling.xy;
     o.uvFog.xy = input.tangentOS.w == 0.0 ? _DungeonTiling.xy : uv * _DungeonTiling.xy + _DungeonTiling.zw;
 #endif
     o.uvFog.z = ComputeFogFactor(o.positionCS.z);
@@ -217,6 +220,54 @@ half3 DungeonPattern(DungeonLaid laid, float3 slices, half bumps, out half4 mask
     return SAMPLE_TEXTURE2D_ARRAY_GRAD(_FishLookColour, sampler_FishLookColour, laid.uv, slices.x, laid.across, laid.down).rgb;
 }
 
+// ── Depth in the pattern itself ──
+
+// Metres of relief full red stands for, and what is over half red is metal, in other art than the painter's (KitPaint.MaskMap).
+#define FISH_DUNGEON_DEEPEST 0.5
+// Steps down into the relief, at a glance and seen straight on.
+#define FISH_DUNGEON_STEPS 14.0
+#define FISH_DUNGEON_FEWEST 6.0
+
+/// How far along the view, in metres, what one sees of the relief lies behind the face it is drawn on (before it below 0): joints
+/// lie back and stones stand out as one goes by. Only the picture: what one walks on and leans at is the face.
+float DungeonSunken(DungeonLaid laid, float slice, float2 tiling, float3 ray, float3 plain, float near)
+{
+    half2 told = SAMPLE_TEXTURE2D_ARRAY_GRAD(_FishLookMask, sampler_FishLookColour, laid.uv, slice, laid.across, laid.down).rb;
+    float deep = told.x < 0.5h ? told.x * FISH_DUNGEON_DEEPEST * near : 0.0;
+    if (deep < 0.002)
+    {
+        return 0.0;
+    }
+    float slant = max(0.3, -dot(ray, plain)), way = deep / slant;
+    float2 go = float2(dot(ray, (float3)laid.along), dot(ray, (float3)laid.up)) * tiling * way;
+    float steps = lerp(FISH_DUNGEON_STEPS, FISH_DUNGEON_FEWEST, saturate(slant * 1.2 - 0.2)), each = 1.0 / floor(steps);
+    // The face is the relief's middle.
+    float2 from = laid.uv - go * 0.5;
+    float along = 0.0, over = 1.0;
+    [loop] for (int i = 0; i < 14; i++)
+    {
+        along += each;
+        float left = 1.0 - along, stands = SAMPLE_TEXTURE2D_ARRAY_GRAD(_FishLookMask, sampler_FishLookColour, from + go * along, slice, laid.across, laid.down).b;
+        float into = stands - left;
+        if (into >= 0.0 || along >= 1.0)
+        {
+            // Between the last step over it and the first one in it.
+            along -= each * saturate(into / max(1e-4, into + over));
+            break;
+        }
+        over = -into;
+    }
+    return (along - 0.5) * way;
+}
+
+// ── What years have done to it ──
+
+/// Smooth chance over a face, about -0.5..0.5, from the grit of every set drawn so large that a grain of it is a stain.
+half DungeonStain(float2 at, float2 across, float2 down)
+{
+    return SAMPLE_TEXTURE2D_ARRAY_GRAD(_FishLookColour, sampler_FishLookColour, at, 0.0, across, down).g - 0.5h;
+}
+
 half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
 {
 #if defined(_DUNGEON_INK)
@@ -280,6 +331,16 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
         laid = DungeonLay(most, place, placeAcross, placeDown, faces, ways, input.uvFog.xy);
         other = DungeonLay(middle, place, placeAcross, placeDown, faces, ways, input.uvFog.xy);
     }
+    // ── Near by the pattern has depth. ──
+    float3 sight = input.positionWS - _WorldSpaceCameraPos.xyz;
+    float afar = length(sight), nearly = saturate(1.7 - afar * 0.13);
+    [branch] if (nearly > 0.01)
+    {
+        float3 ray = sight / max(afar, 1e-3);
+        float sunken = DungeonSunken(laid, slices.z, input.tiling, ray, (float3)plain, nearly);
+        laid.uv += float2(dot(ray, (float3)laid.along), dot(ray, (float3)laid.up)) * input.tiling * sunken;
+        other.uv += float2(dot(ray, (float3)other.along), dot(ray, (float3)other.up)) * input.tiling * sunken;
+    }
     // Gloss in alpha, occlusion in green: the two slots of one map (ProceduralArtLookArrays).
     half4 mask;
     half3 normalTS;
@@ -320,6 +381,27 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
         half3 upward = standing ? (half3)normalize(_FishDungeonToGrid[1].xyz) : half3(0.0h, 1.0h, 0.0h);
         n += upward * (half)(1.5 * step_ * foot * (1.0 - foot) * 4.0 * -1.0);
     }
+    // ── What was built is not one stone over and over: it has darkened in broad stains, and water has run down its walls. ──
+    half stained = 0.0h;
+    [branch] if (abs(input.tangentWS.w) > 0.5h || built)
+    {
+        half3 turnedTo = standing ? (half3)FishDungeonTurned(plain) : plain;
+        half3 to = abs(turnedTo);
+        bool level = to.y > 0.7h, east = to.x > to.z;
+        float2 face_ = level ? place.xz : float2(east ? place.z : place.x, place.y);
+        float2 faceAcross = level ? placeAcross.xz : float2(east ? placeAcross.z : placeAcross.x, placeAcross.y);
+        float2 faceDown = level ? placeDown.xz : float2(east ? placeDown.z : placeDown.x, placeDown.y);
+        half broad = DungeonStain(face_ * 0.031 + 0.17, faceAcross * 0.031, faceDown * 0.031);
+        half less_ = DungeonStain(face_.yx * float2(0.117, -0.117) + 0.61, faceAcross.yx * 0.117, faceDown.yx * 0.117);
+        stained = clamp(broad * 3.4h + less_ * 1.8h, -0.6h, 0.6h);
+        albedo *= (1.0h + 0.42h * stained) * lerp(half3(0.93h, 0.99h, 1.05h), half3(1.05h, 1.0h, 0.9h), saturate(0.5h - broad * 4.0h));
+        if (!level)
+        {
+            float2 thin = float2(0.17, 0.0075);
+            half run = DungeonStain(face_ * thin + 0.29, faceAcross * thin, faceDown * thin);
+            albedo *= 1.0h - 0.34h * saturate(run * 7.0h + broad * 2.0h);
+        }
+    }
     n = normalize(n);
     albedo *= tint;
     // ── A great area's own stone, and the moss, ash or frost on it: one number of the renderer's (AreaDesign.Painted). ──
@@ -359,7 +441,7 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
         emission *= SAMPLE_TEXTURE2D_ARRAY_GRAD(_FishLookColour, sampler_FishLookColour, laid.uv, _FishLookEmissionSlice, laid.across, laid.down).rgb;
     }
     half occlusion = lerp(1.0h, mask.g, _OcclusionStrength);
-    half smoothness = mask.a * gloss * (1.0h - 0.8h * matted);
+    half smoothness = mask.a * gloss * (1.0h - 0.8h * matted) * (1.0h + 0.5h * stained);
     float3 toEye = GetWorldSpaceViewDir(input.positionWS);
     float distance = length(toEye);
     half3 eye = (half3)(toEye / max(distance, 1e-3));
@@ -381,7 +463,20 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
         bare = saturate(grid.a);
         open = FishDungeonDay(bare);
         around = grid.rgb * FishDungeonShaped(grid.a, (half)FishDungeonTurned(n).y);
-        occlusion *= lerp(1.0h, DungeonContact(p - (float3)cell * FISH_DUNGEON_CELL, face.plain, sides), _DungeonContact);
+        float3 at = p - (float3)cell * FISH_DUNGEON_CELL;
+        half felt = lerp(1.0h, DungeonContact(at, face.plain, sides), _DungeonContact);
+        occlusion *= felt;
+        [branch] if ((sides.y & FISH_DUNGEON_FLAG_A) == 0u)
+        {
+            // Damp stands in the foot of a wall, and what is swept off a floor's middle by feet lies along its edges.
+            half damp = (half)saturate(1.3 - at.y * 1.1 + 1.6 * stained) * (1.0h - abs(face.plain.y)) * step(0.0, (float)at.y);
+            half dirt = saturate((1.0h - felt) * 2.0h + stained * 0.9h - 0.22h) * saturate(face.plain.y * 3.0h - 1.8h);
+            half grey = dot(albedo, half3(0.3h, 0.55h, 0.15h));
+            albedo = lerp(albedo, grey * half3(0.62h, 0.6h, 0.5h), damp * 0.55h);
+            albedo = lerp(albedo, (grey * 0.55h + 0.035h) * half3(1.12h, 0.98h, 0.8h), dirt * 0.65h);
+            smoothness = lerp(smoothness + 0.1h * damp, 0.08h, dirt * 0.8h);
+            n = normalize(lerp(n, plain, dirt * 0.45h));
+        }
     }
 
     // ── What lies on it: water, and snow where the sky is open. ──
@@ -472,7 +567,7 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
     colour = lerp(colour, (half3)MixFog(colour, input.uvFog.z), standing ? open : 1.0h);
     if (standing)
     {
-        colour = FishDungeonHazedAt(colour, distance, input.positionWS);
+        colour = FishDungeonHazedLit(colour, distance, input.positionWS, around);
     }
     return half4(colour, 1.0h);
 }

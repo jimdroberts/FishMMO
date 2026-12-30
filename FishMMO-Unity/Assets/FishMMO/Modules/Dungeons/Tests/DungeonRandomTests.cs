@@ -664,6 +664,55 @@ namespace FishMMO.UnitTests
 			Assert.AreEqual(before.distance, after.distance, 1e-4f);
 		}
 
+		/// <summary>
+		/// A server lets go of the triangles as soon as a dungeon stands, and a player's body needs them once: it has a floor
+		/// under it all the way only when they were taken in before.
+		/// </summary>
+		[Test]
+		public void APlayer_StillHasAFloor_OnceWhatItWasMadeFromIsLetGo([Values(0, 1, 2, 3)] int number)
+		{
+			UnityEngine.SceneManagement.Scene scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+			// The empty scene is open before the dungeon is put into it.
+			while (!MotorCollisionWorlds.Prepare(scene, 2.0))
+			{
+				System.Threading.Thread.Sleep(0);
+			}
+			RandomDungeonHost host = Stand(FromKits(number), SeedOf(number), number * 4);
+			var watch = new System.Diagnostics.Stopwatch();
+			double longest = 0.0, all = 0.0;
+			for (bool done = false; !done;)
+			{
+				watch.Restart();
+				done = MotorCollisionWorlds.TakeIn(scene, 2.0);
+				longest = System.Math.Max(longest, watch.Elapsed.TotalMilliseconds);
+				all += watch.Elapsed.TotalMilliseconds;
+				System.Threading.Thread.Sleep(0);
+			}
+			SceneCopyCollisionWorld copy = MotorCollisionWorlds.ForScene(scene).Copy;
+			TestContext.WriteLine($"{copy.SettledColliders.Count} colliders taken in, {all:0.0} ms in all, {longest:0.0} ms at one time");
+			Assert.IsEmpty(copy.WithoutShape());
+			ModularShape shape = host.Building.Shape;
+			host.Rest();
+			shape.Rest();
+			Assert.IsTrue(shape.Shells.TrueForAll(shell => shell == null || !shell.isReadable));
+			DungeonPlan plan = host.Dungeon.Plan;
+			List<Cell> way = new DungeonWalk(plan).Visit(false, out _);
+			var body = new DungeonBody(host.World(host.Dungeon.Arrival(0).Position) + Vector3.up * 0.05f, 0.33f, 2.14f);
+			try
+			{
+				for (int t = 0; t < 10; t++)
+				{
+					body.Step(body.Feet, false);
+				}
+				Assert.IsTrue(body.Grounded, Under(host, host.Dungeon.Arrival(0), body));
+				Assert.IsNull(Follow(body, host, DungeonFooting.WithFlights(plan, way)));
+			}
+			finally
+			{
+				body.Remove();
+			}
+		}
+
 		/// <summary>What a player holds of a great dungeon and what a server does, counted from the real thing.</summary>
 		[Test]
 		public void ADungeon_TakesNoMoreMemoryThanItMay([Values(1, 4)] int areas)

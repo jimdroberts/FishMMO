@@ -54,6 +54,8 @@ namespace FishMMO.Shared.Dungeons
 		public Vector3 Right => Turn * Vector3.right;
 		/// <summary>Whether one walks along the foot of its cliff.</summary>
 		public bool Walked => Wall.Walk;
+		/// <summary>How far the ground there lies over its storey.</summary>
+		public float Lift => Wall.Lift;
 	}
 
 	/// <summary>

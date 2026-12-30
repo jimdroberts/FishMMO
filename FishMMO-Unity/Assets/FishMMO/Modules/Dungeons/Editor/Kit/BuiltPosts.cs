@@ -335,6 +335,49 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
+		/// <summary>Where a pillar of eight sides snapped: askew, in steps, and rough, from its last whole height up.</summary>
+		private static void Snapped(Mason m, float from, float radius, int seed)
+		{
+			const int Along = 3, Round = 8 * Along, Rings = 4;
+			float lean = RockProfile.Hash(seed, 3, 71) * 6.28f;
+			float Height(float x, float z)
+			{
+				float askew = (x * Mathf.Cos(lean) + z * Mathf.Sin(lean)) / radius, slab = askew * 1.6f + RockProfile.Noise(x * 5f + 7f, z * 5f + 3f, seed + 5) * 1.5f + 2f;
+				float step = Mathf.Floor(slab) + RockProfile.Smooth(0.55f, 1f, slab - Mathf.Floor(slab));
+				return from + 0.03f + Mathf.Clamp(step * 0.075f, 0f, 0.42f) + 0.035f * RockProfile.Noise(x * 16f, z * 16f, seed + 9);
+			}
+			var points = new List<Vector3>();
+			for (int ring = 0; ring <= Rings; ring++)
+			{
+				for (int i = 0; i < Round; i++)
+				{
+					float a = (i / Along + 0.5f) * Mathf.PI * 0.25f, b = a + Mathf.PI * 0.25f, t = i % Along / (float)Along, reach = radius * ring / Rings;
+					float x = Mathf.Lerp(Mathf.Cos(a), Mathf.Cos(b), t) * reach, z = Mathf.Lerp(Mathf.Sin(a), Mathf.Sin(b), t) * reach;
+					points.Add(new Vector3(x, Height(x, z), z));
+				}
+			}
+			var faces = new List<Vector3Int>();
+			for (int ring = 0; ring < Rings; ring++)
+			{
+				for (int i = 0; i < Round; i++)
+				{
+					int a = ring * Round + i, b = ring * Round + (i + 1) % Round;
+					if (ring > 0)
+					{
+						faces.Add(new Vector3Int(a, a + Round, b));
+					}
+					faces.Add(new Vector3Int(b, a + Round, b + Round));
+				}
+			}
+			var placed = points.ConvertAll(p => m.At(p));
+			m.Skin(Rubble, placed, faces, k => new Vector2(points[k].x, points[k].z), Vector3.up, crease: 32f);
+			for (int i = 0; i < Round; i++)
+			{
+				Vector3 p = points[Rings * Round + i], q = points[Rings * Round + (i + 1) % Round];
+				m.Facet(Trim, new Vector3(p.x + q.x, 0f, p.z + q.z), new Vector3(q.x - p.x, 0f, q.z - p.z), new Vector3(p.x, from, p.z), new Vector3(q.x, from, q.z), q, p);
+			}
+		}
+
 		/// <summary>What is left of a pillar, and a drum of it lying by.</summary>
 		private static KitPiece Stump(bool far, int variant)
 		{
@@ -351,7 +394,11 @@ namespace FishMMO.Shared.Dungeons
 				rim[i] = new Vector3(Mathf.Cos(a) * 0.415f, high - 0.35f + m.Random.Range(0.03f, 0.4f), Mathf.Sin(a) * 0.415f);
 			}
 			var heart = new Vector3(m.Random.Range(-0.1f, 0.1f), high - 0.15f, m.Random.Range(-0.1f, 0.1f));
-			for (int i = 0; i < 8; i++)
+			if (!m.Far)
+			{
+				Snapped(m, high - 0.35f, 0.415f, variant);
+			}
+			for (int i = 0; i < 8 && m.Far; i++)
 			{
 				Vector3 p = rim[i], q = rim[(i + 1) % 8], away = new Vector3(p.x + q.x, 0f, p.z + q.z);
 				m.Facet(Trim, away, new Vector3(q.x - p.x, 0f, q.z - p.z), new Vector3(p.x, high - 0.35f, p.z), new Vector3(q.x, high - 0.35f, q.z), q, p);

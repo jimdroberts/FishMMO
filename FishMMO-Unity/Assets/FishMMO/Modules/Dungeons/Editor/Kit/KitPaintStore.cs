@@ -15,7 +15,7 @@ namespace FishMMO.Shared.Dungeons
 	{
 		public const string Prefix = "paint:";
 		/// <summary>To be raised with every change of what the painter paints.</summary>
-		public const int Version = 1;
+		public const int Version = 4;
 		/// <summary>What is laid over every surface near by. Always the first square of a set (FishDungeonLit.hlsl).</summary>
 		public const string Grain = Prefix + "Grain";
 		/// <summary>How light the middling grey is.</summary>

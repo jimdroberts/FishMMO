@@ -48,7 +48,9 @@ namespace FishMMO.Shared.Dungeons
 				{
 					float a = Mathf.Lerp(-0.62f, 0.62f, k / (plumes - 1f)) * Mathf.PI, reach = (0.62f + 0.2f * ring) * size;
 					Vector3 way = right * Mathf.Sin(a) + up * Mathf.Cos(a), at = On(0f, 1.12f, -0.34f - 0.16f * ring) + way * reach, across = Vector3.Cross(way, front);
-					w.Stone.Boss(W.Trim, at, across * (0.13f * size), way * (0.3f * size), (front + way * 0.35f).normalized * (0.06f * size), 0.045f * size, 0.95f);
+					Vector3 out_ = (front + way * 0.35f).normalized * (0.06f * size);
+					w.Stone.Boss(W.Trim, at, across * (0.13f * size), way * (0.3f * size), out_, 0.045f * size, 0.95f);
+					w.Stone.Boss(W.Trim, at, across * (0.13f * size), way * (0.3f * size), out_ * -0.7f, 0.045f * size, 0.95f);
 				}
 			}
 		}
