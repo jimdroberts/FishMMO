@@ -320,6 +320,8 @@ namespace FishMMO.Shared.Dungeons
 		Lookout,
 		Key,
 		Chest,
+		/// <summary>A place to stop and look out over the room: a seat and a fire.</summary>
+		View,
 	}
 
 	/// <summary>A place a room's preset names for somebody or something.</summary>
@@ -334,10 +336,20 @@ namespace FishMMO.Shared.Dungeons
 	public struct CellState
 	{
 		public CellUse Use;
+		// A great dungeon has some hundred thousand cells: kept in 16 bytes each.
+		private short space, stair;
 		/// <summary>The space it belongs to, or -1.</summary>
-		public int Space;
+		public int Space
+		{
+			get => space;
+			set => space = checked((short)value);
+		}
 		/// <summary>The flight it is part of, or -1.</summary>
-		public int Stair;
+		public int Stair
+		{
+			get => stair;
+			set => stair = checked((short)value);
+		}
 		public EdgeKind North, East, South, West;
 		/// <summary>How high its floor lies over its storey's, in quarters of a storey (0 to 3). A <see cref="CellUse.Step"/>'s is its low end's.</summary>
 		public byte Rise;
@@ -395,6 +407,8 @@ namespace FishMMO.Shared.Dungeons
 		public readonly List<DungeonArc> Arcs = new List<DungeonArc>();
 		public readonly List<DungeonPier> Piers = new List<DungeonPier>();
 		public readonly List<DungeonLandmark> Landmarks = new List<DungeonLandmark>();
+		/// <summary>What moves by itself in its great areas.</summary>
+		public readonly List<DungeonMover> Movers = new List<DungeonMover>();
 		/// <summary>What the rooms' presets want where; rooms without a preset have none.</summary>
 		public readonly List<DungeonRoomMark> RoomMarks = new List<DungeonRoomMark>();
 		/// <summary>

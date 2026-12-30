@@ -106,6 +106,9 @@ namespace FishMMO.Shared.Dungeons
 			parts.Add(part);
 		}
 
+		/// <summary>Whether something of a space can be seen just now. From outside of all of them, everything.</summary>
+		internal bool Sees(int space) => DrawAll || lamps != null && (whole || lamps.Sight.Sees(space));
+
 		private static Drawn Wanted(in Part part, DungeonSight sight) => sight.Sees(part.Space) ? Drawn.Whole : sight.Shades(part.Space) && part.Casting != ShadowCastingMode.Off ? Drawn.Shadow : Drawn.Not;
 
 		/// <summary>A joined mesh is named after its design, its space and its level.</summary>

@@ -59,90 +59,107 @@ MonoBehaviour:
       Weight: 1.2
       Made: 1.2
       Flat: 1
+      Instead: 
     - Prefab: {fileID: 4691431933295705302, guid: 89c2bd51fe221c2c69634b0e748581e0, type: 3}
       Weight: 1.2
       Made: 1.2
       Flat: 1
+      Instead: 
     - Prefab: {fileID: 4826448038340248296, guid: 6ea60c48aa0e3c4d48ee2884375ccf11, type: 3}
       Weight: 0.9
       Made: 0.9
       Flat: 0
+      Instead: 
   - Role: 71
     Pieces:
     - Prefab: {fileID: 9208837661057409145, guid: ade9e1101e02dd5b1f877140c112a1d2, type: 3}
       Weight: 1
       Made: 1
       Flat: 0
+      Instead: 
     - Prefab: {fileID: 6946512794195468868, guid: e6bd48a30593ae4685a5b8bfd965b421, type: 3}
       Weight: 1
       Made: 1
       Flat: 0
+      Instead: 
   - Role: 72
     Pieces:
     - Prefab: {fileID: 6652572592403910715, guid: 756aaeafc4b1d58a10ad20040d73a9b4, type: 3}
       Weight: 1
       Made: 1
       Flat: 0
+      Instead: 
   - Role: 73
     Pieces:
     - Prefab: {fileID: 4623330001909345629, guid: 6b65728fbf8795db5a6f80379c5a95c5, type: 3}
       Weight: 1
       Made: 1
       Flat: 1
+      Instead: 
     - Prefab: {fileID: 5366531606311219913, guid: ec8d3da89d568e5d4b73a83a3cbc9ea6, type: 3}
       Weight: 1
       Made: 1
       Flat: 1
+      Instead: 
   - Role: 74
     Pieces:
     - Prefab: {fileID: 7745863112990413441, guid: 703f329f2d4386ea80cd373159b35e94, type: 3}
       Weight: 1.2
       Made: 1.2
       Flat: 1
+      Instead: 
     - Prefab: {fileID: 5099163528428354231, guid: 246cca94280e4d53ebab975cf9bac130, type: 3}
       Weight: 1.2
       Made: 1.2
       Flat: 0
+      Instead: 
   - Role: 75
     Pieces:
     - Prefab: {fileID: 6773090642433353175, guid: 6cc7b8b9af10628e36f154fd824f697a, type: 3}
       Weight: 1
       Made: 1
       Flat: 1
+      Instead: 
   - Role: 76
     Pieces:
     - Prefab: {fileID: 8733973128247714031, guid: 01257d6027d1a73d0d1b4f4ec3012bf7, type: 3}
       Weight: 1
       Made: 1
       Flat: 0
+      Instead: 
     - Prefab: {fileID: 8274901907115204670, guid: 5a0f169fb962f3c0c615cfed31be7de3, type: 3}
       Weight: 1
       Made: 1
       Flat: 0
+      Instead: 
   - Role: 77
     Pieces:
     - Prefab: {fileID: 4676101779270091642, guid: e0cfef4eac4d3135c794173efda542c5, type: 3}
       Weight: 1
       Made: 1
       Flat: 0
+      Instead: 
   - Role: 122
     Pieces:
     - Prefab: {fileID: 5098739533474132965, guid: c5fe3c25a499d3635aa81eecd872dcc2, type: 3}
       Weight: 1
       Made: 1
       Flat: 0
+      Instead: 
   - Role: 123
     Pieces:
     - Prefab: {fileID: 5514114221616292575, guid: aede644a31bf24778b9f7af8cf9807a7, type: 3}
       Weight: 1
       Made: 1
       Flat: 0
+      Instead: 
   - Role: 124
     Pieces:
     - Prefab: {fileID: 7957409659782636374, guid: 5b2e447d24c5604e58cd3667e46755e1, type: 3}
       Weight: 1
       Made: 1
       Flat: 0
+      Instead: 
   Surfaces:
   - Surface: 0
     Material: {fileID: 2100000, guid: 70e720b34b024f5c05dc24efa58a0968, type: 2}
@@ -234,5 +251,15 @@ MonoBehaviour:
   - Surface: 119
     Material: {fileID: 2100000, guid: 16802bb0fd742adf7da57c82dbd05c8c, type: 2}
     Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 120
+    Material: {fileID: 2100000, guid: 87e23816c38bfe3872703000e4ca7122, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 121
+    Material: {fileID: 2100000, guid: 9c16c6120eab3c6266efc435b16de376, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
+  - Surface: 122
+    Material: {fileID: 2100000, guid: 118bbb45107061de3934be948a59f409, type: 2}
+    Together: {fileID: 2100000, guid: 3206f78c75aa7f8df83f4c3f3e30876f, type: 2}
   Furnishings: []
+  Carvings: []
   Shared: {fileID: 2100000, guid: 160d66f593f72a64ef961faa91102f48, type: 2}

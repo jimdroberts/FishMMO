@@ -97,6 +97,14 @@ namespace FishMMO.Shared.Dungeons
 			{
 				text.Append("|lifts ").Append(Line(s.Lifts));
 			}
+			if (s.Moving != usual.Moving)
+			{
+				text.Append("|moving ").Append(Line(s.Moving));
+			}
+			if (s.Cavern != usual.Cavern)
+			{
+				text.Append("|cavern ").Append(Line(s.Cavern));
+			}
 			if (s.Areas != usual.Areas)
 			{
 				text.Append("|areas ").Append(Line(s.Areas, Join(s.AreaKinds)));

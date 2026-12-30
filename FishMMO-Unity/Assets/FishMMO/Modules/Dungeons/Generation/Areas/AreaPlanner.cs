@@ -11,6 +11,8 @@ namespace FishMMO.Shared.Dungeons
 		public int Top, In, Out;
 		/// <summary>How many doors are wanted in its walls, at all heights.</summary>
 		public int Gates;
+		/// <summary>How much of what moves by itself is wanted, 0 none to 100.</summary>
+		public int Moving;
 	}
 
 	/// <summary>
@@ -47,6 +49,8 @@ namespace FishMMO.Shared.Dungeons
 			public bool Hard;
 			/// <summary>It lies on the great ways the area is laid out by: these are joined before anything else.</summary>
 			public bool Great;
+			/// <summary>One stops there to look at the way on.</summary>
+			public bool View;
 		}
 
 		/// <summary>How many storeys of air there are at least from one floor to the next over it.</summary>
@@ -149,6 +153,8 @@ namespace FishMMO.Shared.Dungeons
 			{
 				return null;
 			}
+			Overlook();
+			Movers();
 			return Finish();
 		}
 

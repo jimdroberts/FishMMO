@@ -12,6 +12,7 @@ namespace FishMMO.Shared.Dungeons
 		private readonly Dictionary<Cell, Cell> holes = new Dictionary<Cell, Cell>();
 		private readonly Dictionary<Cell, List<Cell>> flights = new Dictionary<Cell, List<Cell>>();
 		private readonly Dictionary<(Cell, int), DungeonDoor> doors = new Dictionary<(Cell, int), DungeonDoor>();
+		private readonly List<(Cell from, Cell to)> rides = new List<(Cell, Cell)>();
 		private readonly HashSet<Cell> blocked = new HashSet<Cell>();
 
 		public DungeonWalk(DungeonPlan plan)
@@ -34,6 +35,12 @@ namespace FishMMO.Shared.Dungeons
 			foreach (DungeonLandmark landmark in plan.Landmarks)
 			{
 				blocked.Add(landmark.Cell);
+			}
+			foreach (DungeonMover mover in plan.Movers)
+			{
+				Cell to = DungeonMovers.End(plan, mover);
+				rides.Add((mover.From, to));
+				rides.Add((to, mover.From));
 			}
 		}
 
@@ -62,6 +69,8 @@ namespace FishMMO.Shared.Dungeons
 			public bool OneWaysOpen;
 			/// <summary>Whether the walker leaps over broken bridges and from stone to stone.</summary>
 			public bool Leaps;
+			/// <summary>Whether the walker waits for what moves by itself, and rides it.</summary>
+			public bool Rides;
 
 			public static Means All => new Means { Keys = -1, Secrets = true, Holes = true };
 		}
@@ -138,6 +147,13 @@ namespace FishMMO.Shared.Dungeons
 				if (plan.Leap(c, side, out Cell n) && !blocked.Contains(n))
 				{
 					into.Add(n);
+				}
+			}
+			for (int i = 0; i < rides.Count && means.Rides; i++)
+			{
+				if (rides[i].from == c && !blocked.Contains(rides[i].to))
+				{
+					into.Add(rides[i].to);
 				}
 			}
 			if (flights.TryGetValue(c, out List<Cell> ends))

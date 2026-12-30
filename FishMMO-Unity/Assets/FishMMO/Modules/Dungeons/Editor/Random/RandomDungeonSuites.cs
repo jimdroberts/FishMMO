@@ -17,7 +17,7 @@ namespace FishMMO.Shared.Dungeons
 		public static DungeonSuite Of(string biome) => WorldEditorAssets.FindAll<DungeonSuite>().Find(suite => suite.Biome == biome);
 
 		/// <summary>The kit at an address, or null.</summary>
-		public static DungeonKit Kit(string address) => WorldEditorAssets.FindAll<DungeonKit>().Find(kit => KitRecipe.AddressOf(kit.name) == address);
+		public static DungeonKit Kit(string address) => DungeonKitLibrary.Kit(address);
 
 		/// <summary>
 		/// Writes the presets of the design's biome over its variants. How often each is picked, who lives in it and the size it has

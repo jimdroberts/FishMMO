@@ -47,6 +47,27 @@ namespace FishMMO.Shared.Modular
 			return false;
 		}
 
+		/// <summary>
+		/// Whether the shader of the shared materials reads small points as well (<see cref="ModularShape.Drawn.Place"/>): 20 bytes
+		/// for a piece's, 12 for what is grown, instead of 40. Only for meshes made as the game runs, never for saved ones.
+		/// </summary>
+		public virtual bool Small => false;
+
+		/// <summary>How many levels of detail a very large one is held in: near by, from afar and, when there are three, from very far away.</summary>
+		public virtual int StreamLevels => 2;
+
+		/// <summary>
+		/// From which of those levels on a piece's pattern lies by its place and not along the piece, for a shader that reads small points
+		/// (<see cref="Small"/>): so far away nobody can tell, and a point takes 12 bytes and not 20.
+		/// </summary>
+		public virtual int StreamPlain => int.MaxValue;
+
+		/// <summary>
+		/// For each level a very large one is held in, how long the longest side of a piece has to be to be in it, and the middle
+		/// one of its three, in metres: from where that level is seen, smaller and thinner ones would be a few dots. Null for all.
+		/// </summary>
+		public virtual Vector2[] StreamLeast => null;
+
 		/// <summary>True to keep a mesh per group (rooms that are hidden and lit apart); false joins the whole building.</summary>
 		public virtual bool SplitGroups => false;
 
@@ -62,22 +83,47 @@ namespace FishMMO.Shared.Modular
 		/// <summary>All its parts when it is so large that a client only holds what is near (<see cref="ModularStream"/>), else null.</summary>
 		public virtual IReadOnlyList<ModularPart> Parts => null;
 
+		/// <summary>The group a place is in, or less than nothing. Main thread.</summary>
+		public virtual int GroupAt(Vector3 at) => -1;
+
+		/// <summary>Whether one may come from one group straight into another, so that it has to be there before one does. Main thread.</summary>
+		public virtual bool Beside(int group, int other) => true;
+
 		/// <summary>The least part of the screen's height each level of detail is drawn at, nearest first.</summary>
 		public virtual float[] LevelHeights => new[] { 0.45f, 0.14f, 0.012f };
 
-		/// <summary>What it has besides its pieces, afresh; null for nothing. Main thread only.</summary>
-		public virtual ModularGrowth Growth() => null;
+		/// <summary>
+		/// What it has besides its pieces, afresh and not worked out yet: <see cref="ModularGrowth.Ripen"/> comes first, on whatever
+		/// thread there is. Null for nothing. Main thread only, and done in no time.
+		/// </summary>
+		public virtual ModularGrowth Sow() => null;
+
+		/// <summary>The same worked out at once, for whoever has the time; null when it comes to nothing. Main thread only.</summary>
+		public ModularGrowth Growth()
+		{
+			ModularGrowth growth = Sow();
+			growth?.Ripen();
+			return growth != null && growth.Count > 0 ? growth : null;
+		}
 
 		/// <summary>Whether a group's meshes cast shadows.</summary>
 		public virtual bool CastsShadow(int group) => true;
 	}
 
 	/// <summary>What a joined mesh's vertices carry of their material, so that many materials draw as one.</summary>
-	public struct ModularInk
+	public struct ModularInk : IEquatable<ModularInk>
 	{
 		public Color32 Colour;
 		/// <summary>Four small numbers, 0 to 255: the layers of the kit's texture arrays (colour, normal, mask, glow).</summary>
 		public Color32 Layers;
 		public Vector4 Settings;
+
+		public bool Equals(ModularInk other) => Packed(Colour) == Packed(other.Colour) && Packed(Layers) == Packed(other.Layers) && Settings.Equals(other.Settings);
+
+		public override bool Equals(object other) => other is ModularInk ink && Equals(ink);
+
+		public override int GetHashCode() => (Packed(Colour) * 397 ^ Packed(Layers)) * 397 ^ Settings.GetHashCode();
+
+		private static int Packed(Color32 c) => c.r | c.g << 8 | c.b << 16 | c.a << 24;
 	}
 }

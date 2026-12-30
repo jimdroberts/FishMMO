@@ -81,12 +81,57 @@ namespace FishMMO.Shared.Dungeons
 									PutFlat(x + Sides.X[side], z + Sides.Z[side], high, false);
 								}
 							}
-							places.Add(new Place { At = new Cell(x, y, z), High = high });
+							places.Add(new Place { At = new Cell(x, y, z), High = high, View = true });
 							sight.UnionWith(line);
 							return;
 						}
 					}
 				}
+			}
+		}
+
+		/// <summary>Where the way on is seen from nowhere, one stops at the edge that has the most under it.</summary>
+		private void Overlook()
+		{
+			if (isArena || mazeWall != null || places.Exists(place => place.View && walked.Contains(Key(Column(place.At.X, place.At.Z), place.High))))
+			{
+				return;
+			}
+			int most = 0;
+			var best = new Place { View = true };
+			for (int i = 0; i < decks.Length; i++)
+			{
+				int x = i % sizeX, z = i / sizeX;
+				foreach (Deck deck in decks[i])
+				{
+					if (deck.Climb != 0 || deck.Gate || Built(i) || deck.Level < 2 || !walked.Contains(Key(i, deck.High)) || places.Exists(place => place.At.X == x && place.At.Z == z && place.High == deck.High))
+					{
+						continue;
+					}
+					// Air before it, storey under storey, and floor behind it: it is no bridge.
+					int under = 0, floors = 0;
+					for (int side = 0; side < 4; side++)
+					{
+						int nx = x + Sides.X[side], nz = z + Sides.Z[side], free = 0;
+						floors += Within(nx, nz) && Flat(nx, nz, deck.High) ? 1 : 0;
+						while (free < 24 && Air(nx, nz, deck.Level - free) && !decks[Column(nx, nz)].Exists(low => low.Level == deck.Level - free))
+						{
+							free++;
+						}
+						under = Math.Max(under, free);
+					}
+					int worth = floors < 2 ? 0 : under * 4 + deck.Level;
+					if (worth > most)
+					{
+						most = worth;
+						best.At = new Cell(x, deck.Level, z);
+						best.High = deck.High;
+					}
+				}
+			}
+			if (most > 0)
+			{
+				places.Add(best);
 			}
 		}
 

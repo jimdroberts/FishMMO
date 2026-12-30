@@ -1362,6 +1362,54 @@
     white-space: nowrap;
 }
 
+.dungeons-dropzone {
+    margin: 4px 2px;
+    padding: 10px 8px;
+    min-height: 58px;
+    border-width: 2px;
+    border-radius: 5px;
+    border-color: rgb(96, 118, 150);
+    background-color: rgb(44, 48, 56);
+    align-items: center;
+    justify-content: center;
+}
+
+.dungeons-page .dungeons-dropzone__title {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: rgb(216, 226, 240);
+}
+
+.dungeons-surface {
+    flex-direction: row;
+    align-items: center;
+    min-height: 66px;
+    padding: 4px 8px;
+    border-left-width: 3px;
+    border-left-color: rgba(0, 0, 0, 0);
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(42, 42, 42);
+}
+
+.dungeons-surface:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.dungeons-surface--on {
+    background-color: rgba(50, 100, 180, 0.4);
+}
+
+.dungeons-surface--mine {
+    border-left-color: rgb(230, 176, 84);
+}
+
+.dungeons-surface > .unity-image {
+    width: 58px;
+    height: 58px;
+    margin-right: 8px;
+    flex-shrink: 0;
+}
+
 .dungeons-drop--over {
     border-color: rgb(84, 190, 110);
     background-color: rgba(60, 130, 80, 0.35);

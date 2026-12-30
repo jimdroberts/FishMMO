@@ -252,7 +252,7 @@ namespace FishMMO.UnitTests
 			try
 			{
 				Assert.IsNotNull(wonders);
-				while (wonders.Step(UnityEngine.Vector3.zero, true))
+				while (wonders.Step(UnityEngine.Vector3.zero, true, null))
 				{
 				}
 				UnityEngine.MeshFilter[] stood = root.GetComponentsInChildren<UnityEngine.MeshFilter>(true);

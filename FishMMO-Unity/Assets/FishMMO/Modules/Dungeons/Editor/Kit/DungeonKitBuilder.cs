@@ -24,7 +24,7 @@ namespace FishMMO.Shared.Dungeons
 	/// for good, because built dungeons remember it by that. The kits themselves are small and may be committed; what they are
 	/// made of is generated art (<see cref="KitFiles"/>) and never is.
 	/// </remarks>
-	public static class DungeonKitBuilder
+	public static partial class DungeonKitBuilder
 	{
 		public const string Folder = "Assets/FishMMO/Modules/Dungeons/Templates/Kits";
 		/// <summary>The Addressables group of the kits that dungeons use.</summary>
@@ -205,7 +205,7 @@ namespace FishMMO.Shared.Dungeons
 			var hash = new Hash128();
 			const string module = "Assets/FishMMO/Modules/Dungeons/";
 			var sources = new List<string> { module + "Editor/DungeonThemes.cs" };
-			foreach (string folder in new[] { "Editor/Kit", "Editor/Suites", "Generation/Geometry" })
+			foreach (string folder in new[] { "Editor/Kit", "Editor/Swap", "Editor/Suites", "Generation/Geometry" })
 			{
 				sources.AddRange(Directory.GetFiles(module + folder, "*.cs", SearchOption.AllDirectories));
 			}
@@ -220,6 +220,7 @@ namespace FishMMO.Shared.Dungeons
 			{
 				hash.Append(recipe.Id);
 			}
+			hash.Append(DungeonSwaps.Print());
 			return hash.ToString();
 		}
 
@@ -267,12 +268,12 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>One run of the builder.</summary>
-		private sealed class Maker
+		private sealed partial class Maker
 		{
 			public Shader Shader;
 			public List<string> Notes;
 			public Func<string, float, bool> Progress;
-			public readonly KitFiles Files = new KitFiles();
+			public KitFiles Files = new KitFiles();
 			private Dictionary<KitPiece, GameObject> prefabs;
 			private readonly Dictionary<SpaceForm, KitPieces> plain = new Dictionary<SpaceForm, KitPieces>();
 			private readonly Dictionary<StructureFinish, KitTextures.Order> finishes = new Dictionary<StructureFinish, KitTextures.Order>();
@@ -318,12 +319,7 @@ namespace FishMMO.Shared.Dungeons
 				WorldEditorAssets.EnsureFolder(Folder);
 				DungeonKit built = Kit(BasePath(SpaceForm.Built));
 				built.Surfaces = surfaces;
-				Material Wear(DungeonSurface surface, int variant)
-				{
-					int number = surface == DungeonSurface.Sign ? DungeonKit.SignSurface + variant : surface == DungeonSurface.Prop ? DungeonKit.FurnitureSurface + variant : (int)surface;
-					Material worn = surfaces.Find(s => (int)s.Surface == number).Material;
-					return worn != null ? worn : throw new InvalidOperationException($"No plain material for {surface} {variant}.");
-				}
+				Func<DungeonSurface, int, Material> Wear = PlainWear(surfaces);
 				var shelves = new List<KitPiece>();
 				foreach (SpaceForm form in KitShelf.Forms)
 				{
@@ -345,6 +341,8 @@ namespace FishMMO.Shared.Dungeons
 					Merge(built.Furnishings, pieces);
 					Files.Made("furniture", print);
 				}
+				Swaps(built, Wear);
+				Carvings(built, Wear);
 				DungeonKit below = null;
 				foreach (SpaceForm form in KitShelf.Forms)
 				{
@@ -372,6 +370,11 @@ namespace FishMMO.Shared.Dungeons
 					}
 					else
 					{
+						if (!string.IsNullOrEmpty(into[at].Instead))
+						{
+							// Somebody's own stands in its place.
+							(piece.Prefab, piece.Size, piece.Instead) = (into[at].Prefab, into[at].Size, into[at].Instead);
+						}
 						into[at] = piece;
 					}
 				}
@@ -589,7 +592,10 @@ namespace FishMMO.Shared.Dungeons
 				}
 				foreach (DungeonSurface surface in Stone)
 				{
-					made.Add(Of(surface, 1f));
+					KitSurface own = Of(surface, 1f);
+					string given = DungeonSwaps.KitBody(recipe.Id, surface);
+					// Pictures somebody chose for this kit alone are shown as they are.
+					made.Add(DungeonSwaps.PictureOf(given) != null ? new KitSurface(surface, given) : own);
 				}
 				return made;
 
@@ -760,7 +766,9 @@ namespace FishMMO.Shared.Dungeons
 					{
 						GameObject prefab = prefabs[own[i]];
 						float weight = pieces.Weight(role, i);
-						DungeonKitPiece entry = slot.Pieces.Find(p => p.Prefab == prefab);
+						string guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(prefab));
+						// The line it is in, or the one somebody put their own in instead of it.
+						DungeonKitPiece entry = slot.Pieces.Find(p => p.Prefab == prefab) ?? slot.Pieces.Find(p => p.Instead == guid);
 						if (entry == null)
 						{
 							slot.Pieces.Add(entry = new DungeonKitPiece { Prefab = prefab, Weight = weight, Made = weight, Flat = own[i].Flat });

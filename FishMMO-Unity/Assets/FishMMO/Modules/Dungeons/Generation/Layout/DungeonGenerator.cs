@@ -26,6 +26,8 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>Whether a plan can be played. A lift is only ever a second way: one that is in the way of something goes, and not the dungeon.</summary>
 		private static DungeonReport Checked(DungeonPlan plan)
 		{
+			// What moves needs its ends as they were laid.
+			plan.Movers.RemoveAll(mover => !DungeonMovers.Works(plan, mover, out _));
 			DungeonReport report = DungeonValidator.Check(plan);
 			return !report.Ok && plan.Landmarks.RemoveAll(DungeonLifts.Is) > 0 ? DungeonValidator.Check(plan) : report;
 		}
@@ -1682,6 +1684,12 @@ namespace FishMMO.Shared.Dungeons
 			{
 				landmark.Cell = Move(landmark.Cell);
 				result.Landmarks.Add(landmark);
+			}
+			foreach (DungeonMover mover in plan.Movers)
+			{
+				DungeonMover own = mover;
+				own.From = Move(mover.From);
+				result.Movers.Add(own);
 			}
 			foreach (DungeonRoomMark mark in plan.RoomMarks)
 			{

@@ -19,15 +19,20 @@ namespace FishMMO.Shared.Dungeons
 
 		public static bool Knows(string body) => Array.IndexOf(Bodies, body) >= 0;
 
-		/// <summary>Paints a body, with moss, char or algae on it when a finish is named.</summary>
-		public static KitPaint Of(string body, string finish, int side)
+		private static int SeedOf(string body)
 		{
 			int seed = 17;
 			foreach (char c in body)
 			{
 				seed = unchecked(seed * 31 + c);
 			}
-			seed &= 0xffff;
+			return seed & 0xffff;
+		}
+
+		/// <summary>Paints a body, with moss, char or algae on it when a finish is named.</summary>
+		public static KitPaint Of(string body, string finish, int side)
+		{
+			int seed = SeedOf(body);
 			KitPaint p = Ground(body, side, seed);
 			if (p != null)
 			{
@@ -423,7 +428,17 @@ namespace FishMMO.Shared.Dungeons
 				for (int x = 0; x < Side; x++)
 				{
 					int next = Wrap(x + 1, Side), last = Wrap(x - 1, Side), row = y * Side;
-					Vector3 n = new Vector3((Relief[row + last] - Relief[row + next]) * per, (Relief[under + x] - Relief[over + x]) * per, 1f).normalized;
+					Vector3 n;
+					if (bumps != null)
+					{
+						// As given, and over them the slope of what has settled since.
+						Vector3 given = bumps[row + x];
+						n = new Vector3(given.x / given.z + (Relief[row + last] - bare[row + last] - Relief[row + next] + bare[row + next]) * per, given.y / given.z + (Relief[under + x] - bare[under + x] - Relief[over + x] + bare[over + x]) * per, 1f).normalized;
+					}
+					else
+					{
+						n = new Vector3((Relief[row + last] - Relief[row + next]) * per, (Relief[under + x] - Relief[over + x]) * per, 1f).normalized;
+					}
 					map[row + x] = new Color32(Byte(n.x * 0.5f + 0.5f), Byte(n.y * 0.5f + 0.5f), Byte(n.z * 0.5f + 0.5f), 255);
 				}
 			});
@@ -433,7 +448,7 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>Green how open a place is, blue the relief, alpha how smooth.</summary>
 		public Color32[] MaskMap()
 		{
-			float[] near = Against(Relief, 0.006f), wide = Against(Relief, 0.03f);
+			float[] near = Against(Relief, 0.006f), wide = Against(Relief, 0.03f), told = this.open;
 			float low = float.MaxValue, high = float.MinValue;
 			foreach (float r in Relief)
 			{
@@ -443,7 +458,7 @@ namespace FishMMO.Shared.Dungeons
 			var map = new Color32[Side * Side];
 			Each((i, u, v) =>
 			{
-				float open = Mathf.Clamp01(1f - 0.45f * Mathf.Clamp01(-near[i] / 0.004f) - 0.6f * Mathf.Clamp01(-wide[i] / 0.018f));
+				float open = told != null ? told[i] : Mathf.Clamp01(1f - 0.45f * Mathf.Clamp01(-near[i] / 0.004f) - 0.6f * Mathf.Clamp01(-wide[i] / 0.018f));
 				map[i] = new Color32(0, Byte(open), Byte((Relief[i] - low) / Mathf.Max(1e-5f, high - low)), Byte(Gloss[i]));
 			});
 			return map;

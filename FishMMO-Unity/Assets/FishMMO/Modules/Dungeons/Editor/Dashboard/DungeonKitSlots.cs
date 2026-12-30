@@ -33,6 +33,7 @@ namespace FishMMO.Shared.Dungeons
 				DungeonRole.Arch, DungeonRole.ArchLow, DungeonRole.ArchMid, DungeonRole.ArchHigh, DungeonRole.ArchReveal,
 				DungeonRole.Door, DungeonRole.DoorLow, DungeonRole.DoorMid, DungeonRole.DoorHigh, DungeonRole.DoorReveal, DungeonRole.LockSign,
 				DungeonRole.Secret, DungeonRole.SecretLow, DungeonRole.SecretMid, DungeonRole.SecretHigh,
+				DungeonRole.Breach, DungeonRole.BreachLow, DungeonRole.BreachMid, DungeonRole.BreachHigh,
 			}),
 			("Doors, keys and ways out", new[] { DungeonRole.LeafLocked, DungeonRole.LeafBarred, DungeonRole.LeafSecret, DungeonRole.Seal, DungeonRole.Lever, DungeonRole.WayOut }),
 			("Posts and pillars", new[]
@@ -105,6 +106,10 @@ namespace FishMMO.Shared.Dungeons
 				case DungeonRole.ArchLow: return ("Doorway, bottom", low);
 				case DungeonRole.ArchMid: return ("Doorway, middle", mid);
 				case DungeonRole.ArchHigh: return ("Doorway, top", high);
+				case DungeonRole.Breach: return ("Broken way out", "A wall broken through, with the way out to a great cavern in it.");
+				case DungeonRole.BreachLow: return ("Broken way out, bottom", low);
+				case DungeonRole.BreachMid: return ("Broken way out, middle", mid);
+				case DungeonRole.BreachHigh: return ("Broken way out, top", high);
 				case DungeonRole.ArchReveal: return ("Doorway, inside", "The thickness of the wall in a doorway.");
 				case DungeonRole.Door: return ("Door frame", "A wall with a frame for a door.");
 				case DungeonRole.DoorLow: return ("Door frame, bottom", low);
@@ -255,12 +260,31 @@ namespace FishMMO.Shared.Dungeons
 		{
 			if (role == DungeonRole.Furnishing)
 			{
-				OwnFurnishings(kit);
-				kit.Furnishings[variant].Prefab = prefab;
-				kit.Furnishings[variant].Size = SizeOf(prefab, kit.Furnishings[variant].Size);
+				DungeonFurnishing own = Furnishings(kit)[variant];
+				own.Instead = Behind(own.Instead, own.Prefab, prefab);
+				own.Prefab = prefab;
+				own.Size = SizeOf(prefab, own.Size);
 				return;
 			}
-			OwnSlot(kit, role).Pieces[variant].Prefab = prefab;
+			DungeonKitPiece line = OwnSlot(kit, role).Pieces[variant];
+			line.Instead = Behind(line.Instead, line.Prefab, prefab);
+			line.Prefab = prefab;
+		}
+
+		/// <summary>The made prefab a line's own one stands in place of, so that making the kit again leaves the line alone; none once it is back.</summary>
+		private static string Behind(string instead, GameObject was, GameObject now)
+		{
+			string old = string.IsNullOrEmpty(instead) && DungeonKitBuilder.IsMade(was) ? Guid(was) : instead;
+			return now == null || old == Guid(now) ? string.Empty : old;
+		}
+
+		private static string Guid(GameObject prefab) => UnityEditor.AssetDatabase.AssetPathToGUID(UnityEditor.AssetDatabase.GetAssetPath(prefab));
+
+		/// <summary>A kit's own list of furniture; that of the kit it starts from is copied when it has none.</summary>
+		internal static List<DungeonFurnishing> Furnishings(DungeonKit kit)
+		{
+			OwnFurnishings(kit);
+			return kit.Furnishings;
 		}
 
 		/// <summary>Adds another look for one kind of furniture. Returns its number.</summary>

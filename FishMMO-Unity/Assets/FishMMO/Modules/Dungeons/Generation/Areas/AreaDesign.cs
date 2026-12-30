@@ -232,6 +232,16 @@ namespace FishMMO.Shared.Dungeons
 		public int Loops = 1;
 		/// <summary>How many in a hundred of the cells where a bridge could be broken are.</summary>
 		public int Broken = 7;
+		private MoverKinds? moves;
+		/// <summary>What moves by itself in it, from one walk to another. Its own, or what suits what lies below.</summary>
+		public MoverKinds Moves
+		{
+			get => moves ?? (Walk == AreaWalk.Monument || Walk == AreaWalk.Labyrinth ? MoverKinds.None
+				: Below == AreaBelow.Ground ? MoverKinds.Riser
+				: Below == AreaBelow.Water ? MoverKinds.Stones | MoverKinds.Riser
+				: Has(AreaWays.Isles) ? MoverKinds.Ferry | MoverKinds.Riser | MoverKinds.Stones : MoverKinds.Riser | MoverKinds.Stones);
+			set => moves = value;
+		}
 
 		/// <summary>What it is filled with, and what stands in its middle.</summary>
 		public AreaWork[] Works = Array.Empty<AreaWork>();

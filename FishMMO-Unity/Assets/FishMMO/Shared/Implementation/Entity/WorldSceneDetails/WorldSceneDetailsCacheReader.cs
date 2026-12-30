@@ -110,6 +110,8 @@ namespace FishMMO.Shared
 					if (boundary == null)
 					{
 						Log.Error("WorldSceneDetailsCacheReader", $"{currentScene.name} has no IBoundary. Boundaries are required for safety purposes. Try adding a SceneBoundary!");
+						// Left open, its objects would be read into every scene after it.
+						EditorSceneManager.CloseScene(currentScene, true);
 						continue;
 					}
 

@@ -192,6 +192,72 @@ namespace FishMMO.UnitTests
 			Assert.AreEqual(2, colours.Select(c => (c.r, c.g, c.b)).Distinct().Count(), "stone and wood keep their own colours");
 		}
 
+		/// <summary>A small point says the same as a large one: its place to a sixty-thousandth of the building, its way, its ink and its light, in half the bytes.</summary>
+		[Test]
+		public void SmallPoints_SayTheSame_AsLargeOnes()
+		{
+			var pieces = new List<ModularPiece>();
+			for (int i = 0; i < 40; i++)
+			{
+				pieces.Add(new ModularPiece(i % 2, 0, new Vector3(i * 7.31f - 60f, i * 1.17f, i * -3.7f), i * 23f, 0));
+			}
+			TestDesign design = Design(pieces.ToArray());
+			design.Ink = ice;
+			design.Fine = true;
+			ModularShape large = new ModularShape(design), small = new ModularShape(design);
+			for (IEnumerator<int> work = large.BuildLook(); work.MoveNext();)
+			{
+			}
+			for (IEnumerator<int> work = small.BuildLook(true); work.MoveNext();)
+			{
+			}
+			ModularShape.Drawn one = large.Meshes.Single(), other = small.Meshes.Single();
+			Assert.AreEqual(0f, one.Place.w);
+			Assert.Greater(other.Place.w, 0f);
+			CollectionAssert.AreEqual(one.Mesh.triangles, other.Mesh.triangles);
+			Assert.LessOrEqual(other.Mesh.GetVertexBufferStride(0), 20);
+			Assert.LessOrEqual(other.Mesh.GetVertexBufferStride(0) * 2, one.Mesh.GetVertexBufferStride(0));
+			Vector3[] at = one.Mesh.vertices, normals = one.Mesh.normals;
+			Color32[] colours = one.Mesh.colors32;
+			int stride = other.Mesh.GetVertexBufferStride(0);
+			using (Mesh.MeshDataArray held = Mesh.AcquireReadOnlyMeshData(other.Mesh))
+			{
+				byte[] raw = held[0].GetVertexData<byte>(0).ToArray();
+				Assert.AreEqual(at.Length, raw.Length / stride);
+				for (int i = 0; i < at.Length; i++)
+				{
+					float Short(int n) => System.BitConverter.ToUInt16(raw, i * stride + n * 2) / 65535f;
+					Vector3 place = new Vector3(Short(0), Short(1), Short(2)) * other.Place.w + (Vector3)other.Place;
+					Assert.Less((place - at[i]).magnitude, other.Place.w / 65535f + 0.0002f, $"point {i}");
+					var normal = new Vector3((sbyte)raw[i * stride + 8], (sbyte)raw[i * stride + 9], (sbyte)raw[i * stride + 10]) / 127f;
+					Assert.Greater(Vector3.Dot(normal.normalized, normals[i].normalized), 0.999f, $"point {i}");
+					ModularInk ink = ModularInks.At(System.BitConverter.ToUInt16(raw, i * stride + 6));
+					Assert.AreEqual((colours[i].r, colours[i].g, colours[i].b), (ink.Colour.r, ink.Colour.g, ink.Colour.b), $"point {i}");
+				}
+			}
+			Bounds large_ = one.Mesh.bounds, small_ = other.Mesh.bounds;
+			Assert.Less((small_.center * other.Place.w + (Vector3)other.Place - large_.center).magnitude, 0.01f, "it would be left out while it is in view");
+			Assert.Less((small_.size * other.Place.w - large_.size).magnitude, 0.01f);
+			large.Release();
+			small.Release();
+		}
+
+		[Test]
+		public void AnInk_HasOneRow_HoweverOftenItIsAsked()
+		{
+			var red = new ModularInk { Colour = new Color32(201, 13, 7, 255), Layers = new Color32(3, 1, 4, 1), Settings = new Vector4(0.5f, 2f, 0.25f, 1f) };
+			var blue = new ModularInk { Colour = new Color32(7, 13, 201, 255), Layers = red.Layers, Settings = red.Settings };
+			int first = ModularInks.RowOf(red), second = ModularInks.RowOf(blue), count = ModularInks.Count;
+			Assert.AreNotEqual(first, second);
+			Assert.AreEqual(first, ModularInks.RowOf(red));
+			Assert.AreEqual(count, ModularInks.Count);
+			Assert.AreEqual(red, ModularInks.At(first));
+			var table = (Texture2D)Shader.GetGlobalTexture("_ModularInks");
+			Assert.AreEqual(201f / 255f, table.GetPixel(0, first).r, 1e-3f);
+			Assert.AreEqual(3f, table.GetPixel(1, first).r, 1e-3f);
+			Assert.AreEqual(2f, table.GetPixel(2, second).g, 1e-3f);
+		}
+
 		[Test]
 		public void ADoor_StaysAnObjectOfItsOwn()
 		{
@@ -221,10 +287,11 @@ namespace FishMMO.UnitTests
 		{
 			public ModularKit[] Used;
 			public Material Ink;
-			public bool Split;
+			public bool Split, Fine;
 
 			public override IReadOnlyList<ModularKit> Kits => Used;
 			public override bool SplitGroups => Split;
+			public override bool Small => Fine;
 
 			public override bool TryInk(Material material, out ModularInk ink, out Material shared)
 			{

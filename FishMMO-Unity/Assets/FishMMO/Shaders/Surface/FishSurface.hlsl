@@ -10,6 +10,7 @@
 // per-material property: a material opts out by setting _FishWeatherAmount to 0, and that is all.
 
 #include "Assets/FishMMO/Shaders/Surface/FishWeather.hlsl"
+#include "Assets/FishMMO/Shaders/Surface/FishSnowSlope.hlsl"
 
 // ── Where the weather reaches ──────────────────────────────────────────
 
@@ -38,15 +39,6 @@ float FishSurfaceExposure(float3 worldPos)
     return min(exposure, FishWaterOpen(worldPos));
 }
 
-// How much of a flat-lying cover (snow, ash, sand) a surface holds: all of it on the level, none
-// on a wall, and nothing underneath anything.
-float FishCoverFacing(float3 worldNormal, float3 worldPos, float slopeBias)
-{
-    float facing = saturate((worldNormal.y - slopeBias) / max(0.05, 1.0 - slopeBias));
-    // Steep ground sheds it; a smooth edge keeps the line from looking cut.
-    return facing * facing * FishSurfaceExposure(worldPos);
-}
-
 // How high the snow's surface stands over the ground at a point, metres, for the tier that lifts the ground under
 // snow: the blanket the cover makes (`blanket` metres when the ground is white), the deep snow past it
 // (FishSnowDepthAt), trodden down where feet have pressed it (FishTrailAt) to a packed floor, and none on a slope
@@ -56,7 +48,7 @@ float FishSnowLiftMetres(float3 worldPos, float3 worldNormal, float blanket)
     float lift = saturate(FishCoverAt(worldPos).x) * blanket + FishSnowDepthAt(worldPos);
     float trodden = saturate(FishTrailAt(worldPos.xz).x);
     lift *= 1.0 - 0.8 * trodden;
-    return lift * FishCoverFacing(worldNormal, worldPos, 0.5);
+    return lift * FishSnowLiftHold(worldNormal.y) * FishSurfaceExposure(worldPos);
 }
 
 // ── Noise ──────────────────────────────────────────────────────────────
@@ -161,13 +153,20 @@ void FishCoverLook(float4 here, out float depth, out half3 colour, out half cove
     }
 }
 
-// How much of the cover settles on a surface with this normal: deeper cover reaches further up a
-// slope, and its edge wanders instead of ringing the world at one height.
-float FishCoverAmount(float depth, float3 worldPos, float3 normalWS)
+// How much of the cover settles on a surface with this normal: whole on ground that can hold it, none past where it slides
+// off, and a narrow broken edge between (FishSnowSlope.hlsl), so ledges stay white and the faces between them bare. Deeper
+// cover reaches further up a slope. `band` is half the edge's width, as the upward part of the normal: narrow for ground and
+// rock, wide for leaves, which hold a little at every angle.
+#define FISH_COVER_BAND_GROUND 0.045
+#define FISH_COVER_BAND_LEAVES 0.25
+float FishCoverAmount(float depth, float3 worldPos, float3 normalWS, float band)
 {
-    /* The drift is a metre and a half across: let go before it is smaller than a pixel, where it only shimmered. */
-    float far = smoothstep(150.0, 450.0, distance(worldPos, _WorldSpaceCameraPos));
-    float drift = FishSurfaceNoise(worldPos.xz * 0.6) * 0.25 * (1.0 - far);
+    /* The edge wanders by two drifts, a metre and a half across and eleven: each let go before it is smaller than a pixel,
+     * where it only shimmered, to its own middle, so the snow neither gains nor loses ground with distance. */
+    float away = distance(worldPos, _WorldSpaceCameraPos);
+    float fine = lerp(FishSurfaceNoise(worldPos.xz * 0.6), 0.5, smoothstep(150.0, 450.0, away));
+    float broad = lerp(FishSurfaceNoise(worldPos.xz * 0.09 + 17.3), 0.5, smoothstep(1000.0, 3000.0, away));
+    float wander = (fine * 0.4 + broad * 0.6 - 0.5) * 0.16;
     /* The season's pack deepens up the mountain (FishSnowpackDepthAt) and climbs steeper ground as it does, so a range
      * whitens to its crags toward its summit and not only on its ledges. By height alone, without the line's lift: over
      * the few hundred metres it deepens across, the lift's tens of metres do not show, and its noise is not paid twice. */
@@ -176,8 +175,9 @@ float FishCoverAmount(float depth, float3 worldPos, float3 normalWS)
     {
         packDeep = saturate((worldPos.y - _FishSnowLine.y) / max(1e-3, _FishSnowDeep.x - _FishSnowLine.y)) * _FishSnowLine.w;
     }
-    float facing = FishCoverFacing(normalWS, worldPos, lerp(0.75, 0.15, saturate(depth + drift + packDeep * 0.6)));
-    return saturate(facing * (depth * 1.4 - 0.1));
+    float edge = FishSnowLetsGo(depth, packDeep) + wander;
+    float hold = smoothstep(edge - band, edge + band, normalWS.y) * FishSurfaceExposure(worldPos);
+    return saturate(hold * (depth * 1.4 - 0.1));
 }
 
 // ── Spray round a waterfall ────────────────────────────────────────────
@@ -354,14 +354,16 @@ void FishWeatherSurface(float3 worldPos, inout half3 albedo, inout half3 normalW
     FishCoverLook(here, depth, colour, coverSmoothness);
     if (depth > 0.001)
     {
-        float amount = FishCoverAmount(depth, worldPos, normalWS);
+        float amount = FishCoverAmount(depth, worldPos, normalWS, FISH_COVER_BAND_GROUND);
         if (amount > 0.001)
         {
             albedo = lerp(albedo, colour, amount);
             smoothness = lerp(smoothness, coverSmoothness, amount);
             metallic = lerp(metallic, 0.0, amount);
-            // Enough of it, and the shape underneath stops showing through.
-            normalWS = normalize(lerp(normalWS, float3(0, 1, 0), amount * saturate(depth * 0.8)));
+            // Enough of it, and the shape underneath stops showing through — on the level. A white slope keeps its own
+            // lean, or the sun would light every side of a mountain alike.
+            float level = lerp(0.2, 1.0, smoothstep(0.80, 0.97, normalWS.y));
+            normalWS = normalize(lerp(normalWS, float3(0, 1, 0), amount * saturate(depth * 0.8) * level));
         }
     }
 }
@@ -462,7 +464,7 @@ void FishWeatherFoliage(float3 worldPos, inout half3 albedo, inout half3 normalW
     FishCoverLook(here, depth, colour, coverSmoothness);
     if (depth > 0.001)
     {
-        cover = FishCoverAmount(depth, worldPos, normalWS);
+        cover = FishCoverAmount(depth, worldPos, normalWS, FISH_COVER_BAND_LEAVES);
         if (cover > 0.001)
         {
             albedo = lerp(albedo, colour, cover);

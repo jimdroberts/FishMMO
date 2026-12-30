@@ -27,7 +27,7 @@ namespace FishMMO.Shared.Dungeons
 		private DungeonDepths depths;
 		private DungeonWonders wonders;
 #endif
-		private GameObject lifts;
+		private GameObject lifts, platforms;
 		private byte[] filledPlan;
 
 		/// <summary>The water it stands in, or null for a dry one.</summary>
@@ -58,10 +58,11 @@ namespace FishMMO.Shared.Dungeons
 			{
 				return;
 			}
-			DungeonPlan read = DungeonPlanCodec.Read(plan);
+			DungeonPlan read = layout.Plan;
 			if (!Hollow)
 			{
 				lifts = DungeonPillars.Stand(read, layout, transform, SolidLayer);
+				platforms = DungeonPlatforms.Stand(read, layout, transform, SolidLayer);
 			}
 			DungeonKit kit = layout.DungeonKits.Count > 0 ? layout.DungeonKits[0] : null;
 			Shader shader = null;
@@ -85,6 +86,22 @@ namespace FishMMO.Shared.Dungeons
 			flood?.Stand(gameObject.scene);
 		}
 
+		private static void Remove(ref GameObject made)
+		{
+			if (made != null)
+			{
+				if (Application.isPlaying)
+				{
+					Destroy(made);
+				}
+				else
+				{
+					DestroyImmediate(made);
+				}
+			}
+			made = null;
+		}
+
 		private void Drain()
 		{
 			flood?.Drain();
@@ -100,18 +117,8 @@ namespace FishMMO.Shared.Dungeons
 			wonders?.Clear();
 			wonders = null;
 #endif
-			if (lifts != null)
-			{
-				if (Application.isPlaying)
-				{
-					Destroy(lifts);
-				}
-				else
-				{
-					DestroyImmediate(lifts);
-				}
-			}
-			lifts = null;
+			Remove(ref lifts);
+			Remove(ref platforms);
 		}
 
 #if !UNITY_SERVER || UNITY_EDITOR
@@ -145,12 +152,20 @@ namespace FishMMO.Shared.Dungeons
 			// In the editor all of it at once, so a picture taken now shows it lit.
 			if (!Application.isPlaying)
 			{
+				if (Stream != null)
+				{
+					Stream.Whole = true;
+				}
 				PutOut();
 				Light(true);
 				return;
 			}
 			sight = root.AddComponent<DungeonSightSwitch>();
 			sight.Take(this);
+			if (Stream != null)
+			{
+				Stream.Seen = sight.Sees;
+			}
 		}
 
 		private DungeonSightSwitch sight;
@@ -189,7 +204,7 @@ namespace FishMMO.Shared.Dungeons
 			{
 				from = transform.InverseTransformPoint(eye);
 			}
-			while (wonders != null && wonders.Step(from, whole) && (whole || Stopwatch.GetTimestamp() < until))
+			while (wonders != null && wonders.Step(from, whole, Stream) && (whole || Stopwatch.GetTimestamp() < until))
 			{
 			}
 			if (Plain)

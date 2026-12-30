@@ -333,6 +333,11 @@ namespace FishMMO.Shared.Dungeons
 				case RoomMarkKind.Guard: Fill(painter, DungeonMapColours.Trap, at + new Vector2(-size, -size), at + new Vector2(size, -size), at + new Vector2(size, size), at + new Vector2(-size, size)); break;
 				case RoomMarkKind.Lookout: Fill(painter, DungeonMapColours.Trap, at + new Vector2(0f, -size * 1.2f), at + new Vector2(size, size), at + new Vector2(-size, size)); break;
 				case RoomMarkKind.Key: Disc(painter, at, size, DungeonMapColours.Lock(0), true); break;
+				case RoomMarkKind.View:
+					// An eye.
+					Disc(painter, at, size * 1.2f, Color.white, false);
+					Disc(painter, at, size * 0.5f, Color.white, true);
+					break;
 				default:
 					Fill(painter, DungeonMapColours.Role(RoomRole.Treasure), at + new Vector2(-size * 1.2f, -size * 0.8f), at + new Vector2(size * 1.2f, -size * 0.8f), at + new Vector2(size * 1.2f, size * 0.8f), at + new Vector2(-size * 1.2f, size * 0.8f));
 					break;

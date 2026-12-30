@@ -498,6 +498,7 @@ Texture2D<float> _GrassSnowField;            // _FishSnowFieldTex
 float4 _GrassSnowFieldRect;                  // _FishSnowFieldRect
 
 #include "Assets/FishMMO/Shaders/Surface/FishSnowLine.hlsl"
+#include "Assets/FishMMO/Shaders/Surface/FishSnowSlope.hlsl"
 
 // The climate field at a point, bilinear by hand: K against the middle's.
 float GrassSnowFieldAt(float2 xz)
@@ -602,14 +603,13 @@ bool GrassBuried(float3 root, float2 local, int type, float height)
             bool pastDepth = _GrassSnow.w > 0.0 && lift >= _GrassSnow.w;
             [branch] if (overTop || pastDepth)
             {
-                // The snow sheds off a slope (FishCoverFacing): the ground's own slope, from the heights a metre either way.
+                // The snow sheds off a slope (FishSnowLiftHold): the ground's own slope, from the heights a metre either way.
                 float hL = GrassHeightAt(local - float2(1.0, 0.0));
                 float hR = GrassHeightAt(local + float2(1.0, 0.0));
                 float hD = GrassHeightAt(local - float2(0.0, 1.0));
                 float hU = GrassHeightAt(local + float2(0.0, 1.0));
                 float3 normal = normalize(float3(hL - hR, 2.0, hD - hU));
-                float facing = saturate((normal.y - 0.5) / 0.5);
-                float surface = lift * facing * facing;
+                float surface = lift * FishSnowLiftHold(normal.y);
                 buried = (overTop && surface > drawn) || (pastDepth && surface >= _GrassSnow.w);
             }
         }

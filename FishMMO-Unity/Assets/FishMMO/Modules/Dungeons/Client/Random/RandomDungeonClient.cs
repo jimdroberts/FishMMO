@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Nucleus.Managers.Core;
 using Nucleus.Managers.Messages;
@@ -16,6 +17,8 @@ namespace FishMMO.Client
 	/// stands; this makes the same dungeon, compares its number with the server's and stands it up.
 	/// </summary>
 	/// <remarks>
+	/// Nothing of it holds the game up: the dungeon is worked out on another thread, or, in a browser, which has none, laid a little
+	/// a frame from the plan the server sends; and it is stood up a little a frame.
 	/// The scene counts as still loading until there is a floor, so the character is not brought in over nothing. A client whose
 	/// dungeon comes out different would walk through walls the server has and be stopped by some it has not: it says so and
 	/// leaves the instance instead.
@@ -28,6 +31,10 @@ namespace FishMMO.Client
 		private const float WordSeconds = 30f;
 		/// <summary>The longest the loading screen stays for what is only seen, once there is something to stand on.</summary>
 		private const float LookSeconds = 10f;
+		/// <summary>The longest a browser waits for the server's plan before it works out its own.</summary>
+		private const float PlanSeconds = 10f;
+		/// <summary>How long a frame may work on a dungeon while the loading screen is up.</summary>
+		private const double FrameMilliseconds = 8.0;
 		/// <summary>The server takes one wish to leave every two seconds.</summary>
 		private const float LeaveEverySeconds = 2.5f;
 
@@ -38,6 +45,15 @@ namespace FishMMO.Client
 		private RandomDungeonHost host;
 		private RandomDungeonBroadcast? told;
 		private Task<RandomDungeon> making;
+		private RandomDungeonOrder order;
+		/// <summary>The plan was asked for and has not come.</summary>
+		private bool asked;
+		private float askedAt;
+		/// <summary>What lays the plan that was sent, and what comes of it.</summary>
+		private IEnumerator<int> laying;
+		private RandomDungeon laid;
+		/// <summary>What is solid is still being stood up.</summary>
+		private bool standing;
 		private SceneContentLoads.Load hold;
 		private float openedAt, stoodAt;
 		private bool refused;
@@ -53,6 +69,7 @@ namespace FishMMO.Client
 			}
 			this.manager = manager;
 			manager.MessageManager.RegisterMessageHandler<RandomDungeonBroadcast>(OnTold);
+			manager.MessageManager.RegisterMessageHandler<RandomDungeonPlanBroadcast>(OnPlan);
 			RandomDungeonHost.Opened += OnOpened;
 			RandomDungeonHost.Closed += OnClosed;
 			IPlayerCharacter.OnStartLocalClient += OnCharacterStarted;
@@ -70,6 +87,7 @@ namespace FishMMO.Client
 				return;
 			}
 			manager.MessageManager?.UnregisterMessageHandler<RandomDungeonBroadcast>(OnTold);
+			manager.MessageManager?.UnregisterMessageHandler<RandomDungeonPlanBroadcast>(OnPlan);
 			RandomDungeonHost.Opened -= OnOpened;
 			RandomDungeonHost.Closed -= OnClosed;
 			IPlayerCharacter.OnStartLocalClient -= OnCharacterStarted;
@@ -118,7 +136,7 @@ namespace FishMMO.Client
 		private void Forget()
 		{
 			host = null;
-			making = null;
+			Stop();
 			refused = false;
 			hold?.End();
 			hold = null;
@@ -127,6 +145,17 @@ namespace FishMMO.Client
 				UnityEngine.Object.Destroy(footing);
 			}
 			footing = null;
+		}
+
+		/// <summary>Lets go of a dungeon that is still being made.</summary>
+		private void Stop()
+		{
+			making = null;
+			order = null;
+			asked = false;
+			laying = null;
+			laid = null;
+			standing = false;
 		}
 
 		/// <summary>Starts making the dungeon, once there is both a scene for it and the server's word.</summary>
@@ -140,7 +169,8 @@ namespace FishMMO.Client
 			{
 				return;
 			}
-			RandomDungeonOrder order = RandomDungeonOrder.For(host.Design, told.Value.Seed);
+			Stop();
+			order = RandomDungeonOrder.For(host.Design, told.Value.Seed);
 			if (order == null)
 			{
 				Refuse(0, "its design has nothing to build from");
@@ -149,17 +179,64 @@ namespace FishMMO.Client
 			hold ??= SceneContentLoads.Begin("the dungeon");
 #if UNITY_WEBGL && !UNITY_EDITOR
 			// There is no other thread in a browser.
+			asked = true;
+			askedAt = Time.realtimeSinceStartup;
+			Client.Broadcast(new RandomDungeonPlanRequestBroadcast { Design = told.Value.Design }, Channel.Reliable);
+#else
+			RandomDungeonOrder made = order;
+			making = Task.Run(() => made.Make().Foresee());
+#endif
+		}
+
+		private void OnPlan(in MessageContext context, RandomDungeonPlanBroadcast message)
+		{
+			if (!asked || !told.HasValue || message.Seed != told.Value.Seed)
+			{
+				return;
+			}
+			asked = false;
+			if (message.Plan == null || message.Plan.Length == 0)
+			{
+				MakeHere();
+				return;
+			}
+			laying = order.Lay(message.Plan, made => laid = made);
+		}
+
+		/// <summary>Works it all out at once, which holds everything up: only when the server sends no plan.</summary>
+		private void MakeHere()
+		{
 			try
 			{
-				making = Task.FromResult(order.Make());
+				making = Task.FromResult(order.Make().Foresee());
 			}
 			catch (Exception exception)
 			{
 				making = Task.FromException<RandomDungeon>(exception);
 			}
-#else
-			making = Task.Run(order.Make);
-#endif
+		}
+
+		/// <summary>Goes on laying the plan that was sent for a few milliseconds.</summary>
+		private void Lay()
+		{
+			double until = Time.realtimeSinceStartupAsDouble + FrameMilliseconds * 0.001;
+			try
+			{
+				while (laying.MoveNext())
+				{
+					if (Time.realtimeSinceStartupAsDouble >= until)
+					{
+						return;
+					}
+				}
+				making = Task.FromResult(laid);
+			}
+			catch (Exception exception)
+			{
+				making = Task.FromException<RandomDungeon>(exception);
+			}
+			laying = null;
+			laid = null;
 		}
 
 		public void Tick(float deltaTime)
@@ -171,6 +248,25 @@ namespace FishMMO.Client
 			if (refused)
 			{
 				Leave();
+				return;
+			}
+			if (asked)
+			{
+				if (Time.realtimeSinceStartup - askedAt > PlanSeconds)
+				{
+					asked = false;
+					MakeHere();
+				}
+				return;
+			}
+			if (laying != null)
+			{
+				Lay();
+				return;
+			}
+			if (standing)
+			{
+				Stand();
 				return;
 			}
 			if (making != null)
@@ -220,17 +316,39 @@ namespace FishMMO.Client
 			}
 			try
 			{
-				host.Stand(dungeon, told.Value.Origin);
+				host.BeginStand(dungeon, told.Value.Origin, false);
+				standing = true;
 			}
 			catch (Exception exception)
 			{
 				host.Clear();
 				Refuse(dungeon.Hash, exception.ToString());
+			}
+		}
+
+		/// <summary>Goes on standing it up for a few milliseconds.</summary>
+		private void Stand()
+		{
+			RandomDungeon dungeon = host.Dungeon;
+			try
+			{
+				if (!host.StandMore(FrameMilliseconds))
+				{
+					return;
+				}
+			}
+			catch (Exception exception)
+			{
+				standing = false;
+				host.Clear();
+				Refuse(dungeon.Hash, exception.ToString());
 				return;
 			}
+			standing = false;
 			stoodAt = Time.realtimeSinceStartup;
 			WaysOut(dungeon);
 			RandomDungeonRooms.Offer(host);
+			host.Rest();
 		}
 
 		/// <summary>Why a dungeon made here may not be walked in: it is not the one the server told of. Null when it is.</summary>

@@ -169,6 +169,8 @@ namespace FishMMO.Shared.Structures
 			new EntranceFace("entrance.dwarven", "Dwarven gate", EntranceForm.Built, Hill, Cliff) { Half = 7f, Front = 6.5f, Rear = 9f, HillBed = 2.35f, CliffBed = 2.05f, High = 10.4f, Into = 3f, Raised = 0.4f, Weight = 24, Words = new[] { "Alpine", "Mountain", "Rocky", "Scree", "Basalt", "Volcanic", "Glacier", "Hills" } },
 			new EntranceFace("entrance.bulkhead", "Iron bulkhead", EntranceForm.Built, Hill, Cliff, Flat) { Half = 5.5f, Front = 5f, Rear = 8f, HillBed = 1.45f, CliffBed = 1.55f, High = 7.1f, Into = 2f, Weight = 90, Words = new[] { "Metal", "Regolith" } },
 			new EntranceFace("entrance.icegate", "Carved ice gate", EntranceForm.Built, Hill, Cliff, Flat) { Half = 6f, Front = 5f, Rear = 8.4f, HillBed = 1.45f, CliffBed = 1.55f, High = 8.6f, Into = 2.4f, Weight = 90, Words = new[] { "Ice", "Crystal" } },
+			new EntranceFace("entrance.chapel", "Fallen chapel", EntranceForm.Built, Flat) { Half = 5.7f, Front = 4.5f, Rear = 3.4f, High = 8.6f, Sunk = true, Weight = 12 },
+			new EntranceFace("entrance.face", "Stone face", EntranceForm.Built, Hill, Cliff) { Half = 7f, Front = 6f, Rear = 9f, HillBed = 2.35f, CliffBed = 2.05f, High = 10.9f, Into = 2.6f, Weight = 6 },
 
 			// Made by water, frost, fire and roots.
 			new EntranceFace("entrance.rock", "Rock mouth", EntranceForm.Cave, Hill, Cliff, Flat) { Half = 7f, Front = 5f, Rear = 9.2f, CliffBed = 3.5f, High = 8.6f, Into = 1.8f, Weight = 14 },
@@ -178,6 +180,7 @@ namespace FishMMO.Shared.Structures
 			new EntranceFace("entrance.lava", "Lava tube", EntranceForm.Cave, Hill, Cliff, Flat) { Half = 7.7f, Front = 5f, Rear = 9.2f, CliffBed = 2.75f, High = 6.9f, Into = 1.8f, Weight = 90, Words = new[] { "LavaTube", "Basalt", "Volcanic", "Molten" } },
 			new EntranceFace("entrance.sea", "Sea cave", EntranceForm.Cave, Hill, Cliff, Flat) { Half = 7f, Front = 5.5f, Rear = 9.2f, CliffBed = 3.5f, High = 7.5f, Into = 1.8f, Weight = 60, Words = new[] { "Coast", "Beach", "Ocean", "Coral", "Reef", "Seamount", "Lake", "Estuary", "Underwater" } },
 			new EntranceFace("entrance.crystal", "Crystal split", EntranceForm.Cave, Hill, Cliff, Flat) { Half = 7f, Front = 5f, Rear = 9.2f, CliffBed = 3.5f, High = 7.6f, Into = 1.8f, Weight = 90, Words = new[] { "Crystal", "Salt" } },
+			new EntranceFace("entrance.falls", "Cave between falls", EntranceForm.Cave, Hill, Cliff) { Half = 7f, Front = 5.5f, Rear = 9.2f, CliffBed = 3.5f, High = 8.4f, Into = 1.8f, Weight = 40, Words = new[] { "Wood", "Forest", "Jungle", "Karst", "Taiga", "Alpine", "Mountain", "Valley", "Hills", "Lake", "River", "Canyon", "Bamboo", "Meadow" } },
 
 			// Under the sky.
 			new EntranceFace("entrance.gorge", "Gorge", EntranceForm.Open, Hill, Cliff) { Half = 7.5f, Front = 5.5f, Rear = 9.2f, CliffBed = 3f, High = 8.9f, Into = 1.8f, Weight = 16 },

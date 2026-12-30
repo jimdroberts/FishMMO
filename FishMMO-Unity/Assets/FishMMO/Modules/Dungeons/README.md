@@ -31,6 +31,25 @@ A dungeon stands on a grid of cells, 5 m wide and 5 m high. Everything in it is 
 
 **Changing a built dungeon.** **Unpack** stands every piece in the scene as its prefab, to be moved, exchanged or taken out. **Pack** reads them back, checks that the dungeon can still be finished, and makes it small again.
 
+## Your own meshes and textures
+
+Everything a dungeon shows can be exchanged on the page, under **Kits**. Dungeons do not have to be laid out again for it: what blocks players and how much room a piece takes stay as they were.
+
+| Tab | What to do |
+| --- | --- |
+| Meshes | Drop a model on a wall, floor, door, chest or any other piece. An FBX, OBJ, prefab or mesh works, also straight from a folder. |
+| Statues and landmarks | The same for what is carved in the great caverns: statues, tombs, the colossus in the middle. |
+| Textures | Drop a texture on a surface. Its normal map, roughness and occlusion are found by their names when they lie beside it. A material or a whole folder works too. |
+| What I changed | Every exchange, with a button to take each back. |
+
+- **Find a piece by clicking it.** **Pick in the scene**, then click on a wall or pillar of a dungeon in the Scene window.
+- A model is turned and sized to fit by itself. **Turn**, **Tip**, **Roll**, **Size it**, **Larger or smaller** and **Out or up** correct it.
+- **Where** says whether every dungeon shows it or only this kit. **Made of** keeps the model's own textures or gives it the dungeon's stone or wood, which differs in every land.
+- **Most triangles** thins the model for close by; the versions for farther off are made from it. A wall stands hundreds of times in a dungeon, so keep walls light.
+- **Put the old one back** undoes an exchange. Your files are never changed.
+
+The list of exchanges is `Assets/LOCAL/Dungeons/Dungeon Swaps.asset` when that folder is there, otherwise `Templates/Dungeon Swaps.asset`.
+
 ## Layouts and rooms
 
 Rooms are not boxes filled later: each is a **room preset**, a small map of one to three storeys with its stairs, ledges, bridges, piers and water already in it. Ten styles say which presets go together and how they are joined. Draw your own under **Rooms**. How it works, the rules and worked examples are in [LAYOUTS.md](LAYOUTS.md).
@@ -61,6 +80,22 @@ A random design holds one or more dungeons it can turn into. A run gets a seed; 
 | Doors | A shut door stops creatures and their sight. |
 | Creatures | From the design, or fitting the theme. The boss's death completes the run. |
 | Way out | An arch in the first room and one behind the boss. |
+
+## Great caverns
+
+A dungeon can hold up to four great areas: chambers 80 to 500 m high with many ways down, each laid out from one of the designs in `Generation/Areas`. Set how many, and which, under the dungeon's settings. In them there are also:
+
+| Part | How it works |
+| --- | --- |
+| Buildings | Castles, temples, towers, pyramids and others, to be entered and climbed. |
+| Broken walls | Where a built room or corridor meets the cavern its wall may be broken open. The more **Ruin**, the more of them. |
+| Leaps | Broken bridges, short ways down from ledge to ledge, and courses of four to eight stones over the deep. A course ends at a chest. Who never leaps still gets everywhere the dungeon asks one to go. |
+| Views | A bench and a fire where one sees most of the cavern. |
+| Moving ways | Platforms that cross or rise, stones and bridges that sink and come back, and winds that carry one up. They go by the server's clock, so nothing is sent for them. Each is a second way, never the only one. |
+
+**Size** makes one cavern of 200 to 1,000 m in place of the usual areas. It takes nine of a server's 49 places, so no more than four such dungeons are open on one server at a time, and the largest take a server some seconds to open.
+
+A cavern is drawn in three steps of detail and loaded in blocks around the player. The server loads only what blocks somebody. **Weigh it** on the page says what a dungeon takes in memory.
 
 ## Films
 

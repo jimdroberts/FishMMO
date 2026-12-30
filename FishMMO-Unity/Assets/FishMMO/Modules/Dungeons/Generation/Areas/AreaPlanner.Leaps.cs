@@ -95,6 +95,7 @@ namespace FishMMO.Shared.Dungeons
 			dropping = true;
 			Short();
 			leaping = dropping = false;
+			Courses();
 			Walk();
 		}
 
@@ -200,12 +201,122 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
+		/// <summary>How many leaps a course has at least and at the most.</summary>
+		private const int CourseLeast = 4, CourseMost = 8;
+
+		/// <summary>
+		/// Courses of stones over the deep, each leap in sight of the next, with something worth it on the last stone. All of one
+		/// lies at one height, so who turns back half way can.
+		/// </summary>
+		private void Courses()
+		{
+			if (isArena || mazeWall != null)
+			{
+				return;
+			}
+			var starts = new List<Cell>();
+			for (int i = 0; i < decks.Length; i++)
+			{
+				foreach (Deck deck in decks[i])
+				{
+					if (deck.Climb == 0 && !deck.Gate && !Built(i) && deck.High >= Least && deck.Level > lowest[i] + 1 && Deep(i % sizeX, i / sizeX, deck.Level) >= 2 && walked.Contains(Key(i, deck.High)))
+					{
+						starts.Add(new Cell(i % sizeX, deck.High, i / sizeX));
+					}
+				}
+			}
+			var dice = new DungeonRandom(DungeonRandom.Mix((ulong)seed, 0xC0125EUL));
+			dice.Shuffle(starts);
+			int wanted = 1 + Top / 24, tries = 0;
+			foreach (Cell start in starts)
+			{
+				if (wanted <= 0 || ++tries > 60)
+				{
+					break;
+				}
+				List<Cell> way = Course(start, dice.Range(CourseLeast, CourseMost), dice);
+				if (way.Count <= CourseLeast)
+				{
+					continue;
+				}
+				for (int i = 1; i < way.Count; i++)
+				{
+					Cell a = way[i - 1], b = way[i];
+					Put(b.X, b.Z, new Deck { High = b.Y, Bare = true });
+					gaps.Add(Key(Column((a.X + b.X) / 2, (a.Z + b.Z) / 2), b.Y >> 2));
+					leaps.Add((a, b));
+				}
+				Unrail(start);
+				Cell last = way[way.Count - 1];
+				places.Add(new Place { At = new Cell(last.X, last.Y >> 2, last.Z), High = last.Y, Hard = true });
+				wanted--;
+			}
+		}
+
+		/// <summary>The stones of a course from a floor out over the deep, that floor first; as many leaps as were found, no more than asked. The cells' Y is the height in quarters.</summary>
+		private List<Cell> Course(Cell start, int leaps, DungeonRandom dice)
+		{
+			var way = new List<Cell> { start };
+			var best = new List<Cell>(way);
+			int high = start.Y, steps = 160;
+			// Off every floor there is and off its own earlier stones: neither a step nor another leap cuts it short.
+			bool Free(int x, int z)
+			{
+				if (!Fits(x, z, high) || Deep(x, z, high >> 2) < 2)
+				{
+					return false;
+				}
+				for (int side = 0; side < 4; side++)
+				{
+					for (int far = 1; far < 3; far++)
+					{
+						int nx = x + Sides.X[side] * far, nz = z + Sides.Z[side] * far;
+						if (way.Exists(stone => stone.X == nx && stone.Z == nz && (far == 1 || stone != way[way.Count - 1])) || Within(nx, nz) && (nx != start.X || nz != start.Z) && Beside(nx, nz, high))
+						{
+							return false;
+						}
+					}
+				}
+				return true;
+			}
+			bool Go()
+			{
+				if (way.Count > best.Count)
+				{
+					best = new List<Cell>(way);
+				}
+				if (way.Count > leaps)
+				{
+					return true;
+				}
+				Cell at = way[way.Count - 1];
+				int first = dice.Range(0, 3), turn = dice.Chance(0.5f) ? 1 : 3;
+				for (int k = 0; k < 4 && steps > 0; k++, steps--)
+				{
+					int side = first + k * turn & 3, gx = at.X + Sides.X[side], gz = at.Z + Sides.Z[side], x = gx + Sides.X[side], z = gz + Sides.Z[side];
+					if (!Within(x, z) || way.Exists(stone => stone.X == gx && stone.Z == gz) || !Gap(gx, gz, high, high) || !Free(x, z))
+					{
+						continue;
+					}
+					way.Add(new Cell(x, high, z));
+					if (Go())
+					{
+						return true;
+					}
+					way.RemoveAt(way.Count - 1);
+				}
+				return false;
+			}
+			Go();
+			return best;
+		}
+
 		/// <summary>Short ways down, from ledge to ledge: quicker than any stair, for who dares.</summary>
 		private void Short()
 		{
 			int wanted = 1 + Top / 4;
 			var from = places.FindAll(place => walked.Contains(Key(Column(place.At.X, place.At.Z), place.High)));
-			for (int tries = 0; wanted > 0 && tries < 30 && from.Count > 3; tries++)
+			for (int tries = 0; wanted > 0 && tries < 60 && from.Count > 3; tries++)
 			{
 				Place a = random.Pick(from), b = random.Pick(from);
 				int far = Math.Abs(a.At.X - b.At.X) + Math.Abs(a.At.Z - b.At.Z), down = a.High - b.High;

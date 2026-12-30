@@ -34,6 +34,7 @@ namespace FishMMO.UnitTests
 		/// <summary>The longest a default dungeon may take to plan and lay, milliseconds.</summary>
 		private const double Budget = 300.0;
 		private readonly List<Object> made = new List<Object>();
+		private bool fromKits;
 
 		[SetUp]
 		public void SetUp()
@@ -58,6 +59,12 @@ namespace FishMMO.UnitTests
 				}
 			}
 			made.Clear();
+			if (fromKits)
+			{
+				// The next test's kits are others.
+				fromKits = false;
+				EditorUtility.UnloadUnusedAssetsImmediate();
+			}
 		}
 
 		private T Keep<T>(T thing) where T : Object
@@ -233,6 +240,27 @@ namespace FishMMO.UnitTests
 		}
 
 		// ── A client that differs ────────────────────────────────────
+
+		/// <summary>A browser is sent the plan and lays it a little a frame: it has to be the dungeon everybody else works out.</summary>
+		[Test]
+		public void APlanThatWasSent_LaysTheSameDungeon([Values(11ul, 12ul)] ulong seed)
+		{
+			RandomDungeonOrder order = Plain(1, seed);
+			RandomDungeon server = order.Make(), laid = null;
+			IEnumerator<int> steps = order.Lay((byte[])server.PlanBytes.Clone(), made => laid = made);
+			int count = 0;
+			for (; steps.MoveNext(); count++)
+			{
+				Assert.IsNull(laid, "nothing is given before all of it is laid");
+			}
+			Assert.Greater(count, 10);
+			Assert.AreEqual(server.Hash, laid.Hash);
+			CollectionAssert.AreEqual(server.PlanBytes, laid.PlanBytes);
+			CollectionAssert.AreEqual(server.Build.Pieces, laid.Build.Pieces);
+			Assert.AreEqual(server.Build.Marks.Count, laid.Build.Marks.Count);
+			Assert.AreEqual(server.Build.Flames.Count, laid.Build.Flames.Count);
+			Assert.Throws<FormatException>(() => order.Lay(new byte[] { 200, 1, 2 }, made => { }).MoveNext());
+		}
 
 		[Test]
 		public void AClientWhoseDungeonDiffers_KnowsIt()
@@ -531,20 +559,31 @@ namespace FishMMO.UnitTests
 		// ── Built from the project's kits ────────────────────────────
 
 		/// <summary>A design of two variants from the kits the project has: one kit alone, and up to three together.</summary>
-		private RandomDungeonDesign FromKits(int number)
+		/// <summary>One of the kits a dungeon can be built from. Only those that are tried are loaded: a kit brings every picture of its own along, and there are hundreds.</summary>
+		private static DungeonKit OneOf(List<string> names, DungeonRandom random, bool built)
 		{
-			var kits = new List<DungeonKit>();
-			List<DungeonKit> all = WorldEditorAssets.FindAll<DungeonKit>();
-			foreach (DungeonKit kit in all)
+			var left = new List<string>(names);
+			while (left.Count > 0)
 			{
-				// A base only lends its pieces to others.
-				if (kit.Variants((int)DungeonRole.Floor) > 0 && !all.Exists(other => other != kit && other.Base == kit))
+				string name = random.Pick(left);
+				left.Remove(name);
+				DungeonKit kit = DungeonKitLibrary.Kit(name);
+				// The bases only lend their pieces.
+				if (kit != null && !kit.name.StartsWith("Base ", StringComparison.Ordinal) && kit.Variants((int)DungeonRole.Floor) > 0 && (!built || kit.Forms.Contains(SpaceForm.Built)))
 				{
-					kits.Add(kit);
+					return kit;
 				}
 			}
-			Assert.IsNotEmpty(kits, "The project has no dungeon kits: build them on the Dungeons page first.");
-			kits.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+			Assert.Fail("No kit can build a dungeon.");
+			return null;
+		}
+
+		private RandomDungeonDesign FromKits(int number)
+		{
+			fromKits = true;
+			var names = new List<string>(DungeonKitLibrary.Made());
+			names.Sort(string.CompareOrdinal);
+			Assert.IsNotEmpty(names, "The project has no dungeon kits: build them on the Dungeons page first.");
 			RandomDungeonDesign design = Keep(ScriptableObject.CreateInstance<RandomDungeonDesign>());
 			design.SceneName = $"A Test Random Dungeon {number}";
 			design.Variants.Clear();
@@ -552,11 +591,10 @@ namespace FishMMO.UnitTests
 			{
 				var variant = new RandomDungeonVariant { Name = $"{v}", Settings = Sized(DungeonProofTests.Settings(number * 2 + v, false), number) };
 				var random = new DungeonRandom((ulong)(number * 2 + v));
-				List<DungeonKit> built = kits.FindAll(kit => kit.Forms.Contains(SpaceForm.Built));
-				variant.Kits.Add(random.Pick(built.Count > 0 ? built : kits));
+				variant.Kits.Add(OneOf(names, random, true));
 				for (int k = 0; k < 2 * v; k++)
 				{
-					DungeonKit more = random.Pick(kits);
+					DungeonKit more = OneOf(names, random, false);
 					if (!variant.Kits.Contains(more))
 					{
 						variant.Kits.Add(more);
@@ -596,6 +634,51 @@ namespace FishMMO.UnitTests
 			Assert.Greater(shape.Blocks.Count, 0);
 			Assert.AreEqual(0, shape.Meshes.Count, "a server draws nothing");
 			shape.Release();
+		}
+
+		/// <summary>Once it stands, a dungeon keeps nothing of what it was made from, and one walks on it all the same.</summary>
+		[Test]
+		public void WhatItWasMadeFrom_IsLetGo_OnceItStands()
+		{
+			RandomDungeonHost host = Stand(FromKits(2), SeedOf(2), 6);
+			ModularShape shape = host.Building.Shape;
+			int solids = host.Building.GetComponentsInChildren<Collider>().Length, pieces = host.Dungeon.Build.Pieces.Count;
+			Assert.Greater(pieces, 100);
+			Vector3 over = host.World(host.Dungeon.Arrival(0).Position) + Vector3.up;
+			Assert.IsTrue(Physics.Raycast(over, Vector3.down, out RaycastHit before, 3f));
+			host.Rest();
+			Assert.AreEqual(0, host.Dungeon.Build.Pieces.Count);
+			Assert.AreEqual(solids, host.Building.GetComponentsInChildren<Collider>().Length);
+			// One that comes in parts goes on being built from, here in the editor; on a server nothing of it does.
+			if (host.Building.Stream == null)
+			{
+				Assert.IsTrue(shape.Shells.TrueForAll(shell => shell == null || !shell.isReadable), "what is solid is kept a second time");
+			}
+			else
+			{
+				shape.Rest();
+				Assert.IsTrue(shape.Shells.TrueForAll(shell => shell == null || !shell.isReadable), "what is solid is kept a second time where nothing is seen");
+			}
+			Physics.SyncTransforms();
+			Assert.IsTrue(Physics.Raycast(over, Vector3.down, out RaycastHit after, 3f));
+			Assert.AreEqual(before.distance, after.distance, 1e-4f);
+		}
+
+		/// <summary>What a player holds of a great dungeon and what a server does, counted from the real thing.</summary>
+		[Test]
+		public void ADungeon_TakesNoMoreMemoryThanItMay([Values(1, 4)] int areas)
+		{
+			RandomDungeonDesign design = FromKits(0);
+			design.Variants[0].Settings.Areas = areas;
+			DungeonMemory memory = DungeonMemory.Of(design, RandomDungeonCheck.Plan(design, SeedOf(areas), 0));
+			TestContext.WriteLine($"{areas}: {memory.Words}\n{memory.Details}");
+			Assert.Greater(memory.Seen, 0.5);
+			Assert.Greater(memory.Light, 0.5);
+			Assert.Greater(memory.ServerSolid + memory.ServerBoxes, 0.1);
+			Assert.Less(memory.Web, DungeonMemory.MostOfPlayer, memory.Details);
+			Assert.Less(memory.Player, DungeonMemory.MostOfPlayer, memory.Details);
+			Assert.Less(memory.Server, DungeonMemory.MostOfServer, memory.Details);
+			Assert.IsTrue(memory.Fits);
 		}
 
 		[Test]
@@ -757,6 +840,16 @@ namespace FishMMO.UnitTests
 			Physics.SyncTransforms();
 			Assert.IsTrue(Physics.Raycast(marker.transform.position + Vector3.up, Vector3.down, 3f), "and a floor under it");
 			Assert.IsFalse(host.Holds(marker.transform.position), "whoever stands there is brought into the dungeon");
+			var boundary = Object.FindAnyObjectByType<SceneBoundary>();
+			Assert.IsNotNull(boundary, "a scene without a boundary is no world scene to the server");
+			var within = new Bounds(boundary.GetBoundaryOffset(), boundary.GetBoundarySize());
+			Assert.IsTrue(within.Contains(marker.transform.position), "whoever is set down there stays there");
+			for (int slot = 0; slot < RandomDungeonSlots.Count; slot++)
+			{
+				var half = new Vector3(RandomDungeonSlots.Widest * 0.5f, 0f, RandomDungeonSlots.Widest * 0.5f);
+				Vector3 middle = RandomDungeonSlots.Middle(slot);
+				Assert.IsTrue(within.Contains(middle - half) && within.Contains(middle + half + Vector3.up * RandomDungeonSlots.Highest), $"place {slot} lies outside, and the server would take everybody out of it");
+			}
 		}
 	}
 }

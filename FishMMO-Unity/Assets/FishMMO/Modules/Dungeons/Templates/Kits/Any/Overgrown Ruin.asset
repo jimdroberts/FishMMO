@@ -162,5 +162,15 @@ MonoBehaviour:
   - Surface: 119
     Material: {fileID: 2100000, guid: 32a6e4e02aee1c4bf4e4d04773f237d8, type: 2}
     Together: {fileID: 2100000, guid: 9a35534e368a00c9a8673769342d9a6e, type: 2}
+  - Surface: 120
+    Material: {fileID: 2100000, guid: b0a1f7ea13b83fef74c6cc57ce002968, type: 2}
+    Together: {fileID: 2100000, guid: 9a35534e368a00c9a8673769342d9a6e, type: 2}
+  - Surface: 121
+    Material: {fileID: 2100000, guid: 7299e714f48f18f6559964f77deba130, type: 2}
+    Together: {fileID: 2100000, guid: 9a35534e368a00c9a8673769342d9a6e, type: 2}
+  - Surface: 122
+    Material: {fileID: 2100000, guid: ccce0dc6b8281976841c84d5bfd96f33, type: 2}
+    Together: {fileID: 2100000, guid: 9a35534e368a00c9a8673769342d9a6e, type: 2}
   Furnishings: []
+  Carvings: []
   Shared: {fileID: 2100000, guid: d2fe75b06734620dd54204922c2cb437, type: 2}

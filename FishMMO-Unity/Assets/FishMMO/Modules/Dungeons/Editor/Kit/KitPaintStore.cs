@@ -61,7 +61,7 @@ namespace FishMMO.Shared.Dungeons
 			}
 			string body = ice ? KitPaint.GlacierBody : kinds.TryGetValue(name, out string known) ? known : KitPaint.CragBody;
 			path = Prefix + "~" + body;
-			metres = KitPaint.MetresOf(body);
+			metres = DungeonSwaps.MetresOf(body);
 			return true;
 		}
 
@@ -106,7 +106,7 @@ namespace FishMMO.Shared.Dungeons
 							return false;
 						}
 						path = Prefix + "~" + body;
-						metres = KitPaint.MetresOf(body);
+						metres = DungeonSwaps.MetresOf(body);
 						return true;
 					}
 				}
@@ -146,15 +146,26 @@ namespace FishMMO.Shared.Dungeons
 					return false;
 				}
 			}
+			if (colour.HasValue && DungeonSwaps.PictureOf(parts[1])?.KeepsColour == true)
+			{
+				// Somebody's own pictures, to be seen as they are.
+				colour = null;
+			}
 			path = Prefix + (colour.HasValue ? "~" : string.Empty) + parts[1] + finish;
-			metres = KitPaint.MetresOf(parts[1]);
+			metres = DungeonSwaps.MetresOf(parts[1]);
 			return true;
 		}
+
+		/// <summary>What a painted surface is called by the painter: <c>paint:~Stone+Mossy</c> is Stone.</summary>
+		public static string BodyOf(string path) => path.Substring(Prefix.Length).TrimStart('~').Split('+')[0];
+
+		/// <summary>What somebody's own pictures in place of a painted surface are made from; null when it is painted.</summary>
+		public static string GivenPrint(string path) => DungeonSwaps.PicturePrint(BodyOf(path));
 
 		/// <summary>One map of a painted surface, <paramref name="side"/> pixels square.</summary>
 		public static Color32[] Map(string path, ProceduralArtLookArrays.Kind kind, int side)
 		{
-			string name = path.Substring(Prefix.Length), file = $"{Folder}/{name.Replace('~', '-')} {kind} {side} v{Version}.bin";
+			string name = path.Substring(Prefix.Length), given = GivenPrint(path), file = $"{Folder}/{name.Replace('~', '-')} {kind} {side} v{Version}{(given != null ? " " + Hash128.Compute(given) : string.Empty)}.bin";
 			if (File.Exists(file))
 			{
 				byte[] kept = File.ReadAllBytes(file);
@@ -170,7 +181,9 @@ namespace FishMMO.Shared.Dungeons
 			}
 			bool pale = name[0] == '~';
 			string[] parts = name.Substring(pale ? 1 : 0).Split('+');
-			KitPaint paint = KitPaint.Of(parts[0], parts.Length > 1 ? parts[1] : null, side);
+			PictureSwap swap = DungeonSwaps.PictureOf(parts[0]);
+			string finish = parts.Length > 1 ? parts[1] : null;
+			KitPaint paint = swap != null ? SwapPictures.Paint(swap, parts[0], finish, side) : KitPaint.Of(parts[0], finish, side);
 			if (pale)
 			{
 				paint.Fade(Pale);

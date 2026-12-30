@@ -49,7 +49,8 @@ namespace FishMMO.Shared.Dungeons
 		private readonly DungeonPlan plan;
 		private readonly Way[] ways;
 		private readonly bool[] shut;
-		private readonly int[] used;
+		/// <summary>For every cell of the grid its number among those in use, or -1; and the other way about. All that follows is kept for the first only.</summary>
+		private readonly int[] numbers, places;
 		private readonly int[] exits;
 		private int exitCount;
 
@@ -66,25 +67,42 @@ namespace FishMMO.Shared.Dungeons
 		// The two ends of the shaft in hand, in cells, and the way from the one to the other.
 		private int ax, ay, az, bx, by, bz, from;
 
-		public DungeonSight(DungeonPlan plan)
+		/// <param name="numbers">The cells in use where somebody has numbered them already, in the order of the grid (<see cref="DungeonLightField"/>).</param>
+		public DungeonSight(DungeonPlan plan, int[] numbers = null, int[] places = null)
 		{
 			this.plan = plan;
-			int cells = plan.SizeX * plan.SizeY * plan.SizeZ, longest = plan.SizeX + plan.SizeY + plan.SizeZ;
-			ways = new Way[cells * Ways];
-			shut = new bool[cells * 4];
-			accepted = new bool[cells];
-			stamps = new int[cells];
-			var list = new List<int>();
+			int longest = plan.SizeX + plan.SizeY + plan.SizeZ;
+			if (numbers == null || places == null)
+			{
+				numbers = new int[plan.SizeX * plan.SizeY * plan.SizeZ];
+				Array.Fill(numbers, -1);
+				var list = new List<int>();
+				foreach (Cell c in plan.AllCells())
+				{
+					if (plan[c].Use != CellUse.Empty)
+					{
+						list.Add((c.Y * plan.SizeZ + c.Z) * plan.SizeX + c.X);
+					}
+				}
+				list.Sort();
+				places = list.ToArray();
+				for (int i = 0; i < places.Length; i++)
+				{
+					numbers[places[i]] = i;
+				}
+			}
+			this.numbers = numbers;
+			this.places = places;
+			int used = places.Length;
+			ways = new Way[used * Ways];
+			shut = new bool[used * 4];
+			accepted = new bool[used];
+			stamps = new int[used];
 			int openings = 0;
 			var open = new List<int>();
-			foreach (Cell c in plan.AllCells())
+			for (int i = 0; i < used; i++)
 			{
-				if (plan[c].Use == CellUse.Empty)
-				{
-					continue;
-				}
-				int i = Index(c);
-				list.Add(i);
+				Cell c = CellAt(i);
 				for (int way = 0; way < Ways; way++)
 				{
 					ways[i * Ways + way] = WayOf(c, way);
@@ -98,10 +116,9 @@ namespace FishMMO.Shared.Dungeons
 					}
 				}
 			}
-			used = list.ToArray();
-			order = new int[used.Length];
-			distances = new int[used.Length];
-			stack = new int[used.Length + 1];
+			order = new int[used];
+			distances = new int[used];
+			stack = new int[used + 1];
 			exits = new int[openings];
 			// For an eye outside the grid as well (Near).
 			counts = new int[longest + 8];
@@ -111,6 +128,9 @@ namespace FishMMO.Shared.Dungeons
 			sunlit = new bool[airy.Length * spaces.Length];
 			casters = new bool[airy.Length * spaces.Length];
 		}
+
+		/// <summary>How much memory its tables take.</summary>
+		public long Bytes => ways.Length + shut.Length + accepted.Length + stamps.Length * 4L + (order.Length + distances.Length + stack.Length + exits.Length + counts.Length) * 4L + sunlit.Length + casters.Length;
 
 		/// <summary>Whether a space was seen since <see cref="Forget"/>.</summary>
 		public bool Sees(int space) => space < 0 || space >= spaces.Length || spaces[space];
@@ -138,7 +158,7 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>Whether a cell was seen by the last <see cref="Look"/>. For tests.</summary>
-		public bool Saw(Cell c) => plan.Inside(c) && accepted[Index(c)];
+		public bool Saw(Cell c) => Holds(c) && accepted[Index(c)];
 
 		/// <summary>Whether a cell is in one of the dungeon's spaces.</summary>
 		public bool Holds(Cell c) => plan.Inside(c) && plan[c].Use != CellUse.Empty;
@@ -166,7 +186,8 @@ namespace FishMMO.Shared.Dungeons
 
 		// ── The plan ──────────────────────────────────────────────────
 
-		private int Index(Cell c) => (c.Y * plan.SizeZ + c.Z) * plan.SizeX + c.X;
+		/// <summary>The number of a cell in use.</summary>
+		private int Index(Cell c) => numbers[(c.Y * plan.SizeZ + c.Z) * plan.SizeX + c.X];
 
 		private Way WayOf(Cell c, int way)
 		{
@@ -212,14 +233,14 @@ namespace FishMMO.Shared.Dungeons
 		{
 			for (int row = 0; row < airy.Length; row++)
 			{
-				foreach (int i in used)
+				for (int i = 0; i < places.Length; i++)
 				{
 					Cell c = CellAt(i);
 					if (plan[c].Space != airy[row] || !Airy(i))
 					{
 						continue;
 					}
-					foreach (int k in used)
+					for (int k = 0; k < places.Length; k++)
 					{
 						Cell o = CellAt(k);
 						int aside = Math.Max(Math.Abs(o.X - c.X), Math.Abs(o.Z - c.Z)), at = row * spaces.Length + plan[o].Space;
@@ -243,7 +264,11 @@ namespace FishMMO.Shared.Dungeons
 			return false;
 		}
 
-		private Cell CellAt(int index) => new Cell(index % plan.SizeX, index / (plan.SizeX * plan.SizeZ), index / plan.SizeX % plan.SizeZ);
+		private Cell CellAt(int number)
+		{
+			int index = places[number];
+			return new Cell(index % plan.SizeX, index / (plan.SizeX * plan.SizeZ), index / plan.SizeX % plan.SizeZ);
+		}
 
 		// ── Looking ───────────────────────────────────────────────────
 
@@ -265,9 +290,9 @@ namespace FishMMO.Shared.Dungeons
 			}
 			// The nearer cells first: the last cell before one on a line of sight is always nearer.
 			Array.Clear(counts, 0, counts.Length);
-			for (int i = 0; i < used.Length; i++)
+			for (int i = 0; i < places.Length; i++)
 			{
-				Cell c = CellAt(used[i]);
+				Cell c = CellAt(i);
 				int distance = Math.Min(counts.Length - 2, Math.Abs(c.X - ax) + Math.Abs(c.Y - ay) + Math.Abs(c.Z - az));
 				distances[i] = distance;
 				counts[distance + 1]++;
@@ -276,9 +301,9 @@ namespace FishMMO.Shared.Dungeons
 			{
 				counts[i] += counts[i - 1];
 			}
-			for (int i = 0; i < used.Length; i++)
+			for (int i = 0; i < places.Length; i++)
 			{
-				order[counts[distances[i]]++] = used[i];
+				order[counts[distances[i]]++] = i;
 			}
 			for (int i = 0; i < order.Length; i++)
 			{

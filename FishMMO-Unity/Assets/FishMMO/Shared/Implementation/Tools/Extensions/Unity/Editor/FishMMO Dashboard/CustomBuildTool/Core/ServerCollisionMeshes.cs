@@ -8,7 +8,7 @@ using UnityEngine;
 namespace FishMMO.Shared.CustomBuildTool.Core
 {
 	/// <summary>
-	/// Which generated biome meshes the dedicated server needs: the ones something collides with.
+	/// Which generated meshes the dedicated server needs: the ones something collides with.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -19,6 +19,10 @@ namespace FishMMO.Shared.CustomBuildTool.Core
 	/// mesh). Everything else under <see cref="PayloadMeshFolder"/> is stripped from server content.
 	/// </para>
 	/// <para>
+	/// The pieces that dungeons and buildings are put together from (<see cref="KitFolders"/>) carry their solid shape as boxes or
+	/// as a mesh of its own beside the drawn ones, several to a file: there the rule goes by the mesh and not only by the file.
+	/// </para>
+	/// <para>
 	/// The keep-set errs towards keeping: a prefab override of a mesh field is kept whether it belongs to a collider or a
 	/// renderer, because a stripped collision mesh would let a body walk through a rock, while a kept render mesh only
 	/// costs memory.
@@ -26,8 +30,31 @@ namespace FishMMO.Shared.CustomBuildTool.Core
 	/// </remarks>
 	public static class ServerCollisionMeshes
 	{
-		/// <summary>The folder of generated biome meshes the rule applies to; meshes anywhere else are never stripped.</summary>
+		/// <summary>The folder of generated biome meshes the rule applies to; besides it only <see cref="KitFolders"/>.</summary>
 		public const string PayloadMeshFolder = "Assets/Prefabs/Shared/Biomes/Generated/Payload/Meshes/";
+
+		/// <summary>The generated pieces of dungeons and buildings, whose files hold drawn and solid meshes side by side.</summary>
+		public static readonly string[] KitFolders =
+		{
+			"Assets/Prefabs/Shared/Biomes/Generated/Dungeons/",
+			"Assets/Prefabs/Shared/Biomes/Generated/Structures/",
+			"Assets/Prefabs/Shared/Biomes/Generated/StructureStandIns/",
+		};
+
+		private static bool IsKit(string assetPath)
+		{
+			foreach (string folder in KitFolders)
+			{
+				if (assetPath.StartsWith(folder, System.StringComparison.Ordinal))
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/// <summary>One mesh of a file in the keep-set, beside the file's own GUID.</summary>
+		public static string KeyOf(string guid, long localId) => guid + ":" + localId;
 
 		private static HashSet<string> cached;
 
@@ -43,12 +70,22 @@ namespace FishMMO.Shared.CustomBuildTool.Core
 		/// <returns>Whether it is stripped.</returns>
 		public static bool IsStripped(string assetPath, HashSet<string> keep)
 		{
-			if (string.IsNullOrEmpty(assetPath) || !assetPath.StartsWith(PayloadMeshFolder, System.StringComparison.Ordinal))
+			if (string.IsNullOrEmpty(assetPath) || !assetPath.StartsWith(PayloadMeshFolder, System.StringComparison.Ordinal) && !IsKit(assetPath))
 			{
 				return false;
 			}
 			string guid = AssetDatabase.AssetPathToGUID(assetPath);
 			return !string.IsNullOrEmpty(guid) && keep != null && !keep.Contains(guid);
+		}
+
+		/// <summary>The same for one mesh of a file: of a kit's file that something collides with, the meshes nothing collides with go too.</summary>
+		/// <param name="assetPath">The mesh asset's path.</param>
+		/// <param name="localId">The mesh's number in that file.</param>
+		/// <param name="keep">The collision keep-set.</param>
+		public static bool IsStripped(string assetPath, long localId, HashSet<string> keep)
+		{
+			return IsStripped(assetPath, keep)
+				|| !string.IsNullOrEmpty(assetPath) && keep != null && IsKit(assetPath) && !keep.Contains(KeyOf(AssetDatabase.AssetPathToGUID(assetPath), localId));
 		}
 
 		/// <summary>Collects every mesh GUID that something in the project collides with.</summary>
@@ -67,9 +104,10 @@ namespace FishMMO.Shared.CustomBuildTool.Core
 				for (int i = 0; i < set.Prototypes.Length; i++)
 				{
 					Mesh mesh = set.Prototypes[i].Mesh;
-					if (mesh != null && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(mesh, out string meshGuid, out long _))
+					if (mesh != null && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(mesh, out string meshGuid, out long meshId))
 					{
 						keep.Add(meshGuid);
+						keep.Add(KeyOf(meshGuid, meshId));
 					}
 				}
 			}
@@ -87,14 +125,14 @@ namespace FishMMO.Shared.CustomBuildTool.Core
 		}
 
 		private static readonly Regex DocumentHeader = new Regex(@"^--- !u!(\d+) ", RegexOptions.Multiline | RegexOptions.Compiled);
-		private static readonly Regex MeshField = new Regex(@"^\s+m_Mesh: \{fileID: -?\d+, guid: ([0-9a-f]{32})", RegexOptions.Multiline | RegexOptions.Compiled);
-		private static readonly Regex MeshOverride = new Regex(@"propertyPath: m_Mesh\s*\n\s*value:[^\n]*\n\s*objectReference: \{fileID: -?\d+, guid: ([0-9a-f]{32})", RegexOptions.Compiled);
+		private static readonly Regex MeshField = new Regex(@"^\s+m_Mesh: \{fileID: (-?\d+), guid: ([0-9a-f]{32})", RegexOptions.Multiline | RegexOptions.Compiled);
+		private static readonly Regex MeshOverride = new Regex(@"propertyPath: m_Mesh\s*\n\s*value:[^\n]*\n\s*objectReference: \{fileID: (-?\d+), guid: ([0-9a-f]{32})", RegexOptions.Compiled);
 
 		/// <summary>The Unity class id of <see cref="MeshCollider"/> in YAML documents.</summary>
 		public const int MeshColliderClassId = 64;
 
 		/// <summary>
-		/// Adds to <paramref name="keep"/> the mesh GUIDs a text prefab or scene collides with: each MeshCollider document's
+		/// Adds to <paramref name="keep"/> the mesh GUIDs, and each mesh by its number in its file, that a text prefab or scene collides with: each MeshCollider document's
 		/// mesh, and every prefab-instance override of a mesh field (kept whatever component it belongs to).
 		/// </summary>
 		/// <param name="yaml">The file's text.</param>
@@ -117,13 +155,20 @@ namespace FishMMO.Shared.CustomBuildTool.Core
 				Match mesh = MeshField.Match(yaml.Substring(start, end - start));
 				if (mesh.Success)
 				{
-					keep.Add(mesh.Groups[1].Value);
+					Add(mesh, keep);
 				}
 			}
 			foreach (Match over in MeshOverride.Matches(yaml))
 			{
-				keep.Add(over.Groups[1].Value);
+				Add(over, keep);
 			}
+		}
+
+		private static void Add(Match mesh, HashSet<string> keep)
+		{
+			string guid = mesh.Groups[2].Value;
+			keep.Add(guid);
+			keep.Add(guid + ":" + mesh.Groups[1].Value);
 		}
 	}
 }

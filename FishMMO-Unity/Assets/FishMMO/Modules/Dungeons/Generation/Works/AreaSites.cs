@@ -43,6 +43,8 @@ namespace FishMMO.Shared.Dungeons
 		internal readonly List<Cell> MadeDecks = new List<Cell>(), MadeSteps = new List<Cell>();
 		/// <summary>The middle of it, at its bottom.</summary>
 		internal readonly Vector3 Middle;
+		/// <summary>Where something moves by itself.</summary>
+		private readonly HashSet<Cell> moving = new HashSet<Cell>();
 		private readonly int[] free;
 		private readonly bool[] taken;
 		/// <summary>By column: whether something stands on the ground there that nobody walks through.</summary>
@@ -56,6 +58,13 @@ namespace FishMMO.Shared.Dungeons
 			free = new int[surface.CountX * surface.CountZ];
 			taken = new bool[free.Length];
 			stood = new bool[free.Length];
+			foreach (DungeonMover mover in Plan.Movers)
+			{
+				if (mover.Space == Space)
+				{
+					DungeonMovers.Fill(Plan, mover, moving);
+				}
+			}
 			long sumX = 0, sumZ = 0, count = 0;
 			for (int z = surface.FromZ; z < surface.FromZ + surface.CountZ; z++)
 			{
@@ -78,7 +87,7 @@ namespace FishMMO.Shared.Dungeons
 					for (int from = roof; from >= surface.Bottom; from--)
 					{
 						int clear = 0;
-						while (!Mine(new Cell(x, from + 1, z)) && from - clear >= surface.Bottom && Mine(new Cell(x, from - clear, z)) && Plan[new Cell(x, from - clear, z)].Use == CellUse.Air)
+						while (!Mine(new Cell(x, from + 1, z)) && from - clear >= surface.Bottom && Mine(new Cell(x, from - clear, z)) && Clear(new Cell(x, from - clear, z)))
 						{
 							clear++;
 						}
@@ -91,17 +100,21 @@ namespace FishMMO.Shared.Dungeons
 					if (surface.Open(x, z))
 					{
 						int y = surface.Bottom + 1;
-						while (Mine(new Cell(x, y, z)) && Plan[new Cell(x, y, z)].Use == CellUse.Air)
+						while (Mine(new Cell(x, y, z)) && Clear(new Cell(x, y, z)))
 						{
 							y++;
 						}
-						free[At(x, z)] = y - surface.Bottom;
+						// Not where something comes up out of the bottom.
+						free[At(x, z)] = moving.Contains(new Cell(x, surface.Bottom, z)) ? 0 : y - surface.Bottom;
 					}
 					Column(x, z, roof);
 				}
 			}
 			Middle = count == 0 ? Vector3.zero : new Vector3((sumX / (float)count + 0.5f) * Size, surface.Height, (sumZ / (float)count + 0.5f) * Size);
 		}
+
+		/// <summary>Air that nothing passes through.</summary>
+		private bool Clear(Cell c) => Plan[c].Use == CellUse.Air && !moving.Contains(c);
 
 		internal bool Mine(Cell c) => Plan[c].Space == Space && Plan[c].Use != CellUse.Empty;
 

@@ -446,6 +446,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 7
@@ -467,6 +471,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 8
@@ -488,6 +496,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 9
@@ -509,6 +521,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 10
@@ -530,6 +546,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 11
@@ -551,6 +571,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 12
@@ -572,6 +596,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 13
@@ -593,6 +621,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 14
@@ -614,6 +646,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 15
@@ -635,6 +671,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 16
@@ -656,6 +696,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 17
@@ -677,6 +721,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 18
@@ -698,5 +746,9 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1

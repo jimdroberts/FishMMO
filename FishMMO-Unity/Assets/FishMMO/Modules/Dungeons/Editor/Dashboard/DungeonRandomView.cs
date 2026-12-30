@@ -104,6 +104,7 @@ namespace FishMMO.Shared.Dungeons
 			Box(bar, "dungeons-tabs__space");
 			needsOne.Add(Press(bar, "Another one", "Shows another of the dungeons it can turn into.", Another));
 			needsOne.Add(Press(bar, $"Try {SeedsToTry} seeds", "Makes a hundred of its dungeons and says whether every one can be finished.", TrySeeds));
+			needsOne.Add(Press(bar, "Weigh it", "Stands it up for a moment and says how much memory it takes, on a player's machine and on the server. Takes some seconds.", Weigh));
 			needsOne.Add(Press(bar, "Look in the Scene view", "Stands it in the open scene. It is never saved.", ShowInScene));
 			needsOne.Add(Press(bar, "Film it", "Flies through this one, and makes a film of it if you like.", () =>
 			{
@@ -319,6 +320,27 @@ namespace FishMMO.Shared.Dungeons
 		{
 			new DungeonPreview(dungeon.Plan, design.Variants[dungeon.Variant].Kits, dungeon.Build).ShowInScene();
 			page.Say(null, "It stands in the open scene until you take it away, and is never saved with it.", null, "Take it away", page.TakeAway);
+		}
+
+		private void Weigh()
+		{
+			DungeonMemory memory;
+			try
+			{
+				EditorUtility.DisplayProgressBar("Memory", "Standing it up…", 0.4f);
+				memory = DungeonMemory.Of(design, dungeon);
+			}
+			finally
+			{
+				EditorUtility.ClearProgressBar();
+			}
+			bool good = memory.Fits;
+			var notes = new List<string>(memory.Lines());
+			if (!good)
+			{
+				notes.Add($"It should be no more than {DungeonMemory.MostOfPlayer:0} MB for a player and {DungeonMemory.MostOfServer:0} MB for the server: fewer great areas, fewer kits or a smaller grid bring it down.");
+			}
+			page.Say(good ? "dungeons-notice--good" : "dungeons-notice--bad", memory.Words, notes);
 		}
 
 		private void TrySeeds()

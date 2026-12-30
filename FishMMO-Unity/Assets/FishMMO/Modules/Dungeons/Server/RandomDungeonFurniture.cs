@@ -23,6 +23,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 		/// <returns>How many networked objects were spawned.</returns>
 		public static int Put(RandomDungeonHost host, List<string> problems)
 		{
+			int spawned = 0;
+			IEnumerator<int> steps = Steps(host, problems);
+			while (steps.MoveNext())
+			{
+				spawned = steps.Current;
+			}
+			return spawned;
+		}
+
+		/// <summary>The same one thing a step, for a server that is being played on. Each step gives how many networked objects there are by then.</summary>
+		public static IEnumerator<int> Steps(RandomDungeonHost host, List<string> problems)
+		{
 			RandomDungeon dungeon = host.Dungeon;
 			RandomDungeonFixtures fixtures = host.Design.Fixtures;
 			Scene scene = host.gameObject.scene;
@@ -30,7 +42,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 			if (fixtures == null)
 			{
 				problems.Add("The design has no fixtures.");
-				return 0;
+				yield break;
 			}
 			List<DungeonDoor> planned = dungeon.Plan.Doors;
 			var doors = new RandomDungeonDoor[planned.Count];
@@ -51,6 +63,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 					doors[index] = door;
 					spawned++;
 				}
+				yield return spawned;
 			}
 			var plain = new GameObject("Dungeon Fixtures");
 			plain.SetActive(false);
@@ -76,14 +89,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 					case DungeonMarkKind.WayOut:
 						WayOut(plain.transform, mark);
 						break;
+					default:
+						continue;
 				}
+				yield return spawned;
 			}
 			for (int i = 0; i < dungeon.Plan.Traps.Count; i++)
 			{
 				Trap(plain.transform, fixtures, dungeon.Plan, dungeon.Plan.Traps[i], problems);
+				yield return spawned;
 			}
 			plain.SetActive(true);
-			return spawned;
+			yield return spawned;
 		}
 
 		private static int Lock(GameObject prefab, in DungeonMark mark, Vector3 at, int door, RandomDungeonDoor[] doors, RandomDungeonHost host, List<string> problems)

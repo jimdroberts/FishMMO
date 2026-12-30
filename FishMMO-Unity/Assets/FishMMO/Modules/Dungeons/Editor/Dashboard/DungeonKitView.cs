@@ -14,7 +14,7 @@ namespace FishMMO.Shared.Dungeons
 	/// The kit gallery: every kit on the left, its slots with a picture of each prefab in the middle, and on the right the one
 	/// chosen, whether it fits, and what can be done with it. A prefab dropped on a slot goes into the kit.
 	/// </summary>
-	public sealed class DungeonKitView : VisualElement
+	public sealed partial class DungeonKitView : VisualElement
 	{
 		private const string KitKey = "FishMMO.Dungeons.Kit";
 		private const float KitHeight = 46f, SlotHeight = 112f;
@@ -67,15 +67,20 @@ namespace FishMMO.Shared.Dungeons
 			title = Text(head, string.Empty, "dungeons-preset__name");
 			about = Text(head, string.Empty, "dungeons-small");
 			VisualElement bar = Box(middle, "dungeons-tabs");
+			ShowTabs(bar);
 			slotSearch = new TextField();
 			slotSearch.textEdition.placeholder = "Find a piece: wall, stairs…";
 			slotSearch.style.width = 170f;
 			slotSearch.RegisterValueChangedCallback(_ => FillSlots());
 			bar.Add(slotSearch);
 			Box(bar, "dungeons-tabs__space");
+			picker = Press(bar, "Pick in the scene", "Click on a wall or anything else of a dungeon that stands in the open scene, to come to it here.", () => Pick(!picking));
 			own = Press(bar, "Make my own from it", "A new kit that starts as this one. What you change in it does not touch this one.", MakeOwn);
 			file = Press(bar, "Show the file", null, () => EditorGUIUtility.PingObject(Kit));
 			slotList = Rows(middle, SlotHeight, MakeSlotRow, BindSlotRow, SelectionType.None);
+			pictures = Scroll(middle, "dungeons-list");
+			carved = Scroll(middle, "dungeons-list");
+			mine = Scroll(middle, "dungeons-list");
 			empty = Text(middle, string.Empty, "dungeons-help");
 			detail = Scroll(this, "dungeons-right");
 
@@ -89,7 +94,9 @@ namespace FishMMO.Shared.Dungeons
 			{
 				Undo.undoRedoPerformed -= Refresh;
 				taker?.Pause();
+				Pick(false);
 				shots.Dispose();
+				ForgetSwatches();
 				if (saver != null)
 				{
 					SaveNow();
@@ -209,10 +216,9 @@ namespace FishMMO.Shared.Dungeons
 			about.text = recipe?.About ?? (kit != null ? kit.About : string.Empty);
 			own.SetEnabled(kit != null);
 			file.SetEnabled(kit != null);
-			Show(slotList, kit != null);
-			Show(empty, kit == null);
 			empty.text = "This kit has not been made yet.\n\nOpen \"Set up\" at the top and press \"Make the kits\". Its pieces are shown here then, and you can put your own in.";
 			FillSlots();
+			RefreshMiddle();
 			RefreshDetail();
 		}
 
@@ -287,14 +293,15 @@ namespace FishMMO.Shared.Dungeons
 			GameObject prefab = number == New ? null : PrefabOf(row, number);
 			VisualElement tile = Box(parent, "dungeons-tile");
 			tile.EnableInClassList("dungeons-tile--on", chosen == row && variant == number);
-			bool mine = page.Services.Tools.IsMine(prefab);
+			DungeonSwapDesk.PieceOf(prefab, out MeshSwap swap);
+			bool mine = page.Services.Tools.IsMine(prefab) || swap != null;
 			tile.EnableInClassList("dungeons-tile--mine", mine);
 			if (prefab != null)
 			{
 				var image = new Image { pickingMode = PickingMode.Ignore, scaleMode = ScaleMode.ScaleToFit };
 				tile.Add(image);
 				shots.Show(image, kit, prefab);
-				tile.tooltip = prefab.name + (mine ? "\nYours" : string.Empty);
+				tile.tooltip = prefab.name + (swap?.Model != null ? $"\nShows your {swap.Model.name}" : mine ? "\nYours" : "\nDrop a model on it to put it in its place");
 			}
 			else
 			{
@@ -302,7 +309,13 @@ namespace FishMMO.Shared.Dungeons
 			}
 			Text(tile, number == New ? string.Empty : TileWords(kit, row, number, prefab, mine), "dungeons-tile__words").pickingMode = PickingMode.Ignore;
 			tile.RegisterCallback<ClickEvent>(_ => Choose(row, number));
-			TakesPrefabs(tile, dropped => Drop(row, number, dropped));
+			Takes(tile, TakesHere, DungeonSwapDesk.IsModelFile, dropped =>
+			{
+				if (dropped.Count > 0)
+				{
+					Given(row, number, dropped[0]);
+				}
+			});
 		}
 
 		private static string TileWords(DungeonKit kit, DungeonKitSlots.Row row, int number, GameObject prefab, bool mine)
@@ -416,13 +429,23 @@ namespace FishMMO.Shared.Dungeons
 		{
 			detail.Clear();
 			DungeonKit kit = Kit;
-			if (kit == null)
+			if (kit == null || shows == Shows.Mine)
 			{
+				return;
+			}
+			if (shows == Shows.Carved)
+			{
+				CarvedControls();
+				return;
+			}
+			if (shows == Shows.Textures)
+			{
+				PictureControls();
 				return;
 			}
 			if (chosen == null)
 			{
-				Text(detail, "Press a piece to see whether it fits and how often it is used.\n\nTo use your own, drag a prefab from the Project window onto a slot: on \"Drop your prefab here\" it joins the others, on a piece it takes that one's place.", "dungeons-help");
+				Text(detail, "To exchange a mesh, drag your model onto the piece: from the Project window, or straight from a folder. It is turned and sized to fit, and every dungeon shows it.\n\nOn \"Drop your prefab here\" a prefab joins the slot's others instead.\n\nPress a piece to see how often it is used and to change how your model stands.", "dungeons-help");
 				return;
 			}
 			DungeonKitSlots.Row row = chosen;
@@ -430,7 +453,7 @@ namespace FishMMO.Shared.Dungeons
 			GameObject prefab = number != New ? PrefabOf(row, number) : null;
 			VisualElement section = Section(detail, row.Name);
 			Text(section, row.About, "dungeons-small");
-			var put = new ObjectField(prefab != null ? "Put in its place" : "Your prefab") { objectType = typeof(GameObject), allowSceneObjects = false };
+			var put = new ObjectField(prefab != null ? "Another prefab" : "Your prefab") { tooltip = "Used as it is, in this kit only: with its own size and whatever blocks players in it.", objectType = typeof(GameObject), allowSceneObjects = false };
 			put.RegisterValueChangedCallback(evt =>
 			{
 				if (evt.newValue is GameObject given)
@@ -451,6 +474,9 @@ namespace FishMMO.Shared.Dungeons
 			Text(named, prefab.name, "dungeons-small").AddToClassList("dungeons-grow");
 			Press(named, "Show the file", null, () => EditorGUIUtility.PingObject(prefab));
 
+			MeshControls(row, number, prefab);
+
+			section = Section(detail, "How it is used");
 			VisualElement fits = Box(section, "dungeons-fit");
 			if (page.Services.Tools.Fit == null)
 			{
@@ -500,7 +526,8 @@ namespace FishMMO.Shared.Dungeons
 				}
 			}
 			section.Add(put);
-			if (page.Services.Tools.IsMine(prefab))
+			DungeonSwapDesk.PieceOf(prefab, out MeshSwap given);
+			if (page.Services.Tools.IsMine(prefab) && given == null)
 			{
 				Press(section, "Remove mine", "Takes your prefab out of the kit. The prefab itself stays in the project.", () =>
 				{

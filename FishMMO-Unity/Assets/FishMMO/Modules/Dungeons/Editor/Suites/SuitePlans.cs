@@ -53,6 +53,10 @@ namespace FishMMO.Shared.Dungeons
 					case "links": s.Links = Part(value); break;
 					// Laid round great areas: how many of them.
 					case "areas": s.Areas = Whole(value); break;
+					// One cavern in their place, so many metres across.
+					case "across": s.Cavern = Whole(value); s.Areas = Math.Max(1, s.Areas); break;
+					// What moves by itself in them: how much of it.
+					case "moving": s.Moving = Part(value); break;
 					case "lifts": s.Lifts = Whole(value); break;
 					// Under water: how much of it, and whether one has to come up for air there.
 					case "flood": s.Flood = Part(value); break;

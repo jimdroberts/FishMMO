@@ -16,6 +16,14 @@ namespace FishMMO.Shared.Modular
 			public ModularPrefab.Faces Faces;
 		}
 
+		/// <summary>
+		/// Works out what there is, from what was read of the design as it was made: once, before anything else is asked of it. Any
+		/// thread, so a large one holds nobody up.
+		/// </summary>
+		public virtual void Ripen()
+		{
+		}
+
 		/// <summary>How many there are.</summary>
 		public abstract int Count { get; }
 
@@ -33,6 +41,17 @@ namespace FishMMO.Shared.Modular
 
 		/// <summary>The kit's material for one of its lists of triangles, or null to leave that out. Main thread only.</summary>
 		public abstract Material Wears(int index, int list);
+
+		/// <summary>Reads what <see cref="Look"/> needs of the project's assets, before it is asked for. Main thread only.</summary>
+		public virtual void Prepare()
+		{
+		}
+
+		/// <summary>
+		/// Another that gives the same, and shares what this one has read and worked out, so both can be at work at the same time on
+		/// two threads; null where there is no such thing. Any thread, but not while this one is at work.
+		/// </summary>
+		public virtual ModularGrowth Twin() => null;
 
 		/// <summary>Adds what stops a body. Any thread, one at a time.</summary>
 		public abstract void Solid(int index, List<Vector3> positions, List<int> triangles);

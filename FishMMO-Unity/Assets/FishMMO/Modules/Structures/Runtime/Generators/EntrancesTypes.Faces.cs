@@ -127,6 +127,38 @@ namespace FishMMO.Shared.Structures
 				PitYard(at, EntrancesPart.PavedYard);
 			}).In("any");
 
+			List("entrance.chapel", "The walls of a chapel that lost its roof, a stair going down through its floor.", at =>
+			{
+				at.Pit(false);
+				at.Rail();
+				float deep = at.Frame.PitTo / at.S + 1.4f, wall = 4.12f, front = 0.95f;
+				int bays = Math.Max(2, (int)Math.Round((deep + front) / EntrancesParts.BayLong));
+				float each = (deep + front) / bays, grow = each / EntrancesParts.BayLong;
+				var broken = new bool[bays + 1];
+				for (int side = -1; side <= 1; side += 2)
+				{
+					for (int i = 0; i < bays; i++)
+					{
+						// What faces whoever comes has fallen first.
+						bool fell = i == 0 || i < bays - 1 && at.B.Chance(0.3f);
+						// The end of a bay that has the shaft: the one nearer the front on the left, the farther one on the right.
+						int shaft = side < 0 ? i : i + 1;
+						broken[shaft] |= fell;
+						at.Yard(fell ? EntrancesPart.ChapelBroken : EntrancesPart.ChapelBay, side * wall, 0f, front - (i + 0.5f) * each, side < 0 ? 90f : 270f, new Vector3(grow, 1f, 1f));
+					}
+				}
+				int ribs = at.B.Whole("Ribs");
+				for (int i = bays - 1; i > 0 && ribs > 0; i--)
+				{
+					if (broken[i]) continue;
+					at.Yard(EntrancesPart.ChapelRib, 0f, 0f, front - i * each);
+					ribs--;
+				}
+				at.Yard(EntrancesPart.ChapelGable, 0f, 0f, -deep);
+				at.Lights(3.4f, 2.1f);
+				PitYard(at, EntrancesPart.PavedYard);
+			}).In("any").Whole("Ribs", 1, 4, 3, "How many arches of its vault may still stand.");
+
 			List("entrance.well", "A stepped well: a long stair down to where the water was, a domed pavilion at each corner.", at =>
 			{
 				at.Pit(false);
@@ -167,6 +199,17 @@ namespace FishMMO.Shared.Structures
 				at.Lights(3.6f, 2.6f);
 				at.Weather(3.6f, 3.55f);
 			}).In("mountain", "volcanic", "cold").InPlaceOf("DungeonPortal").Tick("Guards", true, "Statues of two dwarves with their swords before them.");
+
+			List("entrance.face", "A bearded face ten metres high cut into the rock, its open mouth the way in.", at =>
+			{
+				if (at.Against == EntranceGround.Cliff) at.Mouth(EntrancesPart.BankRockWide, 0f, 0f, -0.4f, 0f, new Vector3(1.05f, 1.12f, 1f));
+				else at.Mouth(at.Hill(true), 0f, 0f, -0.2f, 0f, new Vector3(1.05f, 1.12f, 1f));
+				at.Mouth(EntrancesPart.FaceShell);
+				at.Mouth(EntrancesPart.FallenBlocks, -4.7f, 0f, 3.1f, 40f);
+				at.Floor(EntrancesPart.PavedYard, 4.6f, 4.8f);
+				at.Lights(3.1f, 1.7f);
+				at.Weather(4.2f, 2.1f);
+			}).In("mountain", "volcanic", "cold", "jungle", "desert");
 
 			List("entrance.bulkhead", "Riveted rings of iron before a ribbed iron barrel.", at =>
 			{
@@ -214,6 +257,16 @@ namespace FishMMO.Shared.Structures
 				at.Lights(2.7f, 1.5f);
 				at.Weather(3.3f, 1.7f);
 			}).In("any");
+
+			List("entrance.falls", "A cave under an overhang; a rock parts the stream above it, and a fall comes down on each side.", at =>
+			{
+				at.Crag();
+				at.Mouth(EntrancesPart.FallShell);
+				at.Floor(EntrancesPart.BeatenYard, 3.8f, 5f);
+				at.Pair(EntrancesPart.Boulders, 5.7f, 2.3f, 70f, 0f, 0.7f);
+				at.Lights(2.6f, 4.6f);
+				at.Weather(5.2f, 1.9f);
+			}).In("temperate", "jungle", "mountain", "cold", "elven");
 
 			List("entrance.sinkhole", "A hole where the ground fell in, a rough stair down one side of it to a mouth at the bottom.", at =>
 			{

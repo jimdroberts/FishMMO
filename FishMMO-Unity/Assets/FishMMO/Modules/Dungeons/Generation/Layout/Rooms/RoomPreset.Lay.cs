@@ -747,6 +747,14 @@ namespace FishMMO.Shared.Dungeons
 			{
 				to.Landmarks.Add(new DungeonLandmark { Space = -1, Cell = Put(land.Cell, 1), Side = Side(land.Side), Piece = land.Piece, Scale = land.Scale });
 			}
+			foreach (DungeonMover mover in from.Movers)
+			{
+				DungeonMover own = mover;
+				own.From = Put(mover.From, 1);
+				own.Side = Side(mover.Side);
+				own.Off = Side(mover.Off);
+				to.Movers.Add(own);
+			}
 			foreach (RoomMark mark in from.Marks)
 			{
 				to.Marks.Add(new RoomMark { Kind = mark.Kind, Cell = Put(mark.Cell, 1) });

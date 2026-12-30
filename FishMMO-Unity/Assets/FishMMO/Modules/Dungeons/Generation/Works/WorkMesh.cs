@@ -16,12 +16,14 @@ namespace FishMMO.Shared.Dungeons
 
 		/// <summary>From afar: rounder things get fewer sides, small ones are left out.</summary>
 		public bool Far;
-		/// <summary>Only ever drawn from farther away than <see cref="Off"/>: what is too small to see from there is left out too, and nothing has more sides than show. Never for what stops a body.</summary>
-		public bool Afar;
-		/// <summary>From how far away at least the coarse version is seen, in metres.</summary>
-		public const float Off = 45f;
-		// Half of what is about two pixels wide from there.
-		private const float Speck = 0.05f;
+		/// <summary>From how far away at least it is drawn, in metres: what is too small to see from there is left out too, and nothing has more sides than show. 0: from anywhere. Never for what stops a body.</summary>
+		public float From;
+		/// <summary>From how far away at least the coarse version is seen, and the coarsest, in metres.</summary>
+		public const float Off = 45f, FarOff = 110f;
+		/// <summary>Only ever drawn from afar.</summary>
+		public bool Afar => From > 0f;
+		/// <summary>Half of what is about two pixels wide from there.</summary>
+		private float Speck => From * (0.05f / Off);
 		public readonly List<Vector3> Positions = new List<Vector3>(), Normals = new List<Vector3>();
 		public readonly List<byte> Shade = new List<byte>();
 		public readonly List<int>[] Triangles = new List<int>[Lists];
@@ -42,7 +44,16 @@ namespace FishMMO.Shared.Dungeons
 		public int Round(int sides) => Far ? Math.Max(3, sides * 6 / 10) : sides;
 
 		/// <summary>So many sides for something that wide.</summary>
-		private int Round(int sides, float wide) => !Afar ? Round(sides) : Math.Min(Round(sides), wide < 0.12f ? 3 : wide < 0.4f ? 5 : wide < 1f ? 6 : wide < 2.2f ? 8 : 12);
+		private int Round(int sides, float wide)
+		{
+			if (!Afar)
+			{
+				return Round(sides);
+			}
+			// As wide as it looks from there.
+			wide *= Off / From;
+			return Math.Min(Round(sides), wide < 0.12f ? 3 : wide < 0.4f ? 5 : wide < 1f ? 6 : wide < 2.2f ? 8 : 12);
+		}
 
 		private int Point(Vector3 at, Vector3 normal, float shade)
 		{

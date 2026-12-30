@@ -24,8 +24,13 @@ namespace FishMMO.Shared.Dungeons
 		public const float FloorHeight = -720f;
 		/// <summary>The widest and the highest a dungeon may be, metres of the world: apart from its neighbours, and under the scene's own small floor.</summary>
 		public const float Widest = Spacing - 16f, Highest = 600f;
+		/// <summary>One laid round a great cavern takes this many places each way, and may be this wide.</summary>
+		public const int Broad = 3;
+		public const float Broadest = Spacing * Broad - 16f;
 
 		private readonly SortedSet<int> free = new SortedSet<int>();
+		/// <summary>Those that hold the places round them as well.</summary>
+		private readonly HashSet<int> broadly = new HashSet<int>();
 
 		public RandomDungeonSlots()
 		{
@@ -38,25 +43,69 @@ namespace FishMMO.Shared.Dungeons
 		public int Free => free.Count;
 
 		/// <summary>The lowest free place.</summary>
-		public bool TryTake(out int slot)
+		public bool TryTake(out int slot) => TryTake(false, out slot);
+
+		/// <summary>The lowest free place; for a broad one the lowest that has all those round it free as well, and takes them with it.</summary>
+		public bool TryTake(bool broad, out int slot)
 		{
-			if (free.Count == 0)
+			slot = -1;
+			// A broad one begins at the far corner: the rest then stay together, nearest to the middle.
+			foreach (int one in broad ? free.Reverse() : free)
 			{
-				slot = -1;
-				return false;
+				List<int> all = broad ? Round(one) : null;
+				if (!broad || all.Count == Broad * Broad && all.TrueForAll(free.Contains))
+				{
+					slot = one;
+					if (broad)
+					{
+						broadly.Add(one);
+						free.ExceptWith(all);
+					}
+					else
+					{
+						free.Remove(one);
+					}
+					return true;
+				}
 			}
-			slot = free.Min;
-			free.Remove(slot);
-			return true;
+			return false;
 		}
 
 		public void Give(int slot)
 		{
-			if (slot >= 0 && slot < Count)
+			if (slot < 0 || slot >= Count)
 			{
-				free.Add(slot);
+				return;
 			}
+			if (broadly.Remove(slot))
+			{
+				free.UnionWith(Round(slot));
+				return;
+			}
+			free.Add(slot);
 		}
+
+		/// <summary>A place and those that touch it, as far as there are any.</summary>
+		private static List<int> Round(int slot)
+		{
+			Vector3 middle = Middle(slot);
+			var round = new List<int>();
+			for (int i = 0; i < Count; i++)
+			{
+				Vector3 other = Middle(i);
+				if (Mathf.Abs(other.x - middle.x) < Spacing * 1.5f && Mathf.Abs(other.z - middle.z) < Spacing * 1.5f)
+				{
+					round.Add(i);
+				}
+			}
+			return round;
+		}
+
+		/// <summary>Whether a dungeon of such settings takes several places.</summary>
+		public static bool IsBroad(DungeonSettings settings) => settings != null && settings.Areas > 0 && settings.Cavern > 0;
+
+		/// <summary>Whether anything a design can turn into takes several places.</summary>
+		public static bool IsBroad(RandomDungeonDesign design) => design.Variants.Exists(variant => variant != null && IsBroad(variant.Settings));
 
 		/// <summary>The middle of a place at the height of the lowest floor; the first is the nearest to the scene's middle.</summary>
 		public static Vector3 Middle(int slot)
@@ -99,7 +148,8 @@ namespace FishMMO.Shared.Dungeons
 		{
 			float scale = DungeonScale.Of(plan.Settings);
 			float wide = Mathf.Max(plan.SizeX, plan.SizeZ) * DungeonPlan.CellSize * scale, high = plan.SizeY * DungeonPlan.StoreyHeight * scale;
-			return wide > Widest ? $"it is {wide:0} m wide, and a random dungeon has room for {Widest:0}"
+			float most = IsBroad(plan.Settings) ? Broadest : Widest;
+			return wide > most ? $"it is {wide:0} m wide, and a random dungeon has room for {most:0}"
 				: high > Highest ? $"it is {high:0} m high, and a random dungeon has room for {Highest:0}" : null;
 		}
 	}

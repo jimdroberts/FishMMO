@@ -57,11 +57,11 @@ namespace FishMMO.UnitTests
 		}
 
 		[Test]
-		public void EveryLockHasItsSealBeforeTheDoor()
+		public void EveryLockHasItsSealBeforeTheDoor([Values(0, 1000)] int first)
 		{
 			var problems = new ConcurrentBag<string>();
 			int champions = 0;
-			Parallel.For(0, 2000, new ParallelOptions { MaxDegreeOfParallelism = 6 }, i =>
+			Parallel.For(first, first + 1000, new ParallelOptions { MaxDegreeOfParallelism = 6 }, i =>
 			{
 				DungeonBuild build = DungeonPlacer.Place(DungeonGenerator.Generate(Settings(i, i % 4 == 3), (ulong)i), new PlainPieces());
 				foreach (string problem in DungeonProof.Check(build))

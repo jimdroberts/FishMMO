@@ -64,7 +64,7 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>A browser is given no more than this of any prop's texture either; how smooth and how hollow a place is needs less.</summary>
-		private const int ColourSide = 1024, NormalSide = 1024, MaskSide = 512;
+		private const int ColourSide = 1024, NormalSide = 512, MaskSide = 256;
 		private const int Version = 2;
 		/// <summary>Most cut squares held at once: a quarter of a gigabyte.</summary>
 		private const int MostHeld = 64;
@@ -214,7 +214,7 @@ namespace FishMMO.Shared.Dungeons
 					if (tile.Path != null && !stamps.TryGetValue(tile.Path, out stamp))
 					{
 						var file = new FileInfo(tile.Path);
-						stamps.Add(tile.Path, stamp = file.Exists ? $"{file.Length}" : "gone");
+						stamps.Add(tile.Path, stamp = KitPaintStore.Is(tile.Path) ? KitPaintStore.GivenPrint(tile.Path) ?? "gone" : file.Exists ? $"{file.Length}" : "gone");
 					}
 					text.Append('\n').Append(tile).Append(' ').Append(stamp);
 				}
@@ -326,7 +326,7 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>Averages down over whole pixels, or repeats them up.</summary>
-		private static Color32[] Resize(Color[] from, int wide, int high, int side)
+		internal static Color32[] Resize(Color[] from, int wide, int high, int side)
 		{
 			var to = new Color32[side * side];
 			Parallel.For(0, side, new ParallelOptions { MaxDegreeOfParallelism = 4 }, y =>

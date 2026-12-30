@@ -30,7 +30,7 @@ namespace FishMMO.Shared.Dungeons
 		private const float HazeEases = 1.6f;
 
 		private static readonly int LightsId = Shader.PropertyToID("_FishDungeonLights"), ListsId = Shader.PropertyToID("_FishDungeonLists"), GridId = Shader.PropertyToID("_FishDungeonGrid"),
-			CarriedId = Shader.PropertyToID("_FishDungeonCarried"), ToGridId = Shader.PropertyToID("_FishDungeonToGrid"), SizeId = Shader.PropertyToID("_FishDungeonSize"),
+			CarriedId = Shader.PropertyToID("_FishDungeonCarried"), ToGridId = Shader.PropertyToID("_FishDungeonToGrid"), SizeId = Shader.PropertyToID("_FishDungeonSize"), TilesId = Shader.PropertyToID("_FishDungeonTiles"),
 			NowId = Shader.PropertyToID("_FishDungeonNow"), HazeId = Shader.PropertyToID("_FishDungeonHaze"), DeepId = Shader.PropertyToID("_FishDungeonDeep"), DeepColourId = Shader.PropertyToID("_FishDungeonDeepColour"), AmbientSkyId = Shader.PropertyToID("_FishAmbientSky"), MainLightId = Shader.PropertyToID("_MainLightColor");
 
 		private static readonly List<DungeonLamps> standing = new List<DungeonLamps>();
@@ -131,6 +131,7 @@ namespace FishMMO.Shared.Dungeons
 			Shader.SetGlobalTexture(CarriedId, floats);
 			Shader.SetGlobalMatrix(ToGridId, Matrix4x4.identity);
 			Shader.SetGlobalVector(SizeId, Vector4.zero);
+			Shader.SetGlobalVector(TilesId, new Vector4(1f, 1f, 0f, 0f));
 			Shader.SetGlobalVector(NowId, new Vector4(0f, 1f, 0f, 0f));
 			Shader.SetGlobalVector(HazeId, Vector4.zero);
 			Shader.SetGlobalVector(DeepId, Vector4.zero);
@@ -180,6 +181,7 @@ namespace FishMMO.Shared.Dungeons
 				Shader.SetGlobalTexture(LightsId, lamps.LightTable != null ? lamps.LightTable : floats);
 				Shader.SetGlobalTexture(ListsId, lamps.Lists != null ? lamps.Lists : bytes);
 				Shader.SetGlobalTexture(GridId, lamps.Grid != null ? lamps.Grid : halves);
+				Shader.SetGlobalVector(TilesId, lamps.Grid != null ? new Vector4(1f / lamps.Grid.width, 1f / lamps.Grid.height, 0f, 0f) : new Vector4(1f, 1f, 0f, 0f));
 			}
 			Vector3Int size = lamps.Size;
 			Shader.SetGlobalMatrix(ToGridId, lamps.ToGrid);

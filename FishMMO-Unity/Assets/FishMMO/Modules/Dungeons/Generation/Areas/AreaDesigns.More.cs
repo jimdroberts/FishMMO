@@ -25,7 +25,7 @@ namespace FishMMO.Shared.Dungeons
 			{
 				Lands = new[] { "Geyser Basin", "Sulphur Flats", "Volcanic Temple", "Ice Geyser Field", "Cryovolcanic Plain", "Runaway Greenhouse Plain" },
 				Hollow = AreaHollow.Shaft, Plan = AreaPlan.Horseshoe, Walk = AreaWalk.Terraces, Below = AreaBelow.Water, Ways = Stood | AreaWays.Rails, Places = 3, PlaceMost = 1, Middle = 2, MiddleHigh = 30, Wild = 30, Loops = 2,
-				Landmark = AreaPieces.Organ, Stone = new Color(0.92f, 0.82f, 0.66f), Cover = new Color(0.44f, 0.26f, 0.06f), Covered = 0.5f, Glow = new Color(0.40f, 0.95f, 0.88f),
+				Moves = MoverKinds.Draft | MoverKinds.Stones, Landmark = AreaPieces.Organ, Stone = new Color(0.92f, 0.82f, 0.66f), Cover = new Color(0.44f, 0.26f, 0.06f), Covered = 0.5f, Glow = new Color(0.40f, 0.95f, 0.88f),
 				Works = new[] { Of(AreaPieces.Pipes, 1.4f), Of(AreaPieces.Vents, 1.6f), Of(WorkKind.Wheels, 0.6f), Of(WorkKind.Fans, 1f), Of(AreaPieces.Stores, 0.5f), Of(WorkKind.Falls, 0.7f), Of(WorkKind.Lamps, 0.25f), Of(WorkKind.Boulders, 0.6f), Of(WorkKind.Bowls, 1.3f) },
 				Air = new AreaAir { Under = new Color(0.16f, 0.52f, 0.50f), Over = new Color(0.62f, 0.52f, 0.38f), Ambient = new Color(0.24f, 0.22f, 0.18f), Haze = new Color(0.34f, 0.3f, 0.24f), See = 210f, Mist = new Color(0.52f, 0.56f, 0.52f), Thick = 0.22f, High = 7f, Heat = 0.8f, Motes = AreaMotes.Fumes },
 			});
@@ -59,7 +59,7 @@ namespace FishMMO.Shared.Dungeons
 			into.Add(new AreaDesign(21, "Clockwork Deep", "Wheels as wide as market squares turn in the dark, and somebody oils them.")
 			{
 				Lands = new[] { "Fortress", "Castle", "Mountain Slope", "Regolith Plain" },
-				Hollow = AreaHollow.Shaft, Plan = AreaPlan.Trefoil, Walk = AreaWalk.Rings, Below = AreaBelow.Abyss, Ways = Stood | AreaWays.Isles | AreaWays.Rails, Places = 4, PlaceLeast = 1, PlaceMost = 1, Middle = 2, MiddleHigh = 45, Wild = 10, Loops = 3, Form = SpaceForm.Built,
+				Hollow = AreaHollow.Shaft, Plan = AreaPlan.Trefoil, Walk = AreaWalk.Rings, Below = AreaBelow.Abyss, Ways = Stood | AreaWays.Isles | AreaWays.Rails, Places = 4, PlaceLeast = 1, PlaceMost = 1, Middle = 2, MiddleHigh = 45, Wild = 10, Loops = 3, Form = SpaceForm.Built, Moves = MoverKinds.Ferry | MoverKinds.Riser,
 				Landmark = AreaPieces.GreatGear, Glow = new Color(1f, 0.62f, 0.22f), Stone = new Color(0.80f, 0.74f, 0.66f),
 				Works = new[] { Of(AreaPieces.Gears, 3f, 1.3f), Of(WorkKind.Wheels, 2f, 1.2f), Of(AreaPieces.Pipes, 0.5f), Of(WorkKind.Chains, 0.8f, 1.2f), Of(AreaPieces.Stores, 0.6f), Of(AreaPieces.Carts, 0.4f), Of(WorkKind.Lamps, 1.2f), Of(WorkKind.Bowls, 0.5f), Of(AreaPieces.Scaffolds, 0.3f) },
 				Air = new AreaAir { Under = new Color(0.42f, 0.22f, 0.08f), Over = new Color(0.62f, 0.52f, 0.38f), Ambient = new Color(0.31f, 0.26f, 0.2f), Haze = new Color(0.16f, 0.13f, 0.1f), See = 260f, Mist = new Color(0.20f, 0.13f, 0.08f), Thick = 0.35f, High = 7f, Heat = 0.2f, Motes = AreaMotes.Dust | AreaMotes.Sparks },
@@ -92,7 +92,7 @@ namespace FishMMO.Shared.Dungeons
 			into.Add(new AreaDesign(28, "Blue Crevasse", "The ice opened under a ship and closed again before it had fallen; the bridges are no older than last winter.")
 			{
 				Lands = new[] { "Ice Shelf", "Glacier", "Ice Sheet", "Tidal Fracture", "Cryovolcanic Plain" },
-				Hollow = AreaHollow.Rift, Plan = AreaPlan.Fork, Walk = AreaWalk.Lattice, Below = AreaBelow.Abyss, Ways = Cut, Places = 1, PlaceMost = 1, Middle = 1, MiddleHigh = 35, Wild = 55, Loops = 4, Broken = 16,
+				Hollow = AreaHollow.Rift, Plan = AreaPlan.Fork, Walk = AreaWalk.Lattice, Below = AreaBelow.Abyss, Ways = Cut, Places = 1, PlaceMost = 1, Middle = 1, MiddleHigh = 35, Wild = 55, Loops = 4, Broken = 16, Moves = MoverKinds.Slabs,
 				Landmark = AreaPieces.WedgedShip, Glow = new Color(0.22f, 0.62f, 1f), Stone = new Color(0.46f, 0.70f, 0.96f), Cover = new Color(0.70f, 0.82f, 0.94f), Covered = 0.8f,
 				Works = new[] { Of(AreaPieces.Icicles, 2.4f, 1.3f), Of(AreaPieces.StillFalls, 0.8f), Of(WorkKind.Fans, 1.6f, 1.2f), Of(WorkKind.Crystals, 0.7f), Of(WorkKind.Beams, 1.4f, 1f), Of(WorkKind.Boulders, 0.9f), Of(AreaPieces.Stores, 0.3f), Of(WorkKind.Lamps, 0.4f) },
 				Air = new AreaAir { Under = new Color(0.05f, 0.20f, 0.52f), Over = new Color(0.66f, 0.82f, 1f), Ambient = new Color(0.12f, 0.20f, 0.32f), Haze = new Color(0.22f, 0.42f, 0.66f), See = 190f, Mist = new Color(0.12f, 0.28f, 0.52f), Thick = 0.35f, High = 8f, Motes = AreaMotes.Snow },
@@ -110,7 +110,7 @@ namespace FishMMO.Shared.Dungeons
 			{
 				Lands = new[] { "Swamp Cave", "Cave", "Swamp", "Forest", "Swamp Ruins", "Peat Bog" },
 				Hollow = AreaHollow.Cavern, Plan = AreaPlan.Beads, Rise = AreaRise.Cascade, Below = AreaBelow.Ground, Ways = Stood, Places = 3, PlaceMost = 2, Middle = 2, MiddleHigh = 25, Wild = 65, Loops = 2,
-				Landmark = AreaPieces.GreatCap, Glow = new Color(0.34f, 0.72f, 1f), Stone = new Color(0.62f, 0.60f, 0.74f), Cover = new Color(0.05f, 0.14f, 0.13f), Covered = 0.8f, Leaf = new Color(0.08f, 0.24f, 0.22f), Cloth = new Color(0.40f, 0.14f, 0.52f),
+				Moves = MoverKinds.Draft | MoverKinds.Riser, Landmark = AreaPieces.GreatCap, Glow = new Color(0.34f, 0.72f, 1f), Stone = new Color(0.62f, 0.60f, 0.74f), Cover = new Color(0.05f, 0.14f, 0.13f), Covered = 0.8f, Leaf = new Color(0.08f, 0.24f, 0.22f), Cloth = new Color(0.40f, 0.14f, 0.52f),
 				Works = new[] { Of(WorkKind.Beams, 0.4f, 1.2f), Of(AreaPieces.Caps, 1.6f, 1.1f), Of(AreaPieces.TallCaps, 2.6f, 1.3f), Of(WorkKind.Tufts, 1.8f, 1.2f), Of(AreaPieces.Flowers, 0.8f), Of(AreaPieces.Pods, 0.6f), Of(WorkKind.Strands, 0.4f, 1.2f), Of(WorkKind.Roots, 0.4f), Of(WorkKind.Teeth, 0.6f), Of(WorkKind.Boulders, 0.8f), Of(WorkKind.Falls, 0.3f) },
 				Air = new AreaAir { Under = new Color(0.12f, 0.30f, 0.46f), Over = new Color(0.36f, 0.30f, 0.56f), Ambient = new Color(0.26f, 0.31f, 0.45f), Haze = new Color(0.17f, 0.24f, 0.4f), See = 230f, Mist = new Color(0.14f, 0.24f, 0.36f), Thick = 0.25f, High = 5f, Motes = AreaMotes.Spores | AreaMotes.Fireflies },
 			});

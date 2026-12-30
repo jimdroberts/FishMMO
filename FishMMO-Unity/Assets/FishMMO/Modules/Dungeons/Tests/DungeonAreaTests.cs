@@ -5,6 +5,7 @@ using NUnit.Framework;
 using UnityEngine;
 using FishMMO.Shared;
 using FishMMO.Shared.Dungeons;
+using FishMMO.Shared.Modular;
 
 namespace FishMMO.UnitTests
 {
@@ -125,6 +126,106 @@ namespace FishMMO.UnitTests
 					}
 				}
 			}
+		}
+
+		private static List<Cell> Marked(DungeonPlan plan, DungeonSpace space, RoomMarkKind kind) => plan.RoomMarks.Where(mark => mark.Space == space.Id && mark.Kind == kind).Select(mark => mark.Cell).ToList();
+
+		[Test]
+		public void EveryPrize_CanBeComeTo_AndComeBackFrom_AndEveryViewOnFoot([ValueSource(nameof(Designs))] int design)
+		{
+			DungeonPlan plan = Plan(design, 3);
+			DungeonSpace space = Area(plan).Space;
+			var walk = new DungeonWalk(plan);
+			Cell start = walk.StandIn(plan.Spaces[plan.StartSpace]);
+			var foot = new DungeonWalk.Means { Keys = -1, Secrets = true, OneWaysOpen = true };
+			DungeonWalk.Means leaping = foot;
+			leaping.Leaps = leaping.Rides = true;
+			HashSet<Cell> walked = walk.Reach(start, foot), leapt = walk.Reach(start, leaping), back = walk.CanReturn(start, leapt, leaping);
+			foreach (Cell at in Marked(plan, space, RoomMarkKind.Chest))
+			{
+				Assert.IsTrue(leapt.Contains(at), $"nobody comes to the prize at {at.X},{at.Y},{at.Z}");
+				Assert.IsTrue(back.Contains(at), $"nobody comes back from the prize at {at.X},{at.Y},{at.Z}");
+			}
+			foreach (Cell at in Marked(plan, space, RoomMarkKind.View))
+			{
+				Assert.IsTrue(walked.Contains(at), $"one has to leap to the view at {at.X},{at.Y},{at.Z}");
+			}
+		}
+
+		[Test]
+		public void MostAreas_HaveACourseOfLeaps_WithAPrizeAtItsEnd_AndAView()
+		{
+			int courses = 0, views = 0;
+			foreach (int design in Designs)
+			{
+				DungeonPlan plan = Plan(design, 3);
+				DungeonSpace space = Area(plan).Space;
+				var walk = new DungeonWalk(plan);
+				var foot = new DungeonWalk.Means { Keys = -1, Secrets = true, OneWaysOpen = true, Rides = true };
+				HashSet<Cell> walked = walk.Reach(walk.StandIn(plan.Spaces[plan.StartSpace]), foot);
+				courses += Marked(plan, space, RoomMarkKind.Chest).Exists(at => !walked.Contains(at)) ? 1 : 0;
+				views += Marked(plan, space, RoomMarkKind.View).Count > 0 ? 1 : 0;
+			}
+			Assert.Greater(courses, Designs.Length / 2, "with a prize only leaps lead to");
+			Assert.Greater(views, Designs.Length * 2 / 3, "with a place to look out from");
+		}
+
+		[Test]
+		public void APrizeStands_WhereverOneIsPromised_ButNoMoreThanAHandful([ValueSource(nameof(Designs))] int design)
+		{
+			DungeonPlan plan = Plan(design, 3);
+			DungeonSpace space = Area(plan).Space;
+			List<Cell> promised = Marked(plan, space, RoomMarkKind.Chest);
+			int stand = DungeonPlacer.Place(plan, new PlainPieces()).Marks.Count(mark => mark.Kind == DungeonMarkKind.Chest && mark.Space == space.Id);
+			Assert.That(stand, Is.InRange(Math.Min(promised.Count, 6), 8), $"{promised.Count} were promised");
+		}
+
+		/// <summary>Plain pieces, the caves' rock carved in one.</summary>
+		private sealed class CarvedCaves : IDungeonPieceSet, IDungeonSculptSet
+		{
+			private readonly PlainPieces plain = new PlainPieces();
+
+			public bool Sculpted(int kit) => kit == 0;
+			public SpaceForm Form(int kit) => kit == 0 ? SpaceForm.Cave : SpaceForm.Built;
+			public int Variants(int kit, DungeonRole role) => plain.Variants(kit, role);
+			public float Weight(int kit, DungeonRole role, int variant) => plain.Weight(kit, role, variant);
+			public bool Flat(int kit, DungeonRole role, int variant) => plain.Flat(kit, role, variant);
+			public int FurnishingVariant(int kit, string piece, int variant) => plain.FurnishingVariant(kit, piece, variant);
+			public IReadOnlyList<string> Uses(int kit) => plain.Uses(kit);
+			public Color Fire(int kit) => plain.Fire(kit);
+			public DungeonDressing.Measure? Furnishing(int kit, string piece) => plain.Furnishing(kit, piece);
+		}
+
+		[Test]
+		public void WhereABuiltRoomOpensOnAGreatArea_ItsWallIsBrokenOut_MoreOftenInARuin()
+		{
+			var broken = new int[2];
+			foreach (int design in Designs)
+			{
+				DungeonPlan plan = Plan(design, 3);
+				float was = plan.Settings.Ruin;
+				for (int ruined = 0; ruined < 2; ruined++)
+				{
+					plan.Settings.Ruin = ruined;
+					foreach (ModularPiece piece in DungeonPlacer.Place(plan, new CarvedCaves()).Pieces)
+					{
+						if (piece.Slot < (int)DungeonRole.Breach || piece.Slot > (int)DungeonRole.BreachHigh)
+						{
+							continue;
+						}
+						broken[ruined]++;
+						Assert.AreEqual(1, piece.Kit, "it is no built wall");
+						int side = Mathf.RoundToInt(piece.Yaw / 90f) & 3;
+						Vector3 at = piece.Position - Sides.Out(side) * 0.5f + Vector3.up;
+						Cell one = new Cell(Mathf.FloorToInt(at.x / DungeonPlan.CellSize), Mathf.FloorToInt(at.y / DungeonPlan.StoreyHeight), Mathf.FloorToInt(at.z / DungeonPlan.CellSize));
+						Assert.AreEqual(EdgeKind.Arch, plan[one][side], $"no way through at {one.X},{one.Y},{one.Z}");
+						Assert.IsNotNull(AreaDesign.OfPreset(plan.Spaces[plan[one.Step(side)].Space].Preset) ?? AreaDesign.OfPreset(plan.Spaces[plan[one].Space].Preset), $"it leads to no great area at {one.X},{one.Y},{one.Z}");
+					}
+				}
+				plan.Settings.Ruin = was;
+			}
+			Assert.Greater(broken[1], 0, "no wall is broken out");
+			Assert.Greater(broken[1], broken[0]);
 		}
 
 		[Test]

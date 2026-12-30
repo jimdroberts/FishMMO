@@ -764,17 +764,16 @@ mark foe 2,4 7,6
 				DungeonPlan plan = DungeonGenerator.Generate(new DungeonSettings(), seed);
 				var field = new DungeonLightField(plan, DungeonPlacer.Place(plan, Set(SpaceForm.Built)).Flames, null);
 				field.BuildNow();
-				using var texels = new Unity.Collections.NativeArray<byte>(field.ListWidth * field.ListHeight * 4, Unity.Collections.Allocator.Temp);
-				field.WriteLists(texels);
-				Assert.AreEqual(plan.SizeZ * 6, field.ListHeight, "the rows the shader steps by");
+				byte[] texels = Lists(field);
+				int cells = plan.SizeX * plan.SizeY * plan.SizeZ;
 				foreach (Cell c in plan.AllCells())
 				{
 					if (plan[c].Use == CellUse.Empty)
 					{
 						continue;
 					}
-					int at = ((c.Z * 6 + 5) * field.ListWidth + c.Y * plan.SizeX + c.X) * 4;
-					int low = texels[at], past = texels[at + 1];
+					uint word = Word(texels, cells + (c.Y * plan.SizeZ + c.Z) * plan.SizeX + c.X);
+					int low = (int)(word >> 20 & 31), past = (int)(word >> 25 & 15);
 					Assert.AreEqual(plan[c].Use == CellUse.Stair || plan[c].Use == CellUse.Step, (low & 16) != 0, $"seed {seed} {c}");
 					for (int side = 0; side < 4; side++)
 					{
@@ -791,6 +790,150 @@ mark foe 2,4 7,6
 			Assert.Greater(flights, 20);
 			Assert.Greater(corners, 100);
 			Assert.Greater(open, 100, "mist lies across the open floor of a room");
+		}
+
+		private static byte[] Lists(DungeonLightField field)
+		{
+			using var texels = new Unity.Collections.NativeArray<byte>(DungeonLightField.ListWidth * field.ListHeight * 4, Unity.Collections.Allocator.Temp);
+			field.WriteLists(texels);
+			return texels.ToArray();
+		}
+
+		private static ushort[] Grid(DungeonLightField field)
+		{
+			using var texels = new Unity.Collections.NativeArray<ushort>(DungeonLightField.GridWidth * field.GridHeight * 4, Unity.Collections.Allocator.Temp);
+			field.WriteGrid(texels);
+			return texels.ToArray();
+		}
+
+		private static uint Word(byte[] texels, int number) => (uint)(texels[number * 4] | texels[number * 4 + 1] << 8 | texels[number * 4 + 2] << 16 | texels[number * 4 + 3] << 24);
+
+		/// <summary>What FishDungeonField.hlsl reads, in its own steps: a node of the grid, from the tile a cell is in.</summary>
+		private static Vector4 Node(DungeonPlan plan, byte[] lists, ushort[] grid, Cell cell, int x, int y, int z)
+		{
+			int cells = plan.SizeX * plan.SizeY * plan.SizeZ, wide = plan.SizeX + 3 >> 2, deep = plan.SizeZ + 3 >> 2;
+			uint tile = Word(lists, cells * 2 + ((y >> 1) * deep + (cell.Z >> 2)) * wide + (cell.X >> 2));
+			int column = (int)(tile % 100) * 20 + (y & 1) * 10 + x - (cell.X >> 2) * 8 + 1, row = (int)(tile / 100) * 10 + z - (cell.Z >> 2) * 8 + 1, at = (row * DungeonLightField.GridWidth + column) * 4;
+			return new Vector4(Mathf.HalfToFloat(grid[at]), Mathf.HalfToFloat(grid[at + 1]), Mathf.HalfToFloat(grid[at + 2]), Mathf.HalfToFloat(grid[at + 3]));
+		}
+
+		/// <summary>The two textures hold what the field says, read as the shader reads them, and take little room.</summary>
+		[Test]
+		public void TheLight_IsReadAsItWasWorkedOut([Values(3ul, 8ul)] ulong seed)
+		{
+			DungeonPlan plan = DungeonGenerator.Generate(new DungeonSettings { Areas = 1 }, seed);
+			var field = new DungeonLightField(plan, DungeonPlacer.Place(plan, Set(SpaceForm.Built)).Flames, null);
+			field.BuildNow();
+			byte[] lists = Lists(field);
+			ushort[] grid = Grid(field);
+			int cells = plan.SizeX * plan.SizeY * plan.SizeZ, looked = 0, across = 0, lit = 0, used = plan.AllCells().Count(c => plan[c].Use != CellUse.Empty);
+			var random = new DungeonRandom(seed);
+			foreach (Cell c in plan.AllCells())
+			{
+				if (plan[c].Use == CellUse.Empty || random.Range(0, 7) != 0)
+				{
+					continue;
+				}
+				// Middle nodes, between the cell's own and, where nothing stands there, on into the next cell.
+				for (int k = 0; k < 4; k++)
+				{
+					float x = random.Range(0, 100) * 0.01f, y = random.Range(0, 100) * 0.01f, z = random.Range(0, 100) * 0.01f;
+					bool acrossX = plan[c][x > 0.5f ? 1 : 3] == EdgeKind.Open, acrossZ = plan[c][z > 0.5f ? 0 : 2] == EdgeKind.Open;
+					x = acrossX ? x : Mathf.Clamp(x, 0.25f, 0.75f);
+					z = acrossZ ? z : Mathf.Clamp(z, 0.25f, 0.75f);
+					y = Mathf.Clamp(y, 0.25f, 0.75f);
+					Vector4 wanted = field.GridAt((new Vector3(c.X + x, c.Y + y, c.Z + z)) * 5f, c), read = Vector4.zero;
+					float gx = (c.X + x) * 2f - 0.5f, gy = (c.Y + y) * 2f - 0.5f, gz = (c.Z + z) * 2f - 0.5f;
+					int x0 = Mathf.FloorToInt(gx), y0 = Mathf.FloorToInt(gy + 1e-4f), z0 = Mathf.FloorToInt(gz);
+					for (int n = 0; n < 8; n++)
+					{
+						float share = ((n & 1) != 0 ? gx - x0 : 1f - gx + x0) * ((n & 2) != 0 ? gy - y0 : 1f - gy + y0) * ((n & 4) != 0 ? gz - z0 : 1f - gz + z0);
+						read += share > 1e-3f ? Node(plan, lists, grid, c, x0 + (n & 1), y0 + (n >> 1 & 1), z0 + (n >> 2)) * share : Vector4.zero;
+					}
+					Assert.Less((read - wanted).magnitude, 0.01f + wanted.magnitude * 0.01f, $"{c} at {x} {y} {z}: {read} for {wanted}");
+					looked++;
+					across += x < 0.25f || x > 0.75f || z < 0.25f || z > 0.75f ? 1 : 0;
+				}
+				int first = cells * 2 + (plan.SizeX + 3 >> 2) * plan.SizeY * (plan.SizeZ + 3 >> 2) + 3 & ~3, place = (int)(Word(lists, cells + (c.Y * plan.SizeZ + c.Z) * plan.SizeX + c.X) & 0xFFFFF);
+				if (place > 0)
+				{
+					// Its strongest light reaches it.
+					int at = (first + (place - 1) * 4) * 4, light = (lists[at] | (lists[at + 1] & 127) << 8) - 1;
+					Assert.IsTrue(light >= 0 && light < field.Lights.Count, $"{c}: light {light}");
+					Vector3 middle = new Vector3(c.X + 0.5f, c.Y + 0.5f, c.Z + 0.5f) * 5f;
+					Assert.Less((field.Lights[light].Position - middle).magnitude, field.Lights[light].Reach + 4.4f, $"{c}: light {light}");
+					lit++;
+				}
+			}
+			Assert.Greater(looked, 500);
+			Assert.Greater(across, 100);
+			Assert.Greater(lit, 50);
+			long bytes = lists.LongLength + grid.LongLength * 2;
+			Assert.Less(bytes, cells * 14L + used * 160L + 400000L, $"{bytes / 1048576f:0.0} MB for {cells} cells, {used} in use");
+		}
+
+		/// <summary>A door that opens or shuts changes some pieces of the textures, and they are then as if all had been written again.</summary>
+		[Test]
+		public void ADoorThatMoves_ChangesOnlyItsPieces()
+		{
+			int doors = 0;
+			long pieces = 0, whole = 0;
+			for (ulong seed = 1; seed <= 3; seed++)
+			{
+				DungeonPlan plan = DungeonGenerator.Generate(new DungeonSettings(), seed);
+				var field = new DungeonLightField(plan, DungeonPlacer.Place(plan, Set(SpaceForm.Built)).Flames, null);
+				field.BuildNow();
+				Assert.IsTrue(field.Anew);
+				byte[] lists = Lists(field);
+				ushort[] grid = Grid(field);
+				var listPatch = new DungeonLightPatch();
+				var gridPatch = new DungeonLightPatch();
+				Assert.IsFalse(field.WriteChanges(listPatch, gridPatch), "at first all of it is to be written");
+				field.Clean();
+				for (int i = 0; i < 12; i++)
+				{
+					DungeonDoor door = plan.Doors[i % plan.Doors.Count];
+					field.SetDoor(door.From, door.Side, i / plan.Doors.Count % 2 == 1 || (i & 1) == 0);
+					if (i % 5 == 4)
+					{
+						field.SetLight(i, (i & 1) == 0);
+					}
+					if (!field.Changed)
+					{
+						continue;
+					}
+					if (field.WriteChanges(listPatch, gridPatch))
+					{
+						foreach (DungeonLightPatch.Part part in listPatch.Pieces)
+						{
+							for (int y = 0; y < part.Height; y++)
+							{
+								System.Array.Copy(listPatch.Texels, ((part.Y + y) * listPatch.Width + part.X) * 4, lists, ((part.ToY + y) * DungeonLightField.ListWidth + part.ToX) * 4, part.Width * 4);
+							}
+						}
+						foreach (DungeonLightPatch.Part part in gridPatch.Pieces)
+						{
+							for (int y = 0; y < part.Height; y++)
+							{
+								System.Buffer.BlockCopy(gridPatch.Texels, ((part.Y + y) * gridPatch.Width + part.X) * 8, grid, ((part.ToY + y) * DungeonLightField.GridWidth + part.ToX) * 8, part.Width * 8);
+							}
+						}
+						CollectionAssert.AreEqual(Lists(field), lists, $"seed {seed}, door {i}: the lists");
+						CollectionAssert.AreEqual(Grid(field), grid, $"seed {seed}, door {i}: the grid");
+						doors++;
+						pieces += (listPatch.Width * listPatch.Height + gridPatch.Width * gridPatch.Height * 2L) * 4L;
+						whole += lists.Length + grid.Length * 2L;
+					}
+					else
+					{
+						lists = Lists(field);
+						grid = Grid(field);
+					}
+					field.Clean();
+				}
+			}
+			Assert.Greater(doors, 10);
+			Assert.Less(pieces, whole, "the pieces are more than the whole");
 		}
 
 		/// <summary>Light goes where a line goes: past piers and over the edges of tiers, not through them.</summary>

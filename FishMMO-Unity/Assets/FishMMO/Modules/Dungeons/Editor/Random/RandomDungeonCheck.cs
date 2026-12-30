@@ -227,17 +227,30 @@ namespace FishMMO.Shared.Dungeons
 				var asked = new HashSet<DungeonMarkKind>();
 				int large = 0, narrow = 0;
 				string example = null;
-				RandomDungeonOrder read = null;
+				var orders = new RandomDungeonOrder[Samples];
 				for (int i = 0; i < Samples; i++)
 				{
 					// The design's own number first: it may be the only one there ever is.
-					RandomDungeonOrder order = read = RandomDungeonOrder.For(design, i == 0 ? design.Own : DungeonRandom.Mix(design.Own, (ulong)i), v, read);
-					RandomDungeon dungeon;
+					orders[i] = RandomDungeonOrder.For(design, i == 0 ? design.Own : DungeonRandom.Mix(design.Own, (ulong)i), v, orders[0]);
+				}
+				var made = new RandomDungeon[Samples];
+				Parallel.For(0, Samples, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, i =>
+				{
 					try
 					{
-						dungeon = order.Make();
+						made[i] = orders[i].Make();
 					}
 					catch (InvalidOperationException)
+					{
+						// The game passes over it as well.
+					}
+				});
+				for (int i = 0; i < Samples; i++)
+				{
+					RandomDungeonOrder order = orders[i];
+					RandomDungeon dungeon = made[i];
+					made[i] = null;
+					if (dungeon == null)
 					{
 						continue;
 					}

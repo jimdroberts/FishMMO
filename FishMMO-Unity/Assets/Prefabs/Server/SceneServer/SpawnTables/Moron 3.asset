@@ -16,8 +16,8 @@ MonoBehaviour:
   ScenePath: Assets/Scenes/WorldScene/Moron/Moron 3.unity
   Spawners:
   - Name: 'Skabiwarren Merchant Spawner [4bb809e4]'
-    Position: {x: 161.19289, y: 68.11896, z: -535.4546}
-    Rotation: {x: -0, y: -0.1462866, z: -0, w: 0.9892423}
+    Position: {x: 173.81815, y: 68.11896, z: -530.2429}
+    Rotation: {x: -0, y: 0.9901643, z: -0, w: 0.13991001}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -45,15 +45,15 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 2
+      WardId: 0
       WardName: Skabiwarren
       Centre: {x: 136, y: 65.42, z: -488}
       Radius: 211.99
       Duty: 1
     PatrolRoute: []
   - Name: 'Skabiwarren Merchant Spawner [4bb809e4]'
-    Position: {x: 142.5259, y: 68.11896, z: -541.33704}
-    Rotation: {x: -0, y: -0.13546273, z: -0, w: 0.99078256}
+    Position: {x: 129.2332, y: 68.11896, z: -544.2929}
+    Rotation: {x: -0, y: 0.9894078, z: -0, w: 0.14516325}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -81,15 +81,15 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 2
+      WardId: 0
       WardName: Skabiwarren
       Centre: {x: 136, y: 65.42, z: -488}
       Radius: 211.99
       Duty: 1
     PatrolRoute: []
   - Name: 'Skabiwarren Banker Spawner [4bb809e4]'
-    Position: {x: 233.66214, y: 71.65936, z: -559.2351}
-    Rotation: {x: -0, y: 0.9904604, z: -0, w: 0.13779801}
+    Position: {x: 174.00186, y: 65.41388, z: -464.41693}
+    Rotation: {x: -0, y: 0.591584, z: -0, w: 0.80624336}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -117,15 +117,15 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 2
+      WardId: 0
       WardName: Skabiwarren
       Centre: {x: 136, y: 65.42, z: -488}
       Radius: 211.99
       Duty: 1
     PatrolRoute: []
   - Name: 'Skabiwarren Crafter Spawner [4bb809e4]'
-    Position: {x: 11.490532, y: 68.11896, z: -561.27466}
-    Rotation: {x: -0, y: 0.9692861, z: -0, w: 0.24593604}
+    Position: {x: -19.145523, y: 65.41388, z: -497.78793}
+    Rotation: {x: -0, y: 0.6853465, z: -0, w: 0.7282172}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -153,7 +153,7 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 2
+      WardId: 0
       WardName: Skabiwarren
       Centre: {x: 136, y: 65.42, z: -488}
       Radius: 211.99
@@ -189,14 +189,14 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 2
+      WardId: 0
       WardName: Skabiwarren
       Centre: {x: 136, y: 65.42, z: -488}
       Radius: 211.99
       Duty: 2
     PatrolRoute: []
   - Name: 'Skabiwarren Townsfolk Spawner [4bb809e4]'
-    Position: {x: 150.8891, y: 68.11896, z: -535.2999}
+    Position: {x: 150.88797, y: 68.11896, z: -535.3004}
     Rotation: {x: -0, y: 0.06975647, z: -0, w: 0.9975641}
     OrConditions: []
     TrueConditions: []
@@ -225,15 +225,15 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 2
+      WardId: 0
       WardName: Skabiwarren
       Centre: {x: 136, y: 65.42, z: -488}
       Radius: 211.99
       Duty: 1
     PatrolRoute: []
   - Name: 'Skabiwarren Weaponsmith Spawner [4bb809e4]'
-    Position: {x: 187.06487, y: 68.11896, z: -532.37164}
-    Rotation: {x: -0, y: -0.16054264, z: -0, w: 0.98702896}
+    Position: {x: 21.44146, y: 60.202576, z: -430.47427}
+    Rotation: {x: -0, y: 0.9858578, z: -0, w: 0.16758448}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -261,15 +261,15 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 2
+      WardId: 0
       WardName: Skabiwarren
       Centre: {x: 136, y: 65.42, z: -488}
       Radius: 211.99
       Duty: 1
     PatrolRoute: []
   - Name: 'Skabiwarren Armorsmith Spawner [4bb809e4]'
-    Position: {x: 194.4276, y: 68.11896, z: -530.4152}
-    Rotation: {x: -0, y: -0.13022557, z: -0, w: 0.9914844}
+    Position: {x: 189.9459, y: 68.11896, z: -531.1589}
+    Rotation: {x: -0, y: -0.16455738, z: -0, w: 0.9863675}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -297,15 +297,15 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 2
+      WardId: 0
       WardName: Skabiwarren
       Centre: {x: 136, y: 65.42, z: -488}
       Radius: 211.99
       Duty: 1
     PatrolRoute: []
   - Name: 'Skabiwarren Auctioneer Spawner [4bb809e4]'
-    Position: {x: 146.21313, y: 71.65936, z: -582.0986}
-    Rotation: {x: -0, y: 0.99700415, z: -0, w: 0.07734831}
+    Position: {x: 187.36989, y: 68.11896, z: -505.4646}
+    Rotation: {x: -0, y: 0.98768985, z: -0, w: 0.1564253}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -333,15 +333,15 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 2
+      WardId: 0
       WardName: Skabiwarren
       Centre: {x: 136, y: 65.42, z: -488}
       Radius: 211.99
       Duty: 1
     PatrolRoute: []
   - Name: 'Skabiwarren Mercenary a warrior for hire Spawner [4bb809e4]'
-    Position: {x: 122.65869, y: 68.11896, z: -551.5471}
-    Rotation: {x: -0, y: -0.1651674, z: -0, w: 0.9862656}
+    Position: {x: 143.50081, y: 68.11896, z: -544.85345}
+    Rotation: {x: -0, y: -0.13926688, z: -0, w: 0.99025494}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -369,15 +369,15 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 2
+      WardId: 0
       WardName: Skabiwarren
       Centre: {x: 136, y: 65.42, z: -488}
       Radius: 211.99
       Duty: 1
     PatrolRoute: []
   - Name: 'Skabiwarren Mercenary an archer for hire Spawner [4bb809e4]'
-    Position: {x: 128.94135, y: 71.65936, z: -583.21375}
-    Rotation: {x: -0, y: 0.9975638, z: -0, w: 0.069762185}
+    Position: {x: 162.46748, y: 68.11896, z: -495.7055}
+    Rotation: {x: -0, y: -0.15931043, z: -0, w: 0.98722863}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -405,15 +405,15 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 2
+      WardId: 0
       WardName: Skabiwarren
       Centre: {x: 136, y: 65.42, z: -488}
       Radius: 211.99
       Duty: 1
     PatrolRoute: []
   - Name: 'Skabiwarren Mercenary a wizard for hire Spawner [4bb809e4]'
-    Position: {x: 91.50749, y: 68.11896, z: -535.3275}
-    Rotation: {x: -0, y: 0.98730797, z: -0, w: 0.1588178}
+    Position: {x: 113.591286, y: 68.11896, z: -512.3671}
+    Rotation: {x: -0, y: -0.1524057, z: -0, w: 0.9883181}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -441,15 +441,15 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 2
+      WardId: 0
       WardName: Skabiwarren
       Centre: {x: 136, y: 65.42, z: -488}
       Radius: 211.99
       Duty: 1
     PatrolRoute: []
   - Name: 'Skabiwarren Mercenary a healer for hire Spawner [4bb809e4]'
-    Position: {x: 84.05673, y: 68.11896, z: -547.4657}
-    Rotation: {x: -0, y: -0.17465577, z: -0, w: 0.98462963}
+    Position: {x: 126.00932, y: 68.11896, z: -550.1278}
+    Rotation: {x: -0, y: -0.13320702, z: -0, w: 0.99108833}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -477,14 +477,14 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 2
+      WardId: 0
       WardName: Skabiwarren
       Centre: {x: 136, y: 65.42, z: -488}
       Radius: 211.99
       Duty: 1
     PatrolRoute: []
   - Name: 'Skabiwarren Stablemaster Spawner [4bb809e4]'
-    Position: {x: -4.863373, y: 60.202576, z: -460.8654}
+    Position: {x: -6.4364014, y: 60.202576, z: -455.53772}
     Rotation: {x: -0, y: 0.7723128, z: -0, w: 0.6352425}
     OrConditions: []
     TrueConditions: []
@@ -513,7 +513,7 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 2
+      WardId: 0
       WardName: Skabiwarren
       Centre: {x: 136, y: 65.42, z: -488}
       Radius: 211.99
@@ -549,7 +549,7 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 2
+      WardId: 0
       WardName: Skabiwarren
       Centre: {x: 136, y: 65.42, z: -488}
       Radius: 211.99
@@ -572,8 +572,8 @@ MonoBehaviour:
     - {x: 13.440414, y: 64.32794, z: -365.44034}
     - {x: 76.14928, y: 58.784973, z: -343.50757}
   - Name: 'Golurashadow Merchant Spawner [01eef504]'
-    Position: {x: -56.82861, y: 53.957092, z: -189.96822}
-    Rotation: {x: -0, y: 0.9245627, z: -0, w: -0.38102996}
+    Position: {x: -45.4089, y: 53.957092, z: -178.95836}
+    Rotation: {x: -0, y: 0.39756787, z: -0, w: 0.9175728}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -601,14 +601,14 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 0
+      WardId: 1
       WardName: Golurashadow
       Centre: {x: -56, y: 53.95, z: -184}
       Radius: 73.65
       Duty: 1
     PatrolRoute: []
   - Name: 'Golurashadow Townsfolk Spawner [01eef504]'
-    Position: {x: -53.08208, y: 53.957092, z: -186.44093}
+    Position: {x: -54.705933, y: 53.957092, z: -184.91821}
     Rotation: {x: -0, y: 0.71325046, z: -0, w: 0.70090926}
     OrConditions: []
     TrueConditions: []
@@ -637,15 +637,15 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 0
+      WardId: 1
       WardName: Golurashadow
       Centre: {x: -56, y: 53.95, z: -184}
       Radius: 73.65
       Duty: 1
     PatrolRoute: []
-  - Name: 'Golurashadow Weaponsmith Spawner [01eef504]'
-    Position: {x: -92.959526, y: 53.957092, z: -206.64894}
-    Rotation: {x: -0, y: 0.9525759, z: -0, w: 0.3043012}
+  - Name: 'Golurashadow Mercenary a warrior for hire Spawner [01eef504]'
+    Position: {x: -98.64586, y: 53.957092, z: -187.30217}
+    Rotation: {x: -0, y: -0.35967144, z: -0, w: 0.933079}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -673,15 +673,15 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 0
+      WardId: 1
       WardName: Golurashadow
       Centre: {x: -56, y: 53.95, z: -184}
       Radius: 73.65
       Duty: 1
     PatrolRoute: []
-  - Name: 'Golurashadow Mercenary a warrior for hire Spawner [01eef504]'
-    Position: {x: -85.811905, y: 53.957092, z: -206.83434}
-    Rotation: {x: -0, y: -0.3454833, z: -0, w: 0.938425}
+  - Name: 'Golurashadow Mercenary an archer for hire Spawner [01eef504]'
+    Position: {x: -97.45982, y: 53.957092, z: -186.22824}
+    Rotation: {x: -0, y: -0.35967144, z: -0, w: 0.933079}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -709,15 +709,15 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 0
+      WardId: 1
       WardName: Golurashadow
       Centre: {x: -56, y: 53.95, z: -184}
       Radius: 73.65
       Duty: 1
     PatrolRoute: []
-  - Name: 'Golurashadow Mercenary an archer for hire Spawner [01eef504]'
-    Position: {x: -87.02996, y: 53.957092, z: -207.87181}
-    Rotation: {x: -0, y: -0.3454833, z: -0, w: 0.938425}
+  - Name: 'Golurashadow Mercenary a wizard for hire Spawner [01eef504]'
+    Position: {x: -54.705933, y: 53.957092, z: -180.91821}
+    Rotation: {x: -0, y: -0, z: -0, w: 1}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -745,15 +745,15 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 0
+      WardId: 1
       WardName: Golurashadow
       Centre: {x: -56, y: 53.95, z: -184}
       Radius: 73.65
       Duty: 1
     PatrolRoute: []
-  - Name: 'Golurashadow Mercenary a wizard for hire Spawner [01eef504]'
-    Position: {x: -53.08208, y: 53.957092, z: -182.44093}
-    Rotation: {x: -0, y: -0, z: -0, w: 1}
+  - Name: 'Golurashadow Mercenary a healer for hire Spawner [01eef504]'
+    Position: {x: -52.003983, y: 53.957092, z: -187.8677}
+    Rotation: {x: -0, y: 0.9320331, z: -0, w: 0.36237302}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -781,43 +781,7 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 0
-      WardName: Golurashadow
-      Centre: {x: -56, y: 53.95, z: -184}
-      Radius: 73.65
-      Duty: 1
-    PatrolRoute: []
-  - Name: 'Golurashadow Mercenary a healer for hire Spawner [01eef504]'
-    Position: {x: -50.38013, y: 53.957092, z: -189.39043}
-    Rotation: {x: -0, y: 0.9320331, z: -0, w: 0.36237302}
-    OrConditions: []
-    TrueConditions: []
-    InitialRespawnTime: 0
-    InitialSpawnCount: 1
-    MaxSpawnCount: 1
-    UniqueSpawnables: 0
-    SpawnType: 0
-    PrewarmPool: 1
-    PrewarmHeadroom: 1
-    RandomRespawnTime: 1
-    RespawnCheckIntervalMinimum: 3
-    RespawnCheckIntervalMaximum: 6
-    RandomSpawnPosition: 0
-    SphereRadius: 0.5
-    BoundingBoxSize: {x: 1, y: 8, z: 1}
-    Spawnables:
-    - rid: 22
-    Pack:
-      Enabled: 0
-      Tactic: 0
-      FocusTargeting: 1
-      TacticOrbitRadius: 5
-      KiteRotationSpeed: 30
-    KeepOutCircles: []
-    Parking: 0
-    Ward:
-      Enabled: 1
-      WardId: 0
+      WardId: 1
       WardName: Golurashadow
       Centre: {x: -56, y: 53.95, z: -184}
       Radius: 73.65
@@ -842,7 +806,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 6, y: 8, z: 6}
     Spawnables:
-    - rid: 23
+    - rid: 22
     Pack:
       Enabled: 0
       Tactic: 0
@@ -853,7 +817,7 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 0
+      WardId: 1
       WardName: Golurashadow
       Centre: {x: -56, y: 53.95, z: -184}
       Radius: 73.65
@@ -876,7 +840,7 @@ MonoBehaviour:
     - {x: -106.41493, y: 57.66156, z: -133.58504}
     - {x: -84.4462, y: 57.801453, z: -115.3248}
   - Name: 'South Paaenclosure Merchant Spawner [6b608415]'
-    Position: {x: -1162.9146, y: 78.96344, z: -719.8465}
+    Position: {x: -1162.9991, y: 78.962585, z: -719.7948}
     Rotation: {x: -0, y: -0.840429, z: -0, w: 0.5419218}
     OrConditions: []
     TrueConditions: []
@@ -894,7 +858,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 1, y: 8, z: 1}
     Spawnables:
-    - rid: 24
+    - rid: 23
     Pack:
       Enabled: 0
       Tactic: 0
@@ -905,14 +869,14 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 1
+      WardId: 2
       WardName: South Paaenclosure
       Centre: {x: -1176, y: 79.06, z: -712}
       Radius: 50.97
       Duty: 1
     PatrolRoute: []
   - Name: 'South Paaenclosure Townsfolk Spawner [6b608415]'
-    Position: {x: -1163.0511, y: 78.96454, z: -719.9084}
+    Position: {x: -1163.1357, y: 78.963684, z: -719.8567}
     Rotation: {x: -0, y: 0.551937, z: -0, w: 0.83388585}
     OrConditions: []
     TrueConditions: []
@@ -930,7 +894,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 50.97, y: 8, z: 50.97}
     Spawnables:
-    - rid: 25
+    - rid: 24
     Pack:
       Enabled: 0
       Tactic: 0
@@ -941,7 +905,7 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 1
+      WardId: 2
       WardName: South Paaenclosure
       Centre: {x: -1176, y: 79.06, z: -712}
       Radius: 50.97
@@ -966,7 +930,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 6, y: 8, z: 6}
     Spawnables:
-    - rid: 26
+    - rid: 25
     Pack:
       Enabled: 0
       Tactic: 0
@@ -977,7 +941,7 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 1
+      WardId: 2
       WardName: South Paaenclosure
       Centre: {x: -1176, y: 79.06, z: -712}
       Radius: 50.97
@@ -997,8 +961,44 @@ MonoBehaviour:
     - {x: -1228.2328, y: 81.67621, z: -675.9463}
     - {x: -1201.8657, y: 78.92633, z: -662.71704}
   - Name: 'Grakden Merchant Spawner [0a65d8b9]'
-    Position: {x: -301.93918, y: 50.933777, z: -337.67953}
-    Rotation: {x: -0, y: 0.9815815, z: -0, w: -0.19104394}
+    Position: {x: -297.97412, y: 50.933777, z: -339.05548}
+    Rotation: {x: -0, y: 0.9820262, z: -0, w: -0.1887443}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 8, z: 1}
+    Spawnables:
+    - rid: 26
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 1
+      WardId: 3
+      WardName: Grakden
+      Centre: {x: -296, y: 50.95, z: -344}
+      Radius: 90.12
+      Duty: 1
+    PatrolRoute: []
+  - Name: 'Grakden Banker Spawner [0a65d8b9]'
+    Position: {x: -288.80417, y: 50.933777, z: -353.23553}
+    Rotation: {x: -0, y: 0.104142845, z: 0, w: 0.9945624}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -1032,9 +1032,9 @@ MonoBehaviour:
       Radius: 90.12
       Duty: 1
     PatrolRoute: []
-  - Name: 'Grakden Banker Spawner [0a65d8b9]'
-    Position: {x: -319.006, y: 50.933777, z: -327.913}
-    Rotation: {x: -0, y: 0.1580599, z: 0, w: 0.98742956}
+  - Name: 'Grakden Crafter Spawner [0a65d8b9]'
+    Position: {x: -300.99918, y: 50.933777, z: -351.66043}
+    Rotation: {x: -0, y: 0.10126707, z: 0, w: 0.99485934}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -1052,42 +1052,6 @@ MonoBehaviour:
     BoundingBoxSize: {x: 1, y: 8, z: 1}
     Spawnables:
     - rid: 28
-    Pack:
-      Enabled: 0
-      Tactic: 0
-      FocusTargeting: 1
-      TacticOrbitRadius: 5
-      KiteRotationSpeed: 30
-    KeepOutCircles: []
-    Parking: 0
-    Ward:
-      Enabled: 1
-      WardId: 3
-      WardName: Grakden
-      Centre: {x: -296, y: 50.95, z: -344}
-      Radius: 90.12
-      Duty: 1
-    PatrolRoute: []
-  - Name: 'Grakden Crafter Spawner [0a65d8b9]'
-    Position: {x: -256.2576, y: 50.933777, z: -355.35886}
-    Rotation: {x: -0, y: 0.9226835, z: -0, w: 0.38555834}
-    OrConditions: []
-    TrueConditions: []
-    InitialRespawnTime: 0
-    InitialSpawnCount: 1
-    MaxSpawnCount: 1
-    UniqueSpawnables: 0
-    SpawnType: 0
-    PrewarmPool: 1
-    PrewarmHeadroom: 1
-    RandomRespawnTime: 1
-    RespawnCheckIntervalMinimum: 3
-    RespawnCheckIntervalMaximum: 6
-    RandomSpawnPosition: 0
-    SphereRadius: 0.5
-    BoundingBoxSize: {x: 1, y: 8, z: 1}
-    Spawnables:
-    - rid: 29
     Pack:
       Enabled: 0
       Tactic: 0
@@ -1123,7 +1087,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 90.12, y: 8, z: 90.12}
     Spawnables:
-    - rid: 30
+    - rid: 29
     Pack:
       Enabled: 0
       Tactic: 0
@@ -1141,7 +1105,7 @@ MonoBehaviour:
       Duty: 2
     PatrolRoute: []
   - Name: 'Grakden Townsfolk Spawner [0a65d8b9]'
-    Position: {x: -306.2393, y: 50.933777, z: -338.5971}
+    Position: {x: -302.7576, y: 50.933777, z: -339.85928}
     Rotation: {x: -0, y: 0.8290376, z: -0, w: -0.55919284}
     OrConditions: []
     TrueConditions: []
@@ -1158,6 +1122,42 @@ MonoBehaviour:
     RandomSpawnPosition: 1
     SphereRadius: 0.5
     BoundingBoxSize: {x: 90.12, y: 8, z: 90.12}
+    Spawnables:
+    - rid: 30
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 1
+      WardId: 3
+      WardName: Grakden
+      Centre: {x: -296, y: 50.95, z: -344}
+      Radius: 90.12
+      Duty: 1
+    PatrolRoute: []
+  - Name: 'Grakden Weaponsmith Spawner [0a65d8b9]'
+    Position: {x: -287.66772, y: 50.933777, z: -331.2465}
+    Rotation: {x: -0, y: 0.88582724, z: -0, w: -0.46401525}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 8, z: 1}
     Spawnables:
     - rid: 31
     Pack:
@@ -1176,9 +1176,9 @@ MonoBehaviour:
       Radius: 90.12
       Duty: 1
     PatrolRoute: []
-  - Name: 'Grakden Weaponsmith Spawner [0a65d8b9]'
-    Position: {x: -278.19327, y: 50.933777, z: -343.77518}
-    Rotation: {x: -0, y: 0.97348964, z: -0, w: -0.2287311}
+  - Name: 'Grakden Armorsmith Spawner [0a65d8b9]'
+    Position: {x: -286.7567, y: 50.933777, z: -332.5618}
+    Rotation: {x: -0, y: 0.88582724, z: -0, w: -0.46401525}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -1212,9 +1212,9 @@ MonoBehaviour:
       Radius: 90.12
       Duty: 1
     PatrolRoute: []
-  - Name: 'Grakden Armorsmith Spawner [0a65d8b9]'
-    Position: {x: -276.76068, y: 50.933777, z: -344.4877}
-    Rotation: {x: -0, y: 0.97348964, z: -0, w: -0.2287311}
+  - Name: 'Grakden Auctioneer Spawner [0a65d8b9]'
+    Position: {x: -290.36948, y: 50.933777, z: -352.90408}
+    Rotation: {x: -0, y: 0.104142845, z: 0, w: 0.9945624}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -1248,9 +1248,9 @@ MonoBehaviour:
       Radius: 90.12
       Duty: 1
     PatrolRoute: []
-  - Name: 'Grakden Auctioneer Spawner [0a65d8b9]'
-    Position: {x: -320.52606, y: 50.933777, z: -327.41357}
-    Rotation: {x: -0, y: 0.1580599, z: 0, w: 0.98742956}
+  - Name: 'Grakden Mercenary a warrior for hire Spawner [0a65d8b9]'
+    Position: {x: -321.85254, y: 50.933777, z: -334.26404}
+    Rotation: {x: -0, y: 0.80788547, z: -0, w: 0.58933955}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -1284,9 +1284,9 @@ MonoBehaviour:
       Radius: 90.12
       Duty: 1
     PatrolRoute: []
-  - Name: 'Grakden Mercenary a warrior for hire Spawner [0a65d8b9]'
-    Position: {x: -333.77853, y: 50.933777, z: -324.20715}
-    Rotation: {x: -0, y: 0.9746046, z: -0, w: 0.2239328}
+  - Name: 'Grakden Mercenary an archer for hire Spawner [0a65d8b9]'
+    Position: {x: -322.34113, y: 50.933777, z: -335.78763}
+    Rotation: {x: -0, y: 0.80788547, z: -0, w: 0.58933955}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -1320,9 +1320,9 @@ MonoBehaviour:
       Radius: 90.12
       Duty: 1
     PatrolRoute: []
-  - Name: 'Grakden Mercenary an archer for hire Spawner [0a65d8b9]'
-    Position: {x: -332.339, y: 50.933777, z: -323.50876}
-    Rotation: {x: -0, y: 0.9746046, z: -0, w: 0.2239328}
+  - Name: 'Grakden Mercenary a wizard for hire Spawner [0a65d8b9]'
+    Position: {x: -302.7576, y: 50.933777, z: -335.85928}
+    Rotation: {x: -0, y: -0, z: -0, w: 1}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -1356,9 +1356,9 @@ MonoBehaviour:
       Radius: 90.12
       Duty: 1
     PatrolRoute: []
-  - Name: 'Grakden Mercenary a wizard for hire Spawner [0a65d8b9]'
-    Position: {x: -306.2393, y: 50.933777, z: -334.5971}
-    Rotation: {x: -0, y: -0, z: -0, w: 1}
+  - Name: 'Grakden Mercenary a healer for hire Spawner [0a65d8b9]'
+    Position: {x: -300.05566, y: 50.933777, z: -342.80878}
+    Rotation: {x: -0, y: 0.9320332, z: -0, w: 0.36237302}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -1392,9 +1392,9 @@ MonoBehaviour:
       Radius: 90.12
       Duty: 1
     PatrolRoute: []
-  - Name: 'Grakden Mercenary a healer for hire Spawner [0a65d8b9]'
-    Position: {x: -303.53735, y: 50.933777, z: -341.5466}
-    Rotation: {x: -0, y: 0.9320332, z: -0, w: 0.36237302}
+  - Name: 'Grakden Stablemaster Spawner [0a65d8b9]'
+    Position: {x: -255.87643, y: 50.933777, z: -321.34473}
+    Rotation: {x: -0, y: -0.20887586, z: -0, w: 0.9779422}
     OrConditions: []
     TrueConditions: []
     InitialRespawnTime: 0
@@ -1412,42 +1412,6 @@ MonoBehaviour:
     BoundingBoxSize: {x: 1, y: 8, z: 1}
     Spawnables:
     - rid: 38
-    Pack:
-      Enabled: 0
-      Tactic: 0
-      FocusTargeting: 1
-      TacticOrbitRadius: 5
-      KiteRotationSpeed: 30
-    KeepOutCircles: []
-    Parking: 0
-    Ward:
-      Enabled: 1
-      WardId: 3
-      WardName: Grakden
-      Centre: {x: -296, y: 50.95, z: -344}
-      Radius: 90.12
-      Duty: 1
-    PatrolRoute: []
-  - Name: 'Grakden Stablemaster Spawner [0a65d8b9]'
-    Position: {x: -286.22128, y: 50.933777, z: -400.8582}
-    Rotation: {x: -0, y: -0.07944217, z: -0, w: 0.9968394}
-    OrConditions: []
-    TrueConditions: []
-    InitialRespawnTime: 0
-    InitialSpawnCount: 1
-    MaxSpawnCount: 1
-    UniqueSpawnables: 0
-    SpawnType: 0
-    PrewarmPool: 1
-    PrewarmHeadroom: 1
-    RandomRespawnTime: 1
-    RespawnCheckIntervalMinimum: 3
-    RespawnCheckIntervalMaximum: 6
-    RandomSpawnPosition: 0
-    SphereRadius: 0.5
-    BoundingBoxSize: {x: 1, y: 8, z: 1}
-    Spawnables:
-    - rid: 39
     Pack:
       Enabled: 0
       Tactic: 0
@@ -1483,7 +1447,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 6, y: 8, z: 6}
     Spawnables:
-    - rid: 40
+    - rid: 39
     Pack:
       Enabled: 0
       Tactic: 0
@@ -1533,7 +1497,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 28.1, y: 8, z: 28.1}
     Spawnables:
-    - rid: 41
+    - rid: 40
     Pack:
       Enabled: 0
       Tactic: 0
@@ -1544,7 +1508,7 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 8
+      WardId: 4
       WardName: Hesestead Keep
       Centre: {x: 728, y: 57.97, z: -200}
       Radius: 28.1
@@ -1569,7 +1533,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 1, y: 8, z: 1}
     Spawnables:
-    - rid: 42
+    - rid: 41
     Pack:
       Enabled: 0
       Tactic: 0
@@ -1580,7 +1544,7 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 8
+      WardId: 4
       WardName: Hesestead Keep
       Centre: {x: 728, y: 57.97, z: -200}
       Radius: 28.1
@@ -1605,7 +1569,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 6, y: 8, z: 6}
     Spawnables:
-    - rid: 43
+    - rid: 42
     Pack:
       Enabled: 0
       Tactic: 0
@@ -1616,7 +1580,7 @@ MonoBehaviour:
     Parking: 0
     Ward:
       Enabled: 1
-      WardId: 8
+      WardId: 4
       WardName: Hesestead Keep
       Centre: {x: 728, y: 57.97, z: -200}
       Radius: 28.1
@@ -1649,7 +1613,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 6, y: 8, z: 6}
     Spawnables:
-    - rid: 44
+    - rid: 43
     Pack:
       Enabled: 0
       Tactic: 0
@@ -1685,7 +1649,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 22.57, y: 8, z: 22.57}
     Spawnables:
-    - rid: 45
+    - rid: 44
     Pack:
       Enabled: 0
       Tactic: 0
@@ -1721,7 +1685,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 22.57, y: 8, z: 22.57}
     Spawnables:
-    - rid: 46
+    - rid: 45
     Pack:
       Enabled: 0
       Tactic: 0
@@ -1757,7 +1721,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 17.13, y: 8, z: 17.13}
     Spawnables:
-    - rid: 47
+    - rid: 46
     Pack:
       Enabled: 0
       Tactic: 0
@@ -1793,7 +1757,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 23.57, y: 8, z: 23.57}
     Spawnables:
-    - rid: 48
+    - rid: 47
     Pack:
       Enabled: 0
       Tactic: 0
@@ -1829,7 +1793,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 23.57, y: 8, z: 23.57}
     Spawnables:
-    - rid: 49
+    - rid: 48
     Pack:
       Enabled: 0
       Tactic: 0
@@ -1865,7 +1829,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 27.61, y: 8, z: 27.61}
     Spawnables:
-    - rid: 50
+    - rid: 49
     Pack:
       Enabled: 0
       Tactic: 0
@@ -1901,7 +1865,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 27.61, y: 8, z: 27.61}
     Spawnables:
-    - rid: 51
+    - rid: 50
     Pack:
       Enabled: 0
       Tactic: 0
@@ -1937,7 +1901,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 11.92, y: 8, z: 11.92}
     Spawnables:
-    - rid: 52
+    - rid: 51
     Pack:
       Enabled: 0
       Tactic: 0
@@ -1973,7 +1937,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 1, y: 8, z: 1}
     Spawnables:
-    - rid: 53
+    - rid: 52
     Pack:
       Enabled: 0
       Tactic: 0
@@ -2009,7 +1973,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 1, y: 8, z: 1}
     Spawnables:
-    - rid: 54
+    - rid: 53
     Pack:
       Enabled: 0
       Tactic: 0
@@ -2045,7 +2009,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 1, y: 8, z: 1}
     Spawnables:
-    - rid: 55
+    - rid: 54
     Pack:
       Enabled: 0
       Tactic: 0
@@ -2081,7 +2045,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 1, y: 8, z: 1}
     Spawnables:
-    - rid: 56
+    - rid: 55
     Pack:
       Enabled: 0
       Tactic: 0
@@ -2117,7 +2081,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 1, y: 8, z: 1}
     Spawnables:
-    - rid: 57
+    - rid: 56
     Pack:
       Enabled: 0
       Tactic: 0
@@ -2153,7 +2117,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 19.12, y: 8, z: 19.12}
     Spawnables:
-    - rid: 58
+    - rid: 57
     Pack:
       Enabled: 0
       Tactic: 0
@@ -2189,7 +2153,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 19.12, y: 8, z: 19.12}
     Spawnables:
-    - rid: 59
+    - rid: 58
     Pack:
       Enabled: 0
       Tactic: 0
@@ -2225,7 +2189,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 38.24, y: 60, z: 38.24}
     Spawnables:
-    - rid: 60
+    - rid: 59
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2261,7 +2225,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 12, y: 60, z: 12}
     Spawnables:
-    - rid: 61
+    - rid: 60
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2297,7 +2261,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 6, y: 4.5, z: 6}
     Spawnables:
-    - rid: 62
+    - rid: 61
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2333,7 +2297,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 6, y: 4.5, z: 6}
     Spawnables:
-    - rid: 63
+    - rid: 62
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2369,10 +2333,10 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 640, y: 220.4237, z: 640}
     Spawnables:
+    - rid: 63
     - rid: 64
     - rid: 65
     - rid: 66
-    - rid: 67
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2409,9 +2373,9 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 102.7749, z: 640}
     Spawnables:
+    - rid: 67
     - rid: 68
     - rid: 69
-    - rid: 70
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2448,9 +2412,9 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 114.4801, z: 640}
     Spawnables:
+    - rid: 70
     - rid: 71
     - rid: 72
-    - rid: 73
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2488,12 +2452,12 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 82.13965, z: 640}
     Spawnables:
+    - rid: 73
     - rid: 74
     - rid: 75
     - rid: 76
     - rid: 77
     - rid: 78
-    - rid: 79
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2532,9 +2496,9 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 117.02344, z: 640}
     Spawnables:
+    - rid: 79
     - rid: 80
     - rid: 81
-    - rid: 82
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2572,10 +2536,10 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 640, y: 313.13306, z: 768}
     Spawnables:
+    - rid: 82
     - rid: 83
     - rid: 84
     - rid: 85
-    - rid: 86
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2612,9 +2576,9 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 215.30688, z: 768}
     Spawnables:
+    - rid: 86
     - rid: 87
     - rid: 88
-    - rid: 89
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2651,9 +2615,9 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 138.58191, z: 768}
     Spawnables:
+    - rid: 89
     - rid: 90
     - rid: 91
-    - rid: 92
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2692,9 +2656,9 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 78.933105, z: 768}
     Spawnables:
+    - rid: 92
     - rid: 93
     - rid: 94
-    - rid: 95
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2734,9 +2698,9 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 144.66931, z: 768}
     Spawnables:
+    - rid: 95
     - rid: 96
     - rid: 97
-    - rid: 98
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2773,9 +2737,9 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 399, y: 75.63098, z: 768}
     Spawnables:
+    - rid: 98
     - rid: 99
     - rid: 100
-    - rid: 101
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2811,9 +2775,9 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 234.42102, z: 768}
     Spawnables:
+    - rid: 101
     - rid: 102
     - rid: 103
-    - rid: 104
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2851,9 +2815,9 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 148.01721, z: 768}
     Spawnables:
+    - rid: 104
     - rid: 105
     - rid: 106
-    - rid: 107
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2891,9 +2855,9 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 148.08765, z: 768}
     Spawnables:
+    - rid: 107
     - rid: 108
     - rid: 109
-    - rid: 110
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2930,12 +2894,12 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 163.00073, z: 768}
     Spawnables:
+    - rid: 110
     - rid: 111
     - rid: 112
     - rid: 113
     - rid: 114
     - rid: 115
-    - rid: 116
     Pack:
       Enabled: 1
       Tactic: 1
@@ -2972,12 +2936,12 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 399, y: 107.874146, z: 768}
     Spawnables:
+    - rid: 116
     - rid: 117
     - rid: 118
     - rid: 119
     - rid: 120
     - rid: 121
-    - rid: 122
     Pack:
       Enabled: 1
       Tactic: 1
@@ -3013,7 +2977,7 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 580.806, z: 768}
     Spawnables:
-    - rid: 123
+    - rid: 122
     Pack:
       Enabled: 1
       Tactic: 0
@@ -3049,9 +3013,9 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 195.9729, z: 768}
     Spawnables:
+    - rid: 123
     - rid: 124
     - rid: 125
-    - rid: 126
     Pack:
       Enabled: 1
       Tactic: 1
@@ -3087,9 +3051,9 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 225.86597, z: 768}
     Spawnables:
+    - rid: 126
     - rid: 127
     - rid: 128
-    - rid: 129
     Pack:
       Enabled: 1
       Tactic: 1
@@ -3125,9 +3089,9 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 189.61792, z: 768}
     Spawnables:
+    - rid: 129
     - rid: 130
     - rid: 131
-    - rid: 132
     Pack:
       Enabled: 1
       Tactic: 1
@@ -3163,12 +3127,12 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 399, y: 149.36438, z: 768}
     Spawnables:
+    - rid: 132
     - rid: 133
     - rid: 134
     - rid: 135
     - rid: 136
     - rid: 137
-    - rid: 138
     Pack:
       Enabled: 1
       Tactic: 1
@@ -3204,12 +3168,12 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 768, y: 98.09717, z: 298}
     Spawnables:
+    - rid: 138
     - rid: 139
     - rid: 140
     - rid: 141
     - rid: 142
     - rid: 143
-    - rid: 144
     Pack:
       Enabled: 1
       Tactic: 1
@@ -3245,12 +3209,12 @@ MonoBehaviour:
     SphereRadius: 0.5
     BoundingBoxSize: {x: 399, y: 106.5907, z: 298}
     Spawnables:
+    - rid: 144
     - rid: 145
     - rid: 146
     - rid: 147
     - rid: 148
     - rid: 149
-    - rid: 150
     Pack:
       Enabled: 1
       Tactic: 1
@@ -3267,7 +3231,7 @@ MonoBehaviour:
       Radius: 0
       Duty: 0
     PatrolRoute: []
-  SceneNetworkObjects: 284
+  SceneNetworkObjects: 682
   references:
     version: 2
     RefIds:
@@ -3290,6 +3254,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 2
@@ -3311,6 +3279,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 3
@@ -3332,6 +3304,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 4
@@ -3353,6 +3329,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 5
@@ -3374,6 +3354,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 6
@@ -3395,6 +3379,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 7
@@ -3416,6 +3404,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 8
@@ -3437,6 +3429,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 9
@@ -3458,6 +3454,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 10
@@ -3479,6 +3479,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 11
@@ -3500,6 +3504,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 12
@@ -3521,6 +3529,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 13
@@ -3542,6 +3554,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 14
@@ -3563,6 +3579,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 15
@@ -3584,6 +3604,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 11400000, guid: e32253d09dd04b6a1991009d19f29f1d, type: 2}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 16
@@ -3605,6 +3629,10 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 17
@@ -3626,30 +3654,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 18
-      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
-      data:
-        NetworkObject: {fileID: 6349228138187238843, guid: 326b0c85308d2e85d92af5e546ae7a11, type: 3}
-        MinimumRespawnTime: 0
-        MaximumRespawnTime: 0
-        SpawnChance: 1
-        YOffset: -0
-        AttributeBonusOverride: {fileID: 0}
-        CorpseDecayDurationOverride: 0
-        EmptyCorpseDecayDurationOverride: 0
-        LootTableOverride: {fileID: 0}
-        ArchetypeOverride: {fileID: 0}
-        AdditionalAbilities: []
-        ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 11400000, guid: acd7d4cddc0244d983c9397254bf1d71, type: 2}
-        Allegiance: {fileID: 0}
-        PackRole: 3
-        Mount: {fileID: 0}
-        MinimumScale: 1
-        MaximumScale: 1
-    - rid: 19
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 7250114663715075110, guid: ce85e2a717b6cd504a00be40b5b40b4a, type: 3}
@@ -3668,9 +3679,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 20
+    - rid: 19
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 7250114663715075110, guid: eab0414b27852310abf69522a23d3076, type: 3}
@@ -3689,9 +3704,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 21
+    - rid: 20
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 7250114663715075110, guid: 110648a884e049a7d971951ae2495305, type: 3}
@@ -3710,9 +3729,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 22
+    - rid: 21
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 7250114663715075110, guid: 30ebc81143e9a527baae755a27e4fe4d, type: 3}
@@ -3731,9 +3754,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 23
+    - rid: 22
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 39b47eb266305880bb1a418dbc2f41b1, type: 3}
@@ -3752,9 +3779,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 11400000, guid: e32253d09dd04b6a1991009d19f29f1d, type: 2}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 24
+    - rid: 23
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 6349228138187238843, guid: 82e54404fe2ccc448bd81cbe31657e29, type: 3}
@@ -3773,9 +3804,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 25
+    - rid: 24
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 6349228138187238843, guid: 6a97aa41c5434b79385d1085ba47c6f3, type: 3}
@@ -3794,9 +3829,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 26
+    - rid: 25
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 53d80d266549cb8769fe263c4b72f4b8, type: 3}
@@ -3815,9 +3854,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 11400000, guid: e32253d09dd04b6a1991009d19f29f1d, type: 2}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 27
+    - rid: 26
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 6349228138187238843, guid: 82e54404fe2ccc448bd81cbe31657e29, type: 3}
@@ -3836,9 +3879,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 28
+    - rid: 27
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 7250114663715075110, guid: f7377f38d08b9c84ab957eb9d610e043, type: 3}
@@ -3857,9 +3904,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 29
+    - rid: 28
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 2ce4d12b80ddd9f4ca8a389e6c91c7e3, type: 3}
@@ -3878,9 +3929,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 30
+    - rid: 29
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 83eaf96a9706e7c9ead67979cda63052, type: 3}
@@ -3899,9 +3954,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 31
+    - rid: 30
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 6349228138187238843, guid: f19c776f5d1a5ca259812b7beda52a6a, type: 3}
@@ -3920,9 +3979,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 32
+    - rid: 31
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 6349228138187238843, guid: 326b0c85308d2e85d92af5e546ae7a11, type: 3}
@@ -3941,9 +4004,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 33
+    - rid: 32
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 6349228138187238843, guid: 29e74276197b8a3ed8d5a223700d7a44, type: 3}
@@ -3962,9 +4029,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 34
+    - rid: 33
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 7250114663715075110, guid: 4f12791f2339a9902a6feb66dfae29a3, type: 3}
@@ -3983,9 +4054,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 35
+    - rid: 34
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 7250114663715075110, guid: ce85e2a717b6cd504a00be40b5b40b4a, type: 3}
@@ -4004,9 +4079,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 36
+    - rid: 35
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 7250114663715075110, guid: eab0414b27852310abf69522a23d3076, type: 3}
@@ -4025,9 +4104,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 37
+    - rid: 36
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 7250114663715075110, guid: 110648a884e049a7d971951ae2495305, type: 3}
@@ -4046,9 +4129,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 38
+    - rid: 37
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 7250114663715075110, guid: 30ebc81143e9a527baae755a27e4fe4d, type: 3}
@@ -4067,9 +4154,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 39
+    - rid: 38
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 6349228138187238843, guid: 1893d4ea08444b36ebd7266cce2dc474, type: 3}
@@ -4088,9 +4179,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 40
+    - rid: 39
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 83eaf96a9706e7c9ead67979cda63052, type: 3}
@@ -4109,9 +4204,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 11400000, guid: e32253d09dd04b6a1991009d19f29f1d, type: 2}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 41
+    - rid: 40
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 94ec16fe4fd03e3f2b330240b29dfacc, type: 3}
@@ -4130,9 +4229,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 42
+    - rid: 41
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: 6349228138187238843, guid: 82e54404fe2ccc448bd81cbe31657e29, type: 3}
@@ -4151,9 +4254,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 43
+    - rid: 42
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 94ec16fe4fd03e3f2b330240b29dfacc, type: 3}
@@ -4172,9 +4279,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 11400000, guid: e32253d09dd04b6a1991009d19f29f1d, type: 2}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
-    - rid: 44
+    - rid: 43
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 33e93bfbd425ec2bbbc123bd2ff95362, type: 3}
@@ -4193,6 +4304,35 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 44
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: 0a4af5b89031ec0f1964ddb3c55f24e7, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: 141e7bf7a70441d2b09695e088dec6d5, type: 2}
+        Allegiance: {fileID: 11400000, guid: 6d0e796e453b5ecd2845c72bfd4da8f8, type: 2}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 45
@@ -4214,30 +4354,13 @@ MonoBehaviour:
         Allegiance: {fileID: 11400000, guid: 6d0e796e453b5ecd2845c72bfd4da8f8, type: 2}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 46
-      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
-      data:
-        NetworkObject: {fileID: -4468559157413045786, guid: 0a4af5b89031ec0f1964ddb3c55f24e7, type: 3}
-        MinimumRespawnTime: 0
-        MaximumRespawnTime: 0
-        SpawnChance: 1
-        YOffset: -0
-        AttributeBonusOverride: {fileID: 0}
-        CorpseDecayDurationOverride: 0
-        EmptyCorpseDecayDurationOverride: 0
-        LootTableOverride: {fileID: 0}
-        ArchetypeOverride: {fileID: 0}
-        AdditionalAbilities: []
-        ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 11400000, guid: 141e7bf7a70441d2b09695e088dec6d5, type: 2}
-        Allegiance: {fileID: 11400000, guid: 6d0e796e453b5ecd2845c72bfd4da8f8, type: 2}
-        PackRole: 3
-        Mount: {fileID: 0}
-        MinimumScale: 1
-        MaximumScale: 1
-    - rid: 47
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: baeba7136e62562f1961b413c80f2697, type: 3}
@@ -4256,6 +4379,35 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 47
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: 701a9fdc1162d892b8a1308994fb8553, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: 6d4e3a268d204f568650de84362ba314, type: 2}
+        Allegiance: {fileID: 11400000, guid: bf3b71b53271c7fd8b275259e1523441, type: 2}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 48
@@ -4277,12 +4429,16 @@ MonoBehaviour:
         Allegiance: {fileID: 11400000, guid: bf3b71b53271c7fd8b275259e1523441, type: 2}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 49
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: 701a9fdc1162d892b8a1308994fb8553, type: 3}
+        NetworkObject: {fileID: -4468559157413045786, guid: 3fa8d95c6f154af129a6634aff2f02c6, type: 3}
         MinimumRespawnTime: 0
         MaximumRespawnTime: 0
         SpawnChance: 1
@@ -4294,10 +4450,14 @@ MonoBehaviour:
         ArchetypeOverride: {fileID: 0}
         AdditionalAbilities: []
         ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 11400000, guid: 6d4e3a268d204f568650de84362ba314, type: 2}
-        Allegiance: {fileID: 11400000, guid: bf3b71b53271c7fd8b275259e1523441, type: 2}
+        FactionOverride: {fileID: 11400000, guid: 34c406c0db334cf2915acea7df6aa769, type: 2}
+        Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 50
@@ -4319,30 +4479,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 51
-      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
-      data:
-        NetworkObject: {fileID: -4468559157413045786, guid: 3fa8d95c6f154af129a6634aff2f02c6, type: 3}
-        MinimumRespawnTime: 0
-        MaximumRespawnTime: 0
-        SpawnChance: 1
-        YOffset: -0
-        AttributeBonusOverride: {fileID: 0}
-        CorpseDecayDurationOverride: 0
-        EmptyCorpseDecayDurationOverride: 0
-        LootTableOverride: {fileID: 0}
-        ArchetypeOverride: {fileID: 0}
-        AdditionalAbilities: []
-        ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 11400000, guid: 34c406c0db334cf2915acea7df6aa769, type: 2}
-        Allegiance: {fileID: 0}
-        PackRole: 3
-        Mount: {fileID: 0}
-        MinimumScale: 1
-        MaximumScale: 1
-    - rid: 52
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f26e6686edf117a9e91adaf23b63e6c7, type: 3}
@@ -4361,8 +4504,20 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
+    - rid: 52
+      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: 7260598054390996014, guid: a98876a9f238b68f4b51d7f084c634d0, type: 3}
+        MinimumRespawnTime: 300
+        MaximumRespawnTime: 600
+        SpawnChance: 1
+        YOffset: -0
     - rid: 53
       type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
@@ -4396,13 +4551,30 @@ MonoBehaviour:
         SpawnChance: 1
         YOffset: -0
     - rid: 57
-      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: 7260598054390996014, guid: a98876a9f238b68f4b51d7f084c634d0, type: 3}
-        MinimumRespawnTime: 300
-        MaximumRespawnTime: 600
+        NetworkObject: {fileID: -4468559157413045786, guid: 0dc43361dea4e744c9042f6dd6787bd4, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
         SpawnChance: 1
         YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
     - rid: 58
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
@@ -4422,30 +4594,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 1
         MaximumScale: 1
     - rid: 59
-      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
-      data:
-        NetworkObject: {fileID: -4468559157413045786, guid: 0dc43361dea4e744c9042f6dd6787bd4, type: 3}
-        MinimumRespawnTime: 0
-        MaximumRespawnTime: 0
-        SpawnChance: 1
-        YOffset: -0
-        AttributeBonusOverride: {fileID: 0}
-        CorpseDecayDurationOverride: 0
-        EmptyCorpseDecayDurationOverride: 0
-        LootTableOverride: {fileID: 0}
-        ArchetypeOverride: {fileID: 0}
-        AdditionalAbilities: []
-        ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 0}
-        Allegiance: {fileID: 0}
-        PackRole: 3
-        Mount: {fileID: 0}
-        MinimumScale: 1
-        MaximumScale: 1
-    - rid: 60
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: e2cabf180689b73989cd2cd9482dc1c8, type: 3}
@@ -4464,9 +4619,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 61
+    - rid: 60
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f1b02b8fa3f9478b681ea51b69ac86a7, type: 3}
@@ -4485,6 +4644,35 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 0.9
+        MaximumScale: 1.1
+    - rid: 61
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: f8c0e6d26a6c7b3ceb312689a50284e0, type: 3}
+        MinimumRespawnTime: 240
+        MaximumRespawnTime: 480
+        SpawnChance: 1
+        YOffset: 0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 62
@@ -4506,30 +4694,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 63
-      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
-      data:
-        NetworkObject: {fileID: -4468559157413045786, guid: f8c0e6d26a6c7b3ceb312689a50284e0, type: 3}
-        MinimumRespawnTime: 240
-        MaximumRespawnTime: 480
-        SpawnChance: 1
-        YOffset: 0
-        AttributeBonusOverride: {fileID: 0}
-        CorpseDecayDurationOverride: 0
-        EmptyCorpseDecayDurationOverride: 0
-        LootTableOverride: {fileID: 0}
-        ArchetypeOverride: {fileID: 0}
-        AdditionalAbilities: []
-        ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 0}
-        Allegiance: {fileID: 0}
-        PackRole: 3
-        Mount: {fileID: 0}
-        MinimumScale: 0.9
-        MaximumScale: 1.1
-    - rid: 64
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -4548,9 +4719,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 65
+    - rid: 64
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 6ffd6e853b3f749a0bcb12084547883c, type: 3}
@@ -4569,9 +4744,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 66
+    - rid: 65
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -4590,9 +4769,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 67
+    - rid: 66
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: e2cabf180689b73989cd2cd9482dc1c8, type: 3}
@@ -4611,9 +4794,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 68
+    - rid: 67
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -4632,9 +4819,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 69
+    - rid: 68
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -4653,9 +4844,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 70
+    - rid: 69
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -4674,9 +4869,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 71
+    - rid: 70
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -4695,9 +4894,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 72
+    - rid: 71
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -4716,9 +4919,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 73
+    - rid: 72
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -4737,9 +4944,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 74
+    - rid: 73
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -4758,9 +4969,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 75
+    - rid: 74
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 6ffd6e853b3f749a0bcb12084547883c, type: 3}
@@ -4779,9 +4994,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 76
+    - rid: 75
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -4800,9 +5019,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 77
+    - rid: 76
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: e2cabf180689b73989cd2cd9482dc1c8, type: 3}
@@ -4821,9 +5044,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 78
+    - rid: 77
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f1b02b8fa3f9478b681ea51b69ac86a7, type: 3}
@@ -4842,9 +5069,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 79
+    - rid: 78
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -4863,9 +5094,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 80
+    - rid: 79
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 6ffd6e853b3f749a0bcb12084547883c, type: 3}
@@ -4884,9 +5119,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 81
+    - rid: 80
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: e2cabf180689b73989cd2cd9482dc1c8, type: 3}
@@ -4905,9 +5144,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 82
+    - rid: 81
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f1b02b8fa3f9478b681ea51b69ac86a7, type: 3}
@@ -4926,9 +5169,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 83
+    - rid: 82
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -4947,9 +5194,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 84
+    - rid: 83
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 6ffd6e853b3f749a0bcb12084547883c, type: 3}
@@ -4968,9 +5219,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 85
+    - rid: 84
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -4989,9 +5244,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 86
+    - rid: 85
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: e2cabf180689b73989cd2cd9482dc1c8, type: 3}
@@ -5010,9 +5269,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 87
+    - rid: 86
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -5031,9 +5294,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 88
+    - rid: 87
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -5052,9 +5319,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 89
+    - rid: 88
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -5073,9 +5344,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 90
+    - rid: 89
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -5094,9 +5369,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 91
+    - rid: 90
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -5115,9 +5394,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 92
+    - rid: 91
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -5136,9 +5419,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 93
+    - rid: 92
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -5157,9 +5444,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 94
+    - rid: 93
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -5178,9 +5469,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 95
+    - rid: 94
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -5199,15 +5494,44 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 0.9
+        MaximumScale: 1.1
+    - rid: 95
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: 6ffd6e853b3f749a0bcb12084547883c, type: 3}
+        MinimumRespawnTime: 180
+        MaximumRespawnTime: 420
+        SpawnChance: 0.59594756
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 96
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: 6ffd6e853b3f749a0bcb12084547883c, type: 3}
+        NetworkObject: {fileID: -4468559157413045786, guid: e2cabf180689b73989cd2cd9482dc1c8, type: 3}
         MinimumRespawnTime: 180
         MaximumRespawnTime: 420
-        SpawnChance: 0.59594756
+        SpawnChance: 0.37544695
         YOffset: -0
         AttributeBonusOverride: {fileID: 0}
         CorpseDecayDurationOverride: 0
@@ -5220,32 +5544,15 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 97
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: e2cabf180689b73989cd2cd9482dc1c8, type: 3}
-        MinimumRespawnTime: 180
-        MaximumRespawnTime: 420
-        SpawnChance: 0.37544695
-        YOffset: -0
-        AttributeBonusOverride: {fileID: 0}
-        CorpseDecayDurationOverride: 0
-        EmptyCorpseDecayDurationOverride: 0
-        LootTableOverride: {fileID: 0}
-        ArchetypeOverride: {fileID: 0}
-        AdditionalAbilities: []
-        ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 0}
-        Allegiance: {fileID: 0}
-        PackRole: 3
-        Mount: {fileID: 0}
-        MinimumScale: 0.9
-        MaximumScale: 1.1
-    - rid: 98
-      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
-      data:
         NetworkObject: {fileID: -4468559157413045786, guid: f1b02b8fa3f9478b681ea51b69ac86a7, type: 3}
         MinimumRespawnTime: 420
         MaximumRespawnTime: 900
@@ -5262,9 +5569,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 99
+    - rid: 98
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 6ffd6e853b3f749a0bcb12084547883c, type: 3}
@@ -5283,9 +5594,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 100
+    - rid: 99
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: e2cabf180689b73989cd2cd9482dc1c8, type: 3}
@@ -5304,9 +5619,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 101
+    - rid: 100
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f1b02b8fa3f9478b681ea51b69ac86a7, type: 3}
@@ -5325,9 +5644,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 102
+    - rid: 101
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -5346,9 +5669,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 103
+    - rid: 102
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -5367,9 +5694,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 104
+    - rid: 103
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -5388,9 +5719,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 105
+    - rid: 104
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -5409,9 +5744,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 106
+    - rid: 105
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -5430,9 +5769,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 107
+    - rid: 106
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -5451,9 +5794,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 108
+    - rid: 107
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -5472,9 +5819,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 109
+    - rid: 108
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -5493,9 +5844,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 110
+    - rid: 109
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -5514,9 +5869,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 111
+    - rid: 110
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -5535,9 +5894,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 112
+    - rid: 111
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 6ffd6e853b3f749a0bcb12084547883c, type: 3}
@@ -5556,9 +5919,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 113
+    - rid: 112
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -5577,9 +5944,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 114
+    - rid: 113
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: e2cabf180689b73989cd2cd9482dc1c8, type: 3}
@@ -5598,9 +5969,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 115
+    - rid: 114
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f1b02b8fa3f9478b681ea51b69ac86a7, type: 3}
@@ -5619,9 +5994,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 116
+    - rid: 115
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -5640,9 +6019,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 117
+    - rid: 116
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -5661,9 +6044,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 118
+    - rid: 117
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 6ffd6e853b3f749a0bcb12084547883c, type: 3}
@@ -5682,9 +6069,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 119
+    - rid: 118
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -5703,9 +6094,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 120
+    - rid: 119
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: e2cabf180689b73989cd2cd9482dc1c8, type: 3}
@@ -5724,9 +6119,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 121
+    - rid: 120
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f1b02b8fa3f9478b681ea51b69ac86a7, type: 3}
@@ -5745,9 +6144,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 122
+    - rid: 121
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -5766,9 +6169,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 123
+    - rid: 122
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -5787,9 +6194,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 124
+    - rid: 123
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -5808,15 +6219,44 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 0.9
+        MaximumScale: 1.1
+    - rid: 124
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
+        MinimumRespawnTime: 180
+        MaximumRespawnTime: 420
+        SpawnChance: 0.14285715
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 0}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 125
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
+        NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
         MinimumRespawnTime: 180
         MaximumRespawnTime: 420
-        SpawnChance: 0.14285715
+        SpawnChance: 0.25714287
         YOffset: -0
         AttributeBonusOverride: {fileID: 0}
         CorpseDecayDurationOverride: 0
@@ -5829,32 +6269,15 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
     - rid: 126
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
-        NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
-        MinimumRespawnTime: 180
-        MaximumRespawnTime: 420
-        SpawnChance: 0.25714287
-        YOffset: -0
-        AttributeBonusOverride: {fileID: 0}
-        CorpseDecayDurationOverride: 0
-        EmptyCorpseDecayDurationOverride: 0
-        LootTableOverride: {fileID: 0}
-        ArchetypeOverride: {fileID: 0}
-        AdditionalAbilities: []
-        ReplacePrefabAbilities: 0
-        FactionOverride: {fileID: 0}
-        Allegiance: {fileID: 0}
-        PackRole: 3
-        Mount: {fileID: 0}
-        MinimumScale: 0.9
-        MaximumScale: 1.1
-    - rid: 127
-      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
-      data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
         MinimumRespawnTime: 180
         MaximumRespawnTime: 420
@@ -5871,9 +6294,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 128
+    - rid: 127
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -5892,9 +6319,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 129
+    - rid: 128
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -5913,9 +6344,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 130
+    - rid: 129
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -5934,9 +6369,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 131
+    - rid: 130
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -5955,9 +6394,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 132
+    - rid: 131
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -5976,9 +6419,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 133
+    - rid: 132
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -5997,9 +6444,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 134
+    - rid: 133
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 6ffd6e853b3f749a0bcb12084547883c, type: 3}
@@ -6018,9 +6469,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 135
+    - rid: 134
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -6039,9 +6494,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 136
+    - rid: 135
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: e2cabf180689b73989cd2cd9482dc1c8, type: 3}
@@ -6060,9 +6519,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 137
+    - rid: 136
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f1b02b8fa3f9478b681ea51b69ac86a7, type: 3}
@@ -6081,9 +6544,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 138
+    - rid: 137
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -6102,9 +6569,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 139
+    - rid: 138
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -6123,9 +6594,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 140
+    - rid: 139
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 6ffd6e853b3f749a0bcb12084547883c, type: 3}
@@ -6144,9 +6619,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 141
+    - rid: 140
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -6165,9 +6644,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 142
+    - rid: 141
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: e2cabf180689b73989cd2cd9482dc1c8, type: 3}
@@ -6186,9 +6669,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 143
+    - rid: 142
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f1b02b8fa3f9478b681ea51b69ac86a7, type: 3}
@@ -6207,9 +6694,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 144
+    - rid: 143
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -6228,9 +6719,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 145
+    - rid: 144
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f0126e7e2491fef5fa70d4ee4ed413bc, type: 3}
@@ -6249,9 +6744,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 146
+    - rid: 145
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 6ffd6e853b3f749a0bcb12084547883c, type: 3}
@@ -6270,9 +6769,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 147
+    - rid: 146
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: 3762c468afe7fd3e8bd77675ec6189ba, type: 3}
@@ -6291,9 +6794,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 148
+    - rid: 147
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: e2cabf180689b73989cd2cd9482dc1c8, type: 3}
@@ -6312,9 +6819,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 149
+    - rid: 148
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: f1b02b8fa3f9478b681ea51b69ac86a7, type: 3}
@@ -6333,9 +6844,13 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1
-    - rid: 150
+    - rid: 149
       type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
       data:
         NetworkObject: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
@@ -6354,5 +6869,9 @@ MonoBehaviour:
         Allegiance: {fileID: 0}
         PackRole: 3
         Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
         MinimumScale: 0.9
         MaximumScale: 1.1

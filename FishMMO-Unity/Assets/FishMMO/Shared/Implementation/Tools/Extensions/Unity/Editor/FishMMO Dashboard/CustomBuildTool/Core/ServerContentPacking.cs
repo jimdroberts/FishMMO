@@ -87,10 +87,10 @@ namespace FishMMO.Shared.CustomBuildTool.Core
 							mainTypes.Add(id.guid, main);
 						}
 						strip = IsStrippedOnServer(type, main);
-						// A generated biome mesh nothing collides with: render-only, so the server never needs it.
+						// A generated mesh nothing collides with, of a biome, a dungeon or a building: render-only, so the server never needs it.
 						if (!strip && typeof(Mesh).IsAssignableFrom(type))
 						{
-							strip = ServerCollisionMeshes.IsStripped(AssetDatabase.GUIDToAssetPath(id.guid.ToString()), ServerCollisionMeshes.Keep);
+							strip = ServerCollisionMeshes.IsStripped(AssetDatabase.GUIDToAssetPath(id.guid.ToString()), id.localIdentifierInFile, ServerCollisionMeshes.Keep);
 						}
 					}
 					if (strip) removed++;
@@ -125,7 +125,7 @@ namespace FishMMO.Shared.CustomBuildTool.Core
 				operation.ReferenceMap.FilterToSubset(retainedObjects);
 
 			if (removed > 0)
-				Debug.Log($"[ServerContentPacking] Removed {removed} visual object(s) (materials, shaders, textures, sprites, fonts, and generated biome meshes nothing collides with; {ServerCollisionMeshes.Keep.Count} collision meshes kept) from server content.");
+				Debug.Log($"[ServerContentPacking] Removed {removed} visual object(s) (materials, shaders, textures, sprites, fonts, and generated meshes nothing collides with) from server content.");
 		}
 	}
 }

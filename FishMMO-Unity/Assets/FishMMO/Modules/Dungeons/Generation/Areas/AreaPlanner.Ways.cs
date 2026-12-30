@@ -159,7 +159,8 @@ namespace FishMMO.Shared.Dungeons
 					}
 				}
 			}
-			int bound = eager ? MostLooked * 6 : Weary ? MostLooked / 3 : MostLooked;
+			// Of short ways down there are many to be tried, and none that has to be found.
+			int bound = dropping ? MostLooked / 10 : eager ? MostLooked * 6 : Weary ? MostLooked / 3 : MostLooked;
 			for (int looked = 0; heap.Count > 0; looked++, looks++)
 			{
 				if (looked >= bound)
@@ -749,10 +750,21 @@ namespace FishMMO.Shared.Dungeons
 					// Worth the leap.
 					layout.Marks.Add(new RoomMark { Kind = RoomMarkKind.Chest, Cell = Own(place.At) });
 				}
+				else if (place.View && foot)
+				{
+					layout.Marks.Add(new RoomMark { Kind = RoomMarkKind.View, Cell = Own(place.At) });
+				}
 				else if (!place.Middle && !place.Gate && walked.Contains(Key(Column(place.At.X, place.At.Z), place.High)))
 				{
 					layout.Marks.Add(new RoomMark { Kind = place.At.Y * 2 > entry.At.Y ? RoomMarkKind.Lookout : RoomMarkKind.Foe, Cell = Own(place.At) });
 				}
+			}
+			foreach (DungeonMover mover in movers)
+			{
+				DungeonMover own = mover;
+				own.Space = -1;
+				own.From = Own(mover.From);
+				layout.Movers.Add(own);
 			}
 			entry.At = Own(entry.At);
 			middle = middle.HasValue ? Own(middle.Value) : middle;

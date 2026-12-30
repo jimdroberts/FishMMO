@@ -60,7 +60,7 @@ MonoBehaviour:
     Rotation: {x: 0, y: 0, z: 0, w: 1}
   - SceneName: Moron 3
     DataReference:
-      m_AssetGUID: 517e0f903b1298e60bc29ac228329c07
+      m_AssetGUID: 4a3875f4023f26402b19554e6e52ef67
       m_SubObjectName: ' NavMesh'
       m_SubObjectType: UnityEngine.AI.NavMeshData, UnityEngine.AIModule, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
       m_SubObjectGUID: 

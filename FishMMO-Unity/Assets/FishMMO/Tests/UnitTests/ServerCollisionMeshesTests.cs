@@ -3,6 +3,7 @@ using System.IO;
 using NUnit.Framework;
 using FishMMO.Shared.CustomBuildTool.Core;
 using UnityEditor;
+using UnityEngine;
 
 namespace FishMMO.UnitTests
 {
@@ -30,6 +31,7 @@ namespace FishMMO.UnitTests
 			ServerCollisionMeshes.CollectFromYaml(Prefab, keep);
 			Assert.That(keep, Does.Contain(ColliderMesh), "a MeshCollider's mesh is collision");
 			Assert.That(keep, Does.Contain(OverriddenMesh), "an overridden mesh field is kept whatever it belongs to");
+			Assert.That(keep, Does.Contain(ServerCollisionMeshes.KeyOf(ColliderMesh, 4300000)), "and that mesh of its file");
 			Assert.That(keep, Has.No.Member(RendererMesh), "a MeshFilter's mesh alone is render-only");
 		}
 
@@ -48,6 +50,48 @@ namespace FishMMO.UnitTests
 			string guid = AssetDatabase.AssetPathToGUID(sample);
 			Assert.That(ServerCollisionMeshes.IsStripped(sample, new HashSet<string>()), Is.True, "nothing collides with it: stripped");
 			Assert.That(ServerCollisionMeshes.IsStripped(sample, new HashSet<string> { guid }), Is.False, "something collides with it: kept");
+		}
+
+		/// <summary>The pieces of dungeons and buildings: what is drawn goes, what is solid stays, also where one file holds both.</summary>
+		[Test]
+		public void OfTheKitsOfDungeonsAndBuildings_OnlyWhatIsSolidStays()
+		{
+			HashSet<string> keep = ServerCollisionMeshes.Collect();
+			int solid = 0, drawn = 0, looked = 0;
+			foreach (string folder in ServerCollisionMeshes.KitFolders)
+			{
+				if (!Directory.Exists(folder))
+				{
+					continue;
+				}
+				string[] prefabs = AssetDatabase.FindAssets("t:Prefab", new[] { folder.TrimEnd('/') });
+				for (int i = 0; i < prefabs.Length; i += 1 + prefabs.Length / 300)
+				{
+					var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(prefabs[i]));
+					looked++;
+					foreach (MeshCollider collider in prefab.GetComponentsInChildren<MeshCollider>(true))
+					{
+						if (collider.sharedMesh != null && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(collider.sharedMesh, out string _, out long id))
+						{
+							Assert.That(ServerCollisionMeshes.IsStripped(AssetDatabase.GetAssetPath(collider.sharedMesh), id, keep), Is.False, $"{prefab.name} would be walked through");
+							solid++;
+						}
+					}
+					foreach (MeshFilter filter in prefab.GetComponentsInChildren<MeshFilter>(true))
+					{
+						if (filter.sharedMesh != null && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(filter.sharedMesh, out string _, out long id))
+						{
+							drawn += ServerCollisionMeshes.IsStripped(AssetDatabase.GetAssetPath(filter.sharedMesh), id, keep) ? 1 : 0;
+						}
+					}
+				}
+			}
+			if (looked == 0)
+			{
+				Assert.Ignore("No generated kits in this checkout.");
+			}
+			Assert.That(drawn, Is.GreaterThan(looked), "the server would load what it never draws");
+			Assert.That(solid, Is.GreaterThan(0));
 		}
 
 		[Test]

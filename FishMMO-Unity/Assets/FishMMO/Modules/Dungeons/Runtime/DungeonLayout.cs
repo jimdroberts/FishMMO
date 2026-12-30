@@ -38,6 +38,42 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>The bytes of the plan (DungeonPlanCodec), for the light and for whoever asks where a room is.</summary>
 		public byte[] PlanBytes { get => plan; set => plan = value; }
 
+		[System.NonSerialized] private DungeonPlan read;
+		[System.NonSerialized] private byte[] readOf;
+
+		/// <summary>The plan, read once for everybody who asks: its light, its rock, its water, its blocks. Nobody may change it. Null without one. Main thread; any may read what it gives.</summary>
+		public DungeonPlan Plan
+		{
+			get
+			{
+				if (readOf != plan)
+				{
+					read = plan != null && plan.Length > 0 ? DungeonPlanCodec.Read(plan) : null;
+					readOf = plan;
+				}
+				return read;
+			}
+		}
+
+		/// <summary>Gives it a plan and its bytes, for whoever has both, and what was found out about the plan elsewhere, or null: it is not read again.</summary>
+		internal void Take(DungeonPlan made, byte[] bytes, DungeonSectors blocks = null, HashSet<(int, int)> neighbours = null)
+		{
+			plan = bytes;
+			read = made;
+			readOf = bytes;
+			if (blocks != null)
+			{
+				sectors = blocks;
+				sectorsOf = bytes;
+				parts = null;
+			}
+			if (neighbours != null)
+			{
+				beside = neighbours;
+				besideOf = bytes;
+			}
+		}
+
 		/// <summary>
 		/// How many times as often as usual the ground, rock and wood are painted: a dungeon built for giants is drawn larger, and
 		/// what has no courses would look blurred from close by. A wall keeps its stones, which are then giants' stones.
@@ -60,13 +96,83 @@ namespace FishMMO.Shared.Dungeons
 		public DungeonSculptBake Baked { get => baked; set => baked = value; }
 
 		/// <summary>The rock of its caves and open country.</summary>
-		public override ModularGrowth Growth() => DungeonGrowth.Of(this);
+		public override ModularGrowth Sow() => DungeonGrowth.Of(this);
 
 		public void SetKits(IEnumerable<DungeonKit> used)
 		{
 			kits = new List<DungeonKit>(used);
 			sculpts = kits.ConvertAll(kit => kit != null ? kit.Sculpt : default);
 			asKits = null;
+		}
+
+		/// <summary>The dungeon's shader reads them.</summary>
+		public override bool Small => true;
+
+		/// <summary>The far end of a great area is light enough to be there all the time.</summary>
+		public override int StreamLevels => 3;
+
+		public override int StreamPlain => 2;
+
+		/// <summary>About twenty dots on a large screen, from where each level begins: far away no posts, beams, railings and what stands about.</summary>
+		public override Vector2[] StreamLeast => Least;
+
+		private static readonly Vector2[] Least = { Vector2.zero, new Vector2(0.6f, 0f), new Vector2(2f, 1.1f) };
+
+		[System.NonSerialized] private HashSet<(int, int)> beside;
+		[System.NonSerialized] private byte[] besideOf;
+
+		public override int GroupAt(Vector3 at)
+		{
+			if (Plan == null)
+			{
+				return -1;
+			}
+			var cell = new Cell(Mathf.FloorToInt(at.x / DungeonPlan.CellSize), Mathf.FloorToInt(at.y / DungeonPlan.StoreyHeight), Mathf.FloorToInt(at.z / DungeonPlan.CellSize));
+			return Plan.Inside(cell) && Plan[cell].Use != CellUse.Empty ? Plan[cell].Space : -1;
+		}
+
+		/// <summary>Whether two spaces have more than a wall between them somewhere.</summary>
+		public override bool Beside(int group, int other)
+		{
+			if (Plan == null)
+			{
+				return true;
+			}
+			if (besideOf != plan)
+			{
+				besideOf = plan;
+				beside = Neighbours(Plan);
+			}
+			return beside.Contains((group, other));
+		}
+
+		/// <summary>The spaces with more than a wall between them somewhere, both ways round. Any thread.</summary>
+		internal static HashSet<(int, int)> Neighbours(DungeonPlan plan)
+		{
+			var beside = new HashSet<(int, int)>();
+			void Join(int space, in CellState to)
+			{
+				if (to.Use != CellUse.Empty && to.Space != space)
+				{
+					beside.Add((space, to.Space));
+					beside.Add((to.Space, space));
+				}
+			}
+			foreach (Cell c in plan.AllCells())
+			{
+				CellState here = plan[c];
+				if (here.Use == CellUse.Empty)
+				{
+					continue;
+				}
+				for (int side = 0; side < 4; side++)
+				{
+					Join(here.Space, here[side] == EdgeKind.Wall ? default(CellState) : plan[c.Step(side)]);
+				}
+				CellState over = plan[c.Up()];
+				Join(here.Space, over.Use == CellUse.Floor || over.Use == CellUse.Step ? default(CellState) : over);
+			}
+			return beside;
 		}
 
 		/// <summary>A mesh for each space: rooms out of sight are not drawn.</summary>
@@ -84,7 +190,7 @@ namespace FishMMO.Shared.Dungeons
 				if (sectorsOf != plan)
 				{
 					sectorsOf = plan;
-					sectors = plan != null && plan.Length > 0 ? new DungeonSectors(DungeonPlanCodec.Read(plan)) : null;
+					sectors = Plan != null ? new DungeonSectors(Plan) : null;
 					parts = null;
 				}
 				return sectors;
@@ -100,7 +206,7 @@ namespace FishMMO.Shared.Dungeons
 			if (paintedOf != plan)
 			{
 				paintedOf = plan;
-				painted = plan != null && plan.Length > 0 ? PaintedIn(DungeonPlanCodec.Read(plan)) : null;
+				painted = Plan != null ? PaintedIn(Plan) : null;
 			}
 			return painted != null && space >= 0 && space < painted.Length ? painted[space] : 0u;
 		}

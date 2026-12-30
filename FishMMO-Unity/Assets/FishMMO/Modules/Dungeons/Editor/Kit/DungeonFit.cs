@@ -265,6 +265,15 @@ namespace FishMMO.Shared.Dungeons
 						float spring = kind == 1 ? DungeonMesher.ArchSpring : DungeonMesher.DoorSpring, rise = kind == 1 ? DungeonMesher.ArchRise : DungeonMesher.DoorRise;
 						Standing(b, top, half, spring, rise);
 					}
+					else if (role >= DungeonRole.Breach && role <= DungeonRole.BreachHigh)
+					{
+						float high = role == DungeonRole.Breach || role == DungeonRole.BreachHigh ? Under : Storey;
+						Size(b, V(-Half, -0.3f, -1.3f), V(Half, high + 0.05f, 0.35f), true, true, false);
+						Through(b, DungeonMesher.ArchHalfWidth, DungeonMesher.ArchSpring, DungeonMesher.ArchRise);
+						// The corners of the wall are whole, as far as the gap may reach.
+						Closed(b, Vector3.forward, -3f, -Half, -DungeonMesher.ArchHalfWidth - 0.6f, 0f, high, "the wall beside the gap");
+						Closed(b, Vector3.forward, -3f, DungeonMesher.ArchHalfWidth + 0.6f, Half, 0f, high, "the wall beside the gap");
+					}
 					else if (role >= DungeonRole.Post && role <= DungeonRole.PostHigh)
 					{
 						int height = (int)role - (int)DungeonRole.Post;
@@ -538,6 +547,12 @@ namespace FishMMO.Shared.Dungeons
 		private static void Reveal(Bench b, float half, float spring, float rise)
 		{
 			Size(b, V(-half - 0.8f, -0.3f, -0.75f), V(half + 0.8f, spring + rise + 0.8f, 0.75f), false, false, false);
+			Through(b, half, spring, rise);
+		}
+
+		/// <summary>The thickness of a wall in an opening is closed all round, and nothing stands in the opening.</summary>
+		private static void Through(Bench b, float half, float spring, float rise)
+		{
 			for (int k = 0; k < 5; k++)
 			{
 				float z = Mathf.Lerp(-DungeonMesher.HalfWall + 0.01f, DungeonMesher.HalfWall - 0.01f, k / 4f);

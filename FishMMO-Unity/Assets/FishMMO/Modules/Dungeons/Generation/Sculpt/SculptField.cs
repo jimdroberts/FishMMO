@@ -103,6 +103,8 @@ namespace FishMMO.Shared.Dungeons
 		private readonly AreaDesign area;
 		private readonly int seed;
 		private bool[] own;
+		/// <summary>The cells of a great area somebody can be in or lean out into, null where that is all of them.</summary>
+		private bool[] reached;
 		private Span[][] spans;
 		private int[][] near;
 		private Line[][] ways, flats, shores, lows;
@@ -163,6 +165,64 @@ namespace FishMMO.Shared.Dungeons
 			Runs();
 			Gather(mine);
 			Tune();
+			if (area != null)
+			{
+				Reach();
+			}
+		}
+
+		/// <summary>How far from a floor one still gets, in cells to the side and storeys up.</summary>
+		private const int Aside = 2, Above = 2;
+
+		private void Reach()
+		{
+			reached = new bool[own.Length];
+			for (int z = 0; z < CountZ; z++)
+			{
+				for (int x = 0; x < CountX; x++)
+				{
+					foreach (Span span in spans[z * CountX + x] ?? Array.Empty<Span>())
+					{
+						if (span.Use == CellUse.Air || span.Use == CellUse.StairAir)
+						{
+							continue;
+						}
+						for (int y = Math.Max(0, span.Low - Low.Y - 1); y <= Math.Min(CountY - 1, span.Low - Low.Y + Above); y++)
+						{
+							for (int w = Math.Max(0, z - Aside); w <= Math.Min(CountZ - 1, z + Aside); w++)
+							{
+								for (int u = Math.Max(0, x - Aside); u <= Math.Min(CountX - 1, x + Aside); u++)
+								{
+									reached[(y * CountZ + w) * CountX + u] = true;
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+
+		/// <summary>Whether a body can get to one of these cells, the last ones included, other than by falling past.</summary>
+		internal bool Reached(Cell from, Cell to)
+		{
+			if (reached == null)
+			{
+				return true;
+			}
+			for (int y = Math.Max(0, from.Y - Low.Y); y <= Math.Min(CountY - 1, to.Y - Low.Y); y++)
+			{
+				for (int z = Math.Max(0, from.Z - Low.Z); z <= Math.Min(CountZ - 1, to.Z - Low.Z); z++)
+				{
+					for (int x = Math.Max(0, from.X - Low.X); x <= Math.Min(CountX - 1, to.X - Low.X); x++)
+					{
+						if (reached[(y * CountZ + z) * CountX + x])
+						{
+							return true;
+						}
+					}
+				}
+			}
+			return false;
 		}
 
 		/// <summary>Whole numbers to a metre, for the ground.</summary>
@@ -614,8 +674,17 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>Room for what is laid out at a place, used in turn: no more than so many places are ever held at once.</summary>
-		private readonly Laid[][] laids = new Laid[16][];
+		private Laid[][] laids = new Laid[16][];
 		private int turn;
+
+		/// <summary>The same rock for somebody else to work with at the same time: only the notes made while reading it are its own.</summary>
+		public SculptField Twin()
+		{
+			var twin = (SculptField)MemberwiseClone();
+			twin.laids = new Laid[laids.Length][];
+			twin.Collar = 0.52f;
+			return twin;
+		}
 
 		private ref Laid LaidAt(in Post p, int stretch)
 		{

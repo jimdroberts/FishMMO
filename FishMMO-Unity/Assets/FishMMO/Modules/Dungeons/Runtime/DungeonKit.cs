@@ -17,6 +17,8 @@ namespace FishMMO.Shared.Dungeons
 		[HideInInspector] public float Made = -1f;
 		[Tooltip("For a wall: torches can hang on it and furniture stand against it. Off for one with a niche in its middle or a buttress.")]
 		public bool Flat = true;
+		/// <summary>The made prefab somebody's own stands in place of, by its GUID, so that making the kit again does not bring it back; a name and no reference, or it would be loaded too.</summary>
+		[HideInInspector] public string Instead;
 	}
 
 	/// <summary>The prefabs of one slot.</summary>
@@ -47,6 +49,8 @@ namespace FishMMO.Shared.Dungeons
 		[Tooltip("Metres across, deep and high, as drawn.")]
 		public Vector3 Size;
 		public bool Collides = true;
+		/// <summary>The made prefab somebody's own stands in place of, by its GUID.</summary>
+		[HideInInspector] public string Instead;
 	}
 
 	/// <summary>
@@ -82,6 +86,8 @@ namespace FishMMO.Shared.Dungeons
 		public List<DungeonKitSlot> Slots = new List<DungeonKitSlot>();
 		public List<DungeonKitSurface> Surfaces = new List<DungeonKitSurface>();
 		public List<DungeonFurnishing> Furnishings = new List<DungeonFurnishing>();
+		[Tooltip("Models in place of what is carved in great caverns: statues, urns, landmarks. The Dungeons page writes it.")]
+		public List<DungeonCarving> Carvings = new List<DungeonCarving>();
 		[Tooltip("The one material that draws all of its stonework together.")]
 		public Material Shared;
 
@@ -137,6 +143,43 @@ namespace FishMMO.Shared.Dungeons
 				}
 			}
 			return null;
+		}
+
+		/// <summary>The model shown in place of a kind of carved thing: this kit's or one of its bases', or null.</summary>
+		public DungeonCarving CarvingOf(string name)
+		{
+			int left = 8;
+			for (ModularKit at = this; name != null && at != null && left-- > 0; at = at.Base)
+			{
+				DungeonCarving found = at is DungeonKit kit ? kit.Carvings.Find(c => c.Name == name && c.Prefab != null) : null;
+				if (found != null)
+				{
+					return found;
+				}
+			}
+			return null;
+		}
+
+		/// <summary>Every kind of carved thing this kit or one of its bases shows a model in place of, with that model, as <see cref="CarvingOf"/> gives it.</summary>
+		public Dictionary<string, DungeonCarving> CarvingsShown()
+		{
+			var shown = new Dictionary<string, DungeonCarving>();
+			int left = 8;
+			for (ModularKit at = this; at != null && left-- > 0; at = at.Base)
+			{
+				if (!(at is DungeonKit kit))
+				{
+					continue;
+				}
+				foreach (DungeonCarving one in kit.Carvings)
+				{
+					if (one.Name != null && one.Prefab != null && !shown.ContainsKey(one.Name))
+					{
+						shown.Add(one.Name, one);
+					}
+				}
+			}
+			return shown;
 		}
 
 		/// <summary>What the placer reads of these kits, as plain numbers: call it on the main thread, place on any.</summary>

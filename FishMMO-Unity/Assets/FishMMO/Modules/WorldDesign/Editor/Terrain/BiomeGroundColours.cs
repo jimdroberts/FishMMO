@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using FishMMO.Shared.Biomes;
+using FishMMO.Shared.Weather;
 
 namespace FishMMO.Shared.WorldDesign
 {
@@ -31,6 +32,8 @@ namespace FishMMO.Shared.WorldDesign
 		private readonly Color[] ground;
 		private readonly Color[] cliff;
 		private readonly CliffTextureLayer[] cliffLayer;
+		/// <summary>Per biome: whether its ground is snow, which a steep face sheds.</summary>
+		private readonly bool[] sheds;
 		private readonly float[] weights;
 		private static readonly Dictionary<Texture, Color> means = new Dictionary<Texture, Color>();
 
@@ -89,6 +92,7 @@ namespace FishMMO.Shared.WorldDesign
 			ground = new Color[count];
 			cliff = new Color[count];
 			cliffLayer = new CliffTextureLayer[count];
+			sheds = new bool[count];
 			weights = new float[Mathf.Max(1, count)];
 
 			for (int b = 0; b < count; b++)
@@ -101,6 +105,7 @@ namespace FishMMO.Shared.WorldDesign
 				}
 				ground[b] = main != null ? Mean(main.diffuseTexture) : GeneratedTerrainLayers.Colours[GeneratedTerrainLayers.Grass];
 
+				sheds[b] = main != null && SnowSlopeShape.Sheds(main.name);
 				cliff[b] = FallbackCliff;
 				if (biome.CliffTextureLayers != null)
 				{
@@ -137,6 +142,11 @@ namespace FishMMO.Shared.WorldDesign
 				float steep = cliffLayer[b] != null
 					? cliffLayer[b].GetCliffWeight(steepnessDegrees, normalizedHeight)
 					: Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(28f, 48f, steepnessDegrees));
+				if (sheds[b] && cliffLayer[b] != null)
+				{
+					// As the painter has it: snow slides off a face before the cliff's own curve makes rock of it.
+					steep = Mathf.Max(steep, 1f - SnowSlopeShape.PaintHold(steepnessDegrees));
+				}
 				colour += Color.Lerp(ground[b], cliff[b], steep) * w;
 				total += w;
 			}

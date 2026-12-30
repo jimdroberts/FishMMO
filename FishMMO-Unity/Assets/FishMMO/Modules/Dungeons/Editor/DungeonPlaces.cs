@@ -319,7 +319,25 @@ namespace FishMMO.Shared.Dungeons
 					return (design.SceneName, design.Template);
 				}
 			}
-			return null;
+			RandomDungeonDesign random = RandomDungeonEntrances.At(sceneName, siteId);
+			DungeonTemplate made = random != null ? RandomDungeonBuilder.TemplateOf(random) : null;
+			return made != null ? (random.SceneName, made) : null;
+		}
+
+		/// <summary>
+		/// The same for a random dungeon: its entrance leads to it. Whoever leaves it comes back to where they came in, so its ways out
+		/// need no telling. Returns why it could not, or null.
+		/// </summary>
+		public static string Link(RandomDungeonDesign design, List<string> notes = null)
+		{
+			DungeonTemplate template = design != null ? RandomDungeonBuilder.TemplateOf(design) : null;
+			if (template == null)
+			{
+				return "Its scene has not been built yet.";
+			}
+			string problem = string.IsNullOrEmpty(design.HostScene) ? "It belongs to no entrance." : SetEntrance(design.HostScene, design.HostSite, design.SceneName, template, notes);
+			AssetDatabase.SaveAssets();
+			return problem;
 		}
 
 		/// <summary>

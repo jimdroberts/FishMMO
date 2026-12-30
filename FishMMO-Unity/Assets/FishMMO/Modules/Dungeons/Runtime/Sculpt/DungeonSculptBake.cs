@@ -14,8 +14,8 @@ namespace FishMMO.Shared.Dungeons
 		public struct Skin
 		{
 			public int Space, Kit;
-			/// <summary>From near by, from afar, and what stops a body. A list of triangles for each of <see cref="SculptSkin.Surfaces"/> and the water; the shade is the colours' red.</summary>
-			public Mesh Near, Far, Solid;
+			/// <summary>From near by, from afar, from very far away, and what stops a body. A list of triangles for each of <see cref="SculptSkin.Surfaces"/> and the water; the shade is the colours' red.</summary>
+			public Mesh Near, Far, Distant, Solid;
 		}
 
 		public List<Skin> Skins = new List<Skin>();

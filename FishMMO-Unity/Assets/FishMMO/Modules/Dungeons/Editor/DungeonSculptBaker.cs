@@ -37,9 +37,9 @@ namespace FishMMO.Shared.Dungeons
 					}
 					foreach (int kit in DungeonSculpt.Kits(plan, space.Id, on))
 					{
-						SculptSkin made = DungeonSculpt.Make(plan, space.Id, kit, layout.Sculpts[kit]);
+						SculptSkin made = DungeonSculpt.Make(plan, space.Id, kit, layout.Sculpts[kit]), least = DungeonSculpt.Make(plan, space.Id, kit, layout.Sculpts[kit], SkinParts.Distant);
 						string name = $"{space.Id} {kit}";
-						bake.Skins.Add(new DungeonSculptBake.Skin { Space = space.Id, Kit = kit, Near = Seen(made.Near, name + " near", meshes), Far = Seen(made.Far, name + " far", meshes), Solid = Solid(made, name + " solid", meshes) });
+						bake.Skins.Add(new DungeonSculptBake.Skin { Space = space.Id, Kit = kit, Near = Seen(made.Near, name + " near", meshes), Far = Seen(made.Far, name + " far", meshes), Distant = Seen(least.Distant, name + " distant", meshes), Solid = Solid(made, name + " solid", meshes) });
 					}
 				}
 			}

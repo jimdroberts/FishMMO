@@ -22,9 +22,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 	/// opened. Whoever comes in is told the seed and builds the same dungeon.
 	/// </summary>
 	/// <remarks>
-	/// The plan is made on another thread and the navigation mesh by the engine's own, and what is solid is stood up a little a
-	/// frame, so a server that is being played on loses no tick to any of them. Everything a dungeon took is given back when
-	/// its scene closes.
+	/// The plan is made on another thread and the navigation mesh by the engine's own; what is solid is stood up a little a frame,
+	/// and so are its doors and traps. A server that is being played on loses no tick to any of them. Everything a dungeon took is
+	/// given back when its scene closes.
 	/// </remarks>
 	[CreateAssetMenu(fileName = "RandomDungeonSystem", menuName = "FishMMO/Server/Scene Server/Random Dungeon System", order = 1)]
 	public sealed class RandomDungeonSystem : ServerBehaviour, IFrameWork
@@ -34,6 +34,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 			Planning,
 			Standing,
 			Laying,
+			Furnishing,
+			Peopling,
 			Open,
 			/// <summary>It could not be made: its instance is closed as soon as the server knows it.</summary>
 			Failed,
@@ -50,6 +52,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 			public RandomDungeonSearch Search;
 			public Task<RandomDungeon> Making;
 			public readonly RandomDungeonNavigation Navigation = new RandomDungeonNavigation();
+			public IEnumerator<int> Furnishing;
+			public readonly List<string> Problems = new List<string>();
+			/// <summary>Networked objects put into it.</summary>
+			public int Objects;
 			public SceneSpawnTable Table;
 			public int Arrivals;
 			public double StartedAt, PlannedAt;
@@ -74,6 +80,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 		private RandomDungeonSlots slots = new RandomDungeonSlots();
 		private ICharacterSystem<Connection, Scene> characterSystem;
 		private float sinceLost, sincePits;
+		/// <summary>Who has been told of a dungeon and may still ask for its plan, once.</summary>
+		private readonly Dictionary<Connection, Run> owed = new Dictionary<Connection, Run>();
+		/// <summary>A plan larger than this is not sent: the transport takes no message above some 300 kB.</summary>
+		private const int LargestPlan = 200_000;
 
 		/// <summary>Random dungeons on this server, open or being made.</summary>
 		public int Count => runs.Count;
@@ -85,6 +95,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 				return ServerComponentInitializationStatus.FailedToFindServer;
 			}
 			runs.Clear();
+			owed.Clear();
 			slots = new RandomDungeonSlots();
 			sinceLost = 0f;
 			if (!Server.BehaviourRegistry.TryGet(out characterSystem) || characterSystem == null)
@@ -97,6 +108,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 			RandomDungeonHost.Closed += OnHostClosed;
 			characterSystem.OnAfterLoadCharacter += OnCharacterLoaded;
 			Server.NetworkWrapper.RegisterBroadcast<RandomDungeonRefusedBroadcast>(OnRefused);
+			Server.NetworkWrapper.RegisterBroadcast<RandomDungeonPlanRequestBroadcast>(OnPlanAsked);
 			return ServerComponentInitializationStatus.Initialized;
 		}
 
@@ -110,6 +122,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 				characterSystem.OnAfterLoadCharacter -= OnCharacterLoaded;
 				characterSystem = null;
 				Server?.NetworkWrapper?.UnregisterBroadcast<RandomDungeonRefusedBroadcast>(OnRefused);
+				Server?.NetworkWrapper?.UnregisterBroadcast<RandomDungeonPlanRequestBroadcast>(OnPlanAsked);
 			}
 			for (int i = runs.Count - 1; i >= 0; i--)
 			{
@@ -135,9 +148,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 				Fail(run, "its scene names no design");
 				return;
 			}
-			if (!slots.TryTake(out run.Slot))
+			if (!slots.TryTake(RandomDungeonSlots.IsBroad(design), out run.Slot))
 			{
-				Fail(run, $"{RandomDungeonSlots.Count} random dungeons are open on this server, which is all there is room for");
+				Fail(run, $"there is no room left for it: {RandomDungeonSlots.Count - slots.Free} of {RandomDungeonSlots.Count} places are taken");
 				return;
 			}
 			run.Seed = RandomDungeonSeed.Pick(design.Changes, design.Own, DateTime.UtcNow, Fresh());
@@ -191,11 +204,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 			{
 				Run run = runs[i];
 				// One dungeon a frame is stood up; the others wait their turn.
-				if (run.Step == Step.Open || run.Step == Step.Standing && stood)
+				bool stands = run.Step == Step.Standing || run.Step == Step.Furnishing;
+				if (run.Step == Step.Open || stands && stood)
 				{
 					continue;
 				}
-				stood |= run.Step == Step.Standing;
+				stood |= stands;
 				double began = Time.realtimeSinceStartupAsDouble;
 				try
 				{
@@ -246,8 +260,30 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 				case Step.Laying:
 					if (run.Navigation.Ready)
 					{
-						Furnish(run);
+						if (!run.Navigation.Add())
+						{
+							Log.Error("RandomDungeonSystem", $"{run.Scene.name}: its navigation mesh could not be put in the world; its creatures will stand still.");
+						}
+						run.Furnishing = RandomDungeonFurniture.Steps(run.Host, run.Problems);
+						run.Step = Step.Furnishing;
 					}
+					return;
+				case Step.Furnishing:
+					double until = Time.realtimeSinceStartupAsDouble + StandMilliseconds * 0.001;
+					do
+					{
+						if (!run.Furnishing.MoveNext())
+						{
+							run.Furnishing = null;
+							run.Step = Step.Peopling;
+							return;
+						}
+						run.Objects = run.Furnishing.Current;
+					}
+					while (Time.realtimeSinceStartupAsDouble < until);
+					return;
+				case Step.Peopling:
+					People(run);
 					return;
 				case Step.Failed:
 					Close(run);
@@ -255,18 +291,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 			}
 		}
 
-		private void Furnish(Run run)
+		/// <summary>Everything stands: puts its spawners in, and opens it.</summary>
+		private void People(Run run)
 		{
-			if (!run.Navigation.Add())
-			{
-				Log.Error("RandomDungeonSystem", $"{run.Scene.name}: its navigation mesh could not be put in the world; its creatures will stand still.");
-			}
-			var problems = new List<string>();
-			int objects = RandomDungeonFurniture.Put(run.Host, problems);
-			if (problems.Count > 0)
+			if (run.Problems.Count > 0)
 			{
 				// The dungeon was proved, so this is the design's fixtures: another seed would fare no better.
-				Fail(run, string.Join(" ", problems));
+				Fail(run, string.Join(" ", run.Problems));
 				return;
 			}
 			run.Table = RandomDungeonPopulation.Table(run.Host.Design, run.Host.Dungeon, run.Host.Origin, run.Scene.name, out List<string> without);
@@ -274,7 +305,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 			{
 				Log.Warning("RandomDungeonSystem", $"{run.Scene.name} (seed {run.Seed}): {one}");
 			}
-			SceneCapacityLedger.Process.SetSceneClaim(run.Scene.name, SceneSpawnTable.CountSlots(run.Table.Spawners), objects);
+			SceneCapacityLedger.Process.SetSceneClaim(run.Scene.name, SceneSpawnTable.CountSlots(run.Table.Spawners), run.Objects);
 			if (Server.BehaviourRegistry.TryGet(out SpawnerSystem spawners) && spawners.Host != null)
 			{
 				spawners.Host.QueueScene(run.Scene, run.Table);
@@ -283,6 +314,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 			{
 				Log.Error("RandomDungeonSystem", $"{run.Scene.name}: no spawner system, so nothing lives there.");
 			}
+			// Every scene that is open keeps its own until the last player has left.
+			run.Host.Rest();
 			run.Step = Step.Open;
 			SceneOpeningHolds.Release(run.Handle);
 			double now = Time.realtimeSinceStartupAsDouble;
@@ -338,6 +371,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 			run.Navigation.Remove();
 			slots.Give(run.Slot);
 			run.Slot = -1;
+			foreach (Connection connection in new List<Connection>(owed.Keys))
+			{
+				if (ReferenceEquals(owed[connection], run))
+				{
+					owed.Remove(connection);
+				}
+			}
 			// A plan still being made is let go of; it holds nothing but memory.
 			run.Making = null;
 			if (run.Table != null)
@@ -379,10 +419,12 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 		private void OnCharacterLoaded(Connection connection, IPlayerCharacter character)
 		{
 			Run run = Of(character);
+			owed.Remove(connection);
 			if (run == null)
 			{
 				return;
 			}
+			owed[connection] = run;
 			Server.NetworkWrapper.Broadcast(connection, new RandomDungeonBroadcast
 			{
 				Design = run.Host.Design.Id,
@@ -438,6 +480,22 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 					Arrive(run, character);
 				}
 			}
+		}
+
+		/// <summary>A browser asks for the plan it was told the number of, so that it need not stand still while it works that out.</summary>
+		private void OnPlanAsked(Connection connection, RandomDungeonPlanRequestBroadcast message, Channel channel)
+		{
+			if (connection == null || !connection.IsUsable || !owed.TryGetValue(connection, out Run run))
+			{
+				return;
+			}
+			owed.Remove(connection);
+			if (run.Step != Step.Open || run.Host == null || run.Host.Dungeon == null || run.Host.Design.Id != message.Design)
+			{
+				return;
+			}
+			byte[] plan = run.Host.Dungeon.PlanBytes;
+			Server.NetworkWrapper.Broadcast(connection, new RandomDungeonPlanBroadcast { Seed = run.Seed, Plan = plan.Length <= LargestPlan ? plan : Array.Empty<byte>() }, Channel.Reliable);
 		}
 
 		private void OnRefused(Connection connection, RandomDungeonRefusedBroadcast message, Channel channel)

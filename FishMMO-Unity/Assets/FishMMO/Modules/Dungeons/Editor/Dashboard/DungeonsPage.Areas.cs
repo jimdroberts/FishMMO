@@ -16,12 +16,18 @@ namespace FishMMO.Shared.Dungeons
 
 		private static readonly List<bool> layouts = new List<bool> { false, true };
 
+		/// <summary>How wide a cavern may be asked for, in metres; 0 for none.</summary>
+		private static readonly List<int> caverns = new List<int> { 0, 200, 300, 400, 600, 800, DungeonSettings.MostCavern };
+
 		private void AreaControls(VisualElement section)
 		{
 			Choice(section, "Layout", "Rooms and corridors: one room after another. Great areas: a few huge chambers with ledges, bridges and ways down, and the rooms built off them.",
 				layouts, vast => vast ? "Great areas" : "Rooms and corridors", d => d.Settings.Areas > 0, (d, vast) => Vast(d.Settings, vast), true);
 			VisualElement own = Box(section, null);
+			Choice(own, "Size", "Great areas of the usual size, or one cavern in their place, up to a kilometre across, with a country of its own in it. The largest take a server some seconds more to open.",
+				caverns, metres => metres == 0 ? "Usual, 125 to 180 m" : $"One cavern, {metres:N0} m", d => caverns.FindLast(metres => metres <= d.Settings.Cavern), (d, metres) => d.Settings.Cavern = metres, true);
 			Whole(own, "Great areas", "How many of its rooms are great areas. The others lie round them.", 1, DungeonSettings.MostAreas, s => Mathf.Max(1, s.Areas), (s, v) => s.Areas = v);
+			Part(own, "Moving parts", "Ferries, platforms that rise, stones that sink and bridges that fall and are drawn up again. 0 none, 1 as many as there is room for. There is always another way.", 0f, 1f, d => d.Settings.Moving, (d, v) => d.Settings.Moving = v, true);
 			VisualElement row = Box(own, "dungeons-row");
 			Button pick = Press(row, string.Empty, "Which kinds of great area it may have. Pick one again to take it out.", null);
 			pick.AddToClassList("dungeons-pick");

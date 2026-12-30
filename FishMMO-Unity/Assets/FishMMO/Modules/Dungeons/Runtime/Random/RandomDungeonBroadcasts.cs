@@ -21,6 +21,25 @@ namespace FishMMO.Shared.Dungeons
 	}
 
 	/// <summary>
+	/// Client to server, from one that would stand still for seconds if it worked the plan out itself (a browser has one thread):
+	/// send me the plan of the dungeon I was just told of. Answered once each time it is told of one.
+	/// </summary>
+	[NetworkType]
+	public struct RandomDungeonPlanRequestBroadcast : IMessage
+	{
+		public uint Design;
+	}
+
+	/// <summary>Server to client: the plan asked for, some tens of kilobytes for the largest.</summary>
+	[NetworkType]
+	public struct RandomDungeonPlanBroadcast : IMessage
+	{
+		public ulong Seed;
+		/// <summary><see cref="RandomDungeon.PlanBytes"/>; empty when it is not to be had, and the client has to make its own.</summary>
+		public byte[] Plan;
+	}
+
+	/// <summary>
 	/// Client to server: the dungeon the client made is not the server's, so it cannot come in. The server sends the character
 	/// back to the world.
 	/// </summary>

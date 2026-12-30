@@ -201,6 +201,27 @@ namespace FishMMO.UnitTests
 			Assert.That(weights[main] + weights[cliff], Is.EqualTo(1f).Within(1e-4f));
 		}
 
+		/// <summary>The cliff's own curve would leave a 50° face nearly all snow: snow lets go of it and the rock shows.</summary>
+		[Test]
+		public void SnowSlidesOffAFaceThatTurfWouldHold()
+		{
+			foreach ((string ground, bool bare) in new[] { ("Ground_Snow", true), ("Turf", false) })
+			{
+				BiomeTemplate biome = Biome("Peak " + ground);
+				biome.MainTextureLayer.terrainLayer = Layer(ground);
+				biome.CliffTextureLayers.Add(new CliffTextureLayer { terrainLayer = Layer("Rock " + ground), minCliffAngle = 42f, maxCliffAngle = 90f });
+				SceneBiomeField field = HalfAndHalf(biome, biome);
+				SceneTerrainPalette palette = SceneTerrainPalette.Build(field, Resolve, null);
+				var weigher = new BiomeSplatPainter.Weigher(palette, field, new BiomeSplatOptions { NormalizedHeight = (x, y, z) => 0.5f });
+				var weights = new float[palette.Layers.Count];
+				int main = Find(palette, PaletteRole.Main).LayerIndex;
+				weigher.Weigh(64f, 50f, 64f, 30f, weights);
+				Assert.That(weights[main], Is.EqualTo(1f).Within(1e-4f), ground + " lies whole on a slope one can walk up");
+				weigher.Weigh(64f, 50f, 64f, 50f, weights);
+				Assert.That(weights[main], bare ? Is.EqualTo(0f).Within(1e-4f) : Is.GreaterThan(0.8f), ground + " on a crag");
+			}
+		}
+
 		[Test]
 		public void GroundUnderTheWaterLineTakesTheSubmergedLayer()
 		{

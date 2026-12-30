@@ -523,6 +523,11 @@ namespace FishMMO.Shared.Dungeons
 					Fill(space, walls, pieces, 0.6f);
 					break;
 			}
+			if (AreaDesign.OfPreset(space.Preset) != null)
+			{
+				Prizes(space);
+			}
+			Views(space);
 			if (random.Chance(ruin))
 			{
 				Fill(space, walls, new[] { "RubblePile", "BrokenColumn", "FallenColumn", "RubblePile" }, 0.18f);
@@ -747,6 +752,79 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		private bool HasLandmark(DungeonSpace space) => plan.Landmarks.Exists(landmark => landmark.Space == space.Id && !DungeonLifts.Is(landmark));
+
+		/// <summary>How many chests a great area has at the most, besides the one its role brings.</summary>
+		private const int MostPrizes = 6;
+
+		/// <summary>
+		/// A chest wherever a great area has a place for one and none stands yet: on the stones one has to leap to, at the top of
+		/// its towers, in its crypts.
+		/// </summary>
+		private void Prizes(DungeonSpace space)
+		{
+			List<Cell> cells = Wanted(space, RoomMarkKind.Chest);
+			// The courses come last in the plan and are worth the most.
+			cells.Reverse();
+			int left = MostPrizes;
+			foreach (Cell cell in cells)
+			{
+				if (build.Marks.Exists(mark => mark.Kind == DungeonMarkKind.Chest && mark.Space == space.Id && CellOf(mark.Position) == cell))
+				{
+					continue;
+				}
+				if (left-- <= 0)
+				{
+					// Somebody got here before, and no further.
+					InCorner(space, cell, random.Pick(Hidden), Sides.Out(random.Range(0, 3)));
+					continue;
+				}
+				bool stands = false;
+				for (int side = 0; side < 4 && !stands; side++)
+				{
+					stands = shapes.Walled(cell, side, 1.5f) && ChestAt(space, cell, side);
+				}
+				if (!stands)
+				{
+					Mark(DungeonMarkKind.Chest, space.Id, Corner(cell, 0.6f, out Vector3 at) ? at : plan.Stand(cell), Toward(space, cell), 0);
+				}
+			}
+		}
+
+		/// <summary>A seat that looks out over the room, and a fire beside it, wherever one is to stop and look.</summary>
+		private void Views(DungeonSpace space)
+		{
+			foreach (Cell cell in Wanted(space, RoomMarkKind.View))
+			{
+				Vector3 out_ = space.CentreCells * Size - DungeonPlan.World(cell);
+				int side = Mathf.Abs(out_.x) > Mathf.Abs(out_.z) ? out_.x > 0f ? 1 : 3 : out_.z > 0f ? 0 : 2;
+				InCorner(space, cell, "Bench", Sides.Out(side));
+				if (InCorner(space, cell, "Brazier", Sides.Out(side)))
+				{
+					// Lit, as every bowl is.
+					DungeonProp bowl = build.Props[build.Props.Count - 1];
+					build.Flames.Add(new DungeonFlame { Space = space.Id, Standing = true, Colour = DungeonPlacer.Firelight * set.Fire(bowl.Kit), Reach = 11f, Position = bowl.Position + Vector3.up * Burns("Brazier") });
+				}
+			}
+		}
+
+		/// <summary>Stands a piece in a clear corner of a cell.</summary>
+		private bool InCorner(DungeonSpace space, Cell cell, string piece, Vector3 facing)
+		{
+			int kit = plan.KitAt(cell);
+			if (!(set.Furnishing(kit, piece) is Measure any))
+			{
+				return false;
+			}
+			int variant = Pick(kit, piece);
+			Measure size = any.Of(variant);
+			float room = Mathf.Max(size.Width, size.Depth) * 0.5f;
+			if (Mathf.Max(1.35f, lane + room + 0.02f) + room <= Half && Corner(cell, room, out Vector3 at))
+			{
+				build.Props.Add(new DungeonProp { Piece = piece, Variant = variant, Space = space.Id, Kit = kit, Position = at, Facing = facing, Scale = 1f, Soft = !size.Collides });
+				return true;
+			}
+			return false;
+		}
 
 		/// <summary>A chest where the room's preset has a place for one: against a wall of that cell, or in one of its corners.</summary>
 		private bool Chest(DungeonSpace space)

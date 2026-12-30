@@ -21,6 +21,7 @@ namespace FishMMO.Shared.Dungeons
 		private DungeonLightField field;
 		private IEnumerator<int> work;
 		private float[] lightTexels;
+		private readonly DungeonLightPatch listPatch = new DungeonLightPatch(), gridPatch = new DungeonLightPatch();
 		private GameObject shelter;
 		private Cell lastCell = new Cell(-1, -1, -1);
 
@@ -42,6 +43,8 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>Goes up when a texture of it is another than before.</summary>
 		internal int Version { get; private set; }
 		public DungeonLightField Field => field;
+		/// <summary>How much memory it takes: its textures and its tables.</summary>
+		public long Bytes => Ready ? 2L * Texels(LightTable) + Texels(Lists) + Texels(Grid) + field.Bytes + Sight.Bytes : 0L;
 		/// <summary>What is seen from where; asked by <see cref="DungeonSightSwitch"/>.</summary>
 		internal DungeonSight Sight { get; private set; }
 		/// <summary>Goes up when a door of it opens or shuts.</summary>
@@ -80,7 +83,7 @@ namespace FishMMO.Shared.Dungeons
 
 		private IEnumerator<int> Work()
 		{
-			plan = DungeonPlanCodec.Read(layout.PlanBytes);
+			plan = layout.Plan;
 			Size = new Vector3Int(plan.SizeX, plan.SizeY, plan.SizeZ);
 			Stand();
 			DungeonLighting.Add(this);
@@ -110,7 +113,7 @@ namespace FishMMO.Shared.Dungeons
 			{
 				yield return 0;
 			}
-			Sight = new DungeonSight(plan);
+			Sight = new DungeonSight(plan, field.Numbers, field.Places);
 			yield return 0;
 			for (IEnumerator<int> following = Sight.FollowSun(); following.MoveNext();)
 			{
@@ -118,8 +121,6 @@ namespace FishMMO.Shared.Dungeons
 			}
 			lightTexels = new float[field.LightWidth * DungeonLightField.LightHeight * 4];
 			LightTable = Made("Dungeon Lights", field.LightWidth, DungeonLightField.LightHeight, TextureFormat.RGBAFloat, FilterMode.Point);
-			Lists = Made("Dungeon Cells", field.ListWidth, field.ListHeight, TextureFormat.RGBA32, FilterMode.Point);
-			Grid = Made("Dungeon Bounce", field.GridWidth, field.GridHeight, TextureFormat.RGBAHalf, FilterMode.Bilinear);
 			yield return 0;
 			Upload();
 			yield return 0;
@@ -139,6 +140,8 @@ namespace FishMMO.Shared.Dungeons
 			return new DungeonGlow { Ambient = new Vector3(air.Ambient.r, air.Ambient.g, air.Ambient.b), Bounce = air.Bounce, Flicker = air.Flames == DungeonFlameLook.Lamp ? air.Flicker * 0.3f : air.Flicker };
 		}
 
+		private static long Texels(Texture2D made) => (long)made.width * made.height * (made.format == TextureFormat.RGBAFloat ? 16 : made.format == TextureFormat.RGBAHalf ? 8 : 4);
+
 		private static Texture2D Made(string name, int width, int height, TextureFormat format, FilterMode filter)
 		{
 			return new Texture2D(width, height, format, false, true) { name = name, hideFlags = HideFlags.HideAndDontSave, filterMode = filter, wrapMode = TextureWrapMode.Clamp, anisoLevel = 0 };
@@ -149,11 +152,24 @@ namespace FishMMO.Shared.Dungeons
 			field.WriteLights(lightTexels);
 			LightTable.SetPixelData(lightTexels, 0);
 			LightTable.Apply(false, false);
-			// Straight into the textures' own memory: a great cavern's are some ten megabytes.
-			field.WriteLists(Lists.GetRawTextureData<byte>());
-			Lists.Apply(false, false);
-			field.WriteGrid(Grid.GetRawTextureData<ushort>());
-			Grid.Apply(false, false);
+			if (Lists != null && Grid != null && DungeonLightPatch.Works && field.WriteChanges(listPatch, gridPatch))
+			{
+				listPatch.Onto(Lists);
+				gridPatch.Onto(Grid);
+			}
+			else
+			{
+				Drop(Lists);
+				Drop(Grid);
+				// Straight into the textures' own memory, which is let go once the graphics card has them: a great cavern's are some ten megabytes.
+				Lists = Made("Dungeon Cells", DungeonLightField.ListWidth, field.ListHeight, TextureFormat.RGBA32, FilterMode.Point);
+				field.WriteLists(Lists.GetRawTextureData<byte>());
+				Lists.Apply(false, true);
+				Grid = Made("Dungeon Bounce", DungeonLightField.GridWidth, field.GridHeight, TextureFormat.RGBAHalf, FilterMode.Bilinear);
+				field.WriteGrid(Grid.GetRawTextureData<ushort>());
+				Grid.Apply(false, true);
+				Version++;
+			}
 			field.Clean();
 		}
 
@@ -175,6 +191,8 @@ namespace FishMMO.Shared.Dungeons
 			Drop(LightTable);
 			Drop(Lists);
 			Drop(Grid);
+			listPatch.Drop();
+			gridPatch.Drop();
 			work = null;
 			Ready = false;
 		}

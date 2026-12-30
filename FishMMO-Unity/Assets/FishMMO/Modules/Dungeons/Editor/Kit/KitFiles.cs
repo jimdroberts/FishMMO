@@ -18,7 +18,7 @@ namespace FishMMO.Shared.Dungeons
 	internal sealed class KitFiles
 	{
 		public const string Root = ProceduralArtCatalogue.Root + "/Dungeons";
-		public const string Pieces = Root + "/Pieces", Furniture = Root + "/Furniture", Textures = Root + "/Textures", Materials = Root + "/Materials";
+		public const string Pieces = Root + "/Pieces", Furniture = Root + "/Furniture", Textures = Root + "/Textures", Materials = Root + "/Materials", Own = Root + "/Own";
 		private const string RecordPath = Root + "/Record.json";
 
 		[Serializable]
@@ -54,6 +54,8 @@ namespace FishMMO.Shared.Dungeons
 
 		/// <summary>Remembers what some files were made from: call it once they are written.</summary>
 		public void Made(string what, string print) => record[what] = print;
+
+		public void Forget(string what) => record.Remove(what);
 
 		public void SaveRecord()
 		{

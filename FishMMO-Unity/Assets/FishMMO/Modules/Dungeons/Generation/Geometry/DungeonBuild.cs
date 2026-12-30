@@ -123,9 +123,14 @@ namespace FishMMO.Shared.Dungeons
 		Window = 139,
 		/// <summary>What a low wall ends in and turns its corners round, on a corner of the grid where no wall, post or pier stands.</summary>
 		LowWallPost = 140,
+		/// <summary>
+		/// A wall broken through round an open doorway, in the four heights, with the thickness of the wall in it: what leads from a
+		/// hall out to the ways along a great area's rock. Its back is the doorway's own line. A kit without it gets the doorway.
+		/// </summary>
+		Breach = 141, BreachLow = 142, BreachMid = 143, BreachHigh = 144,
 
 		/// <summary>One more than the highest.</summary>
-		Count = 141,
+		Count = 145,
 	}
 
 	/// <summary>What the placer needs to know of a dungeon's kits, free of any asset. Read from several threads at once: it must not change.</summary>

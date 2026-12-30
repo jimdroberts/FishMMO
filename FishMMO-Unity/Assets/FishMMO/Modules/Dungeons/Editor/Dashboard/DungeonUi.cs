@@ -110,6 +110,61 @@ namespace FishMMO.Shared.Dungeons
 			return bar;
 		}
 
+		/// <summary>
+		/// Takes whatever of a kind is dropped on an element, from the project or from a folder outside it; anything else is turned away.
+		/// </summary>
+		public static void Takes(VisualElement element, Predicate<UnityEngine.Object> wanted, Predicate<string> wantedFile, Action<List<UnityEngine.Object>> drop)
+		{
+			List<UnityEngine.Object> Dragged()
+			{
+				var found = new List<UnityEngine.Object>();
+				foreach (UnityEngine.Object dragged in UnityEditor.DragAndDrop.objectReferences)
+				{
+					if (dragged != null && wanted(dragged))
+					{
+						found.Add(dragged);
+					}
+				}
+				return found;
+			}
+			List<string> Files()
+			{
+				var found = new List<string>();
+				// The project's own come as paths too.
+				foreach (string path in UnityEditor.DragAndDrop.objectReferences.Length == 0 ? UnityEditor.DragAndDrop.paths : Array.Empty<string>())
+				{
+					if (wantedFile(path))
+					{
+						found.Add(path);
+					}
+				}
+				return found;
+			}
+			void Mark(bool on) => element.EnableInClassList("dungeons-drop--over", on);
+			element.RegisterCallback<DragUpdatedEvent>(evt =>
+			{
+				bool takes = Dragged().Count > 0 || Files().Count > 0;
+				UnityEditor.DragAndDrop.visualMode = takes ? UnityEditor.DragAndDropVisualMode.Copy : UnityEditor.DragAndDropVisualMode.Rejected;
+				Mark(takes);
+				evt.StopPropagation();
+			});
+			element.RegisterCallback<DragLeaveEvent>(_ => Mark(false));
+			element.RegisterCallback<DragPerformEvent>(evt =>
+			{
+				Mark(false);
+				List<UnityEngine.Object> dropped = Dragged();
+				List<string> files = Files();
+				if (dropped.Count > 0 || files.Count > 0)
+				{
+					UnityEditor.DragAndDrop.AcceptDrag();
+					var all = new List<string>(UnityEditor.DragAndDrop.paths);
+					// Importing asks for the editor's whole attention: not in the middle of a drag.
+					element.schedule.Execute(() => drop(dropped.Count > 0 ? dropped : DungeonSwapDesk.Bring(all).FindAll(wanted)));
+				}
+				evt.StopPropagation();
+			});
+		}
+
 		/// <summary>Takes a prefab dropped on an element; anything else is turned away.</summary>
 		public static void TakesPrefabs(VisualElement element, Action<GameObject> drop)
 		{

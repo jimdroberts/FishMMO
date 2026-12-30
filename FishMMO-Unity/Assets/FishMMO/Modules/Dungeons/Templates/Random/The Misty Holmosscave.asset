@@ -1,0 +1,129 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a0fad4e1f398fa17b62fd2be4057f67, type: 3}
+  m_Name: The Misty Holmosscave
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.RandomDungeonDesign
+  SceneName: The Misty Holmosscave
+  DisplayName: The Misty Holmosscave
+  Description: Chapel, hall and crypt, with a tree standing in all three.
+  Variants:
+  - Name: The Rootbound Hall
+    Weight: 1
+    Settings:
+      MainRooms: 10
+      SideRooms: 6
+      Floors: 6
+      Direction: 0
+      LockedDoors: 2
+      SecretRooms: 2
+      Loops: 2
+      Shortcuts: 2
+      Holes: 1
+      MiniBosses: 1
+      Vistas: 4
+      Traps: 0.25
+      RoomScale: 1.1
+      Ruin: 0.3
+      Fits: 0
+      FitsWide: 0
+      BossFits: 4.4
+      ShortWays: 0
+      Style: 1
+      Presets: 1
+      Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Moving: 0.5
+      Areas: 0
+      AreaKinds: 
+      Cavern: 0
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Forest - Built
+          Share: 0.6
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Forest - Cave
+          Share: 0.25
+          Where: 3
+          Forms: 01y
+        - Kit: Dungeons/Kit/Forest - Open
+          Share: 0.15
+          Where: 1
+          Forms: 02y
+        - Kit: Dungeons/Kit/Wetlands - Built
+          Share: 0.2
+          Where: 4
+          Forms: 00y
+        Changes: 4
+      Uses:
+      - Chapel
+      - Tomb
+      - Library
+    Kits:
+    - {fileID: 11400000, guid: 4fcea10a8cb4a478fb4a3b17b953f92c, type: 2}
+    - {fileID: 11400000, guid: 2d0fc530a21abcd5596f92aabe3adfc5, type: 2}
+    - {fileID: 11400000, guid: a20df65e863379489a42fe9037db9ad9, type: 2}
+    - {fileID: 11400000, guid: 6627907100cbee65f84faecb19d6bb6d, type: 2}
+    Creatures: []
+    Champions: []
+    Bosses: []
+    Races:
+    - {fileID: 11400000, guid: e0d83ae8a0b7461c95eb91380462e730, type: 2}
+    - {fileID: 11400000, guid: 1317bb0d1b4d4b6cb5d75c6bcaa082c8, type: 2}
+    BossRace: {fileID: 11400000, guid: 493ec5be9bdb4152a935d987fb62e46b, type: 2}
+    Dwellers:
+      Creatures:
+      - Prefab: {fileID: 4811273059840484731, guid: e9b7af4016382cd6686707ea004111aa, type: 3}
+        Weight: 1
+        Race: {fileID: 11400000, guid: e0d83ae8a0b7461c95eb91380462e730, type: 2}
+        Height: 1.404
+        Width: 0.632
+      - Prefab: {fileID: 4811273059840484731, guid: 677f8882d029b298bb7b253cdcfd446a, type: 3}
+        Weight: 1
+        Race: {fileID: 11400000, guid: 1317bb0d1b4d4b6cb5d75c6bcaa082c8, type: 2}
+        Height: 1.8900001
+        Width: 0.851
+      Champions:
+      - Prefab: {fileID: 4811273059840484731, guid: e9b7af4016382cd6686707ea004111aa, type: 3}
+        Weight: 1
+        Race: {fileID: 11400000, guid: e0d83ae8a0b7461c95eb91380462e730, type: 2}
+        Height: 1.404
+        Width: 0.632
+      - Prefab: {fileID: 4811273059840484731, guid: 677f8882d029b298bb7b253cdcfd446a, type: 3}
+        Weight: 1
+        Race: {fileID: 11400000, guid: 1317bb0d1b4d4b6cb5d75c6bcaa082c8, type: 2}
+        Height: 1.8900001
+        Width: 0.851
+      Bosses:
+      - Prefab: {fileID: 4811273059840484731, guid: 9bf7c8777c9148652b265960809fc2bf, type: 3}
+        Weight: 1
+        Race: {fileID: 11400000, guid: 493ec5be9bdb4152a935d987fb62e46b, type: 2}
+        Height: 4.32
+        Width: 1.944
+  SuiteBiome: Forest
+  HostScene: Moron 1
+  HostSite: 1035843260
+  Changes: 0
+  Seed: 479780536342
+  Creatures: []
+  Champions: []
+  Bosses: []
+  Races: []
+  BossRace: {fileID: 0}
+  Chest: {fileID: 8720837753690381471, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+  Fixtures: {fileID: 11400000, guid: 56d5740f1e8d0f9d9b8de4ae1330a3c0, type: 2}
+  Completed: {fileID: 11400000, guid: 5a48f1e06e8baa7a99180003a23aaaa0, type: 2}

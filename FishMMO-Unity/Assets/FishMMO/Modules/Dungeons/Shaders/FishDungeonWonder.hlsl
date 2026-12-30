@@ -12,8 +12,8 @@ CBUFFER_END
 struct WonderAttributes
 {
     float4 positionOS : POSITION;
-    float3 normalOS : NORMAL;
-    float2 uv : TEXCOORD0;
+    float4 normalOS : NORMAL;   // w 1 where the pivot and the axis are there at all
+    float2 uv : TEXCOORD0;      // only of crystal, of what falls and of beams
     float4 colour : TEXCOORD1;
     float4 pivot : TEXCOORD2;   // xyz what it turns round, w how fast: whole numbers, 6 hundredths of a radian a second each
     float4 axis : TEXCOORD3;    // xyz the line, w metres up and down
@@ -37,9 +37,10 @@ float3 WonderTurned(float3 v, float3 axis, float s, float c)
 WonderVaryings WonderVertex(WonderAttributes input)
 {
     WonderVaryings o;
-    float3 p = input.positionOS.xyz, n = input.normalOS;
+    float3 p = input.positionOS.xyz, n = input.normalOS.xyz;
     float t = _FishDungeonNow.x;
-    if (input.pivot.w != 0.0 || input.axis.w != 0.0)
+    bool moves = input.normalOS.w > 0.5;
+    if (moves && (input.pivot.w != 0.0 || input.axis.w != 0.0))
     {
         float s, c;
         // The clock starts over after a hundred whole turns of one radian a second: whole hundredths never jump.
@@ -59,7 +60,7 @@ WonderVaryings WonderVertex(WonderAttributes input)
     o.normalWS = TransformObjectToWorldNormal(n);
     o.colour = input.colour;
     o.uvAt = float4(input.uv, input.positionOS.xz);
-    o.torn = input.pivot.xy;
+    o.torn = moves ? input.pivot.xy : 0.0;
     return o;
 }
 

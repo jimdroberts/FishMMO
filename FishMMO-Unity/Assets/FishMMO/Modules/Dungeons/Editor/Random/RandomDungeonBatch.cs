@@ -164,7 +164,8 @@ namespace FishMMO.Shared.Dungeons
 
 		// ── What a run does ──────────────────────────────────────────
 
-		private static bool Seeds(string name, string path, int count)
+		/// <summary>Makes a design's dungeon from a number of seeds as a server and its client would, and walks through each.</summary>
+		internal static bool Seeds(string name, string path, int count)
 		{
 			// A new scene lets go of every asset nothing holds, so the design is loaded after it; from then on the host holds it.
 			EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -257,7 +258,12 @@ namespace FishMMO.Shared.Dungeons
 			}
 			step.Add(longest);
 			frames.Add(count);
-			int colliders = host.Building.GetComponentsInChildren<Collider>().Length;
+			int colliders = 0;
+			foreach (Collider one in host.Building.GetComponentsInChildren<Collider>())
+			{
+				// What moves comes from the plan and not from the pieces.
+				colliders += one.GetComponentInParent<Lift>() == null ? 1 : 0;
+			}
 			ModularShape shape = host.Building.Shape;
 			int wanted = shape.Blocks.Count + shape.Slopes.Count + shape.Shells.Count + dungeon.Build.Barriers.Count;
 			if (colliders != wanted)
@@ -313,17 +319,17 @@ namespace FishMMO.Shared.Dungeons
 					wrong.Add("its navigation mesh could not be made");
 				}
 				mesh.Add(clock.Elapsed.TotalMilliseconds);
-				Vector3 start = host.World(dungeon.Arrival(0).Position);
+				List<Vector3> joined = Joined(host, way, host.World(dungeon.Arrival(0).Position), out string apart);
+				if (apart != null)
+				{
+					wrong.Add(apart);
+				}
 				foreach (DungeonMark mark in dungeon.Build.Marks)
 				{
-					if (mark.Kind == DungeonMarkKind.Enemies || mark.Kind == DungeonMarkKind.Lookout || mark.Kind == DungeonMarkKind.StrongEnemy || mark.Kind == DungeonMarkKind.Boss)
+					if ((mark.Kind == DungeonMarkKind.Enemies || mark.Kind == DungeonMarkKind.Lookout || mark.Kind == DungeonMarkKind.StrongEnemy || mark.Kind == DungeonMarkKind.Boss)
+						&& !Joins(host.World(mark.Position), joined, scale))
 					{
-						var path = new NavMeshPath();
-						if (!NavMesh.SamplePosition(host.World(mark.Position), out NavMeshHit from, 1.5f * scale, NavMesh.AllAreas) || !NavMesh.SamplePosition(start, out NavMeshHit to, 1.5f * scale, NavMesh.AllAreas)
-							|| !NavMesh.CalculatePath(from.position, to.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete)
-						{
-							wrong.Add($"no path from the {mark.Kind} in space {mark.Space} to the arrival");
-						}
+						wrong.Add($"no path from the {mark.Kind} in space {mark.Space} to the way between the arrival and the boss");
 					}
 				}
 			}
@@ -348,6 +354,65 @@ namespace FishMMO.Shared.Dungeons
 			}
 			Object.DestroyImmediate(table);
 			return spawners;
+		}
+
+		/// <summary>
+		/// The places on the navigation mesh along the way to the boss and back, as far as each is joined to the one before. Leg by leg,
+		/// because one search does not reach through a large dungeon: it gives up after so many steps, whether or not there is a way.
+		/// </summary>
+		private static List<Vector3> Joined(RandomDungeonHost host, List<Cell> way, Vector3 start, out string apart)
+		{
+			apart = null;
+			var joined = new List<Vector3>();
+			float reach = 1.5f * host.Scale;
+			if (!NavMesh.SamplePosition(start, out NavMeshHit first, reach, NavMesh.AllAreas))
+			{
+				apart = "there is no navigation mesh at the arrival";
+				return joined;
+			}
+			joined.Add(first.position);
+			for (int i = 0; i < way.Count; i++)
+			{
+				// Over a flight or a broken floor it goes on at the next floor.
+				if (!NavMesh.SamplePosition(host.World(DungeonFooting.Standing(host.Dungeon.Plan, way[i])), out NavMeshHit here, reach, NavMesh.AllAreas))
+				{
+					continue;
+				}
+				if (Leads(joined[joined.Count - 1], here.position))
+				{
+					joined.Add(here.position);
+				}
+				else if (apart == null)
+				{
+					apart = $"creatures cannot walk on to {way[i]} on the way to the boss and back";
+				}
+			}
+			return joined;
+		}
+
+		private static bool Leads(Vector3 from, Vector3 to)
+		{
+			var path = new NavMeshPath();
+			return NavMesh.CalculatePath(from, to, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+		}
+
+		/// <summary>Whether a place is joined to one of those: the nearest are tried first, and not many.</summary>
+		private static bool Joins(Vector3 place, List<Vector3> joined, float scale)
+		{
+			if (!NavMesh.SamplePosition(place, out NavMeshHit from, 1.5f * scale, NavMesh.AllAreas))
+			{
+				return false;
+			}
+			var near = new List<Vector3>(joined);
+			near.Sort((a, b) => (a - from.position).sqrMagnitude.CompareTo((b - from.position).sqrMagnitude));
+			for (int i = 0; i < near.Count && i < 24; i++)
+			{
+				if (Leads(from.position, near[i]))
+				{
+					return true;
+				}
+			}
+			return false;
 		}
 
 		private static string Spread(List<double> took, string unit = "ms")

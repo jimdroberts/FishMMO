@@ -27,6 +27,9 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 		public bool Ready => building != null && building.isDone;
 		public bool InWorld => instance.valid;
 
+		/// <summary>How much memory the mesh takes, as the engine counts it.</summary>
+		internal double Bytes => data != null ? UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(data) : 0.0;
+
 		public static List<NavMeshBuildSource> Sources(ModularShape shape, Vector3 origin, float scale)
 		{
 			Matrix4x4 place = Matrix4x4.TRS(origin, Quaternion.identity, Vector3.one * scale);

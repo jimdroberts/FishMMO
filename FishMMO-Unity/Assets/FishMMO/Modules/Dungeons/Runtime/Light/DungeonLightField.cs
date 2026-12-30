@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Unity.Collections;
 using UnityEngine;
 
@@ -99,12 +100,19 @@ namespace FishMMO.Shared.Dungeons
 		private readonly byte[] sides;
 		/// <summary>For every cell of the grid its number among those that are any use, or -1 for rock; and the other way about. All that follows is kept for the first only.</summary>
 		private readonly int[] numbers, places;
-		private readonly Entry[] entries;
-		private readonly byte[] counts;
+		/// <summary>Every cell's lights, strongest first, one cell's after another's: where they begin, how many there are and how many there is room for.</summary>
+		private Entry[] entries;
+		private readonly int[] firsts;
+		private int entered;
+		private readonly byte[] counts, rooms;
 		private readonly bool[] stale;
 		private readonly List<int> gone = new List<int>();
-		// Light in four bytes (Packed), eight nodes to a cell: what falls there, what the lists had no room for, and all of it with what the walls throw back.
-		private readonly uint[] direct, tail, glow;
+		// Light in four bytes (Packed), eight nodes to a cell: what falls there, and all of it with what the walls throw back.
+		private readonly uint[] glow;
+		/// <summary>The first of the two for the few cells some fire reaches; null for the others.</summary>
+		private readonly uint[][] direct;
+		/// <summary>The part of it that the lists had no room for, of the few cells that see so many.</summary>
+		private readonly Dictionary<int, uint[]> tails = new Dictionary<int, uint[]>();
 		/// <summary>How much of the light of a cell comes from below, over that from above: 0 for no telling, else 1 for all from above to 255 for all from below.</summary>
 		private readonly byte[] lean;
 		/// <summary>The open sky at every node, or null where there is none.</summary>
@@ -130,10 +138,19 @@ namespace FishMMO.Shared.Dungeons
 		}
 		/// <summary>True when the arrays read by the shader have changed since <see cref="Clean"/>.</summary>
 		public bool Changed { get; private set; }
+		/// <summary>True when they are laid out in another way than before: then all of them are to be written (<see cref="WriteLists"/>, <see cref="WriteGrid"/>).</summary>
+		public bool Anew { get; private set; }
+		/// <summary>The cells a door of which has moved.</summary>
+		private readonly List<int> swung = new List<int>();
+		/// <summary>The numbers of the cells in use and the other way about, for whoever keeps something for each (<see cref="DungeonSight"/>).</summary>
+		internal int[] Numbers => numbers;
+		internal int[] Places => places;
 
 		public void Clean()
 		{
 			Changed = false;
+			Anew = false;
+			swung.Clear();
 			low = new Cell(SizeX, SizeY, SizeZ);
 			high = new Cell(-1, -1, -1);
 		}
@@ -146,6 +163,47 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		public IReadOnlyList<Light> Lights => lights;
+
+		/// <summary>How much memory its tables take.</summary>
+		public long Bytes => sides.Length + (numbers.Length + places.Length + firsts.Length + entries.Length + records.Length + tiles.Length + slots.Length + tilePlaces.Count * 12L) * 4L + counts.Length * 3L + glow.Length * 4L + (direct.Length + Lit * 7L) * 8L + tails.Count * 88L + lean.Length + (sky?.Length ?? 0);
+
+#if UNITY_EDITOR
+		/// <summary>What of it takes how much, for whoever weighs it.</summary>
+		public string Weighed()
+		{
+			int dark = 0, even = 0, bare = 0;
+			for (int number = 0; number < places.Length; number++)
+			{
+				bool none = direct[number] == null, same = true;
+				for (int k = 0; k < 8; k++)
+				{
+					Vector3 a = Loose(glow[number * 8 + k]), b = Loose(glow[number * 8]);
+					same &= (a - b).magnitude <= 0.06f * b.magnitude + 0.002f;
+				}
+				dark += none ? 1 : 0;
+				even += same ? 1 : 0;
+				bare += counts[number] == 0 ? 1 : 0;
+			}
+			string Mega(double bytes) => (bytes / 1048576.0).ToString("0.0");
+			return $"{numbers.Length / 1000}k cells, {places.Length / 1000}k in use, {dark * 100L / places.Length}% without a fire's light, {even * 100L / places.Length}% evenly lit, {bare * 100L / places.Length}% without a list; "
+				+ $"sides {Mega(sides.Length)}, numbers {Mega((numbers.Length + places.Length) * 4.0)}, entries {Mega(entries.Length * 4.0 + (firsts.Length + records.Length) * 4.0 + counts.Length * 3.0)}, fires' light {Mega((direct.Length + Lit * 7.0) * 8.0)}, all light {Mega(glow.Length * 4.0)}, sky {Mega(sky?.Length ?? 0)}, "
+				+ $"lists' texture {Mega((double)ListWidth * ListHeight * 4.0)}, grid's {Mega((double)GridWidth * GridHeight * 8.0)} MB for {tilePlaces.Count} tiles in {slots.Length} places, {tails.Count} tails";
+		}
+#endif
+
+		/// <summary>How many cells some fire reaches.</summary>
+		private int Lit
+		{
+			get
+			{
+				int n = 0;
+				foreach (uint[] nodes in direct)
+				{
+					n += nodes != null ? 1 : 0;
+				}
+				return n;
+			}
+		}
 
 		/// <param name="spaceGlow">For a space that takes light in its own way, whatever its kit.</param>
 		/// <param name="spaceWash">For a great area, the light through the whole of it.</param>
@@ -190,11 +248,12 @@ namespace FishMMO.Shared.Dungeons
 					places[numbers[i]] = i;
 				}
 			}
-			entries = new Entry[used * Kept];
+			entries = new Entry[used * 4];
+			firsts = new int[used];
 			counts = new byte[used];
+			rooms = new byte[used];
 			stale = new bool[used];
-			direct = new uint[used * 8];
-			tail = new uint[used * 8];
+			direct = new uint[used][];
 			glow = new uint[used * 8];
 			lean = new byte[used];
 			canSeeSky = new bool[Math.Max(1, plan.Spaces.Count)];
@@ -297,6 +356,12 @@ namespace FishMMO.Shared.Dungeons
 				}
 			}
 			worked = workedInto = null;
+			Tidy();
+			Lay();
+			for (IEnumerator<int> sharing = Share(); sharing.MoveNext();)
+			{
+				yield return 5;
+			}
 		}
 
 		private const int Block = 24;
@@ -350,6 +415,18 @@ namespace FishMMO.Shared.Dungeons
 				from = new Cell(Math.Min(from.X, c.X), Math.Min(from.Y, c.Y), Math.Min(from.Z, c.Z));
 				to = new Cell(Math.Max(to.X, c.X), Math.Max(to.Y, c.Y), Math.Max(to.Z, c.Z));
 				Gather(number);
+				if (records != null && counts[number] > 0 && records[number] == 0)
+				{
+					// Light where there was none: a place in the lists of its own, while there are any left.
+					if (recorded < recordRoom)
+					{
+						records[number] = ++recorded;
+					}
+					else
+					{
+						Lay();
+					}
+				}
 			}
 			gone.Clear();
 			Spread(from.Offset(-Reaches, -Reaches, -Reaches), to.Offset(Reaches, Reaches, Reaches));
@@ -367,6 +444,8 @@ namespace FishMMO.Shared.Dungeons
 			int here = Index(cell) * 4 + side, there = Index(cell.Step(side)) * 4 + Sides.Back(side);
 			sides[here] = (byte)(sides[here] & ~KindMask | kind);
 			sides[there] = (byte)(sides[there] & ~KindMask | kind);
+			swung.Add(Index(cell));
+			swung.Add(Index(cell.Step(side)));
 			Vector3 middle = DungeonPlan.World(cell) + Sides.Out(side) * Half + new Vector3(0f, 1.5f, 0f);
 			for (int i = 0; i < lights.Length; i++)
 			{
@@ -568,7 +647,7 @@ namespace FishMMO.Shared.Dungeons
 		{
 			for (int k = 0; k < counts[cell]; k++)
 			{
-				if (entries[cell * Kept + k].Light == light)
+				if (entries[firsts[cell] + k].Light == light)
 				{
 					return true;
 				}
@@ -580,7 +659,7 @@ namespace FishMMO.Shared.Dungeons
 		{
 			// The upper bits of a number without a sign grow as it does.
 			var score = (ushort)(strength > 1e-4f ? BitConverter.SingleToInt32Bits(strength) >> 15 : 0);
-			int first = cell * Kept, count = counts[cell], at = 0;
+			int first = firsts[cell], count = counts[cell], at = 0;
 			while (at < count && entries[first + at].Light != light)
 			{
 				at++;
@@ -609,6 +688,7 @@ namespace FishMMO.Shared.Dungeons
 				}
 				if (to < Kept)
 				{
+					first = count < Kept ? RoomFor(cell, count + 1) : first;
 					count = Math.Min(count + 1, Kept);
 					for (int k = count - 1; k > to; k--)
 					{
@@ -618,6 +698,46 @@ namespace FishMMO.Shared.Dungeons
 				}
 			}
 			counts[cell] = (byte)count;
+		}
+
+		/// <summary>Where a cell's lights begin, with room for so many: further back when there is not enough where they are.</summary>
+		private int RoomFor(int cell, int count)
+		{
+			if (count <= rooms[cell])
+			{
+				return firsts[cell];
+			}
+			int room = Math.Min(Kept, Math.Max(count, rooms[cell] == 0 ? 2 : rooms[cell] * 2)), to = entered;
+			if (to + room > entries.Length)
+			{
+				Array.Resize(ref entries, Math.Max(to + room, entries.Length + entries.Length / 4 + 64));
+			}
+			Array.Copy(entries, firsts[cell], entries, to, counts[cell]);
+			entered += room;
+			firsts[cell] = to;
+			rooms[cell] = (byte)room;
+			return to;
+		}
+
+		/// <summary>Moves the lists together again: each as long as it is, and nothing between them.</summary>
+		private void Tidy()
+		{
+			int all = 0;
+			foreach (byte count in counts)
+			{
+				all += count;
+			}
+			var tight = new Entry[all];
+			int to = 0;
+			for (int cell = 0; cell < counts.Length; cell++)
+			{
+				Array.Copy(entries, firsts[cell], tight, to, counts[cell]);
+				firsts[cell] = to;
+				rooms[cell] = counts[cell];
+				to += counts[cell];
+			}
+			entries = tight;
+			entered = all;
 		}
 
 		/// <summary>How strong a light is at a distance, its colour aside.</summary>
@@ -658,12 +778,14 @@ namespace FishMMO.Shared.Dungeons
 			stale[number] = false;
 			Cell c = CellAt(places[number]);
 			int count = counts[number];
+			tails.Remove(number);
+			uint[] tail = count > PerCell ? new uint[8] : null, nodes = null;
 			for (int k = 0; k < 8; k++)
 			{
 				Vector3 at = EyeAt(c, k), sum = Vector3.zero, faint = Vector3.zero;
 				for (int e = 0; e < count; e++)
 				{
-					Entry entry = entries[number * Kept + e];
+					Entry entry = entries[firsts[number] + e];
 					Light light = lights[entry.Light];
 					if (!light.On)
 					{
@@ -677,8 +799,21 @@ namespace FishMMO.Shared.Dungeons
 					sum += light.Colour * strength;
 					faint += e >= PerCell ? light.Colour * strength : Vector3.zero;
 				}
-				direct[number * 8 + k] = Packed(sum);
-				tail[number * 8 + k] = Packed(faint);
+				uint packed = Packed(sum);
+				if (packed != 0)
+				{
+					nodes ??= new uint[8];
+					nodes[k] = packed;
+				}
+				if (tail != null)
+				{
+					tail[k] = Packed(faint);
+				}
+			}
+			direct[number] = nodes;
+			if (tail != null)
+			{
+				tails[number] = tail;
 			}
 		}
 
@@ -707,9 +842,10 @@ namespace FishMMO.Shared.Dungeons
 			{
 				int number = numbers[Whole(i >> 3)];
 				any |= number >= 0;
+				uint[] nodes = number >= 0 ? direct[number] : null;
 				for (int k = 0; k < 8; k++)
 				{
-					worked[i + k] = number >= 0 ? Loose(direct[number * 8 + k]) : Vector3.zero;
+					worked[i + k] = nodes != null ? Loose(nodes[k]) : Vector3.zero;
 				}
 			}
 			if (!any)
@@ -769,6 +905,7 @@ namespace FishMMO.Shared.Dungeons
 				DungeonGlow kit = GlowOf(c);
 				Vector3 always = kit.Ambient;
 				float rising = 0f, sinking = 0f, own = 0f;
+				tails.TryGetValue(number, out uint[] tail);
 				if (washes[Plan[c].Space] is AreaWash wash)
 				{
 					wash.At(c, out float rises, out float sinks, out float returns);
@@ -780,7 +917,7 @@ namespace FishMMO.Shared.Dungeons
 				{
 					Vector3 light = worked[i + k] * kit.Bounce;
 					own += Bright(light) * 0.125f;
-					glow[number * 8 + k] = Packed(light + Loose(tail[number * 8 + k]) + always);
+					glow[number * 8 + k] = Packed(light + (tail != null ? Loose(tail[k]) : Vector3.zero) + always);
 				}
 				lean[number] = rising + sinking > 1e-4f ? (byte)(128f + 127f * (rising - sinking) / (rising + sinking + own + Bright(kit.Ambient))) : (byte)0;
 			}
@@ -1037,7 +1174,7 @@ namespace FishMMO.Shared.Dungeons
 			Vector3 sum = Vector3.zero;
 			for (int e = 0; e < count; e++)
 			{
-				Entry entry = entries[cell * Kept + e];
+				Entry entry = entries[firsts[cell] + e];
 				Light light = lights[entry.Light];
 				Vector3 to = light.Position - p;
 				float distance = to.magnitude, strength = light.On ? Falloff(light, distance) * Facing(Vector3.Dot(normal, to) / Math.Max(distance, 1e-3f)) : 0f;
@@ -1187,65 +1324,364 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
-		/// <summary>The largest a texture may be: a high dungeon's storeys go on in further rows, or columns, from there. FishDungeonField.hlsl has the same.</summary>
-		private const int Widest = 8192;
-		/// <summary>How many storeys of cells lie beside one another, and how many storeys of nodes over one another.</summary>
-		private int ListAcross => Math.Max(1, Widest / SizeX);
-		private int GridDown => Math.Max(1, Widest / (SizeZ * 2));
+		/// <summary>
+		/// How wide the two textures are, and what the second is made of: tiles of so many cells a side, one storey high, with a node
+		/// more all round so that each is blended by itself. FishDungeonField.hlsl has the same.
+		/// </summary>
+		public const int ListWidth = 2048, GridWidth = 2000, Tile = 4, TileNodes = Tile * 2 + 2;
+		private const int TilesAcross = GridWidth / (TileNodes * 2);
 
-		public int ListWidth => SizeX * Math.Min(SizeY, ListAcross);
-		public int ListHeight => SizeZ * ListRows * ((SizeY + ListAcross - 1) / ListAcross);
-		private const int ListRows = 6;
+		private int tilesX, tilesZ;
+		/// <summary>
+		/// For every tile of the box its number, from 1, or 0 where it is all rock; for every number a place it is in; and all places that
+		/// are not rock. Most of a great area is lit by nothing but the wash through it: places that look the same have one tile between them.
+		/// </summary>
+		private int[] tiles = Array.Empty<int>(), slots = Array.Empty<int>();
+		private readonly List<int> tilePlaces = new List<int>();
+		private readonly Dictionary<(ulong, ulong), int> tilePrints = new Dictionary<(ulong, ulong), int>();
+		private readonly List<(ulong, ulong)> printOf = new List<(ulong, ulong)>();
+		/// <summary>How many places have a tile, by its number.</summary>
+		private readonly List<int> tileUses = new List<int>();
+		/// <summary>How many tiles there is room for, and whether they are given out as the light is now.</summary>
+		private int tileRoom;
+		private bool isShared;
+		/// <summary>For every cell in use the number its lights have among the lists, from 1, or 0 for one no light falls in.</summary>
+		private int[] records;
+		private int recorded, recordRoom;
+
+		/// <summary>Finds a place for everything: for the bounced light only where there are rooms, for lists only where there are lights.</summary>
+		private void Lay()
+		{
+			tilesX = (SizeX + Tile - 1) / Tile;
+			tilesZ = (SizeZ + Tile - 1) / Tile;
+			isShared = false;
+			if (slots.Length == 0)
+			{
+				tiles = new int[tilesX * SizeY * tilesZ];
+				var found = new List<int>();
+				foreach (int place in places)
+				{
+					Cell c = CellAt(place);
+					int slot = SlotOf(c.X / Tile, c.Y, c.Z / Tile);
+					if (tiles[slot] == 0)
+					{
+						found.Add(slot);
+						tiles[slot] = found.Count;
+					}
+				}
+				slots = found.ToArray();
+			}
+			records ??= new int[places.Length];
+			recorded = 0;
+			for (int number = 0; number < records.Length; number++)
+			{
+				records[number] = counts[number] > 0 ? ++recorded : 0;
+			}
+			// Some to spare, for light that comes through a door later.
+			recordRoom = recorded + recorded / 8 + 64;
+			Anew = true;
+		}
+
+		/// <summary>Gives every place its tile: one between all that look the same to a hundredth.</summary>
+		private IEnumerator<int> Share()
+		{
+			tilePrints.Clear();
+			tilePlaces.Clear();
+			printOf.Clear();
+			var nodes = new ushort[TileNodes * TileNodes * 2 * 4];
+			tileUses.Clear();
+			for (int i = 0; i < slots.Length; i++)
+			{
+				WriteTile(nodes, 0, TileNodes * 2 * 4, slots[i]);
+				(ulong, ulong) print = PrintOf(nodes);
+				if (!tilePrints.TryGetValue(print, out int number))
+				{
+					number = Begin(slots[i], print);
+				}
+				tiles[slots[i]] = number;
+				tileUses[number - 1]++;
+				if ((i & 63) == 63)
+				{
+					yield return i;
+				}
+			}
+			// Some to spare, for places that a door makes different.
+			tileRoom = Math.Min(slots.Length, tilePlaces.Count + tilePlaces.Count / 8 + 128);
+			isShared = true;
+		}
+
+		private int Begin(int slot, (ulong, ulong) print)
+		{
+			tilePlaces.Add(slot);
+			tileUses.Add(0);
+			printOf.Add(print);
+			tilePrints[print] = tilePlaces.Count;
+			return tilePlaces.Count;
+		}
 
 		/// <summary>
-		/// Per cell six texels one over another: its four sides (north, east, south, west), then its lights two to a texel, each a
-		/// number from 1 with 0 for none: low byte, then the high bits and in the top one whether all of the cell sees it.
-		/// The last texel says what stands there low down (<see cref="Low"/>), for the mist on the floor.
+		/// Finds the tile of a place that looks another way than before: that of others that look so, its own, or a new one. False when
+		/// nothing has to be written, or, with <paramref name="tile"/> 0, when there is no room.
 		/// </summary>
-		public void WriteLists(NativeArray<byte> texels)
+		private bool Differs(int slot, (ulong, ulong) print, out int tile, out bool moved)
 		{
-			Span<byte> into = texels.AsSpan();
-			int width = ListWidth;
-			foreach (Cell c in Fresh())
+			tile = tiles[slot];
+			moved = false;
+			if (printOf[tile - 1] == print)
 			{
-				int cell = Index(c), number = numbers[cell];
-				int column = c.Y % ListAcross * SizeX + c.X, row = (c.Y / ListAcross * SizeZ + c.Z) * ListRows;
-				for (int i = 0; i < ListRows; i++)
+				return false;
+			}
+			if (tileUses[tile - 1] == 1)
+			{
+				if (tilePrints.TryGetValue(printOf[tile - 1], out int its) && its == tile)
 				{
-					into.Slice(((row + i) * width + column) * 4, 4).Clear();
+					tilePrints.Remove(printOf[tile - 1]);
 				}
-				if (number < 0)
-				{
-					continue;
-				}
-				sides.AsSpan(cell * 4, 4).CopyTo(into.Slice((row * width + column) * 4, 4));
-				for (int e = 0; e < Math.Min(PerCell, (int)counts[number]); e++)
-				{
-					Entry entry = entries[number * Kept + e];
-					int at = ((row + 1 + e / 2) * width + column) * 4 + e % 2 * 2, lightNumber = entry.Light + 1;
-					into[at] = (byte)lightNumber;
-					into[at + 1] = (byte)(lightNumber >> 8 | (entry.Whole ? 128 : 0));
-				}
-				int lies = Low(c), last = ((row + 5) * width + column) * 4;
-				into[last] = (byte)lies;
-				into[last + 1] = (byte)(lies >> 8);
+				printOf[tile - 1] = print;
+				tilePrints[print] = tile;
+				return true;
+			}
+			bool known = tilePrints.TryGetValue(print, out int other);
+			if (!known && tilePlaces.Count >= tileRoom)
+			{
+				tile = 0;
+				return false;
+			}
+			moved = true;
+			tileUses[tile - 1]--;
+			int left = tile;
+			tiles[slot] = tile = known ? other : Begin(slot, print);
+			tileUses[tile - 1]++;
+			if (tilePlaces[left - 1] == slot)
+			{
+				tilePlaces[left - 1] = Array.IndexOf(tiles, left);
+			}
+			return !known;
+		}
+
+		private void ShareNow()
+		{
+			for (IEnumerator<int> sharing = isShared ? null : Share(); sharing != null && sharing.MoveNext();)
+			{
 			}
 		}
 
-		/// <summary>The cells to be written again. What a door changes on its own sides is among them.</summary>
-		private IEnumerable<Cell> Fresh()
+		/// <summary>A number for what a tile looks like.</summary>
+		private static (ulong, ulong) PrintOf(ushort[] nodes)
 		{
-			for (int y = Math.Max(0, low.Y); y <= Math.Min(SizeY - 1, high.Y); y++)
+			ulong a = 14695981039346656037UL, b = 1099511628211UL;
+			foreach (ushort node in nodes)
 			{
-				for (int z = Math.Max(0, low.Z); z <= Math.Min(SizeZ - 1, high.Z); z++)
+				ulong rough = node;
+				a = (a ^ rough) * 1099511628211UL;
+				b = (b + rough) * 0x9E3779B97F4A7C15UL;
+				b ^= b >> 29;
+			}
+			return (a, b);
+		}
+
+		private int SlotOf(int x, int y, int z) => (y * tilesZ + z) * tilesX + x;
+
+		/// <summary>Where in the lists the tiles' numbers begin, and the lights.</summary>
+		private int FirstTile => numbers.Length * 2;
+		private int FirstRecord => FirstTile + tiles.Length + 3 & ~3;
+
+		public int ListHeight => (FirstRecord + recordRoom * 4 + ListWidth - 1) / ListWidth;
+		public int GridHeight
+		{
+			get
+			{
+				ShareNow();
+				return (tileRoom + TilesAcross) / TilesAcross * TileNodes;
+			}
+		}
+
+		/// <summary>
+		/// Four bytes a texel, one row of them after another: for every cell its four sides (north, east, south, west); then for every
+		/// cell a number: its lights' place, from 1 with 0 for none, in the low twenty bits, over them what stands there low down
+		/// (<see cref="Low"/>), for the mist on the floor; then for every tile of the grid its number; then the lights, eight to a
+		/// place: each a number from 1 with 0 for none, and in its top bit whether all of the cell sees it.
+		/// </summary>
+		public void WriteLists(NativeArray<byte> texels)
+		{
+			ShareNow();
+			Span<byte> into = texels.AsSpan();
+			into.Clear();
+			for (int number = 0; number < places.Length; number++)
+			{
+				int cell = places[number];
+				sides.AsSpan(cell * 4, 4).CopyTo(into.Slice(cell * 4, 4));
+				Put(into, (numbers.Length + cell) * 4, WordOf(number));
+				if (records[number] > 0)
 				{
-					for (int x = Math.Max(0, low.X); x <= Math.Min(SizeX - 1, high.X); x++)
+					WriteRecord(into.Slice((FirstRecord + (records[number] - 1) * 4) * 4, 16), number);
+				}
+			}
+			for (int slot = 0; slot < tiles.Length; slot++)
+			{
+				Put(into, (FirstTile + slot) * 4, (uint)tiles[slot]);
+			}
+		}
+
+		private uint WordOf(int number)
+		{
+			int lies = Low(CellAt(places[number]));
+			return (uint)(records[number] | (lies & 31) << 20 | (lies >> 8 & 15) << 25);
+		}
+
+		private static void Put(Span<byte> into, int at, uint word)
+		{
+			into[at] = (byte)word;
+			into[at + 1] = (byte)(word >> 8);
+			into[at + 2] = (byte)(word >> 16);
+			into[at + 3] = (byte)(word >> 24);
+		}
+
+		private void WriteRecord(Span<byte> into, int number)
+		{
+			for (int e = 0; e < PerCell; e++)
+			{
+				int light = 0;
+				if (e < counts[number])
+				{
+					Entry entry = entries[firsts[number] + e];
+					light = entry.Light + 1 | (entry.Whole ? 32768 : 0);
+				}
+				into[e * 2] = (byte)light;
+				into[e * 2 + 1] = (byte)(light >> 8);
+			}
+		}
+
+		/// <summary>The grid as half floats, the lower and the upper nodes of a tile beside each other: light, and in alpha the open sky, or where the light comes from.</summary>
+		public void WriteGrid(NativeArray<ushort> texels)
+		{
+			Span<ushort> into = texels.AsSpan();
+			// The tile with no number: none of anything.
+			into.Slice(0, GridWidth * TileNodes * 4).Clear();
+			into.Slice(into.Length - GridWidth * TileNodes * 4).Clear();
+			for (int tile = 1; tile <= tilePlaces.Count; tile++)
+			{
+				WriteTile(into, (tile / TilesAcross * TileNodes * GridWidth + tile % TilesAcross * TileNodes * 2) * 4, GridWidth * 4, tilePlaces[tile - 1]);
+			}
+		}
+
+		/// <summary>To about a hundredth, so that places nobody can tell apart look the same (<see cref="Share"/>).</summary>
+		private static ushort Rough(float value) => (ushort)(Halved(value) + 8 & ~15);
+
+		private void WriteTile(Span<ushort> into, int first, int row, int slot)
+		{
+			int x0 = slot % tilesX * Tile * 2, z0 = slot / tilesX % tilesZ * Tile * 2, y0 = slot / (tilesX * tilesZ) * 2;
+			for (int z = 0; z < TileNodes; z++)
+			{
+				for (int half = 0; half < 2; half++)
+				{
+					int at = first + z * row + half * TileNodes * 4;
+					for (int x = 0; x < TileNodes; x++, at += 4)
 					{
-						yield return new Cell(x, y, z);
+						// Past the grid's own edge its last nodes go on.
+						Vector4 v = NodeValue(Math.Max(0, Math.Min(SizeX * 2 - 1, x0 + x - 1)), y0 + half, Math.Max(0, Math.Min(SizeZ * 2 - 1, z0 + z - 1)));
+						into[at] = Rough(v.x);
+						into[at + 1] = Rough(v.y);
+						into[at + 2] = Rough(v.z);
+						into[at + 3] = v.w < 0f ? (ushort)(Rough(-v.w) | 0x8000) : Rough(v.w);
 					}
 				}
 			}
 		}
+
+		/// <summary>
+		/// Only what has changed since <see cref="Clean"/>, in pieces to be laid over the two textures as they are; false when there is
+		/// so much of it, or it lies so differently, that all is to be written again.
+		/// </summary>
+		public bool WriteChanges(DungeonLightPatch lists, DungeonLightPatch grid)
+		{
+			lists.Begin(ListWidth, 4);
+			grid.Begin(GridWidth, 8);
+			if (Anew)
+			{
+				return false;
+			}
+			foreach (int cell in swung)
+			{
+				sides.AsSpan(cell * 4, 4).CopyTo(lists.Piece(cell % ListWidth, cell / ListWidth, 1, 1));
+			}
+			var looks = new ushort[TileNodes * TileNodes * 2 * 4];
+			Cell from = new Cell(Math.Max(0, low.X), Math.Max(0, low.Y), Math.Max(0, low.Z)), to = new Cell(Math.Min(SizeX - 1, high.X), Math.Min(SizeY - 1, high.Y), Math.Min(SizeZ - 1, high.Z));
+			for (int y = from.Y; y <= to.Y; y++)
+			{
+				for (int z = from.Z; z <= to.Z; z++)
+				{
+					int row = (y * SizeZ + z) * SizeX;
+					for (int x = from.X; x <= to.X;)
+					{
+						// As many beside one another as lie so in the texture as well.
+						int first = numbers.Length + row + x, count = Math.Min(to.X - x + 1, ListWidth - first % ListWidth);
+						Span<byte> words = lists.Piece(first % ListWidth, first / ListWidth, count, 1);
+						for (int i = 0; i < count; i++)
+						{
+							int number = numbers[row + x + i];
+							Put(words, i * 4, number >= 0 ? WordOf(number) : 0u);
+						}
+						x += count;
+					}
+					for (int x = from.X; x <= to.X;)
+					{
+						int number = numbers[row + x], record = number >= 0 ? records[number] : 0, count = 0;
+						x++;
+						if (record == 0)
+						{
+							continue;
+						}
+						int first = FirstRecord + (record - 1) * 4, room = (ListWidth - first % ListWidth) / 4;
+						for (count = 1; count < room && x <= to.X && numbers[row + x] is int next && next >= 0 && records[next] == record + count; count++)
+						{
+							x++;
+						}
+						Span<byte> run = lists.Piece(first % ListWidth, first / ListWidth, count * 4, 1);
+						for (int i = 0; i < count; i++)
+						{
+							WriteRecord(run.Slice(i * 16, 16), numbers[row + x - count + i]);
+						}
+					}
+				}
+				// A tile shows the nodes next to it as well.
+				for (int z = Math.Max(0, from.Z - 1) / Tile; z <= Math.Min(SizeZ - 1, to.Z + 1) / Tile; z++)
+				{
+					for (int x = Math.Max(0, from.X - 1) / Tile; x <= Math.Min(SizeX - 1, to.X + 1) / Tile; x++)
+					{
+						int slot = SlotOf(x, y, z), tile = tiles[slot];
+						if (tile > 0)
+						{
+							WriteTile(looks, 0, TileNodes * 2 * 4, slot);
+							bool write = Differs(slot, PrintOf(looks), out tile, out bool moved);
+							if (tile == 0)
+							{
+								isShared = false;
+								return false;
+							}
+							if (moved)
+							{
+								Put(lists.Piece((FirstTile + slot) % ListWidth, (FirstTile + slot) / ListWidth, 1, 1), 0, (uint)tile);
+							}
+							if (write)
+							{
+								Span<byte> piece = grid.Piece(tile % TilesAcross * TileNodes * 2, tile / TilesAcross * TileNodes, TileNodes * 2, TileNodes);
+								WriteTile(MemoryMarshal.Cast<byte, ushort>(piece), 0, grid.Width * 4, slot);
+							}
+						}
+					}
+				}
+				if (lists.Pieces.Count + grid.Pieces.Count > MostPieces)
+				{
+					isShared = false;
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/// <summary>From so many pieces on all of it is written again.</summary>
+		private const int MostPieces = 1500;
 
 		/// <summary>
 		/// What stands low down in and round a cell, for the mist on its floor. The low byte has a bit for each side with a flight's
@@ -1275,29 +1711,6 @@ namespace FishMMO.Shared.Dungeons
 			CellState s = Plan[c], beyond = Plan[c.Step(side)];
 			return beyond.Use == CellUse.Stair || beyond.Use == CellUse.Step || s[side] == EdgeKind.Low
 				|| DungeonPlan.IsFloor(beyond.Use) && beyond.Rise > (DungeonPlan.IsFloor(s.Use) ? s.Rise : 0);
-		}
-
-		public int GridWidth => SizeX * 2 * ((SizeY * 2 + GridDown - 1) / GridDown);
-		public int GridHeight => Math.Min(SizeY * 2, GridDown) * SizeZ * 2;
-
-		/// <summary>The grid as half floats, its storeys one over another: light, and in alpha the open sky, or where the light comes from. Only what has changed since <see cref="Clean"/>.</summary>
-		public void WriteGrid(NativeArray<ushort> texels)
-		{
-			Span<ushort> into = texels.AsSpan();
-			int width = GridWidth, down = GridDown;
-			foreach (Cell c in Fresh())
-			{
-				for (int k = 0; k < 8; k++)
-				{
-					int x = c.X * 2 + (k & 1), y = c.Y * 2 + (k >> 1 & 1), z = c.Z * 2 + (k >> 2);
-					int at = ((y % down * SizeZ * 2 + z) * width + y / down * SizeX * 2 + x) * 4;
-					Vector4 v = NodeValue(x, y, z);
-					into[at] = Halved(v.x);
-					into[at + 1] = Halved(v.y);
-					into[at + 2] = Halved(v.z);
-					into[at + 3] = v.w < 0f ? (ushort)(Halved(-v.w) | 0x8000) : Halved(v.w);
-				}
-			}
 		}
 
 		/// <summary>A number of zero or more as a half float, without the engine's native call.</summary>

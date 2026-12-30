@@ -1,0 +1,130 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Dungeon_Kits
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Dungeon_Kits
+  m_GUID: 641de15a913f254e68c5424e2ac9b5aa
+  m_SerializeEntries:
+  - m_GUID: 01d8618468c03c8e8b61be6525d7b850
+    m_Address: Dungeons/Kit/Mountain Slope - Cave
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 2bfb826d8fbd891a99fc291c550b5cfe
+    m_Address: Dungeons/Kit/Ice Sheet - Cave
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 2d0fc530a21abcd5596f92aabe3adfc5
+    m_Address: Dungeons/Kit/Forest - Cave
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 2ddd3a95730c748f98969c938c6a68fd
+    m_Address: Dungeons/Kit/Grassland - Built
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 4fcea10a8cb4a478fb4a3b17b953f92c
+    m_Address: Dungeons/Kit/Forest - Built
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5c4bdb9e8e29a5980a4e308c85b50fad
+    m_Address: Dungeons/Kit/Alpine Meadow - Open
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5eb7c7330bcecd558a77734df20a4d76
+    m_Address: Dungeons/Kit/Tundra - Built
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5ee2c79203aed7d9c8032cf375cc7b0e
+    m_Address: Dungeons/Kit/Ice Sheet - Built
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 6627907100cbee65f84faecb19d6bb6d
+    m_Address: Dungeons/Kit/Wetlands - Built
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 6db9703822d47a41c832e1696637a900
+    m_Address: Dungeons/Kit/Desert - Open
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 73bc536c73640745783b77a8b81276f8
+    m_Address: Dungeons/Kit/Alpine Meadow - Built
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 84fcea432639b31e891f7315a2ea226f
+    m_Address: Dungeons/Kit/Desert - Cave
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a20df65e863379489a42fe9037db9ad9
+    m_Address: Dungeons/Kit/Forest - Open
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: b1afdedc28110eeb288a32863d855859
+    m_Address: Dungeons/Kit/Grassland - Cave
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: ddbc10e89dd946af29918bcb37aae59a
+    m_Address: Dungeons/Kit/Estuary - Built
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: ecc9dfca93717fccf8544ee9e42fcc2e
+    m_Address: Dungeons/Kit/Ice Sheet - Open
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: fb69b3229e7406e78bd51a2988a6fa7f
+    m_Address: Dungeons/Kit/Alpine Meadow - Cave
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 32d60da793475f74593af93cb933abd4, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 61b67e846b533e47c9ee6dfae65fb90a, type: 2}
+    - {fileID: 11400000, guid: 1c1fbac5912eef398986b13d9888555a, type: 2}
+    m_SchemaDisplayOrder:
+    - Dungeon_Kits_BundledAssetGroupSchema
+    - Dungeon_Kits_ContentUpdateGroupSchema
+  m_IncludeInBuild: 1
+  m_IncludeInBuildMigrated: 1

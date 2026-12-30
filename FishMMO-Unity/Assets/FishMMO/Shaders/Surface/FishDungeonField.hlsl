@@ -17,10 +17,12 @@
 // Two texels a light, FISH_DUNGEON_LIGHTS_ACROSS lights to a pair of rows: xyz its place, w its reach; rgb its colour, w its
 // phase in hundredths before the point, 1000 more for one that is seen as a light from afar, and how much it wavers after it.
 TEXTURE2D_FLOAT(_FishDungeonLights);
-// Six texels a cell, one over another: what stands on its north, east, south and west side; then its lights, two a texel; then
-// what stands low down round it, for the mist (FishDungeonAir.shader).
+// Rows of texels, one after another as if they were one: for every cell what stands on its north, east, south and west side; for
+// every cell again the place of its lights and what stands low down round it, for the mist (FishDungeonAir.shader); for every
+// tile of the grid its number; then the lights, two a texel, four texels a place. DungeonLightField.WriteLists.
 TEXTURE2D(_FishDungeonLists);
-// The light the walls throw back and, in a, the open sky: eight nodes a cell, the storeys' halves one over another.
+// The light the walls throw back and, in a, the open sky: eight nodes a cell, in tiles of four by four cells of one storey, the
+// lower nodes of a tile beside the upper, each with a node more all round. Only where there are rooms. DungeonLightField.WriteGrid.
 TEXTURE2D(_FishDungeonGrid);
 // The nearest lights that are carried or cast, for a quality that draws no lights: two texels each, xyz place
 // (the dungeon's metres from the grid's corner) and w reach (the world's), then the colour.
@@ -29,6 +31,8 @@ TEXTURE2D_FLOAT(_FishDungeonCarried);
 float4x4 _FishDungeonToGrid;
 // xyz how many cells; w 1 while a dungeon stands, a half while its light is still being worked out.
 float4 _FishDungeonSize;
+// xy one over the grid's width and height in texels.
+float4 _FishDungeonTiles;
 // x seconds, wrapped; y the world's metres to one of the dungeon's; z the carried lights to draw here, none on a quality that draws lights itself; w the haze per metre
 // of the world.
 float4 _FishDungeonNow;
@@ -46,7 +50,9 @@ float4 _FishDungeonDeepColour;
 // DungeonLightField's twins.
 #define FISH_DUNGEON_CELL 5.0
 #define FISH_DUNGEON_LIGHTS_ACROSS 256
-#define FISH_DUNGEON_LIST_ROWS 6
+#define FISH_DUNGEON_LIST_BITS 11
+#define FISH_DUNGEON_TILES_ACROSS 100u
+#define FISH_DUNGEON_TILE_NODES 10.0
 #define FISH_DUNGEON_LIFT 0.15
 #define FISH_DUNGEON_GRID_LIFT 0.6
 #define FISH_DUNGEON_FLAME_WIDTH 0.26
@@ -73,15 +79,44 @@ float3 FishDungeonTurned(float3 way)
     return mul((float3x3)_FishDungeonToGrid, way) * _FishDungeonNow.y;
 }
 
-// The largest a texture may be: DungeonLightField.Widest.
-#define FISH_DUNGEON_WIDEST 8192
+/// A texel of the lists by its number: rows of 2048.
+int2 FishDungeonTexel(int number)
+{
+    return int2(number & ((1 << FISH_DUNGEON_LIST_BITS) - 1), number >> FISH_DUNGEON_LIST_BITS);
+}
 
-/// Where a cell's texels begin in the lists. A high dungeon's storeys go on in further rows.
-int2 FishDungeonListOf(int3 cell)
+uint4 FishDungeonBytes(int number)
+{
+    return (uint4)(LOAD_TEXTURE2D_LOD(_FishDungeonLists, FishDungeonTexel(number), 0) * 255.0 + 0.5);
+}
+
+uint FishDungeonWord(int number)
+{
+    uint4 bytes = FishDungeonBytes(number);
+    return bytes.x | bytes.y << 8 | bytes.z << 16 | bytes.w << 24;
+}
+
+/// A cell's number in the whole box.
+int FishDungeonNumber(int3 cell)
 {
     int3 size = (int3)_FishDungeonSize.xyz;
-    uint across = max(1u, (uint)FISH_DUNGEON_WIDEST / (uint)max(1, size.x)), storey = (uint)max(0, cell.y);
-    return int2((int)(storey % across) * size.x + cell.x, ((int)(storey / across) * size.z + cell.z) * FISH_DUNGEON_LIST_ROWS);
+    return (cell.y * size.z + cell.z) * size.x + cell.x;
+}
+
+/// How many cells the box has, and how many tiles a storey of it is wide and deep.
+int3 FishDungeonCounts()
+{
+    int3 size = (int3)_FishDungeonSize.xyz;
+    return int3(size.x * size.y * size.z, (size.x + 3) >> 2, (size.z + 3) >> 2);
+}
+
+/// Where the lights of a cell are: the first of their four texels, or x under 0 for a cell no light falls in.
+int2 FishDungeonLightsOf(int3 cell)
+{
+    int3 counts = FishDungeonCounts();
+    int place = (int)(FishDungeonWord(counts.x + FishDungeonNumber(cell)) & 0xFFFFFu);
+    int first = (counts.x * 2 + counts.y * counts.z * (int)_FishDungeonSize.y + 3) & ~3;
+    return place == 0 ? int2(-1, 0) : FishDungeonTexel(first + (place - 1) * 4);
 }
 
 uint4 FishDungeonSides(int3 cell)
@@ -90,8 +125,7 @@ uint4 FishDungeonSides(int3 cell)
     {
         return uint4(0u, 0u, 0u, 0u);
     }
-    int2 at = FishDungeonListOf(cell);
-    return (uint4)(LOAD_TEXTURE2D_LOD(_FishDungeonLists, at, 0) * 255.0 + 0.5);
+    return FishDungeonBytes(FishDungeonNumber(cell));
 }
 
 bool FishDungeonHolds(uint4 sides)
@@ -317,16 +351,24 @@ half4 FishDungeonGridAt(float3 p, int3 cell, uint4 sides)
     uint slab = (v.y > 0.5 ? sides.x : sides.y) & (FISH_DUNGEON_FLAG_A | FISH_DUNGEON_FLAG_B);
     g.y = slab == FISH_DUNGEON_FLAG_A ? v.y : clamp(v.y, 0.25, 0.75);
     g = ((float3)cell + g) * 2.0;
-    float3 nodes = _FishDungeonSize.xyz * 2.0;
-    float level = clamp(g.y - 0.5, 0.0, nodes.y - 1.0);
+    float level = clamp(g.y - 0.5, 0.0, _FishDungeonSize.y * 2.0 - 1.0);
     float under = floor(level);
-    // So many storeys of nodes over one another, and the rest in further columns.
-    float down = max(1.0, floor(FISH_DUNGEON_WIDEST / nodes.z)), over = min(under + 1.0, nodes.y - 1.0);
-    float2 size = float2(nodes.x * ceil(nodes.y / down), min(nodes.y, down) * nodes.z);
-    float2 at = float2(clamp(g.x, 0.5, nodes.x - 0.5), clamp(g.z, 0.5, nodes.z - 0.5));
-    float2 column = floor((float2(under, over) + 0.5) / down);
-    half4 a = SAMPLE_TEXTURE2D_LOD(_FishDungeonGrid, FISH_DUNGEON_SAMPLER, float2(at.x + column.x * nodes.x, at.y + (under - column.x * down) * nodes.z) / size, 0);
-    half4 b = SAMPLE_TEXTURE2D_LOD(_FishDungeonGrid, FISH_DUNGEON_SAMPLER, float2(at.x + column.y * nodes.x, at.y + (over - column.y * down) * nodes.z) / size, 0);
+    int low = (int)under, high = min(low + 1, (int)_FishDungeonSize.y * 2 - 1);
+    // The tile the cell is in, and the one over or under it where the slab between them is open.
+    int3 counts = FishDungeonCounts();
+    int2 tile = cell.xz >> 2;
+    int first = counts.x * 2 + tile.y * counts.y + tile.x, storey = counts.y * counts.z;
+    uint lower = FishDungeonWord(first + (low >> 1) * storey), upper = lower;
+    UNITY_BRANCH
+    if ((high >> 1) != (low >> 1))
+    {
+        upper = FishDungeonWord(first + (high >> 1) * storey);
+    }
+    float2 at = g.xz - (float2)(tile * 8) + 1.0;
+    float2 below = float2((float)(lower % FISH_DUNGEON_TILES_ACROSS) * 2.0 + (float)(low & 1), (float)(lower / FISH_DUNGEON_TILES_ACROSS)) * FISH_DUNGEON_TILE_NODES + at;
+    float2 above = float2((float)(upper % FISH_DUNGEON_TILES_ACROSS) * 2.0 + (float)(high & 1), (float)(upper / FISH_DUNGEON_TILES_ACROSS)) * FISH_DUNGEON_TILE_NODES + at;
+    half4 a = SAMPLE_TEXTURE2D_LOD(_FishDungeonGrid, FISH_DUNGEON_SAMPLER, below * _FishDungeonTiles.xy, 0);
+    half4 b = SAMPLE_TEXTURE2D_LOD(_FishDungeonGrid, FISH_DUNGEON_SAMPLER, above * _FishDungeonTiles.xy, 0);
     return lerp(a, b, (half)(level - under));
 }
 
@@ -414,11 +456,11 @@ void FishDungeonFires(FishDungeonFace face, int3 cell, uint4 sides, out half3 li
 {
     lit = half3(0.0h, 0.0h, 0.0h);
     shine = half3(0.0h, 0.0h, 0.0h);
-    int2 at = FishDungeonListOf(cell) + int2(0, 1);
+    int2 at = FishDungeonLightsOf(cell);
     [loop]
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 4 && at.x >= 0; i++)
     {
-        float4 two = LOAD_TEXTURE2D_LOD(_FishDungeonLists, int2(at.x, at.y + i), 0);
+        float4 two = LOAD_TEXTURE2D_LOD(_FishDungeonLists, int2(at.x + i, at.y), 0);
         if (two.x + two.y < 0.001)
         {
             break;

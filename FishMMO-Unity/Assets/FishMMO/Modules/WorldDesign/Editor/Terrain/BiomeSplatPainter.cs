@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Threading.Tasks;
 using UnityEngine;
 using FishMMO.Shared.Biomes;
+using FishMMO.Shared.Weather;
 
 namespace FishMMO.Shared.WorldDesign
 {
@@ -231,7 +232,8 @@ namespace FishMMO.Shared.WorldDesign
 				 * and each worker weighs with a weigher of its own (a weigher keeps scratch). */
 				int unreached = 0;
 				int count = layers.Length;
-				Parallel.For(0, resolution, workers, () => (new Weigher(palette, field, options), new float[count], 0), (z, _, local) =>
+				bool[] sheds = Weigher.Shedding(palette);
+				Parallel.For(0, resolution, workers, () => (new Weigher(palette, field, options, sheds), new float[count], 0), (z, _, local) =>
 				{
 					(Weigher weigher, float[] texelWeights, int missed) = local;
 					float v = (z + 0.5f) / resolution;
@@ -300,6 +302,8 @@ namespace FishMMO.Shared.WorldDesign
 			/// <summary>Per biome: its ground slots and their occupants when any is climatic (<see cref="SceneTerrainPalette.Entry.Climatic"/>), else null.</summary>
 			private readonly GroundSlot[][] climaticSlots;
 			private readonly bool anyClimatic;
+			/// <summary>Per entry: whether it is snow or frost, which a steep face sheds (<see cref="SnowSlopeShape"/>).</summary>
+			private readonly bool[] sheds;
 			/// <summary>True when some detail layer has a heat band and the ground's heat is known; the point's heat then.</summary>
 			private readonly bool anyHeat;
 			private float heat = float.NaN;
@@ -350,13 +354,28 @@ namespace FishMMO.Shared.WorldDesign
 				public readonly List<SceneTerrainPalette.Entry> Variants = new List<SceneTerrainPalette.Entry>();
 			}
 
-			public Weigher(SceneTerrainPalette palette, SceneBiomeField field, BiomeSplatOptions options)
+			/// <summary>Which entries of a palette are snow or frost. Main thread only: it reads the layers' names.</summary>
+			public static bool[] Shedding(SceneTerrainPalette palette)
+			{
+				var sheds = new bool[palette.Entries.Count];
+				for (int i = 0; i < sheds.Length; i++)
+				{
+					int layer = palette.Entries[i].LayerIndex;
+					TerrainLayer ground = palette.Layers != null && layer >= 0 && layer < palette.Layers.Count ? palette.Layers[layer] : null;
+					sheds[i] = ground != null && SnowSlopeShape.Sheds(ground.name);
+				}
+				return sheds;
+			}
+
+			/// <param name="sheds">What <see cref="Shedding"/> answered on the main thread, for a weigher made on another; null asks it here.</param>
+			public Weigher(SceneTerrainPalette palette, SceneBiomeField field, BiomeSplatOptions options, bool[] sheds = null)
 			{
 				this.palette = palette ?? throw new ArgumentNullException(nameof(palette));
 				this.field = field ?? throw new ArgumentNullException(nameof(field));
 				this.options = options ?? new BiomeSplatOptions();
 				biomeWeights = new float[Mathf.Max(1, field.Biomes.Count)];
 				detailStrength = new float[Mathf.Max(1, palette.Entries.Count)];
+				this.sheds = sheds ?? Shedding(palette);
 
 				/* One offset per entry, from the layer's own authored offset and the scene's seed,
 				 * so the same layer in two biomes, or in two scenes, does not lay the same patches. */
@@ -675,6 +694,11 @@ namespace FishMMO.Shared.WorldDesign
 					}
 				}
 				// At least the share the ground is known to be bare rock, split as the slope splits it, or evenly under every cliff's angle.
+				// Snow slides off a face well before the cliff's own curve has made rock of it.
+				if (main != null && sheds[main.Index])
+				{
+					rock = Mathf.Max(rock, 1f - SnowSlopeShape.PaintHold(slope));
+				}
 				if (cliffs > 0 && rock > cliffMax)
 				{
 					cliffMax = rock;
@@ -1009,6 +1033,10 @@ namespace FishMMO.Shared.WorldDesign
 				if (source.useSlopeConstraint)
 				{
 					strength *= Band(slope, source.slopeRange.min, source.slopeRange.max, source.slopeFalloff);
+				}
+				if (sheds[entry.Index])
+				{
+					strength *= SnowSlopeShape.PaintHold(slope);
 				}
 				if (source.useHeatBand && entry.Role == PaletteRole.Detail)
 				{

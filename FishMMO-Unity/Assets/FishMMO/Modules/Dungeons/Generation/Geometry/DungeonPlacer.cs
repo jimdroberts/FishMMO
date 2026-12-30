@@ -35,7 +35,7 @@ namespace FishMMO.Shared.Dungeons
 	public sealed class DungeonPlacer
 	{
 		private const float Size = DungeonPlan.CellSize, Half = DungeonPlan.CellSize * 0.5f, Storey = DungeonPlan.StoreyHeight;
-		private static readonly Color Firelight = new Color(1f, 0.62f, 0.3f);
+		internal static readonly Color Firelight = new Color(1f, 0.62f, 0.3f);
 
 		private readonly DungeonPlan plan;
 		private readonly IDungeonPieceSet set;
@@ -56,26 +56,31 @@ namespace FishMMO.Shared.Dungeons
 
 		public static DungeonBuild Place(DungeonPlan plan, IDungeonPieceSet set)
 		{
+			DungeonBuild made = null;
+			IEnumerator<int> steps = Steps(plan, set, build => made = build);
+			while (steps.MoveNext())
+			{
+			}
+			return made;
+		}
+
+		/// <summary>The same in steps, for whoever has no other thread and may not stand still that long.</summary>
+		/// <param name="done">Given the dungeon with the last step.</param>
+		public static IEnumerator<int> Steps(DungeonPlan plan, IDungeonPieceSet set, Action<DungeonBuild> done)
+		{
 			var placer = new DungeonPlacer(plan, set);
-			placer.Windows();
-			placer.Pillars();
-			placer.Flames();
-			placer.Glows();
-			placer.Traps();
-			placer.dressing = DungeonDressing.Dress(placer.build, set, placer.shapes);
-			placer.Cells();
-			placer.Edges();
-			placer.Corners();
-			placer.Piers();
-			placer.LowWallPosts();
-			placer.Seams();
-			placer.Vistas();
-			placer.WayIn();
-			placer.Posts();
-			placer.Flights();
-			placer.Furniture();
-			placer.Growths();
-			return placer.build;
+			var stages = new Action[]
+			{
+				placer.Windows, placer.Pillars, placer.Flames, placer.Glows, placer.Traps, () => placer.dressing = DungeonDressing.Dress(placer.build, set, placer.shapes), placer.Cells, placer.Edges, placer.Corners,
+				placer.Piers, placer.LowWallPosts, placer.Seams, placer.Vistas, placer.WayIn, placer.Posts, placer.Flights, placer.Furniture, placer.Growths,
+			};
+			yield return 0;
+			for (int i = 0; i < stages.Length; i++)
+			{
+				stages[i]();
+				yield return i + 1;
+			}
+			done(placer.build);
 		}
 
 		/// <summary>
@@ -440,10 +445,11 @@ namespace FishMMO.Shared.Dungeons
 			else if (Opening(kind))
 			{
 				DungeonDoor door = kind == EdgeKind.Arch ? null : plan.DoorAt(c, side);
+				bool broken = !open && Breached(c, side);
 				if (faced)
 				{
 					DungeonRole face = kind == EdgeKind.Arch ? DungeonRole.Arch : kind == EdgeKind.Secret ? DungeonRole.Secret : DungeonRole.Door;
-					Put(c, kit, open ? Way(kit, kind, cliff == DungeonRole.OpenBank) : Tall(face, c), at, side);
+					Put(c, kit, open ? Way(kit, kind, cliff == DungeonRole.OpenBank) : Tall(broken ? DungeonRole.Breach : face, c), at, side);
 				}
 				if (kind == EdgeKind.Locked && door != null)
 				{
@@ -452,7 +458,10 @@ namespace FishMMO.Shared.Dungeons
 				}
 				if (first)
 				{
-					Put(c, kit, kind == EdgeKind.Arch ? DungeonRole.ArchReveal : DungeonRole.DoorReveal, at, side);
+					if (!broken && !Breached(n, Sides.Back(side)))
+					{
+						Put(c, kit, kind == EdgeKind.Arch ? DungeonRole.ArchReveal : DungeonRole.DoorReveal, at, side);
+					}
 					if (door != null)
 					{
 						Leaf(door);
@@ -489,6 +498,27 @@ namespace FishMMO.Shared.Dungeons
 				Drop(c, s, n, t, side, at);
 			}
 		}
+
+		/// <summary>
+		/// Whether a built room's or hall's doorway to the ways along a great area's rock is a hole broken through the wall: more often
+		/// the more of a ruin the dungeon is. The way through it is the doorway's own.
+		/// </summary>
+		private bool Breached(Cell c, int side)
+		{
+			Cell n = c.Step(side);
+			if (plan[c][side] != EdgeKind.Arch || plan[c].Use == CellUse.Empty || plan[n].Use == CellUse.Empty || !Breaks(c) || !shapes.Sculpted(n) && !Breaks(n) || !Great(c) && !Great(n))
+			{
+				return false;
+			}
+			// Both faces of a wall ask, and are told the same.
+			Cell first = side < 2 ? c : n;
+			return Draw(first.X, first.Y, first.Z, side & 1, 733) % 100 < (ulong)(40f + 60f * ruin);
+		}
+
+		private bool Great(Cell c) => AreaDesign.OfPreset(plan.Spaces[plan[c].Space].Preset) != null;
+
+		/// <summary>Whether a cell's wall is of a kind that can be broken through.</summary>
+		private bool Breaks(Cell c) => plan.FormAt(c) == SpaceForm.Built && !shapes.Sculpted(c) && Has(plan.KitAt(c), Tall(DungeonRole.Breach, c));
 
 		/// <summary>A way through a cliff, or through a bank where the kit has one that low.</summary>
 		private DungeonRole Way(int kit, EdgeKind kind, bool bank)

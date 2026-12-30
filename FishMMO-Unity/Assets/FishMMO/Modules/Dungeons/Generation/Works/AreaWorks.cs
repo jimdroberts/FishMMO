@@ -46,6 +46,9 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>The works of a great area; none of them made yet.</summary>
 		public static AreaWorks Of(AreaSurface surface) => new AreaWorks(surface);
 
+		/// <summary>The same things for somebody else to make at the same time.</summary>
+		public AreaWorks Twin() => (AreaWorks)MemberwiseClone();
+
 		public int Count => things.Count;
 
 		/// <summary>What one is called, for whoever counts them.</summary>
@@ -68,9 +71,23 @@ namespace FishMMO.Shared.Dungeons
 			{
 				Place(new AreaWork(WorkKind.Rubble, Design.Rubble), new DungeonRandom(DungeonRandom.Mix(plan.Seed, (ulong)(surface.Space.Id * 131 + 11))));
 			}
+			Winds();
 			foreach (AreaWork work in Design.Works)
 			{
 				Place(work, new DungeonRandom(DungeonRandom.Mix(plan.Seed, (ulong)(surface.Space.Id * 131 + ++number * 17 + (int)work.Kind))));
+			}
+		}
+
+		/// <summary>What is seen of the winds that carry one up.</summary>
+		private void Winds()
+		{
+			foreach (DungeonMover mover in plan.Movers)
+			{
+				if (mover.Space == Surface.Space.Id && mover.Kind == MoverKinds.Draft)
+				{
+					Vector3 at = DungeonMovers.Wind(plan, mover, out float high);
+					things.Add(new Thing { Kind = WorkKind.Piece, Piece = AreaPieces.Updraft, At = at, Way = Vector3.forward, High = high, Wide = DungeonMovers.DraftReach, Seed = mover.From.X * 31 + mover.From.Z * 7 + mover.From.Y });
+				}
 			}
 		}
 

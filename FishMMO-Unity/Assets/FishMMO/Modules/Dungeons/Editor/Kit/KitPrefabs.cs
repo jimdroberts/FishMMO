@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -48,14 +49,13 @@ namespace FishMMO.Shared.Dungeons
 				}
 				if (!files.Same(what, print) || pair.Value.Exists(p => AssetDatabase.LoadAssetAtPath<GameObject>(PathOf(pair.Key, p)) == null))
 				{
-					foreach (KitPiece piece in pair.Value)
-					{
-						var root = new GameObject(piece.Name);
-						files.Add(root, PathOf(pair.Key, piece));
-						Fill(root, piece, wear, files, pair.Key);
-					}
-					files.Flush();
+					Write(pair.Value, pair.Key, wear, files);
 					files.Made(what, print);
+				}
+				else
+				{
+					// Somebody has put another mesh in its place since, or taken it out again.
+					Write(pair.Value.FindAll(p => !SwapWriter.Same(files, DungeonSwaps.IdOf(PathOf(pair.Key, p)))), pair.Key, wear, files);
 				}
 				foreach (KitPiece piece in pair.Value)
 				{
@@ -70,7 +70,33 @@ namespace FishMMO.Shared.Dungeons
 			return made;
 		}
 
-		private static string PathOf(string folder, KitPiece piece) => $"{folder}/{piece.Name}.prefab";
+		public static string PathOf(string folder, KitPiece piece) => $"{folder}/{piece.Name}.prefab";
+
+		/// <summary>Writes some pieces of one folder, each with the mesh somebody put in its place if there is one.</summary>
+		public static void Write(List<KitPiece> pieces, string folder, Func<DungeonSurface, int, Material> wear, KitFiles files)
+		{
+			var shown = new List<(KitPiece piece, IReadOnlyList<Material> own)>();
+			// Their materials have to lie in the project before a prefab can name them.
+			foreach (KitPiece piece in pieces)
+			{
+				string id = DungeonSwaps.IdOf(PathOf(folder, piece));
+				shown.Add(SwapWriter.Shown(piece, DungeonSwaps.Of(id), files));
+				SwapWriter.Made(files, id);
+			}
+			foreach ((KitPiece piece, IReadOnlyList<Material> own) in shown)
+			{
+				Write(piece, own, PathOf(folder, piece), folder, wear, files);
+			}
+			files.Flush();
+		}
+
+		/// <summary>Will write one piece with the next <see cref="KitFiles.Flush"/>, its meshes in a folder beside it.</summary>
+		public static void Write(KitPiece piece, IReadOnlyList<Material> own, string path, string folder, Func<DungeonSurface, int, Material> wear, KitFiles files)
+		{
+			var root = new GameObject(piece.Name);
+			files.Add(root, path);
+			Fill(root, piece, (surface, variant) => own != null && surface == DungeonSurface.Prop && variant >= SwapShape.OwnFrom ? own[variant - SwapShape.OwnFrom] : wear(surface, variant), files, folder);
+		}
 
 		private static void Fill(GameObject root, KitPiece piece, Func<DungeonSurface, int, Material> wear, KitFiles files, string folder)
 		{
@@ -118,6 +144,29 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
+		[StructLayout(LayoutKind.Sequential)]
+		private struct KitPoint
+		{
+			internal Vector3 At;
+			internal uint Normal, Tangent;
+			internal ushort U, V;
+
+			internal static readonly VertexAttributeDescriptor[] Layout =
+			{
+				new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
+				new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.SNorm8, 4),
+				new VertexAttributeDescriptor(VertexAttribute.Tangent, VertexAttributeFormat.SNorm8, 4),
+				new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float16, 2),
+			};
+		}
+
+		private static uint Signed(float x, float y, float z, float w)
+		{
+			return Part(x) | Part(y) << 8 | Part(z) << 16 | Part(w) << 24;
+
+			static uint Part(float v) => (byte)(sbyte)Mathf.RoundToInt(Mathf.Clamp(v, -1f, 1f) * 127f);
+		}
+
 		/// <summary>One mesh of some parts, a submesh each. Readable: buildings join them when they are loaded.</summary>
 		public static Mesh MeshOf(IReadOnlyList<DungeonMeshPart> parts)
 		{
@@ -133,11 +182,22 @@ namespace FishMMO.Shared.Dungeons
 				tangents.AddRange(part.Tangents);
 				uv.AddRange(part.Uv);
 			}
+			// 24 bytes a point: a kit has hundreds of pieces, and each is there twice, to be drawn and to be read.
+			var points = new KitPoint[positions.Count];
+			for (int i = 0; i < points.Length; i++)
+			{
+				points[i] = new KitPoint
+				{
+					At = positions[i],
+					Normal = Signed(normals[i].x, normals[i].y, normals[i].z, 0f),
+					Tangent = Signed(tangents[i].x, tangents[i].y, tangents[i].z, tangents[i].w),
+					U = Mathf.FloatToHalf(uv[i].x),
+					V = Mathf.FloatToHalf(uv[i].y),
+				};
+			}
 			mesh.indexFormat = positions.Count > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16;
-			mesh.SetVertices(positions);
-			mesh.SetNormals(normals);
-			mesh.SetTangents(tangents);
-			mesh.SetUVs(0, uv);
+			mesh.SetVertexBufferParams(points.Length, KitPoint.Layout);
+			mesh.SetVertexBufferData(points, 0, 0, points.Length);
 			int first = 0;
 			for (int i = 0; i < parts.Count; i++)
 			{
@@ -153,7 +213,7 @@ namespace FishMMO.Shared.Dungeons
 		{
 			var hash = new Hash128();
 			// How they are written: raise it with the code above.
-			hash.Append(2);
+			hash.Append(3);
 			void Shape(KitPiece piece)
 			{
 				foreach (DungeonMeshPart part in piece.Parts)

@@ -219,11 +219,34 @@ namespace FishMMO.Shared.Dungeons
 			arrival.transform.SetParent(host.transform, false);
 			arrival.transform.position = Porch + Vector3.up * 0.05f;
 			arrival.AddComponent<CharacterRespawnPosition>();
+			AddBoundary(scene);
 		}
+
+		/// <summary>How far the scene's boundary lies from the outermost dungeon and under the lowest floor, metres.</summary>
+		private const float BoundaryMargin = 40f, BoundaryUnder = 60f;
+
+		/// <summary>
+		/// One box round every place a dungeon may stand and the scene's own floor. A scene without one is no world scene to the
+		/// server, and whoever leaves it is set down at the arrival.
+		/// </summary>
+		private static void AddBoundary(Scene scene)
+		{
+			float half = RandomDungeonSlots.Spacing * RandomDungeonSlots.PerSide * 0.5f + BoundaryMargin;
+			var box = new Bounds();
+			box.SetMinMax(new Vector3(-half, RandomDungeonSlots.FloorHeight - BoundaryUnder, -half), new Vector3(half, Porch.y + BoundaryMargin, half));
+			var host = new GameObject("Scene Boundary");
+			SceneManager.MoveGameObjectToScene(host, scene);
+			host.transform.position = box.center;
+			host.AddComponent<SceneBoundary>().BoundarySize = box.size;
+		}
+
+		/// <summary>What entrances and the finder know a design by, or null while its scene was never built.</summary>
+		public static DungeonTemplate TemplateOf(RandomDungeonDesign design)
+			=> string.IsNullOrEmpty(design.SceneName) ? null : WorldEditorAssets.FindAll<DungeonTemplate>().Find(template => template.DungeonSceneName == design.SceneName);
 
 		private static DungeonTemplate EnsureTemplate(RandomDungeonDesign design, List<string> wrote)
 		{
-			DungeonTemplate template = WorldEditorAssets.FindAll<DungeonTemplate>().Find(t => t.DungeonSceneName == design.SceneName);
+			DungeonTemplate template = TemplateOf(design);
 			if (template == null)
 			{
 				template = WorldEditorAssets.Create<DungeonTemplate>(DungeonSceneBaker.TemplatesFolder, design.SceneName);

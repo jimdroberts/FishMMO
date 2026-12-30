@@ -48,7 +48,7 @@ MonoBehaviour:
   - Piece:
       Slot: 91
       Variant: 0
-      Position: {x: -1.1974607, y: 0.4, z: -4.29}
+      Position: {x: -1.1974611, y: 0.4, z: -4.29}
       Yaw: 90
       Scale: {x: 1, y: 1, z: 1}
       Group: 0
@@ -61,7 +61,7 @@ MonoBehaviour:
   - Piece:
       Slot: 91
       Variant: 0
-      Position: {x: -1.1974607, y: 0.4, z: 1.7100003}
+      Position: {x: -1.1974611, y: 0.4, z: 1.7100003}
       Yaw: 90
       Scale: {x: 1, y: 1, z: 1}
       Group: 0
@@ -74,7 +74,7 @@ MonoBehaviour:
   - Piece:
       Slot: 90
       Variant: 1
-      Position: {x: -2.8474607, y: 0.4, z: 4.1100006}
+      Position: {x: -2.8474612, y: 0.4, z: 4.1100006}
       Yaw: 0
       Scale: {x: 1, y: 1, z: 1}
       Group: 0
@@ -87,7 +87,7 @@ MonoBehaviour:
   - Piece:
       Slot: 90
       Variant: 0
-      Position: {x: 0.45253932, y: 0.4, z: -5.8899994}
+      Position: {x: 0.45253885, y: 0.4, z: -5.8899994}
       Yaw: 180
       Scale: {x: 1, y: 1, z: 1}
       Group: 0
@@ -100,7 +100,7 @@ MonoBehaviour:
   - Piece:
       Slot: 91
       Variant: 0
-      Position: {x: 1.2025393, y: 0.4, z: -1.8899996}
+      Position: {x: 1.2025388, y: 0.4, z: -1.8899996}
       Yaw: 0
       Scale: {x: 1, y: 1, z: 1}
       Group: 0
@@ -113,7 +113,7 @@ MonoBehaviour:
   - Piece:
       Slot: 91
       Variant: 0
-      Position: {x: -1.1974607, y: 3.6000001, z: -2.2899995}
+      Position: {x: -1.1974611, y: 3.6000001, z: -2.2899995}
       Yaw: 90
       Scale: {x: 1, y: 1, z: 1}
       Group: 0
@@ -126,7 +126,7 @@ MonoBehaviour:
   - Piece:
       Slot: 91
       Variant: 0
-      Position: {x: -1.1974607, y: 3.6000001, z: -0.2899996}
+      Position: {x: -1.1974611, y: 3.6000001, z: -0.2899996}
       Yaw: 90
       Scale: {x: 1, y: 1, z: 1}
       Group: 0
@@ -139,7 +139,7 @@ MonoBehaviour:
   - Piece:
       Slot: 91
       Variant: 0
-      Position: {x: -1.1974607, y: 3.6000001, z: 1.7100003}
+      Position: {x: -1.1974611, y: 3.6000001, z: 1.7100003}
       Yaw: 90
       Scale: {x: 1, y: 1, z: 1}
       Group: 0
@@ -152,7 +152,7 @@ MonoBehaviour:
   - Piece:
       Slot: 90
       Variant: 1
-      Position: {x: 3.1525393, y: 3.6000001, z: 4.1100006}
+      Position: {x: 3.1525388, y: 3.6000001, z: 4.1100006}
       Yaw: 0
       Scale: {x: 1, y: 1, z: 1}
       Group: 0
@@ -163,60 +163,61 @@ MonoBehaviour:
     Angle: 100
     Wind: 0
   lights:
-  - Position: {x: 5.1625395, y: 12, z: -0.8899996}
+  - Position: {x: 5.162539, y: 12, z: -0.8899996}
     Kind: 0
     Seed: 4182149621
     Reach: 0
-  - Position: {x: 5.1625395, y: 12, z: -2.8899996}
+  - Position: {x: 5.162539, y: 12, z: -2.8899996}
     Kind: 0
     Seed: 1101032892
     Reach: 0
-  - Position: {x: -3.3974607, y: 1.9499999, z: 3.7600002}
+  - Position: {x: -3.3974612, y: 1.9499999, z: 3.7600002}
     Kind: 5
     Seed: 2586122420
     Reach: 3.5
-  - Position: {x: 4.352539, y: 0.85, z: -2.8899996}
+  - Position: {x: 4.3525386, y: 0.85, z: -2.8899996}
     Kind: 4
     Seed: 2178933775
     Reach: 0
-  - Position: {x: 4.352539, y: 1.6500001, z: -2.8899996}
+  - Position: {x: 4.3525386, y: 1.6500001, z: -2.8899996}
     Kind: 5
     Seed: 2178933775
     Reach: 4.8
-  - Position: {x: 4.352539, y: 0.85, z: -0.8899996}
+  - Position: {x: 4.3525386, y: 0.85, z: -0.8899996}
     Kind: 4
     Seed: 779086264
     Reach: 0
-  - Position: {x: 4.352539, y: 1.6500001, z: -0.8899996}
+  - Position: {x: 4.3525386, y: 1.6500001, z: -0.8899996}
     Kind: 5
     Seed: 779086264
     Reach: 4.8
-  - Position: {x: 1.8025393, y: 1.9499999, z: 3.7600002}
+  - Position: {x: 1.8025389, y: 1.9499999, z: 3.7600002}
     Kind: 5
     Seed: 331842656
     Reach: 3.5
-  - Position: {x: -4.5974607, y: 5.15, z: 3.7600002}
+  - Position: {x: -4.597461, y: 5.15, z: 3.7600002}
     Kind: 5
     Seed: 1478846099
     Reach: 3.5
-  - Position: {x: 4.352539, y: 4.05, z: -2.8899996}
+  - Position: {x: 4.3525386, y: 4.05, z: -2.8899996}
     Kind: 4
     Seed: 411372545
     Reach: 0
-  - Position: {x: 4.352539, y: 4.8500004, z: -2.8899996}
+  - Position: {x: 4.3525386, y: 4.8500004, z: -2.8899996}
     Kind: 5
     Seed: 411372545
     Reach: 4.8
-  - Position: {x: 0.4025393, y: 5.15, z: -2.2399995}
+  - Position: {x: 0.40253884, y: 5.15, z: -2.2399995}
     Kind: 5
     Seed: 2950331388
     Reach: 3.5
-  - Position: {x: 2.2025394, y: 5.15, z: -1.5399995}
+  - Position: {x: 2.202539, y: 5.15, z: -1.5399995}
     Kind: 5
     Seed: 4009851951
     Reach: 3.5
   moss: 0.15
   chunked: 0
+  small: 0
   bounds:
     m_Center: {x: 0, y: 5.677588, z: 0}
     m_Extent: {x: 5.7224607, y: 6.277588, z: 6.769882}

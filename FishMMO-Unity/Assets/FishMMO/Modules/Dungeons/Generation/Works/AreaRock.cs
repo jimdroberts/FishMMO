@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -10,7 +11,8 @@ namespace FishMMO.Shared.Dungeons
 		private readonly Dictionary<int, SculptField> fields = new Dictionary<int, SculptField>();
 
 		/// <param name="looks">By the dungeon's numbers for its kits; null when everything is built from pieces.</param>
-		public AreaRock(DungeonPlan plan, int space, IReadOnlyList<SculptLook> looks)
+		/// <param name="known">Gives the rock in one of the kits where that is known already, for this one alone to read.</param>
+		public AreaRock(DungeonPlan plan, int space, IReadOnlyList<SculptLook> looks, Func<int, SculptField> known = null)
 		{
 			this.plan = plan;
 			if (looks == null)
@@ -24,7 +26,7 @@ namespace FishMMO.Shared.Dungeons
 			}
 			foreach (int kit in DungeonSculpt.Kits(plan, space, on))
 			{
-				SculptField field = DungeonSculpt.Field(plan, space, kit, looks[kit]);
+				SculptField field = known != null ? known(kit) : DungeonSculpt.Field(plan, space, kit, looks[kit]);
 				if (field != null)
 				{
 					fields.Add(kit, field);

@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f3d96f9410097190eaf5b021f29bc3af, type: 3}
+  m_Name: The Hail-black Stanice cave
+  m_EditorClassIdentifier: FishMMO.Shared::FishMMO.Shared.DungeonTemplate
+  DisplayName: The Hail-black Stanice cave
+  DungeonSceneName: The Hail-black Stanice cave
+  Description: Meadow to meadow after a bell that never gets nearer.
+  IconReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Difficulties:
+  - Name: Normal
+    Description: 
+    MinimumPartySize: 1
+    MaximumPlayers: 0
+    GroupFinderEnabled: 1
+    GroupFinderSize: 0
+    EnemyResourceMultiplier: 1
+    EnemyAttributeScalars: []
+    LivesPerCharacter: 0
+    AllowResurrection: 1
+    LifetimeMinutes: 0
+    LootQuantityMultiplier: 1
+    CurrencyMultiplier: 1
+  - Name: Hard
+    Description: 
+    MinimumPartySize: 1
+    MaximumPlayers: 0
+    GroupFinderEnabled: 1
+    GroupFinderSize: 0
+    EnemyResourceMultiplier: 1.75
+    EnemyAttributeScalars: []
+    LivesPerCharacter: 5
+    AllowResurrection: 1
+    LifetimeMinutes: 0
+    LootQuantityMultiplier: 1.4
+    CurrencyMultiplier: 1.5
+  - Name: Nightmare
+    Description: 
+    MinimumPartySize: 2
+    MaximumPlayers: 0
+    GroupFinderEnabled: 1
+    GroupFinderSize: 0
+    EnemyResourceMultiplier: 3
+    EnemyAttributeScalars: []
+    LivesPerCharacter: 2
+    AllowResurrection: 1
+    LifetimeMinutes: 0
+    LootQuantityMultiplier: 2
+    CurrencyMultiplier: 2.25

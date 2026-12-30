@@ -92,18 +92,35 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>Stands a dungeon up: everything solid is there when this returns.</summary>
-		public void Stand(RandomDungeon dungeon, Vector3 origin) => Put(dungeon, origin, false);
+		public void Stand(RandomDungeon dungeon, Vector3 origin) => Put(dungeon, origin, false, false);
 
 		/// <summary>
 		/// Begins to stand one up without holding up whoever is played with meanwhile: call <see cref="StandMore"/> every frame
 		/// until it says that everything solid is there.
 		/// </summary>
-		public void BeginStand(RandomDungeon dungeon, Vector3 origin) => Put(dungeon, origin, true);
+		/// <param name="entire">All of it, as a server needs it; off for a player's own, whose far parts come as they are walked to.</param>
+		public void BeginStand(RandomDungeon dungeon, Vector3 origin, bool entire = true) => Put(dungeon, origin, true, entire);
 
 		/// <summary>Goes on for about this long; true once everything solid is there.</summary>
 		public bool StandMore(double milliseconds) => Building != null && Building.StandMore(milliseconds);
 
-		private void Put(RandomDungeon dungeon, Vector3 origin, bool slowly)
+		/// <summary>
+		/// All of it stands and nothing more will be put into it: lets go of what it was laid from. What is asked for as long as it is
+		/// open (its plan, its marks, its doors) stays.
+		/// </summary>
+		public void Rest()
+		{
+			if (Dungeon != null)
+			{
+				Dungeon.Rest();
+			}
+			if (Building != null)
+			{
+				Building.Rest();
+			}
+		}
+
+		private void Put(RandomDungeon dungeon, Vector3 origin, bool slowly, bool entire)
 		{
 			Clear();
 			Dungeon = dungeon;
@@ -118,6 +135,7 @@ namespace FishMMO.Shared.Dungeons
 			Building = made.AddComponent<DungeonBuilding>();
 			Building.Design = layout;
 			Building.Slowly = slowly;
+			Building.Entire = entire;
 			Building.SolidLayer = Mathf.Max(0, LayerMask.NameToLayer("Ground"));
 			foreach (DungeonBarrier barrier in dungeon.Build.Barriers)
 			{

@@ -92,10 +92,13 @@ namespace FishMMO.Shared.Dungeons
 
 		/// <summary>The skin of the cells of a space that are of one kit; null when there are none.</summary>
 		/// <param name="seen">Off for a server: only what is walked on.</param>
-		public static SculptSkin Make(DungeonPlan plan, int space, int kit, in SculptLook look, bool seen = true)
+		public static SculptSkin Make(DungeonPlan plan, int space, int kit, in SculptLook look, bool seen = true) => Make(plan, space, kit, look, seen ? SkinParts.All : SkinParts.Solid);
+
+		/// <summary>Some parts of it.</summary>
+		public static SculptSkin Make(DungeonPlan plan, int space, int kit, in SculptLook look, SkinParts parts)
 		{
 			SculptField field = Field(plan, space, kit, look);
-			return field != null ? SculptNet.Skin(field, field.Low, field.High, seen ? SkinParts.All : SkinParts.Solid) : null;
+			return field != null ? SculptNet.Skin(field, field.Low, field.High, parts) : null;
 		}
 
 		/// <summary>The skin of one block of a space, joining without a gap onto those of the blocks round it.</summary>

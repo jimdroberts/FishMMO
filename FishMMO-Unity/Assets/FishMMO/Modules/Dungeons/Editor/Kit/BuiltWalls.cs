@@ -64,6 +64,10 @@ namespace FishMMO.Shared.Dungeons
 					yield return Opening(far, height, v, true);
 				}
 				yield return Secret(far, height);
+				for (int v = 0; v < 2; v++)
+				{
+					yield return Breach(far, height, v);
+				}
 			}
 			for (int v = 0; v < 2; v++)
 			{
@@ -507,6 +511,159 @@ namespace FishMMO.Shared.Dungeons
 					float size = 0.2f + i * 0.08f;
 					m.Lump(Rubble, new Vector3((i * 2 - 1) * (half + 0.3f), size * 0.2f, Z - 0.35f), size);
 				}
+			}
+			return m.Piece;
+		}
+
+		/// <summary>
+		/// A wall broken through: stones gone from course to course round the opening, the rough heart of the wall seen in the
+		/// break down to the doorway's own line at its back, and what fell lying to both sides of the way.
+		/// </summary>
+		private static KitPiece Breach(bool far, Height height, int variant)
+		{
+			const float half = DungeonMesher.ArchHalfWidth, spring = DungeonMesher.ArchSpring, rise = DungeonMesher.ArchRise, back = DungeonMesher.HalfWall, most = 0.5f, least = 0.08f;
+			Mason m = Begin(far, DungeonRole.Breach, height, $"Breach {variant + 1}", 1f, 0.9f);
+			float top = height.Top;
+			const int rows = 10;
+			float Gone(float before)
+			{
+				float next = m.Random.Range(least, most);
+				return Mathf.Abs(next - before) < 0.09f ? Mathf.Clamp(before + (before > 0.3f ? -0.2f : 0.2f), least, most) : next;
+			}
+			// The line it broke along, from the left foot over the head to the right one: upright beside a stone, level over it.
+			var line = new List<Vector2>();
+			var left = new List<Vector2>();
+			var right = new List<Vector2>();
+			foreach (List<Vector2> upright in new[] { left, right })
+			{
+				float s = upright == left ? -1f : 1f, gone = 0.3f;
+				for (int i = 0; i < rows; i++)
+				{
+					// Stones two courses high here and there, and a corner off every other.
+					gone = i > 0 && m.Random.Chance(0.3f) ? gone : Gone(gone);
+					float x = s * (half + gone), lean = m.Random.Chance(0.5f) ? 0.05f * s : 0f;
+					m.Plane(Wall, s < 0f ? -Half : half + most + 0.1f, s < 0f ? -half - most - 0.1f : Half, i * Course, (i + 1) * Course, Z);
+					Vector2 low = new Vector2(x, i * Course), high = new Vector2(x + lean, (i + 1) * Course);
+					float edge = s * (half + most + 0.1f);
+					m.Face(Wall, Vector3.back, Vector3.right, new Vector3(edge, low.y, Z), new Vector3(low.x, low.y, Z), new Vector3(high.x, high.y, Z), new Vector3(edge, high.y, Z));
+					upright.Add(low);
+					upright.Add(high);
+				}
+			}
+			line.AddRange(left);
+			// Over it: the same on its side, clear of the doorway's line.
+			float from = left[left.Count - 1].x, to = right[right.Count - 1].x, foot = rows * Course;
+			m.Plane(Wall, -Half, from, foot, top, Z);
+			m.Plane(Wall, to, Half, foot, top, Z);
+			const int columns = 7;
+			float was = 0f;
+			for (int i = 0; i < columns; i++)
+			{
+				float a = Mathf.Lerp(from, to, i / (float)columns), b = Mathf.Lerp(from, to, (i + 1) / (float)columns);
+				float clear = Mathf.Max(ArchHeight(a, half, spring, rise), Mathf.Max(ArchHeight(b, half, spring, rise), a < 0f && b > 0f ? spring + rise : 0f)) + 0.05f;
+				float y = Mathf.Ceil(clear / (Course * 0.5f)) * Course * 0.5f + (m.Random.Chance(0.5f) ? Course * 0.5f : 0f);
+				y = Mathf.Min(Mathf.Abs(y - was) < 0.02f ? y + 0.08f : y, 4.08f);
+				was = y;
+				float sag = m.Random.Range(-0.03f, 0.03f);
+				m.Face(Wall, Vector3.back, Vector3.right, new Vector3(a, y, Z), new Vector3(b, y + sag, Z), new Vector3(b, top, Z), new Vector3(a, top, Z));
+				line.Add(new Vector2(a, y));
+				line.Add(new Vector2(b, y + sag));
+			}
+			right.Reverse();
+			line.AddRange(right);
+			// From it back to the doorway's line, as far along the one as along the other, with a point at every corner of that line.
+			float Turn(Vector2 p) => p.y <= spring ? p.x < 0f ? 0f : KitShapes.ArchSides : Mathf.Clamp(Mathf.Atan2((p.y - spring) / rise, -p.x / half) / Mathf.PI * KitShapes.ArchSides, 0f, KitShapes.ArchSides);
+			Vector2 Behind(Vector2 p, float turn)
+			{
+				if (p.y <= spring)
+				{
+					return new Vector2(p.x < 0f ? -half : half, p.y);
+				}
+				int corner = Mathf.Min((int)turn, KitShapes.ArchSides - 1);
+				return Vector2.Lerp(KitShapes.Arch(corner, half, spring, rise), KitShapes.Arch(corner + 1, half, spring, rise), turn - corner);
+			}
+			var whole = new List<Vector2>();
+			var behind = new List<Vector2>();
+			int headFrom = 0, headTo = 0;
+			for (int i = 0; i < line.Count; i++)
+			{
+				headFrom = i == left.Count ? whole.Count - 1 : headFrom;
+				whole.Add(line[i]);
+				behind.Add(Behind(line[i], Turn(line[i])));
+				headTo = i == line.Count - right.Count ? whole.Count - 1 : headTo;
+				if (i + 1 == line.Count)
+				{
+					break;
+				}
+				float t0 = Turn(line[i]), t1 = Turn(line[i + 1]);
+				for (int k = Mathf.FloorToInt(t0) + 1; k < t1 - 0.001f; k++)
+				{
+					if (k > t0 + 0.001f)
+					{
+						whole.Add(Vector2.Lerp(line[i], line[i + 1], (k - t0) / (t1 - t0)));
+						behind.Add(KitShapes.Arch(k, half, spring, rise));
+					}
+				}
+				if (line[i].y < spring && line[i + 1].y > spring || line[i].y > spring && line[i + 1].y < spring)
+				{
+					// The springing, where the upright ends.
+					float share = (spring - line[i].y) / (line[i + 1].y - line[i].y);
+					whole.Add(Vector2.Lerp(line[i], line[i + 1], share));
+					behind.Add(new Vector2(line[i].x < 0f ? -half : half, spring));
+				}
+			}
+			line = whole;
+			int n = line.Count - 1, deep = m.Far ? 1 : 3;
+			var rough = new Vector2[n + 1, deep + 1];
+			for (int i = 0; i <= n; i++)
+			{
+				for (int k = 0; k <= deep; k++)
+				{
+					Vector2 p = Vector2.Lerp(line[i], behind[i], Mathf.Pow(k / (float)deep, 1.6f));
+					// Never past the doorway's line, and level at the foot.
+					Vector2 away = (line[i] - behind[i]).normalized;
+					rough[i, k] = k == 0 || k == deep || i == 0 || i == n ? p : p + away * m.Random.Range(0f, 0.07f);
+				}
+			}
+			var run = new float[n + 1];
+			for (int i = 1; i <= n; i++)
+			{
+				run[i] = run[i - 1] + (line[i] - line[i - 1]).magnitude;
+			}
+			float Depth(int k) => Mathf.Lerp(Z, back, k / (float)deep);
+			for (int part = 0; part < 3; part++)
+			{
+				// The two sides and the head, each seen from the way.
+				int first = part == 0 ? 0 : part == 1 ? headFrom : headTo, last = part == 0 ? headFrom : part == 1 ? headTo : n;
+				m.Sheet(Rubble, last - first, deep, (i, k) => new Vector3(rough[first + i, k].x, rough[first + i, k].y, Depth(k)), (i, k) => new Vector2(run[first + i], Depth(k)), part == 0 ? Vector3.right : part == 1 ? Vector3.down : Vector3.left, crease: 24f);
+			}
+			for (int e = -1; e <= 1; e += 2)
+			{
+				// As in every doorway: the joint of two kits' floors.
+				m.Face(Trim, Vector3.forward * e, Vector3.right, new Vector3(-half, -0.03f, 0.002f * e), new Vector3(half, -0.03f, 0.002f * e), new Vector3(half, -0.006f, 0.002f * e), new Vector3(-half, -0.006f, 0.002f * e));
+			}
+			if (height.Foot)
+			{
+				for (int i = 0; i < 6; i++)
+				{
+					float s = (i & 1) * 2f - 1f, size = i < 2 ? m.Random.Range(0.3f, 0.4f) : m.Random.Range(0.14f, 0.26f);
+					m.Lump(Rubble, new Vector3(s * (half + size * 0.75f + m.Random.Range(0.02f, 0.2f)), size * 0.2f, Z - size * 0.5f - m.Random.Range(0f, 0.45f)), size);
+				}
+			}
+			// Beside the way the wall is gone in front and stands behind.
+			foreach (float e in new[] { -1f, 1f })
+			{
+				float x = half + 0.3f;
+				m.Solid(e < 0f ? -Half : x, e < 0f ? -x : Half, 0f, top, Z, 0f);
+				m.Solid(e < 0f ? -x : half, e < 0f ? -half : x, 0f, top, 0f, back);
+			}
+			m.Solid(-half, half, spring + rise, top, Z, 0f);
+			Lid(m, height);
+			Dress(m, height, -Half, -half - most - 0.05f, false, true);
+			Dress(m, height, half + most + 0.05f, Half, false, true);
+			if (height.Crown)
+			{
+				m.Moulding(Trim, -half - most - 0.05f, half + most + 0.05f, Cornice(top, m.Far));
 			}
 			return m.Piece;
 		}

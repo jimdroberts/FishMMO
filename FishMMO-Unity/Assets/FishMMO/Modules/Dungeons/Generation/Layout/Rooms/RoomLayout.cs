@@ -74,6 +74,8 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>Their <see cref="DungeonLandmark.Space"/> is -1. A layout's own: nobody else has them.</summary>
 		public readonly List<DungeonLandmark> Landmarks = new List<DungeonLandmark>();
 		public readonly List<RoomMark> Marks = new List<RoomMark>();
+		/// <summary>Their <see cref="DungeonMover.Space"/> is -1.</summary>
+		public readonly List<DungeonMover> Movers = new List<DungeonMover>();
 		/// <summary>Where one lands; a <see cref="DungeonHole.Landing"/> at y -1 is in whatever lies below the room.</summary>
 		public readonly List<DungeonHole> Holes = new List<DungeonHole>();
 

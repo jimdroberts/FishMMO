@@ -1,8 +1,11 @@
 #if !UNITY_SERVER || UNITY_EDITOR
+using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
+using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
+using FishMMO.Shared.Modular;
+using Object = UnityEngine.Object;
 
 namespace FishMMO.Shared.Dungeons
 {
@@ -26,18 +29,32 @@ namespace FishMMO.Shared.Dungeons
 			internal AreaWorks Works;
 			internal AreaRock Rock;
 			internal Material[] Materials;
+			/// <summary>Where what all of its area's have together is kept.</summary>
+			internal List<Object> Home;
 			internal Bounds Round;
 			internal readonly List<int> Within = new List<int>();
 			internal readonly List<Object> Stood = new List<Object>();
 			internal bool Stands;
 		}
 
-		private readonly List<Object> made = new List<Object>();
+		/// <summary>What shines of one great area. There only while the area is held at all.</summary>
+		private sealed class Area
+		{
+			internal AreaSurface Surface;
+			internal readonly List<Object> Made = new List<Object>();
+			internal readonly List<Patch> Patches = new List<Patch>();
+			internal bool Stands;
+		}
+
+		private readonly List<Area> areas = new List<Area>();
+		private readonly DungeonPlan plan;
+		private readonly IReadOnlyList<SculptLook> looks;
 		private readonly List<Patch> patches = new List<Patch>();
 		private readonly GlowMesh[] patchGlow = AreaWorks.Glowing();
 		private readonly Transform under;
 		private readonly Shader stone;
-		private readonly IEnumerator<int> work;
+		private IEnumerator<int> work;
+		private Area working;
 		private IEnumerator<int> patching;
 		private List<Object> into;
 		private bool done;
@@ -54,18 +71,28 @@ namespace FishMMO.Shared.Dungeons
 		{
 			this.under = under;
 			this.stone = stone;
-			into = made;
-			work = Work(plan, surfaces, looks);
+			this.plan = plan;
+			this.looks = looks;
+			surfaces.ForEach(surface => areas.Add(new Area { Surface = surface }));
 		}
 
 		/// <summary>Does a little more; false once nothing is left to do for one who looks from here.</summary>
 		/// <param name="eye">Where from, in the dungeon's own metres.</param>
 		/// <param name="whole">All of it, wherever one looks from.</param>
-		internal bool Step(Vector3 eye, bool whole)
+		/// <param name="stream">Says which areas are held; null for all.</param>
+		internal bool Step(Vector3 eye, bool whole, ModularStream stream)
 		{
-			if (!done)
+			if (done)
 			{
-				done = !work.MoveNext();
+				return false;
+			}
+			if (work != null)
+			{
+				into = working.Made;
+				if (!work.MoveNext())
+				{
+					work = null;
+				}
 				return true;
 			}
 			if (patching != null)
@@ -75,6 +102,21 @@ namespace FishMMO.Shared.Dungeons
 					patching = null;
 				}
 				return true;
+			}
+			foreach (Area area in areas)
+			{
+				bool wanted = stream == null || stream.Wants(area.Surface.Space.Id);
+				if (wanted && !area.Stands)
+				{
+					area.Stands = true;
+					working = area;
+					work = Work(area);
+					return true;
+				}
+				if (!wanted && area.Stands)
+				{
+					Leave(area);
+				}
 			}
 			Patch next = null;
 			float nearest = whole ? float.MaxValue : SmallNear * SmallNear;
@@ -101,10 +143,22 @@ namespace FishMMO.Shared.Dungeons
 			return true;
 		}
 
-		private IEnumerator<int> Work(DungeonPlan plan, List<AreaSurface> surfaces, IReadOnlyList<SculptLook> looks)
+		private void Leave(Area area)
 		{
-			foreach (AreaSurface surface in surfaces)
+			area.Stands = false;
+			foreach (Patch patch in area.Patches)
 			{
+				Remove(patch.Stood);
+				patches.Remove(patch);
+			}
+			area.Patches.Clear();
+			Remove(area.Made);
+		}
+
+		private IEnumerator<int> Work(Area area)
+		{
+			{
+				AreaSurface surface = area.Surface;
 				AreaWorks works = AreaWorks.Of(surface);
 				yield return 0;
 				var rock = new AreaRock(plan, surface.Space.Id, looks);
@@ -125,8 +179,9 @@ namespace FishMMO.Shared.Dungeons
 						int spot = Key(on / SmallBlock);
 						if (!small.TryGetValue(spot, out Patch patch))
 						{
-							small.Add(spot, patch = new Patch { Works = works, Rock = rock, Materials = materials, Round = new Bounds(on, Vector3.zero) });
+							small.Add(spot, patch = new Patch { Works = works, Rock = rock, Materials = materials, Home = area.Made, Round = new Bounds(on, Vector3.zero) });
 							patches.Add(patch);
+							area.Patches.Add(patch);
 						}
 						patch.Round.Encapsulate(on);
 						patch.Within.Add(i);
@@ -176,10 +231,10 @@ namespace FishMMO.Shared.Dungeons
 			{
 				if (patchGlow[kind].Triangles.Count > 0)
 				{
+					into = patch.Home;
 					Material look = Look(patch.Works, patch.Materials, kind);
 					into = patch.Stood;
 					Stand(look, (GlowKind)kind, patchGlow[kind]);
-					into = made;
 					yield return 0;
 				}
 			}
@@ -196,95 +251,120 @@ namespace FishMMO.Shared.Dungeons
 			return look;
 		}
 
-		/// <summary>A point that stays where it is, in 36 bytes: most of all there is. What it turns round is there for the shader, and nought.</summary>
-		[StructLayout(LayoutKind.Sequential)]
-		private struct StillPoint
-		{
-			internal Vector3 At;
-			internal uint Normal;
-			internal ushort U, V;
-			internal ushort Red, Green, Blue, Heart;
-			internal uint Pivot, Axis;
+		private static uint Part(float v, int shift) => (uint)(byte)(sbyte)Mathf.RoundToInt(Mathf.Clamp(v, -1f, 1f) * 127f) << shift;
 
-			internal static readonly VertexAttributeDescriptor[] Layout =
-			{
-				new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
-				new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.SNorm8, 4),
-				new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float16, 2),
-				new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float16, 4),
-				new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.SNorm8, 4),
-				new VertexAttributeDescriptor(VertexAttribute.TexCoord3, VertexAttributeFormat.SNorm8, 4),
-			};
+		private static uint Pair(float low, float high) => Mathf.FloatToHalf(low) | (uint)Mathf.FloatToHalf(high) << 16;
 
-			private static uint Part(float v, int shift) => (uint)(byte)(sbyte)Mathf.RoundToInt(Mathf.Clamp(v, -1f, 1f) * 127f) << shift;
+		private static uint Whole(float v) => unchecked((uint)BitConverter.SingleToInt32Bits(v));
 
-			internal static StillPoint Of(GlowMesh glow, int i)
-			{
-				Vector3 n = glow.Normals[i];
-				Vector2 uv = glow.Uv[i];
-				Vector4 colour = glow.Colours[i];
-				return new StillPoint
-				{
-					At = glow.Positions[i],
-					Normal = Part(n.x, 0) | Part(n.y, 8) | Part(n.z, 16),
-					U = Mathf.FloatToHalf(uv.x), V = Mathf.FloatToHalf(uv.y),
-					Red = Mathf.FloatToHalf(colour.x), Green = Mathf.FloatToHalf(colour.y), Blue = Mathf.FloatToHalf(colour.z), Heart = Mathf.FloatToHalf(colour.w),
-				};
-			}
-		}
-
+		/// <summary>
+		/// The corners of a mesh, of what stays where it is or of what goes round or up and down. A point is 24 bytes: its place, its normal
+		/// and its colour; the normal's fourth is 1 where there follows what it turns round, 24 bytes more. Its place in a pattern, 4 bytes,
+		/// is there only for those the shader has one for.
+		/// </summary>
 		private void Stand(Material look, GlowKind kind, GlowMesh glow)
 		{
 			// Of what falls and of beams the shader reads all, of the rest only what moves needs what it turns round.
-			bool all = kind == GlowKind.Fall || kind == GlowKind.Beam;
-			var place = new int[glow.Positions.Count];
-			var still = new List<StillPoint>();
-			var moving = new List<int>();
-			for (int i = 0; i < place.Length; i++)
-			{
-				if (all || glow.Moves(i))
-				{
-					place[i] = -1 - moving.Count;
-					moving.Add(i);
-				}
-				else
-				{
-					place[i] = still.Count;
-					still.Add(StillPoint.Of(glow, i));
-				}
-			}
+			bool all = kind == GlowKind.Fall || kind == GlowKind.Beam, patterned = all || kind == GlowKind.Crystal;
 			var stays = new List<int>(glow.Triangles.Count);
 			var goes = new List<int>();
 			for (int i = 0; i < glow.Triangles.Count; i += 3)
 			{
-				int a = place[glow.Triangles[i]], b = place[glow.Triangles[i + 1]], c = place[glow.Triangles[i + 2]];
-				List<int> to = a < 0 ? goes : stays;
-				to.Add(a < 0 ? -1 - a : a);
-				to.Add(b < 0 ? -1 - b : b);
-				to.Add(c < 0 ? -1 - c : c);
+				List<int> to = all || glow.Moves(glow.Triangles[i]) ? goes : stays;
+				to.Add(glow.Triangles[i]);
+				to.Add(glow.Triangles[i + 1]);
+				to.Add(glow.Triangles[i + 2]);
 			}
-			if (stays.Count > 0)
+			Stand(look, glow, stays, false, patterned, 1f);
+			Stand(look, glow, goes, true, patterned, kind == GlowKind.Fall ? 1f : 12f);
+		}
+
+		private void Stand(Material look, GlowMesh glow, List<int> corners, bool moves, bool patterned, float room)
+		{
+			// As many meshes as it takes to tell their points apart in two bytes.
+			var place = new Dictionary<int, ushort>();
+			var points = new List<int>();
+			var turns = new List<ushort>();
+			for (int i = 0; i < corners.Count; i += 3)
 			{
-				Mesh mesh = Made(new Mesh { name = look.name, indexFormat = still.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 });
-				mesh.SetVertexBufferParams(still.Count, StillPoint.Layout);
-				mesh.SetVertexBufferData(still, 0, 0, still.Count);
-				mesh.SetTriangles(stays, 0, false);
-				// Points in a layout of one's own have no size until it is asked for: without it, it would only be drawn while the dungeon's corner is in sight.
-				mesh.RecalculateBounds();
-				Stand(look, mesh, 1f);
+				for (int k = 0; k < 3; k++)
+				{
+					if (!place.TryGetValue(corners[i + k], out ushort at))
+					{
+						place.Add(corners[i + k], at = (ushort)points.Count);
+						points.Add(corners[i + k]);
+					}
+					turns.Add(at);
+				}
+				if (points.Count > ushort.MaxValue - 4 || i + 3 >= corners.Count)
+				{
+					Stand(look, Shape(look, glow, points, turns, moves, patterned), room);
+					place.Clear();
+					points.Clear();
+					turns.Clear();
+				}
 			}
-			if (goes.Count > 0)
+		}
+
+		private Mesh Shape(Material look, GlowMesh glow, List<int> points, List<ushort> turns, bool moves, bool patterned)
+		{
+			var layout = new List<VertexAttributeDescriptor>
 			{
-				Mesh mesh = Made(new Mesh { name = look.name + " moving", indexFormat = moving.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 });
-				mesh.SetVertices(moving.ConvertAll(i => glow.Positions[i]));
-				mesh.SetNormals(moving.ConvertAll(i => glow.Normals[i]));
-				mesh.SetUVs(0, moving.ConvertAll(i => glow.Uv[i]));
-				mesh.SetUVs(1, moving.ConvertAll(i => glow.Colours[i]));
-				mesh.SetUVs(2, moving.ConvertAll(i => glow.Pivots[i]));
-				mesh.SetUVs(3, moving.ConvertAll(i => glow.Axes[i]));
-				mesh.SetTriangles(goes, 0);
-				Stand(look, mesh, kind == GlowKind.Fall ? 1f : 12f);
+				new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
+				new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.SNorm8, 4),
+			};
+			if (patterned)
+			{
+				layout.Add(new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float16, 2));
 			}
+			layout.Add(new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float16, 4));
+			if (moves)
+			{
+				layout.Add(new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.Float32, 4));
+				layout.Add(new VertexAttributeDescriptor(VertexAttribute.TexCoord3, VertexAttributeFormat.Float16, 4));
+			}
+			int size = 6 + (patterned ? 1 : 0) + (moves ? 6 : 0), w = 0;
+			using var data = new NativeArray<uint>(points.Count * size, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
+			Span<uint> words = data.AsSpan();
+			Vector3 low = Vector3.positiveInfinity, high = Vector3.negativeInfinity;
+			foreach (int i in points)
+			{
+				Vector3 at = glow.Positions[i], n = glow.Normals[i];
+				Vector4 colour = glow.Colours[i];
+				low = Vector3.Min(low, at);
+				high = Vector3.Max(high, at);
+				words[w++] = Whole(at.x);
+				words[w++] = Whole(at.y);
+				words[w++] = Whole(at.z);
+				words[w++] = Part(n.x, 0) | Part(n.y, 8) | Part(n.z, 16) | Part(moves ? 1f : 0f, 24);
+				if (patterned)
+				{
+					words[w++] = Pair(glow.Uv[i].x, glow.Uv[i].y);
+				}
+				words[w++] = Pair(colour.x, colour.y);
+				words[w++] = Pair(colour.z, colour.w);
+				if (moves)
+				{
+					Vector4 pivot = glow.Pivots[i], axis = glow.Axes[i];
+					words[w++] = Whole(pivot.x);
+					words[w++] = Whole(pivot.y);
+					words[w++] = Whole(pivot.z);
+					words[w++] = Whole(pivot.w);
+					words[w++] = Pair(axis.x, axis.y);
+					words[w++] = Pair(axis.z, axis.w);
+				}
+			}
+			const MeshUpdateFlags quiet = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices;
+			// Points in a layout of one's own have no size until it is told: without it, it would only be drawn while the dungeon's corner is in sight.
+			var bounds = new Bounds((low + high) * 0.5f, high - low);
+			Mesh mesh = Made(new Mesh { name = moves ? look.name + " moving" : look.name });
+			mesh.SetVertexBufferParams(points.Count, layout.ToArray());
+			mesh.SetVertexBufferData(data, 0, 0, data.Length, 0, quiet);
+			mesh.SetIndexBufferParams(turns.Count, IndexFormat.UInt16);
+			mesh.SetIndexBufferData(turns, 0, 0, turns.Count, quiet);
+			mesh.SetSubMeshes(new[] { new SubMeshDescriptor(0, turns.Count) { bounds = bounds, vertexCount = points.Count } }, quiet);
+			mesh.bounds = bounds;
+			return mesh;
 		}
 
 		private void Stand(Material look, Mesh mesh, float room)
@@ -318,10 +398,9 @@ namespace FishMMO.Shared.Dungeons
 		internal void Clear()
 		{
 			done = true;
+			work = null;
 			patching = null;
-			patches.ForEach(patch => Remove(patch.Stood));
-			patches.Clear();
-			Remove(made);
+			areas.ForEach(Leave);
 		}
 
 		private static void Remove(List<Object> things)

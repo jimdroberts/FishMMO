@@ -456,13 +456,31 @@ namespace FishMMO.Shared.Biomes
 			{
 				return false;
 			}
-			foreach (string word in words.Split(','))
+			/* Read in place: the scatter asks this for every cell and every disc near it, on every core at once, and the pieces a
+			 * Split made there were so many that the collector stopped the cut for good. */
+			int from = 0;
+			while (from <= words.Length)
 			{
-				string w = word.Trim();
-				if (w.Length > 0 && candidate.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0)
+				int comma = words.IndexOf(',', from);
+				int end = comma < 0 ? words.Length : comma;
+				int next = end + 1;
+				while (from < end && char.IsWhiteSpace(words[from]))
 				{
-					return true;
+					from++;
 				}
+				while (end > from && char.IsWhiteSpace(words[end - 1]))
+				{
+					end--;
+				}
+				int length = end - from;
+				for (int at = 0; length > 0 && at + length <= candidate.Length; at++)
+				{
+					if (string.Compare(candidate, at, words, from, length, StringComparison.OrdinalIgnoreCase) == 0)
+					{
+						return true;
+					}
+				}
+				from = next;
 			}
 			return false;
 		}

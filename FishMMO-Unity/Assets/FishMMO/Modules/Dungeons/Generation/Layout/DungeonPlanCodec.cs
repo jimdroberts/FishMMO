@@ -12,8 +12,8 @@ namespace FishMMO.Shared.Dungeons
 	/// </summary>
 	public static class DungeonPlanCodec
 	{
-		private const byte Version = 2;
-		private const int MostSize = 512, MostCells = 1 << 21;
+		private const byte Version = 2, WithMovers = 3;
+		private const int MostSize = 512, MostCells = 1 << 22;
 		// What a list of cells is written in: steps to the next cell, a flight to it, or how far off it is.
 		private const int Flight = 4, Jump = 5;
 
@@ -21,7 +21,8 @@ namespace FishMMO.Shared.Dungeons
 		public static byte[] Write(DungeonPlan plan)
 		{
 			var w = new Writer(plan);
-			w.Byte(Version);
+			// A plan where nothing moves has the bytes it had before anything did.
+			w.Byte(plan.Movers.Count > 0 ? WithMovers : Version);
 			w.Int(plan.SizeX);
 			w.Int(plan.SizeY);
 			w.Int(plan.SizeZ);
@@ -102,7 +103,8 @@ namespace FishMMO.Shared.Dungeons
 
 		private static DungeonPlan ReadPlan(Reader r)
 		{
-			if (r.Byte() != Version)
+			byte version = r.Byte();
+			if (version != Version && version != WithMovers)
 			{
 				throw new FormatException("The dungeon plan was written by another version of the game.");
 			}
@@ -157,7 +159,7 @@ namespace FishMMO.Shared.Dungeons
 					throw new FormatException("A cell of the dungeon plan is in no space.");
 				}
 			}
-			ReadFurnishings(r, plan);
+			ReadFurnishings(r, plan, version == WithMovers);
 			ReadEdges(r, plan);
 			ReadKits(r, plan);
 			string[] labels = plan.Labels();
@@ -180,15 +182,16 @@ namespace FishMMO.Shared.Dungeons
 		// ── Settings ──────────────────────────────────────────────────
 
 		/// <summary>What the settings' first byte, less one, says is written of them besides what always is.</summary>
-		private const int Sized = 1, Flooded = 2, Lifted = 4, Vast = 8, Linked = 16;
+		private const int Sized = 1, Flooded = 2, Lifted = 4, Vast = 8, Linked = 16, Moving = 32, Vaulted = 64;
 
 		private static void WriteSettings(Writer w, DungeonSettings s)
 		{
 			// The sizes are written only when one is asked for: most dungeons are of the usual size.
 			bool sized = s != null && (s.Fits != 0f || s.FitsWide != 0f || s.BossFits != 0f || s.ShortWays != 0f);
 			// So are the water, the lifts and the great areas: a dungeon without them has the bytes it had before there were any.
-			bool flooded = s != null && s.Flood > 0f, lifted = s != null && s.Lifts != 0, vast = s != null && s.Areas != 0, linked = s != null && (s.Links != 0f || (s.LinkKinds?.Count ?? 0) > 0);
-			w.Byte((byte)(s == null ? 0 : 1 + (sized ? Sized : 0) + (flooded ? Flooded : 0) + (lifted ? Lifted : 0) + (vast ? Vast : 0) + (linked ? Linked : 0)));
+			bool flooded = s != null && s.Flood > 0f, lifted = s != null && s.Lifts != 0, vast = s != null && s.Areas != 0, linked = s != null && (s.Links != 0f || (s.LinkKinds?.Count ?? 0) > 0), moving = s != null && s.Moving != 0f && s.Areas != 0;
+			bool vaulted = s != null && s.Cavern != 0;
+			w.Byte((byte)(s == null ? 0 : 1 + (sized ? Sized : 0) + (flooded ? Flooded : 0) + (lifted ? Lifted : 0) + (vast ? Vast : 0) + (linked ? Linked : 0) + (moving ? Moving : 0) + (vaulted ? Vaulted : 0)));
 			if (s == null)
 			{
 				return;
@@ -260,6 +263,14 @@ namespace FishMMO.Shared.Dungeons
 					w.Signed(s.LinkKinds[i]);
 				}
 			}
+			if (moving)
+			{
+				w.Float(s.Moving);
+			}
+			if (vaulted)
+			{
+				w.Signed(s.Cavern);
+			}
 		}
 
 		private static void WriteTexts(Writer w, List<string> texts)
@@ -287,7 +298,7 @@ namespace FishMMO.Shared.Dungeons
 				return null;
 			}
 			int parts = kind - 1;
-			if (parts > (Sized | Flooded | Lifted | Vast | Linked))
+			if (parts > (Sized | Flooded | Lifted | Vast | Linked | Moving | Vaulted))
 			{
 				throw new FormatException("The dungeon plan's settings are of no known kind.");
 			}
@@ -350,6 +361,8 @@ namespace FishMMO.Shared.Dungeons
 					s.LinkKinds.Add(r.Signed());
 				}
 			}
+			s.Moving = (parts & Moving) != 0 ? r.Float() : 0f;
+			s.Cavern = (parts & Vaulted) != 0 ? r.Signed() : 0;
 			return s;
 		}
 
@@ -444,7 +457,20 @@ namespace FishMMO.Shared.Dungeons
 				{
 					throw new ArgumentException($"The floor at {c} has a height or a corner that cannot be.");
 				}
-				int look = s.Rise | s.Climb << 2 | s.StepSide << 4 | (int)s.Cut << 6 | (s.Wet ? Wet : 0) | (s.Rubble ? Rubble : 0) | (s.Made ? Made : 0);
+				int look = s.Rise | s.Climb << 2 | s.StepSide << 4 | (int)s.Cut << 6;
+				// One at a time: a choice within the sum above would have IL2CPP keep the bytes' part of it in eight bits.
+				if (s.Wet)
+				{
+					look |= Wet;
+				}
+				if (s.Rubble)
+				{
+					look |= Rubble;
+				}
+				if (s.Made)
+				{
+					look |= Made;
+				}
 				if (look != last)
 				{
 					w.Int(run);
@@ -521,9 +547,19 @@ namespace FishMMO.Shared.Dungeons
 				w.Int(mark.Space * 8 + (int)mark.Kind);
 				w.Cell(mark.Cell);
 			}
+			if (plan.Movers.Count > 0)
+			{
+				w.Int(plan.Movers.Count);
+				foreach (DungeonMover mover in plan.Movers)
+				{
+					w.Int(mover.Space * 512 + mover.Off * 128 + mover.Side * 32 + (int)mover.Kind);
+					w.Int(mover.Length * 256 + mover.High);
+					w.Cell(mover.From);
+				}
+			}
 		}
 
-		private static void ReadFurnishings(Reader r, DungeonPlan plan)
+		private static void ReadFurnishings(Reader r, DungeonPlan plan, bool movers)
 		{
 			for (int i = 0, count = r.Count(); i < count; i++)
 			{
@@ -548,11 +584,21 @@ namespace FishMMO.Shared.Dungeons
 			for (int i = 0, count = r.Count(); i < count; i++)
 			{
 				int what = r.Int(int.MaxValue);
-				if ((what & 7) > (int)RoomMarkKind.Chest)
+				if ((what & 7) > (int)RoomMarkKind.View)
 				{
 					throw new FormatException("The dungeon plan has a place for nobody known.");
 				}
 				plan.RoomMarks.Add(new DungeonRoomMark { Space = r.Space(what >> 3), Kind = (RoomMarkKind)(what & 7), Cell = r.Cell() });
+			}
+			for (int i = 0, count = movers ? r.Count() : 0; i < count; i++)
+			{
+				int what = r.Int(int.MaxValue), size = r.Int(int.MaxValue);
+				var mover = new DungeonMover { Space = r.Space(what >> 9), Off = what >> 7 & 3, Side = what >> 5 & 3, Kind = (MoverKinds)(what & 31), Length = size >> 8, High = size & 255, From = r.Cell() };
+				if (mover.Kind != MoverKinds.Ferry && mover.Kind != MoverKinds.Riser && mover.Kind != MoverKinds.Stones && mover.Kind != MoverKinds.Slabs && mover.Kind != MoverKinds.Draft || mover.Length < 1 || mover.Length > DungeonMovers.MostCells)
+				{
+					throw new FormatException("The dungeon plan has something in it that moves as nothing does.");
+				}
+				plan.Movers.Add(mover);
 			}
 		}
 

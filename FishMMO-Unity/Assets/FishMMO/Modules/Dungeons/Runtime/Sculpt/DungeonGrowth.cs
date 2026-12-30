@@ -21,46 +21,108 @@ namespace FishMMO.Shared.Dungeons
 			public bool Hewn;
 			/// <summary>Which of them.</summary>
 			public List<int> Things;
+			/// <summary>The model all of them are shown as, in its own materials.</summary>
+			public DungeonCarver Carver;
 			public bool Read;
 			/// <summary>Only for a saved one.</summary>
-			public ModularPrefab.Faces Near, Far, Solid;
+			public ModularPrefab.Faces Near, Far, Distant, Solid;
 		}
 
 		private readonly DungeonPlan plan;
 		private readonly DungeonSectors sectors;
-		private readonly Dictionary<(int Space, int Kit), SculptField> fields = new Dictionary<(int, int), SculptField>();
-		private readonly Dictionary<int, AreaRock> rocks = new Dictionary<int, AreaRock>();
+		/// <summary>
+		/// The rock of the spaces it was last at work in, the last at the end: tens of megabytes for the greatest, so no more than a few,
+		/// and shared by all twins. Whoever works with one has a twin of that as well.
+		/// </summary>
+		private readonly List<(int Space, int Kit, SculptField Field)> common;
+		private readonly List<(int Space, int Kit, SculptField Field)> fields = new List<(int, int, SculptField)>();
+		private readonly List<(int Space, AreaRock Rock)> rocks = new List<(int, AreaRock)>();
+		private const int Fields = 4, Rocks = 2;
 		private readonly DungeonKit[] kits;
 		private readonly SculptLook[] looks;
-		private readonly List<Skin> skins = new List<Skin>();
+		private readonly List<Skin> skins;
+		/// <summary>For each kit the models that stand in place of carved things, by those things' names; null for none.</summary>
+		private readonly Dictionary<string, DungeonCarver>[] shown;
+		/// <summary>Those of them there is a use for.</summary>
+		private readonly HashSet<DungeonCarver> carvers;
+		/// <summary>The skins that were saved, or null when none are there or they are of another plan.</summary>
+		private readonly List<Skin> saved;
 
-		/// <summary>What a layout has to sculpt, or null when that is nothing. Main thread only.</summary>
+		/// <summary>What a layout has to sculpt, not worked out yet; null without a plan. Main thread only: it reads the assets, and nothing else.</summary>
 		public static DungeonGrowth Of(DungeonLayout layout)
 		{
 			if (layout.PlanBytes == null || layout.PlanBytes.Length == 0)
 			{
 				return null;
 			}
-			var growth = new DungeonGrowth(layout);
-			return growth.skins.Count > 0 ? growth : null;
+			return new DungeonGrowth(layout);
 		}
 
 		private DungeonGrowth(DungeonLayout layout)
 		{
+			common = new List<(int, int, SculptField)>();
+			skins = new List<Skin>();
 			kits = layout.DungeonKits.ToArray();
 			looks = new List<SculptLook>(layout.Sculpts).ToArray();
-			plan = DungeonPlanCodec.Read(layout.PlanBytes);
+			plan = layout.Plan;
 			sectors = layout.Sectors;
+			carvers = new HashSet<DungeonCarver>();
+			var read = new Dictionary<DungeonCarving, DungeonCarver>();
+			shown = System.Array.ConvertAll(kits, kit =>
+			{
+				Dictionary<string, DungeonCarver> models = null;
+				if (kit != null)
+				{
+					foreach (KeyValuePair<string, DungeonCarving> one in kit.CarvingsShown())
+					{
+						if (!read.TryGetValue(one.Value, out DungeonCarver carver))
+						{
+							read.Add(one.Value, carver = new DungeonCarver(one.Value));
+						}
+						(models ??= new Dictionary<string, DungeonCarver>()).Add(one.Key, carver);
+					}
+				}
+				return models;
+			});
+			DungeonSculptBake bake = layout.Baked;
+			if (bake != null && bake.Stamp == DungeonSculptBake.StampOf(layout))
+			{
+				saved = new List<Skin>();
+				foreach (DungeonSculptBake.Skin skin in bake.Skins)
+				{
+					saved.Add(new Skin { Space = skin.Space, Kit = skin.Kit, Part = skin.Space, Read = true, Near = Read(skin.Near, true), Far = Read(skin.Far, true), Distant = Read(skin.Distant, true), Solid = Read(skin.Solid, false) });
+				}
+			}
+		}
+
+		public override void Ripen()
+		{
+			if (skins.Count > 0)
+			{
+				return;
+			}
 			foreach (AreaSurface surface in AreaSurface.Furnished(plan))
 			{
 				AreaWorks works = AreaWorks.Of(surface);
 				// By the block they are of and, within it, the land's own first.
-				var where = new SortedDictionary<int, List<int>>();
+				var own = new List<DungeonCarver>();
+				var where = new SortedDictionary<(int, int), List<int>>();
 				for (int i = 0; i < works.Count; i++)
 				{
 					if (works.Stops(i) || works.Stands(i))
 					{
-						int part = sectors.Of(surface.Space.Id, works.PlaceOf(i)) * 2 + (works.Hewn(i) ? 1 : 0);
+						DungeonCarver carver = CarverOf(surface.Space.Kit, works.CarvingAt(i));
+						if (carver != null)
+						{
+							carvers.Add(carver);
+						}
+						int model = carver == null || carver.Carving.Plain ? -1 : own.IndexOf(carver);
+						if (model < 0 && carver != null && !carver.Carving.Plain)
+						{
+							model = own.Count;
+							own.Add(carver);
+						}
+						(int, int) part = (sectors.Of(surface.Space.Id, works.PlaceOf(i)) * 2 + (works.Hewn(i) ? 1 : 0), model);
 						if (!where.TryGetValue(part, out List<int> things))
 						{
 							where.Add(part, things = new List<int>());
@@ -68,24 +130,19 @@ namespace FishMMO.Shared.Dungeons
 						things.Add(i);
 					}
 				}
-				foreach (KeyValuePair<int, List<int>> some in where)
+				foreach (KeyValuePair<(int Part, int Model), List<int>> some in where)
 				{
-					skins.Add(new Skin { Space = surface.Space.Id, Kit = surface.Space.Kit, Part = some.Key / 2, Hewn = (some.Key & 1) != 0, Works = works, Things = some.Value });
+					skins.Add(new Skin { Space = surface.Space.Id, Kit = surface.Space.Kit, Part = some.Key.Part / 2, Hewn = (some.Key.Part & 1) != 0, Works = works, Things = some.Value, Carver = some.Key.Model >= 0 ? own[some.Key.Model] : null });
 				}
 			}
-			DungeonSculptBake saved = layout.Baked;
-			bool known = saved != null && saved.Stamp == DungeonSculptBake.StampOf(layout);
-			if (known)
+			if (saved != null)
 			{
-				foreach (DungeonSculptBake.Skin skin in saved.Skins)
-				{
-					skins.Add(new Skin { Space = skin.Space, Kit = skin.Kit, Part = skin.Space, Read = true, Near = Read(skin.Near, true), Far = Read(skin.Far, true), Solid = Read(skin.Solid, false) });
-				}
+				skins.AddRange(saved);
 			}
 			bool[] on = System.Array.ConvertAll(looks, look => look.On);
 			foreach (DungeonSpace space in plan.Spaces)
 			{
-				if (known && !sectors.Cut(space.Id))
+				if (saved != null && !sectors.Cut(space.Id))
 				{
 					continue;
 				}
@@ -100,6 +157,48 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
+		private DungeonGrowth(DungeonGrowth of)
+		{
+			plan = of.plan;
+			sectors = of.sectors;
+			common = of.common;
+			kits = of.kits;
+			looks = of.looks;
+			skins = new List<Skin>(of.skins);
+			shown = of.shown;
+			carvers = of.carvers;
+			var works = new Dictionary<AreaWorks, AreaWorks>();
+			for (int i = 0; i < skins.Count; i++)
+			{
+				Skin skin = skins[i];
+				if (skin.Works == null)
+				{
+					continue;
+				}
+				if (!works.TryGetValue(skin.Works, out AreaWorks twin))
+				{
+					works.Add(skin.Works, twin = skin.Works.Twin());
+				}
+				skin.Works = twin;
+				skins[i] = skin;
+			}
+		}
+
+		public override ModularGrowth Twin() => new DungeonGrowth(this);
+
+		private DungeonCarver CarverOf(int kit, string name)
+		{
+			return name != null && kit < shown.Length && shown[kit] != null && shown[kit].TryGetValue(name, out DungeonCarver carver) ? carver : null;
+		}
+
+		public override void Prepare()
+		{
+			foreach (DungeonCarver carver in carvers)
+			{
+				carver.Read();
+			}
+		}
+
 		private static ModularPrefab.Faces Read(Mesh mesh, bool seen)
 		{
 			ModularPrefab.Faces faces = mesh != null ? ModularPrefab.Of(mesh) : null;
@@ -111,33 +210,62 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		public override int Count => skins.Count;
-		public override int LevelCount => 2;
+		public override int LevelCount => 3;
 		public override int Group(int index) => skins[index].Space;
 		public override int PartAt(int index) => skins[index].Part;
 
-		/// <summary>The rock of a space, worked out when it is first asked for: a few megabytes for the largest there are.</summary>
+		/// <summary>The rock of a space for one to read, worked out when any of them first asks for it.</summary>
+		private SculptField Ground(int space, int kit)
+		{
+			lock (common)
+			{
+				int at = common.FindIndex(one => one.Space == space && one.Kit == kit);
+				SculptField field = at >= 0 ? common[at].Field : DungeonSculpt.Field(plan, space, kit, looks[kit]);
+				Last(common, at, (space, kit, field), Fields);
+				return field?.Twin();
+			}
+		}
+
 		private SculptField FieldOf(in Skin skin)
 		{
-			if (!fields.TryGetValue((skin.Space, skin.Kit), out SculptField field))
-			{
-				fields.Add((skin.Space, skin.Kit), field = DungeonSculpt.Field(plan, skin.Space, skin.Kit, looks[skin.Kit]));
-			}
+			(int space, int kit) = (skin.Space, skin.Kit);
+			int at = fields.FindIndex(one => one.Space == space && one.Kit == kit);
+			SculptField field = at >= 0 ? fields[at].Field : Ground(space, kit);
+			Last(fields, at, (space, kit, field), Fields);
 			return field;
 		}
 
 		private AreaRock RockOf(int space)
 		{
-			if (!rocks.TryGetValue(space, out AreaRock rock))
-			{
-				rocks.Add(space, rock = new AreaRock(plan, space, looks));
-			}
+			int at = rocks.FindIndex(one => one.Space == space);
+			AreaRock rock = at >= 0 ? rocks[at].Rock : new AreaRock(plan, space, looks, kit => Ground(space, kit));
+			Last(rocks, at, (space, rock), Rocks);
 			return rock;
 		}
+
+		/// <summary>Puts one at the end, from where it was or new, and lets go of the first when there are too many.</summary>
+		private static void Last<T>(List<T> of, int at, T one, int most)
+		{
+			if (at >= 0)
+			{
+				of.RemoveAt(at);
+			}
+			else if (of.Count >= most)
+			{
+				of.RemoveAt(0);
+			}
+			of.Add(one);
+		}
+
 		public override ModularKit Kit(int index) => skins[index].Kit < kits.Length ? kits[skins[index].Kit] : null;
 
 		public override Material Wears(int index, int list)
 		{
 			ModularKit kit = Kit(index);
+			if (skins[index].Carver != null)
+			{
+				return skins[index].Carver.Materials[list];
+			}
 			if (kit != null && skins[index].Hewn)
 			{
 				int own = Masonry(skins[index].Works.Design.Masonry, list);
@@ -223,14 +351,40 @@ namespace FishMMO.Shared.Dungeons
 			{
 				AreaRock rock = RockOf(skin.Space);
 				yield return 0;
-				var stone = new WorkMesh(level > 0) { Afar = level > 0 };
+				WorkMesh Stone() => new WorkMesh(level > 0) { From = level == 0 ? 0f : level == 1 ? WorkMesh.Off : WorkMesh.FarOff };
+				WorkMesh stone = Stone();
+				var models = skin.Carver != null ? new DungeonCarver.Joined(skin.Carver.Materials.Length) : null;
 				foreach (int i in skin.Things)
 				{
-					if (skin.Works.Stands(i))
+					if (!skin.Works.Stands(i))
+					{
+						continue;
+					}
+					DungeonCarver carver = skin.Carver ?? (carvers.Count > 0 ? CarverOf(skin.Kit, skin.Works.CarvingAt(i)) : null);
+					if (carver == null)
 					{
 						skin.Works.Make(i, rock, stone, null);
 						yield return 0;
+						continue;
 					}
+					if (level > 0)
+					{
+						// Where nothing of the carved one is left to be seen, nothing is of the model either.
+						WorkMesh seen = Stone();
+						skin.Works.Make(i, rock, seen, null);
+						if (seen.Positions.Count == 0)
+						{
+							continue;
+						}
+					}
+					var old = new WorkMesh(false);
+					skin.Works.Make(i, rock, old, null);
+					carver.Lay(old, skin.Works.FrameOf(i), level, stone, models);
+					yield return 0;
+				}
+				if (models != null && models.Count > 0)
+				{
+					Add(into, level, models.Faces());
 				}
 				if (stone.Positions.Count > 0)
 				{
@@ -240,18 +394,18 @@ namespace FishMMO.Shared.Dungeons
 			}
 			if (skin.Read)
 			{
-				Add(into, level, level == 0 ? skin.Near : skin.Far);
+				Add(into, level, level == 0 ? skin.Near : level == 1 ? skin.Far : skin.Distant ?? skin.Far);
 				yield break;
 			}
 			SculptSkin made = null;
 			SculptField field = FieldOf(skin);
 			yield return 0;
-			IEnumerator<int> work = DungeonSculpt.Steps(field, sectors[skin.Part], level == 0 ? SkinParts.Near : SkinParts.Far, done => made = done);
+			IEnumerator<int> work = DungeonSculpt.Steps(field, sectors[skin.Part], level == 0 ? SkinParts.Near : level == 1 ? SkinParts.Far : SkinParts.Distant, done => made = done);
 			while (work.MoveNext())
 			{
 				yield return 0;
 			}
-			SculptMesh mesh = level == 0 ? made.Near : made.Far;
+			SculptMesh mesh = level == 0 ? made.Near : level == 1 ? made.Far : made.Distant;
 			if (mesh != null && mesh.Positions.Length > 0)
 			{
 				Add(into, level, Faces(mesh));

@@ -86,12 +86,11 @@ namespace FishMMO.Client
 			{
 				return 0f;
 			}
-			// FishCoverFacing at a slope bias of 0.5: all of it on the level, none past 60°.
+			// FishSnowLiftHold: all of it on ground that can hold it, none on a crag.
 			Vector3 size = terrain.terrainData.size;
 			Vector3 origin = terrain.GetPosition();
 			float up = terrain.terrainData.GetInterpolatedNormal((ground.x - origin.x) / size.x, (ground.z - origin.z) / size.z).y;
-			float facing = Mathf.Clamp01((up - 0.5f) / 0.5f);
-			return lift * facing * facing;
+			return lift * SnowSlopeShape.LiftHold(up);
 		}
 
 		/// <summary>The terrain shader's own gate (FishSnowLift): this tier lifts the ground, and there is snow in the scene.</summary>

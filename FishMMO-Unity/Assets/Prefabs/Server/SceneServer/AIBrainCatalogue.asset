@@ -70,6 +70,12 @@ MonoBehaviour:
   - Prefab: {fileID: -4468559157413045786, guid: 0dc43361dea4e744c9042f6dd6787bd4, type: 3}
     Archetype: {fileID: 11400000, guid: 6e798e2ad3941655eaf189dba5684e1d, type: 2}
     BossScript: {fileID: 0}
+  - Prefab: {fileID: -4468559157413045786, guid: 1addab48bd4f18efc9b32b24a3db324d, type: 3}
+    Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
+    BossScript: {fileID: 0}
+  - Prefab: {fileID: -4468559157413045786, guid: 609a1d4b6237f60698e761f569415ba4, type: 3}
+    Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
+    BossScript: {fileID: 11400000, guid: d38c6d52cf9345bfd8140dbd07c624b1, type: 2}
   - Prefab: {fileID: -4468559157413045786, guid: b1d47bf128fd622309a2a6ef13d9eacb, type: 3}
     Archetype: {fileID: 11400000, guid: 4689f14e17de9c19f5ab5e2f64222034, type: 2}
     BossScript: {fileID: 0}
@@ -91,6 +97,9 @@ MonoBehaviour:
   - Prefab: {fileID: -4468559157413045786, guid: ad5b209d4b012f9f2bfd290f585e8bcd, type: 3}
     Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
     BossScript: {fileID: 0}
+  - Prefab: {fileID: -4468559157413045786, guid: 6813023e02e3c825084db0bae98739ee, type: 3}
+    Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
+    BossScript: {fileID: 11400000, guid: d38c6d52cf9345bfd8140dbd07c624b1, type: 2}
   - Prefab: {fileID: -4468559157413045786, guid: 3f6a3adb957cc0a808542f91705d7dbf, type: 3}
     Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
     BossScript: {fileID: 0}
@@ -103,12 +112,18 @@ MonoBehaviour:
   - Prefab: {fileID: -4468559157413045786, guid: 40eb800c3082c4b7cabbd3742f8a5f83, type: 3}
     Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
     BossScript: {fileID: 0}
+  - Prefab: {fileID: -4468559157413045786, guid: 60cca5a4f5caa3be390208fdd66b3478, type: 3}
+    Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
+    BossScript: {fileID: 11400000, guid: d38c6d52cf9345bfd8140dbd07c624b1, type: 2}
   - Prefab: {fileID: -4468559157413045786, guid: f8c0e6d26a6c7b3ceb312689a50284e0, type: 3}
     Archetype: {fileID: 11400000, guid: 6e798e2ad3941655eaf189dba5684e1d, type: 2}
     BossScript: {fileID: 0}
   - Prefab: {fileID: -4468559157413045786, guid: e2a278a6fda53dc7b8892436ba8ba632, type: 3}
     Archetype: {fileID: 11400000, guid: 6e798e2ad3941655eaf189dba5684e1d, type: 2}
     BossScript: {fileID: 0}
+  - Prefab: {fileID: -4468559157413045786, guid: c859536043b3f8104ad54dd00648b3a5, type: 3}
+    Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
+    BossScript: {fileID: 11400000, guid: d38c6d52cf9345bfd8140dbd07c624b1, type: 2}
   - Prefab: {fileID: -4468559157413045786, guid: 3d107bfe55c6c3560a36b24c94744d60, type: 3}
     Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
     BossScript: {fileID: 0}
@@ -196,6 +211,12 @@ MonoBehaviour:
   - Prefab: {fileID: -4468559157413045786, guid: 0a4af5b89031ec0f1964ddb3c55f24e7, type: 3}
     Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
     BossScript: {fileID: 0}
+  - Prefab: {fileID: -4468559157413045786, guid: 4b57c8ecae5e47a07a617e8338fcf5f9, type: 3}
+    Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
+    BossScript: {fileID: 0}
+  - Prefab: {fileID: -4468559157413045786, guid: 677f8882d029b298bb7b253cdcfd446a, type: 3}
+    Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
+    BossScript: {fileID: 0}
   - Prefab: {fileID: -4468559157413045786, guid: b8e495744f6f9d97e96ea1bb92456e95, type: 3}
     Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
     BossScript: {fileID: 0}
@@ -208,6 +229,9 @@ MonoBehaviour:
   - Prefab: {fileID: 6349228138187238843, guid: 1893d4ea08444b36ebd7266cce2dc474, type: 3}
     Archetype: {fileID: 11400000, guid: 3c1e7a9b5d2f4e8a9b6c0d1e2f3a4b5c, type: 2}
     BossScript: {fileID: 0}
+  - Prefab: {fileID: -4468559157413045786, guid: d5fbc929175a74bd3af5e139c0147e81, type: 3}
+    Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
+    BossScript: {fileID: 11400000, guid: d38c6d52cf9345bfd8140dbd07c624b1, type: 2}
   - Prefab: {fileID: -4468559157413045786, guid: 701a9fdc1162d892b8a1308994fb8553, type: 3}
     Archetype: {fileID: 11400000, guid: e557be921ffadc5f2b39c4cded06c0a7, type: 2}
     BossScript: {fileID: 0}

@@ -89,10 +89,17 @@ namespace FishMMO.Shared.Dungeons
 		[Tooltip("Pillars that rise from the floor of a high room to its gallery and sink again, by themselves: a quick way up. There is always another.")]
 		[Range(0, 8)] public int Lifts;
 
+		[Tooltip("How much moves by itself in its great areas: ferries, platforms that rise, stones that sink, bridges that fall. 0 nothing, 1 as much as there is room for. There is always another way.")]
+		[Range(0f, 1f)] public float Moving = 0.5f;
+
 		[Tooltip("How many great areas it is laid round: caverns as wide as a village and as high as the whole dungeon, with ways along their walls and through the open. 0: rooms and corridors only.")]
 		[Range(0, MostAreas)] public int Areas;
 		[Tooltip("Which kinds of great area these are, by their numbers. Empty: any there are.")]
 		public List<int> AreaKinds = new List<int>();
+		/// <summary>The least and the most a cavern measures across, in metres.</summary>
+		public const int LeastCavern = 200, MostCavern = 1000;
+		[Tooltip("One cavern this many metres across in place of the great areas, with a country of its own in it: 200 to 1000. 0: great areas of the usual size.")]
+		[Range(0, MostCavern)] public int Cavern;
 
 		[Tooltip("The kits it is built from, one after another. Empty: one kit throughout.")]
 		public DungeonMix Mix = new DungeonMix();
@@ -142,6 +149,10 @@ namespace FishMMO.Shared.Dungeons
 			s.Lifts = Mathf.Clamp(s.Lifts, 0, 8);
 			// Great areas are laid among rooms from presets, and want depth to look into.
 			s.Areas = s.Presets > 0f ? Mathf.Clamp(s.Areas, 0, MostAreas) : 0;
+			// There is one of these, and it takes all the room there is.
+			s.Cavern = s.Areas > 0 && s.Cavern > 0 ? Mathf.Clamp(s.Cavern, LeastCavern, MostCavern) : 0;
+			s.Areas = s.Cavern > 0 ? 1 : s.Areas;
+			s.Moving = s.Areas > 0 ? Size(s.Moving, 1f) : 0f;
 			s.Floors = s.Areas > 0 ? Mathf.Max(s.Floors, AreaFloors) : s.Floors;
 			s.AreaKinds = s.AreaKinds ?? new List<int>();
 			// The water would run out through a broken outer wall.

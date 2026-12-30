@@ -1,0 +1,107 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a0fad4e1f398fa17b62fd2be4057f67, type: 3}
+  m_Name: Saliir's Barrow
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.RandomDungeonDesign
+  SceneName: Saliir's Barrow
+  DisplayName: Saliir's Barrow
+  Description: Horse, rider, and everybody who knew where they were buried.
+  Variants:
+  - Name: Kurgan of the Rider
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 4
+      Floors: 4
+      Direction: 0
+      LockedDoors: 3
+      SecretRooms: 3
+      Loops: 1
+      Shortcuts: 2
+      Holes: 0
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.7
+      RoomScale: 0.9
+      Ruin: 0.15
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 2
+      Presets: 1
+      Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 1
+      Moving: 0.5
+      Areas: 0
+      AreaKinds: 
+      Cavern: 0
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Grassland - Cave
+          Share: 0.55
+          Where: 1
+          Forms: 01y
+        - Kit: Dungeons/Kit/Grassland - Built
+          Share: 0.45
+          Where: 3
+          Forms: 00y
+        Changes: 1
+      Uses:
+      - Tomb
+      - Armoury
+    Kits:
+    - {fileID: 11400000, guid: b1afdedc28110eeb288a32863d855859, type: 2}
+    - {fileID: 11400000, guid: 2ddd3a95730c748f98969c938c6a68fd, type: 2}
+    Creatures: []
+    Champions: []
+    Bosses: []
+    Races:
+    - {fileID: 11400000, guid: 1317bb0d1b4d4b6cb5d75c6bcaa082c8, type: 2}
+    BossRace: {fileID: 11400000, guid: f928c0be579247458d51bdba6c35a672, type: 2}
+    Dwellers:
+      Creatures:
+      - Prefab: {fileID: 4811273059840484731, guid: 677f8882d029b298bb7b253cdcfd446a, type: 3}
+        Weight: 1
+        Race: {fileID: 11400000, guid: 1317bb0d1b4d4b6cb5d75c6bcaa082c8, type: 2}
+        Height: 1.8900001
+        Width: 0.851
+      Champions:
+      - Prefab: {fileID: 4811273059840484731, guid: 677f8882d029b298bb7b253cdcfd446a, type: 3}
+        Weight: 1
+        Race: {fileID: 11400000, guid: 1317bb0d1b4d4b6cb5d75c6bcaa082c8, type: 2}
+        Height: 1.8900001
+        Width: 0.851
+      Bosses:
+      - Prefab: {fileID: 4811273059840484731, guid: 60cca5a4f5caa3be390208fdd66b3478, type: 3}
+        Weight: 1
+        Race: {fileID: 11400000, guid: f928c0be579247458d51bdba6c35a672, type: 2}
+        Height: 2.16
+        Width: 0.972
+  SuiteBiome: Grassland
+  HostScene: Moron 2
+  HostSite: 1664698147
+  Changes: 0
+  Seed: 684788943369
+  Creatures: []
+  Champions: []
+  Bosses: []
+  Races: []
+  BossRace: {fileID: 0}
+  Chest: {fileID: 8720837753690381471, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+  Fixtures: {fileID: 11400000, guid: 56d5740f1e8d0f9d9b8de4ae1330a3c0, type: 2}
+  Completed: {fileID: 11400000, guid: 5a48f1e06e8baa7a99180003a23aaaa0, type: 2}

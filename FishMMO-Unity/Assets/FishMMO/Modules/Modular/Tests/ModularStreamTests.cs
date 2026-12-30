@@ -64,9 +64,10 @@ namespace FishMMO.UnitTests
 
 			public void Settle(Vector3 at)
 			{
-				for (int i = 0; Stream.Step(at, at, 1000.0); i++)
+				var clock = System.Diagnostics.Stopwatch.StartNew();
+				while (Stream.Step(at, at, 1000.0))
 				{
-					Assert.Less(i, 1000000, "it never comes to an end");
+					Assert.Less(clock.Elapsed.TotalSeconds, 60.0, "it never comes to an end");
 					Thread.Sleep(0);
 				}
 			}
@@ -75,6 +76,7 @@ namespace FishMMO.UnitTests
 			public int[] Full() => Numbers(Look, " 0");
 			/// <summary>The parts that are there as seen from afar.</summary>
 			public int[] Afar() => Numbers(Look, " 1");
+			public int[] Distant() => Numbers(Look, " 2");
 			public int[] Hard() => Numbers(Solid, string.Empty);
 
 			private static int[] Numbers(Transform under, string end) => under.Cast<Transform>().Where(child => child.name.EndsWith(end)).Select(child => int.Parse(child.name.Split(' ')[1])).OrderBy(n => n).ToArray();
@@ -102,6 +104,30 @@ namespace FishMMO.UnitTests
 			{
 				int number = int.Parse(part.name.Split(' ')[1]);
 				Assert.AreEqual(part.name.EndsWith(" 1") && number < 2, part.GetComponent<Renderer>().forceRenderingOff, part.name + ": no place is drawn twice");
+			}
+		}
+
+		/// <summary>With three ways of being seen the middle one is there only so far, and one alone is drawn of any part.</summary>
+		[Test]
+		public void WhatIsFarthest_IsHeldForAll_AndWhatIsBetween_OnlySoFar()
+		{
+			RowDesign design = Row(12, 40f, 200);
+			design.Held = 3;
+			Player player = Enter(design);
+			for (float x = 20f; x <= 460f; x += 40f)
+			{
+				player.Settle(new Vector3(x, 1f, 5f));
+				float Away(int part) => Mathf.Max(0f, part * 40f - x, x - (part + 1) * 40f);
+				int[] middle = player.Afar();
+				CollectionAssert.IsSubsetOf(Enumerable.Range(0, 12).Where(part => Away(part) >= ModularStream.Middle), player.Distant(), $"at {x}: what is far is seen all the time");
+				Assert.IsTrue(player.Distant().All(part => Away(part) >= ModularStream.FarUnder), $"at {x}: what is covered is not kept: {string.Join(" ", player.Distant())}");
+				CollectionAssert.IsSubsetOf(Enumerable.Range(0, 12).Where(part => Away(part) < ModularStream.Middle), middle.Union(player.Full()), $"at {x}");
+				Assert.IsTrue(middle.All(part => Away(part) <= ModularStream.MiddleGone), $"at {x}: {string.Join(" ", middle)}");
+				Assert.AreEqual(12, player.Look.Cast<Transform>().Select(child => child.name.Split(' ')[1]).Distinct().Count(), $"at {x}: there is something of every part");
+				foreach (IGrouping<int, Transform> part in player.Look.Cast<Transform>().GroupBy(child => int.Parse(child.name.Split(' ')[1])))
+				{
+					Assert.AreEqual(1, part.Count(child => !child.GetComponent<Renderer>().forceRenderingOff), $"at {x}: part {part.Key} is drawn twice, or not at all");
+				}
 			}
 		}
 
@@ -146,10 +172,37 @@ namespace FishMMO.UnitTests
 				player.Settle(new Vector3(number * 16f + 8f, 1f, 5f));
 				(long near, _, _, int parts) = player.Stream.Holds();
 				Assert.AreEqual((long)parts * Weight, near, "what is let go of is gone");
-				Assert.LessOrEqual(near, ModularStream.MostNear * 23L / 20, $"in part {number}");
+				Assert.LessOrEqual(near, ModularStream.MostNearElsewhere * 23L / 20, $"in part {number}");
 				CollectionAssert.IsSubsetOf(Enumerable.Range(number - 2, 5).Where(part => part >= 0 && part < 20), player.Full(), "what is close by is there whatever it takes");
 			}
-			Assert.Greater(7 * Weight, ModularStream.MostNear, "or there was nothing to keep down");
+			Assert.Greater(7 * Weight, ModularStream.MostNearElsewhere, "or there was nothing to keep down");
+		}
+
+		/// <summary>One who walked out of a heavy room nobody sees any more: it is too far off to be shown as from afar and not far enough to be forgotten.</summary>
+		[Test]
+		public void WhoStandsStill_ComesToRest_ThoughSomethingOutOfSightTakesTheRoom()
+		{
+			const int Weight = 200000;
+			RowDesign design = Row(20, 16f, Weight);
+			design.Held = 3;
+			for (float off = 46f; off < 96f; off += 6f)
+			{
+				Player player = Enter(design);
+				player.Stream.Patient = false;
+				player.Stream.Seen = _ => false;
+				player.Stream.MostNear = 6 * Weight + 10000;
+				player.Settle(new Vector3(8f, 1f, 5f));
+				CollectionAssert.Contains(player.Full(), 0);
+				var there = new Vector3(16f + off, 1f, 5f);
+				var clock = System.Diagnostics.Stopwatch.StartNew();
+				while (player.Stream.Step(there, there, 5.0))
+				{
+					Assert.Less(clock.Elapsed.TotalSeconds, 10.0, $"{off} m off it is made and let go of for ever: {string.Join(" ", player.Full())}");
+				}
+				int[] full = player.Full();
+				Assert.LessOrEqual(full.Length * (long)Weight, player.Stream.MostNear * 23L / 20, $"{off} m off");
+				CollectionAssert.IsSubsetOf(Enumerable.Range(0, 20).Where(part => Mathf.Max(part * 16f - there.x, there.x - (part + 1) * 16f) < 25f), full, $"{off} m off: what is close by is there");
+			}
 		}
 
 		[Test]
@@ -227,6 +280,7 @@ namespace FishMMO.UnitTests
 			public ModularKit[] Used;
 			public float Length;
 			public int Triangles;
+			public int Held = 2;
 			private ModularPart[] parts;
 
 			public void Lay(int count)
@@ -238,8 +292,9 @@ namespace FishMMO.UnitTests
 			public override IReadOnlyList<ModularKit> Kits => Used;
 			public override bool SplitGroups => true;
 			public override IReadOnlyList<ModularPart> Parts => parts;
+			public override int StreamLevels => Held;
 			public override float[] LevelHeights => new[] { 0.4f, 0.01f };
-			public override ModularGrowth Growth() => new RowGrowth(this);
+			public override ModularGrowth Sow() => new RowGrowth(this);
 		}
 
 		/// <summary>A floor in every part; in full the same one is there over and over, to weigh what it should.</summary>
@@ -260,7 +315,7 @@ namespace FishMMO.UnitTests
 			}
 
 			public override int Count => design.Parts.Count;
-			public override int LevelCount => 2;
+			public override int LevelCount => design.Held;
 			public override int Group(int index) => index;
 			public override ModularKit Kit(int index) => design.Used[0];
 			public override Material Wears(int index, int list) => ((RowKit)design.Used[0]).Stone;

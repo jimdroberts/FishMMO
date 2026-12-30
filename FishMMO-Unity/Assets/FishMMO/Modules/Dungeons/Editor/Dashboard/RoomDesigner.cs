@@ -206,6 +206,7 @@ namespace FishMMO.Shared.Dungeons
 				case RoomMarkKind.Guard: return "A guard at a door or stair";
 				case RoomMarkKind.Lookout: return "An archer on a height";
 				case RoomMarkKind.Key: return "The key";
+				case RoomMarkKind.View: return "A seat with a view";
 				default: return "A chest";
 			}
 		}

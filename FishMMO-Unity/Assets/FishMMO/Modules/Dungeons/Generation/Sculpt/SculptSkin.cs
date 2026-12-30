@@ -39,6 +39,8 @@ namespace FishMMO.Shared.Dungeons
 		Solid = 1,
 		/// <summary>What is seen from afar, and from near by.</summary>
 		Far = 2, Near = 4,
+		/// <summary>What is seen from the other end of a great chamber.</summary>
+		Distant = 8,
 		All = Solid | Far | Near,
 	}
 
@@ -52,7 +54,7 @@ namespace FishMMO.Shared.Dungeons
 
 		public int Space, Kit;
 		/// <summary>From near by, and from afar. None where they were not asked for.</summary>
-		public SculptMesh Near, Far;
+		public SculptMesh Near, Far, Distant;
 		/// <summary>What is walked on and stops a body: closed towards every room, open towards the rock.</summary>
 		public Vector3[] SolidPositions;
 		public int[] SolidTriangles;

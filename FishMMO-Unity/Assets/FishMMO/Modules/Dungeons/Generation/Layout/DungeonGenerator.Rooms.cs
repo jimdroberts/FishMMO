@@ -317,7 +317,7 @@ namespace FishMMO.Shared.Dungeons
 		private readonly List<RouteEnd> outs = new List<RouteEnd>();
 		/// <summary>Whether a room of the way to the boss is being laid whose kit is wanted high up or deep down: it keeps to the storey planned for it, and so do the others.</summary>
 		private bool nowTiered;
-		private int arcsBefore, piersBefore, landmarksBefore, marksBefore, holesBefore, brokenBefore;
+		private int moversBefore, arcsBefore, piersBefore, landmarksBefore, marksBefore, holesBefore, brokenBefore;
 
 		// ── Choosing ──────────────────────────────────────────────────
 
@@ -842,6 +842,7 @@ namespace FishMMO.Shared.Dungeons
 			piersBefore = plan.Piers.Count;
 			landmarksBefore = plan.Landmarks.Count;
 			marksBefore = plan.RoomMarks.Count;
+			moversBefore = plan.Movers.Count;
 			holesBefore = plan.Holes.Count;
 			brokenBefore = broken.Count;
 			Cell In(Cell c) => new Cell(at.X + c.X, at.Y + c.Y, at.Z + c.Z);
@@ -915,6 +916,13 @@ namespace FishMMO.Shared.Dungeons
 					Edge(room, In(block.Cells[i]), layout.At(block.Cells[i]).Open);
 				}
 			}
+			foreach (DungeonMover mover in layout.Movers)
+			{
+				DungeonMover own = mover;
+				own.Space = room.Id;
+				own.From = In(mover.From);
+				plan.Movers.Add(own);
+			}
 			foreach (RoomMark mark in layout.Marks)
 			{
 				Cell c = In(mark.Cell);
@@ -973,6 +981,7 @@ namespace FishMMO.Shared.Dungeons
 			plan.Arcs.RemoveRange(arcsBefore, plan.Arcs.Count - arcsBefore);
 			plan.Piers.RemoveRange(piersBefore, plan.Piers.Count - piersBefore);
 			plan.Landmarks.RemoveRange(landmarksBefore, plan.Landmarks.Count - landmarksBefore);
+			plan.Movers.RemoveRange(moversBefore, plan.Movers.Count - moversBefore);
 			plan.RoomMarks.RemoveRange(marksBefore, plan.RoomMarks.Count - marksBefore);
 			plan.Holes.RemoveRange(holesBefore, plan.Holes.Count - holesBefore);
 			broken.RemoveRange(brokenBefore, broken.Count - brokenBefore);

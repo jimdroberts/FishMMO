@@ -1,0 +1,141 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a0fad4e1f398fa17b62fd2be4057f67, type: 3}
+  m_Name: Antenna Tumulus of the Empty Bone
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.RandomDungeonDesign
+  SceneName: Antenna Tumulus of the Empty Bone
+  DisplayName: Antenna Tumulus of the Empty Bone
+  Description: One can touch both walls. Something has scratched them higher up.
+  Variants:
+  - Name: Slot Canyon
+    Weight: 1
+    Settings:
+      MainRooms: 12
+      SideRooms: 4
+      Floors: 6
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 0
+      Loops: 1
+      Shortcuts: 2
+      Holes: 3
+      MiniBosses: 1
+      Vistas: 7
+      Traps: 0.15
+      RoomScale: 1.1
+      Ruin: 0.75
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 5
+      Presets: 1
+      Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Moving: 0.5
+      Areas: 0
+      AreaKinds: 
+      Cavern: 0
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Desert - Cave
+          Share: 0.7
+          Where: 1
+          Forms: 01y
+        - Kit: Dungeons/Kit/Desert - Open
+          Share: 0.3
+          Where: 3
+          Forms: 02y
+        Changes: 3
+      Uses: []
+    Kits:
+    - {fileID: 11400000, guid: 84fcea432639b31e891f7315a2ea226f, type: 2}
+    - {fileID: 11400000, guid: 6db9703822d47a41c832e1696637a900, type: 2}
+    Creatures: []
+    Champions: []
+    Bosses: []
+    Races:
+    - {fileID: 11400000, guid: 141e7bf7a70441d2b09695e088dec6d5, type: 2}
+    - {fileID: 11400000, guid: 1cc8c3d1eb194b1997ddc8ee685fd66d, type: 2}
+    BossRace: {fileID: 11400000, guid: 8afa7d9d2c03418ea0ed0281921e1ae0, type: 2}
+    Dwellers:
+      Creatures:
+      - Prefab: {fileID: 4811273059840484731, guid: 0a4af5b89031ec0f1964ddb3c55f24e7, type: 3}
+        Weight: 1
+        Race: {fileID: 11400000, guid: 141e7bf7a70441d2b09695e088dec6d5, type: 2}
+        Height: 1.944
+        Width: 0.875
+      - Prefab: {fileID: 4811273059840484731, guid: 0dc43361dea4e744c9042f6dd6787bd4, type: 3}
+        Weight: 0.3
+        Race: {fileID: 0}
+        Height: 1.4100001
+        Width: 0.435
+      - Prefab: {fileID: 4811273059840484731, guid: a361543dd50345abd81dedd07356b946, type: 3}
+        Weight: 0.2
+        Race: {fileID: 0}
+        Height: 1.17
+        Width: 0.345
+      - Prefab: {fileID: 4811273059840484731, guid: e2a278a6fda53dc7b8892436ba8ba632, type: 3}
+        Weight: 0.3
+        Race: {fileID: 0}
+        Height: 0.68999994
+        Width: 0.3
+      - Prefab: {fileID: 4811273059840484731, guid: baeba7136e62562f1961b413c80f2697, type: 3}
+        Weight: 0.2
+        Race: {fileID: 0}
+        Height: 1.5600001
+        Width: 0.62
+      Champions:
+      - Prefab: {fileID: 4811273059840484731, guid: 0a4af5b89031ec0f1964ddb3c55f24e7, type: 3}
+        Weight: 1
+        Race: {fileID: 11400000, guid: 141e7bf7a70441d2b09695e088dec6d5, type: 2}
+        Height: 1.944
+        Width: 0.875
+      - Prefab: {fileID: 4811273059840484731, guid: 33e93bfbd425ec2bbbc123bd2ff95362, type: 3}
+        Weight: 0.4
+        Race: {fileID: 0}
+        Height: 1.4300001
+        Width: 0.51
+      - Prefab: {fileID: 4811273059840484731, guid: 1c428291e2f86e6b29e0127aebde3c29, type: 3}
+        Weight: 0.3
+        Race: {fileID: 0}
+        Height: 1.19
+        Width: 0.55
+      - Prefab: {fileID: 4811273059840484731, guid: f22e220bbe790559bb5c5429bc9410d9, type: 3}
+        Weight: 0.3
+        Race: {fileID: 0}
+        Height: 2.17
+        Width: 1
+      Bosses:
+      - Prefab: {fileID: 4811273059840484731, guid: c859536043b3f8104ad54dd00648b3a5, type: 3}
+        Weight: 1
+        Race: {fileID: 11400000, guid: 8afa7d9d2c03418ea0ed0281921e1ae0, type: 2}
+        Height: 1.08
+        Width: 0.486
+  SuiteBiome: Desert
+  HostScene: Moron 3
+  HostSite: 826302685
+  Changes: 0
+  Seed: 795408559086
+  Creatures: []
+  Champions: []
+  Bosses: []
+  Races: []
+  BossRace: {fileID: 0}
+  Chest: {fileID: 8720837753690381471, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+  Fixtures: {fileID: 11400000, guid: 56d5740f1e8d0f9d9b8de4ae1330a3c0, type: 2}
+  Completed: {fileID: 11400000, guid: 5a48f1e06e8baa7a99180003a23aaaa0, type: 2}

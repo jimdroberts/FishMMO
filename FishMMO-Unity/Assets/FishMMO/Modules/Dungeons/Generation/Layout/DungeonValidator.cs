@@ -47,7 +47,7 @@ namespace FishMMO.Shared.Dungeons
 			Cell start = walk.StandIn(plan.Spaces[plan.StartSpace]);
 
 			// Stage by stage: what is reached with the keys in hand, and whether everything reached can be left again.
-			var means = new DungeonWalk.Means { Holes = true, Leaps = true };
+			var means = new DungeonWalk.Means { Holes = true, Leaps = true, Rides = true };
 			int stages = 0;
 			HashSet<Cell> reached;
 			while (true)
@@ -129,7 +129,7 @@ namespace FishMMO.Shared.Dungeons
 				{
 					continue;
 				}
-				var without = new DungeonWalk.Means { Keys = ~(1 << door.Lock), Secrets = true, Holes = true, Leaps = true };
+				var without = new DungeonWalk.Means { Keys = ~(1 << door.Lock), Secrets = true, Holes = true, Leaps = true, Rides = true };
 				if (Touches(plan.Spaces[plan.BossSpace], walk.Reach(start, without)))
 				{
 					report.Errors.Add($"Locked door {door.Lock + 1} can be walked around.");

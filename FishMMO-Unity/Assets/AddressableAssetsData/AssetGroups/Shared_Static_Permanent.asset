@@ -92,6 +92,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 0252a3a5189b065c6b9a6c1f3d7ea936
+    m_Address: The Misty Holmosscave
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 02608ff8cec0c3ca3acdaaec1acc3566
     m_Address: Tannin Bark
     m_ReadOnly: 0
@@ -2052,6 +2059,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 1addab48bd4f18efc9b32b24a3db324d
+    m_Address: a dryad raider
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 1ae5af682ea210e17b7f8f2fa9310385
     m_Address: BogShrine - Shrine
     m_ReadOnly: 0
@@ -2285,6 +2299,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 1dbb9fd51f3fbc7faa980137e3505184
     m_Address: Fork Split Event
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 1dc42c3ad9b41622fa8f74dd5fc7f50f
+    m_Address: Win Kurgan
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -4453,6 +4474,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 3b3a76b0f74e1a8f5b1fff990678c171
+    m_Address: Air Elemental Alcove
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 3b47cceead8778270bb927f676965cd4
     m_Address: a mercenary archer
     m_ReadOnly: 0
@@ -5356,6 +5384,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 488ca9ff95dee804fa9b98a1f4182700
+    m_Address: Antenna Tumulus of the Empty Bone
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 48977b34ab9e8bb039bfaa3e563f173b
     m_Address: Pearlspar
     m_ReadOnly: 0
@@ -5568,6 +5603,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 4b4ff3a3a58904cc1a006b9f8bf6d9cc
     m_Address: Galerna-stone Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 4b57c8ecae5e47a07a617e8338fcf5f9
+    m_Address: a satyr raider
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -5939,6 +5981,20 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 50c2fd49d530955d881ab87e878f8374
     m_Address: Dobera Seeds Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 50d1902429470703bb6c78e6a9590983
+    m_Address: Oak Crypt
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5102b6904257cac1e83bbb9e9e5f25fb
+    m_Address: Antenna Tumulus of the Empty Bone
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -7085,8 +7141,29 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 609a1d4b6237f60698e761f569415ba4
+    m_Address: a fae warlord
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 60acfb1d2336cadba809dffc106e5a48
     m_Address: Cave - Den (Medium)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 60cca5a4f5caa3be390208fdd66b3478
+    m_Address: a ghost knight warlord
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 60d7b5198a6357a7697014058b8f81e0
+    m_Address: Saliir's Barrow
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -7262,6 +7339,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 641d38b01c6fd1e01b67f14dfe1acf80
     m_Address: Frostbloom Patch Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 6472a85e72d21442abfb6124e27a0b3e
+    m_Address: The Hail-black Stanice cave
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -7463,6 +7547,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 677f8882d029b298bb7b253cdcfd446a
+    m_Address: a skeleton raider
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 67cb6706cb87be49998c599f07c77e8c
     m_Address: Mount Event
     m_ReadOnly: 0
@@ -7479,6 +7570,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 6807d58e3dbfb27c899238272ffcb8b7
     m_Address: Faction/Cyclops
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 6813023e02e3c825084db0bae98739ee
+    m_Address: a frost giant warlord
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -8002,6 +8100,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6f55c9143112bc533ab9483e63941b44
+    m_Address: Oak Crypt
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 6f5b01e760d14a829d00f114dce05afc
     m_Address: Sprite
     m_ReadOnly: 0
@@ -8270,6 +8375,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 7334d11ce6573b655bf1be5302857a1a
     m_Address: Creosote Resin
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 734ff6df136ba338b8b84c2ea20b3f15
+    m_Address: The Hail-black Stanice cave
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -9474,6 +9586,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 84a8edad4871d23f992281b360c3335b
     m_Address: HagsCauldron - Witch Pot (Small)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 8500f3c3641b769b6be1886602ae934a
+    m_Address: Hole Sepulchre
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11287,6 +11406,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 9cb3e9628092ed8369fef0a82d3501fa
     m_Address: Area Minor Armor Event
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 9cbc33ab45451c326bea0224f1479fd1
+    m_Address: Air Elemental Alcove
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -13272,6 +13398,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: b90dc0bc44b564d10a413ddb4c0373cc
+    m_Address: The Misty Holmosscave
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: b90f2d3c09077e97099fd6461c29802a
     m_Address: World Calendar
     m_ReadOnly: 0
@@ -13615,6 +13748,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: bdda9e45941399f08a91e4c184d829cd
+    m_Address: Win Kurgan
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: bdec0209793065b34b565f6fdf303571
     m_Address: Call to Arms Event
     m_ReadOnly: 0
@@ -13771,6 +13911,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: c012bd38ea959b1eb90dd2914e049f5a
     m_Address: Faction/Drakekin
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c0325f2164aa72b2fb79c77f59a671ab
+    m_Address: Hole Sepulchre
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -14289,6 +14436,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: c8558314b75980cf68433abb1e57fabd
     m_Address: King Oak Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c859536043b3f8104ad54dd00648b3a5
+    m_Address: a giant serpent warlord
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15169,6 +15323,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: d5fbc929175a74bd3af5e139c0147e81
+    m_Address: a stagfolk warlord
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: d60142f4dd084df2b359aaeaa1b40945
     m_Address: Giant Eel
     m_ReadOnly: 0
@@ -15409,6 +15570,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: d9ba5a0be45006040a146dc72ae56fc6
     m_Address: LostCity - Fallen Seat (Small)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: d9bf811154e4a30c98dbdf3f3052ac4a
+    m_Address: Crevice of Celestials
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -17262,6 +17430,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: f0ee62d8ffbedfe9197017a824212904
+    m_Address: Saliir's Barrow
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: f0f2b1786f39353279ea1eabccbef0b4
     m_Address: Faction/Bronze Golem
     m_ReadOnly: 0
@@ -17865,6 +18040,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: f7377f38d08b9c84ab957eb9d610e043
     m_Address: HumanBanker
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f741c6336199548b091c37992183f910
+    m_Address: Crevice of Celestials
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent

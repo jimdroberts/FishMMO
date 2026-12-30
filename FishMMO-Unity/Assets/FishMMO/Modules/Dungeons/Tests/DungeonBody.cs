@@ -77,11 +77,11 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>One tick, running toward a point on the ground or standing still.</summary>
-		public void Step(Vector3 toward, bool run = true, Vector3 platform = default)
+		public void Step(Vector3 toward, bool run = true, Vector3 platform = default, bool jump = false)
 		{
 			Vector3 way = toward - motor.TransientPosition;
 			way.y = 0f;
-			const int flags = 1 << (int)KCCMoveFlags.IsActualData;
+			int flags = 1 << (int)KCCMoveFlags.IsActualData | (jump ? 1 << (int)KCCMoveFlags.Jump : 0);
 			var step = new KCCMotorStepInput
 			{
 				MoveAxisForward = MoveAxisCompression.Quantize(run ? 1f : 0f),

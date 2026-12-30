@@ -22,6 +22,22 @@ namespace FishMMO.Shared.Dungeons
 		private const int FineMargin = 0, CoarseMargin = 1;
 		/// <summary>Where blocks meet: in the middle of a cell, and so high over a storey's floor, where few floors and roofs end.</summary>
 		private const float CutAt = 3.1f;
+		/// <summary>How far, in metres, what is walked on may lie off the finest it could be: a body notices no more than a skin's thickness.</summary>
+		private const float SolidOff = 0.04f;
+		/// <summary>The same for walls and roofs.</summary>
+		private const float SideOff = 0.13f;
+		/// <summary>The same where nobody gets to but by falling past.</summary>
+		private const float FarOff = 1.4f;
+		/// <summary>What is seen from the other end of a great chamber may lie so far off, in metres.</summary>
+		private const float DistantOff = 0.8f;
+
+		/// <summary>What a net is thinned for: to be seen, to be seen from very far away, to be walked on.</summary>
+		private enum Thin : byte
+		{
+			Seen,
+			Distant,
+			Solid,
+		}
 
 		private readonly SculptField field;
 		/// <summary>The lowest cell of the net, and how many it spans each way.</summary>
@@ -64,7 +80,7 @@ namespace FishMMO.Shared.Dungeons
 				done(skin);
 				yield break;
 			}
-			if ((parts & (SkinParts.Solid | SkinParts.Far)) != 0)
+			if ((parts & (SkinParts.Solid | SkinParts.Far | SkinParts.Distant)) != 0)
 			{
 				var coarse = new SculptNet(field, Coarse, skin.Faults, from, to);
 				for (int k = 0; k < coarse.countZ; k++)
@@ -74,15 +90,37 @@ namespace FishMMO.Shared.Dungeons
 				}
 				coarse.Close();
 				coarse.Draw();
+				// Each is thinned from the same net, not from what the one before leaves of it.
+				Vector3[] full = parts != SkinParts.Solid && parts != SkinParts.Far && parts != SkinParts.Distant ? coarse.points.ToArray() : null;
+				int[] order = full != null ? coarse.corners.ToArray() : null;
+				void Whole()
+				{
+					if (full != null)
+					{
+						coarse.points.Clear();
+						coarse.points.AddRange(full);
+						coarse.corners.Clear();
+						coarse.corners.AddRange(order);
+					}
+				}
 				if ((parts & SkinParts.Solid) != 0)
 				{
+					coarse.Lighten(SolidOff, Thin.Solid);
 					coarse.Solid(skin);
 				}
 				if ((parts & SkinParts.Far) != 0)
 				{
 					yield return 0;
+					Whole();
 					coarse.Lighten(0.07f);
 					skin.Far = coarse.Trim(coarse.Dress());
+				}
+				if ((parts & SkinParts.Distant) != 0)
+				{
+					yield return 0;
+					Whole();
+					coarse.Lighten(DistantOff, Thin.Distant);
+					skin.Distant = coarse.Trim(coarse.Dress());
 				}
 				yield return 0;
 			}
@@ -781,9 +819,10 @@ namespace FishMMO.Shared.Dungeons
 		/// One point for several where the skin is all but flat: blocks of four cubes each way first, then of two. The squares
 		/// between them shrink to nothing or grow into one, so no gap can open. What a way out is sewn to stays as it is.
 		/// </summary>
-		private void Lighten(float off)
+		/// <param name="thin">What is walked on is much coarser where nobody gets to.</param>
+		private void Lighten(float off, Thin thin = Thin.Seen)
 		{
-			const float Level = 0.65f;
+			const float Level = 0.65f, Upright = 0.2f;
 			var fast = new bool[points.Count];
 			sewn = new bool[points.Count];
 			void Hold(int i, int j, int k)
@@ -840,7 +879,8 @@ namespace FishMMO.Shared.Dungeons
 					}
 				}
 			}
-			// Along a wall's foot and a roof's edge the points stay close together, for the line between two surfaces to be drawn with.
+			// Along a wall's foot and a roof's edge the points stay close together, for the line between two surfaces to be drawn with,
+			// and for whoever walks there: a point for both would lift the ground beside it or let it down.
 			void Beside(int one, int two)
 			{
 				if (one >= 0 && two >= 0 && (lean[one].y > Level != lean[two].y > Level || lean[one].y < -Level != lean[two].y < -Level))
@@ -849,7 +889,7 @@ namespace FishMMO.Shared.Dungeons
 					fast[two] = true;
 				}
 			}
-			for (int at = 0; at < point.Length; at++)
+			for (int at = 0; at < point.Length && thin != Thin.Distant; at++)
 			{
 				if (point[at] >= 0)
 				{
@@ -864,7 +904,8 @@ namespace FishMMO.Shared.Dungeons
 				into[i] = i;
 			}
 			var block = new List<int>();
-			for (int size = 4; size > 1; size /= 2)
+			bool solid = thin == Thin.Solid;
+			for (int size = thin == Thin.Distant ? 8 : 4; size > 1; size /= 2)
 			{
 				for (int k = 0; k < countZ; k += size)
 				{
@@ -900,9 +941,18 @@ namespace FishMMO.Shared.Dungeons
 							}
 							middle /= block.Count;
 							way = way.normalized;
+							bool loose = solid && !field.Reached(origin.Offset(i / n, j / n, k / n), origin.Offset((i + size) / n, (j + size) / n, (k + size) / n));
+							bool side = solid && way.y < Level;
 							foreach (int p in block)
 							{
-								free &= Vector3.Dot(way, lean[p]) > 0.95f && Mathf.Abs(Vector3.Dot(points[p] - middle, way)) < off;
+								// Where a wall comes down to a floor one point for both would lie up the wall, and the rock between them
+								// over the foot of whatever stands there.
+								side &= lean[p].y < Upright;
+							}
+							float turned = loose ? 0.4f : side ? 0.86f : thin == Thin.Distant ? 0.6f : 0.95f, most = loose ? FarOff : side ? SideOff : off;
+							foreach (int p in block)
+							{
+								free &= Vector3.Dot(way, lean[p]) > turned && Mathf.Abs(Vector3.Dot(points[p] - middle, way)) < most;
 							}
 							if (!free)
 							{

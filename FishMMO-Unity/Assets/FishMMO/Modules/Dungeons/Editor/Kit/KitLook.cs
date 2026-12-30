@@ -79,6 +79,12 @@ namespace FishMMO.Shared.Dungeons
 			{
 				return made;
 			}
+			if (DungeonSwaps.PictureOf(look) is PictureSwap swap && painted)
+			{
+				made = SwapPictures.Look(look, swap, swap.Metres > 0f ? swap.Metres : Metres);
+				known.Add(key, made);
+				return made;
+			}
 			string path = PathOf(look);
 			Object asset = AssetDatabase.LoadMainAssetAtPath(path);
 			if (asset is TerrainLayer ground)
@@ -98,7 +104,7 @@ namespace FishMMO.Shared.Dungeons
 			}
 			else if (asset is Material material)
 			{
-				made = Of(material);
+				made = Read(material);
 				if (painted)
 				{
 					made.Painted(material.name);
@@ -198,7 +204,7 @@ namespace FishMMO.Shared.Dungeons
 			};
 		}
 
-		private static KitLook Of(Material material)
+		internal static KitLook Read(Material material)
 		{
 			var look = new KitLook();
 			if (material.IsKeywordEnabled(ProceduralArtLookArrays.Keyword))

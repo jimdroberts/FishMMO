@@ -109,6 +109,16 @@ namespace FishMMO.Shared.Structures
 		Crag = 1472,
 		/// <summary>What fills the corners between a rounded iron barrel and the square cut in a bank.</summary>
 		IronBlock = 1473,
+
+		/// <summary>A cave under an overhang with a fall on each side of it.</summary>
+		FallShell = 1474,
+		/// <summary>One bay of a ruined chapel's wall, 2.6 m along x, its inside towards +z.</summary>
+		ChapelBay = 1475,
+		ChapelBroken = 1476,
+		ChapelRib = 1477,
+		ChapelGable = 1478,
+		/// <summary>A bearded face in the rock, its mouth the opening.</summary>
+		FaceShell = 1479,
 	}
 
 	internal static partial class EntrancesParts
@@ -120,6 +130,7 @@ namespace FishMMO.Shared.Structures
 			Masonry(list);
 			Fronts(list);
 			Yards(list);
+			Wonders(list);
 			for (int i = first; i < list.Count; i++)
 			{
 				switch ((EntrancesPart)(int)list[i].Role)

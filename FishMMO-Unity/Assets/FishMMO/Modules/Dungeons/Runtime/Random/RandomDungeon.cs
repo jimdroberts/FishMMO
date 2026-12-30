@@ -60,6 +60,28 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>
+		/// Lays the pieces of a plan the server has sent, in steps: for a browser, which has no other thread, and where working the plan
+		/// out as well would hold everything up for seconds.
+		/// </summary>
+		/// <param name="sent">The server's <see cref="RandomDungeon.PlanBytes"/>.</param>
+		/// <param name="done">Given the dungeon with the last step.</param>
+		/// <exception cref="FormatException">They are not a plan.</exception>
+		public IEnumerator<int> Lay(byte[] sent, Action<RandomDungeon> done)
+		{
+			DungeonPlan plan = DungeonPlanCodec.Read(sent);
+			yield return 0;
+			DungeonBuild build = null;
+			IEnumerator<int> steps = DungeonPlacer.Steps(plan, pieces, made => build = made);
+			while (steps.MoveNext())
+			{
+				yield return steps.Current;
+			}
+			var dungeon = new RandomDungeon(this, plan, build, sent);
+			yield return 0;
+			done(dungeon.Foresee());
+		}
+
+		/// <summary>
 		/// Why a dungeon cannot be used, though nothing is wrong with it: it is larger than its place, or none of those who
 		/// should live in one of its rooms fits in there. Null when it can. Any thread.
 		/// </summary>
@@ -170,20 +192,32 @@ namespace FishMMO.Shared.Dungeons
 		/// are fractions and may differ in the last digit between two processors.
 		/// </summary>
 		public readonly ulong Hash;
+		/// <summary>The blocks its spaces are cut into, worked out here so that nobody has to on the main thread.</summary>
+		private readonly DungeonSectors sectors;
+		private HashSet<(int, int)> neighbours;
 
-		public RandomDungeon(RandomDungeonOrder order, DungeonPlan plan, DungeonBuild build)
+		/// <param name="bytes">The plan's, when somebody has them already.</param>
+		public RandomDungeon(RandomDungeonOrder order, DungeonPlan plan, DungeonBuild build, byte[] bytes = null)
 		{
 			Seed = order.Seed;
 			Variant = order.Variant;
 			Plan = plan;
 			Build = build;
-			PlanBytes = DungeonPlanCodec.Write(plan);
+			PlanBytes = bytes ?? DungeonPlanCodec.Write(plan);
+			sectors = new DungeonSectors(plan);
 			Scale = DungeonScale.Of(plan.Settings);
 			Hash = DungeonRandom.Mix(DungeonPlanCodec.Hash(PlanBytes), (ulong)build.Pieces.Count);
 			if (order.pieces is IDungeonSculptLooks sculpted)
 			{
 				Hash = DungeonRandom.Mix(Hash, DungeonSculpt.Hash(plan, sculpted.Sculpts));
 			}
+		}
+
+		/// <summary>Works out beforehand what only somebody who looks at it asks for. Any thread, before anybody else has it.</summary>
+		public RandomDungeon Foresee()
+		{
+			neighbours = DungeonLayout.Neighbours(Plan);
+			return this;
 		}
 
 		/// <summary>The dungeon as the building component takes it. Main thread only; the caller destroys it.</summary>
@@ -193,10 +227,25 @@ namespace FishMMO.Shared.Dungeons
 			layout.name = "Random Dungeon";
 			layout.hideFlags = HideFlags.DontSave;
 			layout.SetKits(kits);
-			layout.PlanBytes = PlanBytes;
+			layout.Take(Plan, PlanBytes, sectors, neighbours);
 			layout.Repeats = Mathf.RoundToInt(Scale);
 			layout.Pack(Build.Pieces);
 			return layout;
+		}
+
+		/// <summary>Lets go of what only its building is put together from.</summary>
+		internal void Rest()
+		{
+			Empty(Build.Pieces);
+			Empty(Build.Flames);
+			Empty(Build.Props);
+			Empty(Build.Pillars);
+		}
+
+		private static void Empty<T>(List<T> list)
+		{
+			list.Clear();
+			list.TrimExcess();
 		}
 
 		/// <summary>The box all its floors, rooms and flights lie in, from the grid's corner in metres of the world.</summary>

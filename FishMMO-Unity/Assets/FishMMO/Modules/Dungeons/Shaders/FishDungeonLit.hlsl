@@ -4,6 +4,9 @@
 // Vertices: position, normal, tangent (along +U, its w giving +V) and UV0 in metres in the cell's own frame. With
 // _DUNGEON_INK (ModularShape's joined kits) also what the material would say: colour the tint, UV1 the three layers in
 // 255ths, UV2 the tiling, the bumps and the gloss, so all of a kit's surfaces are one draw.
+// Points made as the game runs are smaller still: the place is counted in 65535ths of the mesh, which its object's size makes
+// metres of, and its w says which row of _ModularInks (ModularInks.cs) the look is in, 32768 more for what is grown and has
+// neither tangent nor UV0, 16384 more for a piece seen from so far that it has neither: its pattern lies by its place as well. The normal's w is how light the point is. A place with no w of its own reads 1: a point in full.
 // A tangent whose w is 0 has no side: grown rock and ground (SculptNet), whose pattern lies by its place in the dungeon,
 // laid on from the two sides it faces most and blended where it turns from one to the other.
 
@@ -34,7 +37,7 @@ CBUFFER_END
 struct DungeonAttributes
 {
     float4 positionOS : POSITION;
-    float3 normalOS : NORMAL;
+    float4 normalOS : NORMAL;
 #if defined(FISH_DUNGEON_PASS_FORWARD)
     float4 tangentOS : TANGENT;
     float2 uv : TEXCOORD0;
@@ -47,6 +50,10 @@ struct DungeonAttributes
 };
 
 #if defined(FISH_DUNGEON_PASS_FORWARD)
+
+#if defined(_DUNGEON_INK)
+TEXTURE2D_FLOAT(_ModularInks);
+#endif
 
 // One sampler for the three: every generated map is imported Repeat, trilinear, aniso 8.
 TEXTURE2D_ARRAY(_FishLookColour);   SAMPLER(sampler_FishLookColour);
@@ -62,7 +69,7 @@ struct DungeonVaryings
     float3 uvFog : TEXCOORD3;   // z the outdoors' fog
 #if defined(_DUNGEON_INK)
     half4 tint : TEXCOORD4;     // a the bumps' strength
-    nointerpolation float4 layers : TEXCOORD5;   // w the gloss
+    nointerpolation float4 layers : TEXCOORD5;   // w the gloss, less one under nought for a piece without a side of its own
 #endif
 };
 
@@ -71,7 +78,26 @@ DungeonVaryings DungeonVertex(DungeonAttributes input)
     DungeonVaryings o = (DungeonVaryings)0;
     o.positionWS = TransformObjectToWorld(input.positionOS.xyz);
     o.positionCS = FishDungeonTremble(TransformWorldToHClip(o.positionWS), o.positionWS);
-    o.normalWS = (half3)TransformObjectToWorldNormal(input.normalOS);
+    o.normalWS = (half3)TransformObjectToWorldNormal(input.normalOS.xyz);
+#if defined(_DUNGEON_INK)
+    bool built = false;
+    uint small = (uint)round(input.positionOS.w * 65535.0);
+    if (small < 65535u)
+    {
+        int row = (int)(small & 16383u);
+        input.colour = (half4)LOAD_TEXTURE2D_LOD(_ModularInks, int2(0, row), 0);
+        input.colour.rgb *= (half)input.normalOS.w;
+        input.layers = LOAD_TEXTURE2D_LOD(_ModularInks, int2(1, row), 0) / 255.0;
+        input.settings = LOAD_TEXTURE2D_LOD(_ModularInks, int2(2, row), 0);
+        if (small >= 16384u)
+        {
+            input.tangentOS = float4(1.0, 0.0, 0.0, 0.0);
+            input.uv = 0.0;
+            // Built and not grown: no beds in it.
+            built = small < 32768u;
+        }
+    }
+#endif
     o.tangentWS = half4((half3)TransformObjectToWorldDir(input.tangentOS.xyz), (half)(input.tangentOS.w * GetOddNegativeScale()));
     float2 uv = input.uv;
     if (_WorldUv > 0.5)
@@ -83,7 +109,7 @@ DungeonVaryings DungeonVertex(DungeonAttributes input)
     o.uvFog.xy = input.tangentOS.w == 0.0 ? input.settings.xy : uv * input.settings.xy;
     // The tint is written as a screen colour, as a material's is before the engine reads it.
     o.tint = half4(SRGBToLinear(input.colour.rgb), (half)input.settings.z);
-    o.layers = float4(round(input.layers.xyz * 255.0), input.settings.w);
+    o.layers = float4(round(input.layers.xyz * 255.0), built ? -1.0 - input.settings.w : input.settings.w);
 #else
     o.uvFog.xy = input.tangentOS.w == 0.0 ? _DungeonTiling.xy : uv * _DungeonTiling.xy + _DungeonTiling.zw;
 #endif
@@ -197,12 +223,14 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
     float3 slices = input.layers.xyz;
     half3 tint = input.tint.rgb;
     half bumps = input.tint.a;
-    half gloss = (half)input.layers.w;
+    bool built = input.layers.w < -0.5;
+    half gloss = (half)(built ? -1.0 - input.layers.w : input.layers.w);
 #else
     float3 slices = max(_FishLookSlices.xyz, 0.0);
     half3 tint = _BaseColor.rgb;
     half bumps = _BumpScale;
     half gloss = _Smoothness;
+    const bool built = false;
 #endif
     half3 plain = normalize(input.normalWS);
     float3 p = mul(_FishDungeonToGrid, float4(input.positionWS, 1.0)).xyz;
@@ -275,7 +303,7 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
         n += grain.x * laid.along + grain.y * laid.up;
         albedo *= lerp(1.0h, 2.0h * tone, close);
     }
-    [branch] if (abs(input.tangentWS.w) < 0.5h)
+    [branch] if (abs(input.tangentWS.w) < 0.5h && !built)
     {
         // Grown rock is large: over the whole of it lie beds and stains, so that no two stretches look alike.
         float3 q = place + 1.7 * sin(place.zxy * 0.23 + 1.3);
@@ -470,7 +498,7 @@ DungeonDepthVaryings DungeonDepthVertex(DungeonAttributes input)
 {
     DungeonDepthVaryings o = (DungeonDepthVaryings)0;
     float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
-    float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
+    float3 normalWS = TransformObjectToWorldNormal(input.normalOS.xyz);
 #if defined(FISH_DUNGEON_PASS_SHADOW)
     #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
         float3 lightDirectionWS = normalize(_LightPosition - positionWS);

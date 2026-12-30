@@ -92,11 +92,11 @@ Shader "FishMMO/Dungeon Air"
             {
                 float fires = FishDungeonByDay(FishDungeonDay(grid.a));
                 float3 light = grid.rgb * 1.2 * fires + (FishTrilight(half3(0.0h, 1.0h, 0.0h)) + _MainLightColor.rgb * 0.25) * saturate(grid.a);
-                int2 list = FishDungeonListOf(cell) + int2(0, 1);
+                int2 list = FishDungeonLightsOf(cell);
                 [loop]
-                for (int i = 0; i < 8; i++)
+                for (int i = 0; i < 8 && list.x >= 0; i++)
                 {
-                    float4 two = LOAD_TEXTURE2D_LOD(_FishDungeonLists, int2(list.x, list.y + (i >> 1)), 0);
+                    float4 two = LOAD_TEXTURE2D_LOD(_FishDungeonLists, int2(list.x + (i >> 1), list.y), 0);
                     uint2 bytes = (uint2)(((i & 1) == 0 ? two.xy : two.zw) * 255.0 + 0.5);
                     uint number = bytes.x + ((bytes.y & 127u) << 8);
                     if (number == 0u)
@@ -126,7 +126,8 @@ Shader "FishMMO/Dungeon Air"
             /// a corner, from the one between north and east on.
             uint2 LowDown(int3 cell)
             {
-                return (uint2)(LOAD_TEXTURE2D_LOD(_FishDungeonLists, FishDungeonListOf(cell) + int2(0, 5), 0).xy * 255.0 + 0.5);
+                uint word = FishDungeonWord(FishDungeonCounts().x + FishDungeonNumber(cell));
+                return uint2(word >> 20 & 31u, word >> 25 & 15u);
             }
 
             Varyings Flame(Attributes input)

@@ -139,7 +139,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b9ab50a8315df2942902375218017f5e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Nucleus.Integrations.Unity::Nucleus.Integrations.Unity.Systems.NetworkSystemObject
-  _prefabId: 0
+  _prefabId: 399
   _prefabBundleId: 0
   _sceneObjectId: 0
   _requiredBundleOverrideEnabled: 0

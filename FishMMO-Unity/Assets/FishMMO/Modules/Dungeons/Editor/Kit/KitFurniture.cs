@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -55,7 +56,8 @@ namespace FishMMO.Shared.Dungeons
 					if (source != null)
 					{
 						found++;
-						made.Add(Write(source, piece, v, files, wear, out string path));
+						made.Add(Write(source, piece, v, files, wear, DungeonSwaps.Of(DungeonSwaps.IdOf(PathOf(id, v))), null, out string path));
+						SwapWriter.Made(files, DungeonSwaps.IdOf(path));
 						paths.Add(path);
 					}
 				}
@@ -80,25 +82,61 @@ namespace FishMMO.Shared.Dungeons
 			return made;
 		}
 
-		private static DungeonFurnishing Write(GameObject source, StructurePiece piece, int variant, KitFiles files, Func<string, Material> wear, out string path)
+		public static string PathOf(string id, int variant) => $"{KitFiles.Furniture}/{id} {variant + 1}.prefab";
+
+		/// <summary>Writes one piece again, with a mesh in its place or as it was; false when the structure kit does not have it.</summary>
+		public static bool Write(string id, int variant, MeshSwap swap, string into, KitFiles files, Func<string, Material> wear)
+		{
+			StructurePiece piece = StructureKit.Get(id);
+			GameObject source = piece != null && variant < piece.Variants ? StructureKit.Prefab(id, variant) : null;
+			if (source == null)
+			{
+				return false;
+			}
+			Write(source, piece, variant, files, wear, swap, into, out _);
+			files.Flush();
+			return true;
+		}
+
+		private static DungeonFurnishing Write(GameObject source, StructurePiece piece, int variant, KitFiles files, Func<string, Material> wear, MeshSwap swap, string into, out string path)
 		{
 			string name = $"{piece.Id} {variant + 1}";
-			path = $"{KitFiles.Furniture}/{name}.prefab";
-			var root = new GameObject(name);
-			files.Add(root, path);
+			path = into ?? PathOf(piece.Id, variant);
+			string folder = Path.GetDirectoryName(path).Replace('\\', '/');
 			LODGroup graded = source.GetComponentInChildren<LODGroup>(true);
 			LOD[] levels = graded != null ? graded.GetLODs() : null;
 			IReadOnlyList<Renderer> near = levels != null && levels.Length > 0 ? levels[0].renderers : source.GetComponentsInChildren<Renderer>(true);
 			Bounds size = default;
 			bool any = false;
 			Vector3 shift = Middle(piece.Id, source, near);
-			var shown = new List<Renderer> { Level(root, "Near", source, near, shift, wear, files, name, ref size, ref any) };
+			(List<DungeonMeshPart> parts, List<Material> worn) = Gather(source, near, shift, wear);
+			(List<DungeonMeshPart> parts, List<Material> worn) rough = default;
 			if (levels != null && levels.Length > 1)
 			{
-				Bounds rough = default;
-				bool some = false;
 				// Its next level, not its last: that one is for a camp across a valley, where a rack shows none of its spears.
-				shown.Add(Level(root, "Far", source, levels[1].renderers, shift, wear, files, name, ref rough, ref some));
+				rough = Gather(source, levels[1].renderers, shift, wear);
+			}
+			if (parts.Count > 0)
+			{
+				size = SwapShape.BoundsOf(parts);
+				any = true;
+			}
+			if (swap != null && any)
+			{
+				(KitPiece given, IReadOnlyList<Material> own) = SwapWriter.Shown(name, parts, worn, rough.parts, swap, files);
+				if (given != null)
+				{
+					// It stops people, and stands in rooms, as the old one did.
+					(parts, worn) = Worn(given, own);
+					rough = given.Far != given ? Worn(given.Far, own) : default;
+				}
+			}
+			var root = new GameObject(name);
+			files.Add(root, path);
+			var shown = new List<Renderer> { Level(root, "Near", parts, worn, folder, files) };
+			if (rough.parts != null)
+			{
+				shown.Add(Level(root, "Far", rough.parts, rough.worn, folder, files));
 			}
 			shown.RemoveAll(r => r == null);
 			if (shown.Count > 1)
@@ -165,7 +203,13 @@ namespace FishMMO.Shared.Dungeons
 			box.size = size;
 		}
 
-		private static Renderer Level(GameObject root, string level, GameObject source, IReadOnlyList<Renderer> renderers, Vector3 shift, Func<string, Material> wear, KitFiles files, string name, ref Bounds size, ref bool any)
+		private static (List<DungeonMeshPart> parts, List<Material> worn) Worn(KitPiece piece, IReadOnlyList<Material> own)
+		{
+			List<DungeonMeshPart> parts = piece.Parts.FindAll(p => p.Triangles.Count > 0);
+			return (parts, parts.ConvertAll(p => own[p.Variant - SwapShape.OwnFrom]));
+		}
+
+		private static (List<DungeonMeshPart> parts, List<Material> worn) Gather(GameObject source, IReadOnlyList<Renderer> renderers, Vector3 shift, Func<string, Material> wear)
 		{
 			Matrix4x4 home = Matrix4x4.Translate(shift) * source.transform.worldToLocalMatrix;
 			var parts = new List<DungeonMeshPart>();
@@ -238,16 +282,19 @@ namespace FishMMO.Shared.Dungeons
 					worn.RemoveAt(i);
 				}
 			}
+			return (parts, worn);
+		}
+
+		private static Renderer Level(GameObject root, string level, List<DungeonMeshPart> parts, List<Material> worn, string folder, KitFiles files)
+		{
 			if (parts.Count == 0)
 			{
 				return null;
 			}
 			Mesh merged = KitPrefabs.MeshOf(parts);
-			size = merged.bounds;
-			any = true;
 			var child = new GameObject(level);
 			child.transform.SetParent(root.transform, false);
-			files.Add(merged, $"{KitFiles.Furniture}/Meshes/{name} {level}.asset", child.AddComponent<MeshFilter>());
+			files.Add(merged, $"{folder}/Meshes/{root.name} {level}.asset", child.AddComponent<MeshFilter>());
 			MeshRenderer drawn = child.AddComponent<MeshRenderer>();
 			drawn.sharedMaterials = worn.ToArray();
 			drawn.lightProbeUsage = LightProbeUsage.Off;

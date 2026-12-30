@@ -19,6 +19,10 @@ namespace FishMMO.Shared.Dungeons
 		private int areasLaid;
 		/// <summary>How many storeys high each area is and which storey its highest gate is on, in the order one comes to them.</summary>
 		private const int MonumentLow = 28;
+		/// <summary>How many storeys high a cavern is: a tenth to a quarter of what it measures across, and never lower than a hall.</summary>
+		private int CavernHigh(DungeonRandom numbers) => Math.Max(MonumentLow, Math.Min(60, Cavern * numbers.Range(16, 30) / 100));
+		/// <summary>How many cells wide the one cavern is, or 0 when it has great areas of the usual size.</summary>
+		private int Cavern => (int)(settings.Cavern / DungeonPlan.CellSize);
 		private int[] areaHeights = new int[0], areaTops = new int[0];
 		/// <summary>The storey one comes into each area on, and after them the one the last is left on: the rooms between two areas lie on it, and both have a gate there.</summary>
 		private int[] areaPasses = new int[0];
@@ -41,6 +45,10 @@ namespace FishMMO.Shared.Dungeons
 			{
 				// Any height there is, the greatest least often.
 				areaHeights[i] = Math.Max(settings.Floors + 3, Math.Min(numbers.Range(AreaLow, AreaHigh), numbers.Range(AreaLow, AreaHigh)));
+				if (Cavern > 0)
+				{
+					areaHeights[i] = Math.Max(settings.Floors + 3, CavernHigh(numbers));
+				}
 				if (settings.AreaKinds.Count > 0 && settings.AreaKinds.TrueForAll(kind => AreaDesigns.Get(kind)?.Walk == AreaWalk.Monument))
 				{
 					areaHeights[i] = Math.Max(areaHeights[i], MonumentLow + numbers.Range(0, 8));
@@ -191,7 +199,7 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>The ground one takes up, in cells.</summary>
 		private static float AreaGround(DungeonSettings settings, int height)
 		{
-			float wide = (float)(((AreaLeast + AreaMost) / 2 + height / 12 + 4) * settings.RoomScale);
+			float wide = settings.Cavern > 0 ? (float)(settings.Cavern / DungeonPlan.CellSize) : (float)(((AreaLeast + AreaMost) / 2 + height / 12 + 4) * settings.RoomScale);
 			return (float)(wide * wide);
 		}
 
@@ -281,6 +289,11 @@ namespace FishMMO.Shared.Dungeons
 				}
 			}
 			int edge = Math.Min(160, widest * 2 + 24);
+			if (Cavern > 0)
+			{
+				widest = Cavern;
+				edge = widest * 3 / 2 + 48;
+			}
 			if (widest > 0 && edge > plan.SizeX)
 			{
 				plan = new DungeonPlan(edge, plan.SizeY, edge);
@@ -362,8 +375,15 @@ namespace FishMMO.Shared.Dungeons
 			}
 			sizeX = sizeX * Wider(areaKinds[order]) / 100;
 			sizeZ = sizeZ * Wider(areaKinds[order]) / 100;
+			if (Cavern > 0)
+			{
+				// Not quite as wide as it is long, and that size whatever the scale of the rooms.
+				sizeX = Cavern * 100 / (100 - areaSize * 16) * (100 - areaSize * 6) / 100;
+				sizeZ = sizeX * numbers.Range(80, 100) / 100;
+				scale = 100 * (100 - areaSize * 16);
+			}
 			int least = areaKinds[order].Walk == AreaWalk.Monument ? areaKinds[order].Monument == MonumentKind.Castle ? areaSize < 2 ? 41 : 38 : 38 : 14;
-			var wish = new AreaWish { SizeX = Math.Max(least, sizeX * scale / 10000), SizeZ = Math.Max(least, sizeZ * scale / 10000), Levels = height, Top = areaTops[order], Gates = Math.Min(26, 7 + height / 4), In = areaPasses[order], Out = areaPasses[order + 1] };
+			var wish = new AreaWish { SizeX = Math.Max(least, sizeX * scale / 10000), SizeZ = Math.Max(least, sizeZ * scale / 10000), Levels = height, Top = areaTops[order], Gates = Cavern > 0 ? Math.Min(48, 12 + Cavern / 6) : Math.Min(26, 7 + height / 4), In = areaPasses[order], Out = areaPasses[order + 1], Moving = (int)(settings.Moving * 100f + 0.5f) };
 			RoomPreset area = shelf.Area(areaKinds[order], wish, DungeonRandom.Mix(own, (ulong)areaSize));
 			for (int turn = 0; turn < 8 && area != null; turn += 4)
 			{

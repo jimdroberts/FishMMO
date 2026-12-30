@@ -113,3 +113,48 @@ MonoBehaviour:
     ScenePath: Assets/Scenes/WorldScene/Belron/Belron 1.unity
     RequiredBundleId: 0
     DeliveryMode: 1
+  - SceneId: 21
+    SceneGuid: 81f5e7e54d11dda069ce15757fd247cd
+    ScenePath: Assets/Scenes/WorldScene/Moron/Hole Sepulchre.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 22
+    SceneGuid: 736d9986f3b3ef9da968322f9ece0d5d
+    ScenePath: Assets/Scenes/WorldScene/Moron/The Misty Holmosscave.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 23
+    SceneGuid: e6a10e37a7eeacee89e74314566a61e9
+    ScenePath: Assets/Scenes/WorldScene/Moron/Win Kurgan.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 24
+    SceneGuid: c7c58757d7ea4d7b9b0aeed15f175720
+    ScenePath: Assets/Scenes/WorldScene/Moron/Air Elemental Alcove.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 25
+    SceneGuid: 141139c7c15baf021abbacb4312faa16
+    ScenePath: Assets/Scenes/WorldScene/Moron/Crevice of Celestials.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 26
+    SceneGuid: 5fa2938de8c16b8b1b39026a0fb8b24f
+    ScenePath: Assets/Scenes/WorldScene/Moron/Oak Crypt.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 27
+    SceneGuid: 31179603302c6e0c4a71d8c06d0d16b3
+    ScenePath: Assets/Scenes/WorldScene/Moron/Saliir's Barrow.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 28
+    SceneGuid: 7c56573a1d0c84d60b273bd7d625a509
+    ScenePath: Assets/Scenes/WorldScene/Moron/The Hail-black Stanice cave.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 29
+    SceneGuid: 161b6dce9572d97778d3ca7a4e2dd545
+    ScenePath: Assets/Scenes/WorldScene/Moron/Antenna Tumulus of the Empty Bone.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1

@@ -63,6 +63,47 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}) { Shines = true, Share = 0.5f, Groves = true, Cliff = 2, Apart = 2f };
 
+		/// <summary>A wind that carries one up: rings of mist that turn in it, and what it has picked up.</summary>
+		public static readonly AreaPiece Updraft = new AreaPiece("Updraft", PiecePlace.Open, (s, w, r) =>
+		{
+			Color pale = Color.Lerp(new Color(0.82f, 0.88f, 0.94f), w.Magic, 0.3f);
+			w.Air.Colour = AreaWorks.Of(pale, 0.6f, 0.11f);
+			w.Air.Beam(s.At - Vector3.up * 2f, s.At + Vector3.up * (s.High + 2f), s.Wide * 0.7f, s.Wide * 1.05f, 6);
+			// Strands that wind round it, some one way and some the other.
+			int strands = w.Stone.Far ? 3 : 6;
+			for (int i = 0; i < strands; i++)
+			{
+				float off = s.Wide * r.Range(0.55f, 0.95f), from = r.Range(0f, 0.25f) * s.High, to = s.High * r.Range(0.75f, 1f), turns = (to - from) / r.Range(7f, 11f), start = r.Range(0f, 6.28f);
+				int steps = Mathf.Clamp((int)((to - from) / 1.4f), 6, 40);
+				w.Air.Pivot = new Vector4(s.At.x, s.At.y, s.At.z, r.Range(14, 24));
+				w.Air.Axis = new Vector4(0f, 1f, 0f, 0f);
+				w.Air.Colour = AreaWorks.Of(pale, 0.95f, r.Range(0.16f, 0.3f));
+				Vector3 last = default;
+				for (int k = 0; k <= steps; k++)
+				{
+					float t = k / (float)steps, a = start + t * turns * 6.28f;
+					Vector3 at = s.At + new Vector3(Mathf.Cos(a) * off, Mathf.Lerp(from, to, t), Mathf.Sin(a) * off);
+					if (k > 0)
+					{
+						w.Air.Beam(last, at, 0.09f + 0.16f * Mathf.Sin((t - 0.5f / steps) * Mathf.PI), 0.09f + 0.16f * Mathf.Sin(t * Mathf.PI), 2);
+					}
+					last = at;
+				}
+			}
+			w.Air.Still();
+			// Leaves, or whatever lies about, on their way up.
+			w.Dye(w.Design.Leaf);
+			for (int i = w.Stone.Far ? 0 : (int)(s.High * 1.6f); i > 0; i--)
+			{
+				float a = r.Range(0f, 6.28f), off = s.Wide * r.Range(0.2f, 0.95f), size = r.Range(0.04f, 0.1f);
+				Vector3 at = s.At + new Vector3(Mathf.Cos(a) * off, r.Range(0f, s.High), Mathf.Sin(a) * off);
+				w.Paint.Pivot = new Vector4(s.At.x, s.At.y, s.At.z, r.Range(16, 26));
+				w.Paint.Axis = new Vector4(0f, 1f, 0f, r.Range(0.4f, 1.6f));
+				w.Paint.Rod(new[] { at, at + new Vector3(size, size * 0.6f, 0f), at + new Vector3(size * 2f, 0f, size) }, new[] { 0.004f, size * 0.4f, 0.004f }, 3);
+			}
+			w.Paint.Still();
+		}) { Stone = false, Shines = true, Passes = true };
+
 		/// <summary>Steam that rises out of what lies below.</summary>
 		public static readonly AreaPiece Vents = new AreaPiece("Vents", PiecePlace.Open, (s, w, r) =>
 		{

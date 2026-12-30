@@ -76,7 +76,7 @@ namespace FishMMO.Shared
 	{
 		/// <summary>
 		/// Why this controller's step cannot be taken from plain data: a movement mode the compiled step leaves to the motor
-		/// (flight, swimming, climbing, an ability rush, a flying mount, a crouch or stand about to resize the capsule), or a
+		/// (flight, swimming, climbing, an ability rush, a flying mount, a rising wind, a crouch or stand about to resize the capsule), or a
 		/// setting it does not cover (colliders passed through, leaning to the ground). <see cref="MotorKernelRefusal.None"/>
 		/// when it can. Read after the step's head (<see cref="KinematicCharacterMotor.RunPreStep"/>), which may have started
 		/// a swim or a climb.
@@ -93,7 +93,7 @@ namespace FishMMO.Shared
 				refusal |= MotorKernelRefusal.NotPrepared;
 			}
 			if (CurrentCharacterState != KCCCharacterState.Default || isFlying || isSwimming || climb.IsClimbing || motionTicks > 0 ||
-				(mounted && mountMotion.Flies) || isCrouching != crouchInputDown)
+				(mounted && mountMotion.Flies) || isCrouching != crouchInputDown || Updraft.Near(StepScene, Motor.TransientPosition))
 			{
 				refusal |= MotorKernelRefusal.MovementMode;
 			}

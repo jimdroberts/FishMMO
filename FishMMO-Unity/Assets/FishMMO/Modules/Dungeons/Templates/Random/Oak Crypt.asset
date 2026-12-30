@@ -1,0 +1,116 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a0fad4e1f398fa17b62fd2be4057f67, type: 3}
+  m_Name: Oak Crypt
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.RandomDungeonDesign
+  SceneName: Oak Crypt
+  DisplayName: Oak Crypt
+  Description: Three glades, a white stag, and no way out while it is watching.
+  Variants:
+  - Name: Hart's Dance
+    Weight: 1
+    Settings:
+      MainRooms: 8
+      SideRooms: 3
+      Floors: 4
+      Direction: 2
+      LockedDoors: 1
+      SecretRooms: 2
+      Loops: 5
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 4
+      Traps: 0.1
+      RoomScale: 1.35
+      Ruin: 0.6
+      Fits: 0
+      FitsWide: 0
+      BossFits: 0
+      ShortWays: 0
+      Style: 8
+      Presets: 1
+      Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Moving: 0.5
+      Areas: 0
+      AreaKinds: 
+      Cavern: 0
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Forest - Open
+          Share: 0.7
+          Where: 1
+          Forms: 02y
+        - Kit: Dungeons/Kit/Forest - Built
+          Share: 0.3
+          Where: 3
+          Forms: 00y
+        Changes: 2
+      Uses: []
+    Kits:
+    - {fileID: 11400000, guid: a20df65e863379489a42fe9037db9ad9, type: 2}
+    - {fileID: 11400000, guid: 4fcea10a8cb4a478fb4a3b17b953f92c, type: 2}
+    Creatures: []
+    Champions: []
+    Bosses: []
+    Races:
+    - {fileID: 11400000, guid: d51df2cb2c9a4311a330a2b394c0ee6d, type: 2}
+    - {fileID: 11400000, guid: 503fae51595e4b47ae446fd21af4d1a7, type: 2}
+    BossRace: {fileID: 11400000, guid: ed52611b5bef440fa2ec390a9963003e, type: 2}
+    Dwellers:
+      Creatures:
+      - Prefab: {fileID: 4811273059840484731, guid: 1addab48bd4f18efc9b32b24a3db324d, type: 3}
+        Weight: 1
+        Race: {fileID: 11400000, guid: d51df2cb2c9a4311a330a2b394c0ee6d, type: 2}
+        Height: 1.8900001
+        Width: 0.851
+      - Prefab: {fileID: 4811273059840484731, guid: 4b57c8ecae5e47a07a617e8338fcf5f9, type: 3}
+        Weight: 1
+        Race: {fileID: 11400000, guid: 503fae51595e4b47ae446fd21af4d1a7, type: 2}
+        Height: 1.8900001
+        Width: 0.851
+      Champions:
+      - Prefab: {fileID: 4811273059840484731, guid: 1addab48bd4f18efc9b32b24a3db324d, type: 3}
+        Weight: 1
+        Race: {fileID: 11400000, guid: d51df2cb2c9a4311a330a2b394c0ee6d, type: 2}
+        Height: 1.8900001
+        Width: 0.851
+      - Prefab: {fileID: 4811273059840484731, guid: 4b57c8ecae5e47a07a617e8338fcf5f9, type: 3}
+        Weight: 1
+        Race: {fileID: 11400000, guid: 503fae51595e4b47ae446fd21af4d1a7, type: 2}
+        Height: 1.8900001
+        Width: 0.851
+      Bosses:
+      - Prefab: {fileID: 4811273059840484731, guid: d5fbc929175a74bd3af5e139c0147e81, type: 3}
+        Weight: 1
+        Race: {fileID: 11400000, guid: ed52611b5bef440fa2ec390a9963003e, type: 2}
+        Height: 2.1060002
+        Width: 0.948
+  SuiteBiome: Forest
+  HostScene: Moron 2
+  HostSite: 760359341
+  Changes: 0
+  Seed: 359452201848
+  Creatures: []
+  Champions: []
+  Bosses: []
+  Races: []
+  BossRace: {fileID: 0}
+  Chest: {fileID: 8720837753690381471, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+  Fixtures: {fileID: 11400000, guid: 56d5740f1e8d0f9d9b8de4ae1330a3c0, type: 2}
+  Completed: {fileID: 11400000, guid: 5a48f1e06e8baa7a99180003a23aaaa0, type: 2}

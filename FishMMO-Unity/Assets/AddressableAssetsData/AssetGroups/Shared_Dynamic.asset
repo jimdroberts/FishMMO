@@ -100,12 +100,6 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
-  - m_GUID: 22ae2a7682fef184fab5e0868f2666d3
-    m_Address: Assets/Scenes/WorldScene/Moron/Moron 3 Terrain/Moron 3 Biome Map.asset
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
   - m_GUID: 2310c668c9b9eeec79419122a336e0d7
     m_Address: Dungeons/Suite/River
     m_ReadOnly: 0
@@ -473,6 +467,12 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: c546ecd243e6e0643a7b0d2e52818621
     m_Address: Dungeons/Suite/Farmland
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c5f02e7d9d2d0517abcd673b507e74ee
+    m_Address: Assets/Scenes/WorldScene/Moron/Moron 3 Terrain/Moron 3 Biome Map.asset
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

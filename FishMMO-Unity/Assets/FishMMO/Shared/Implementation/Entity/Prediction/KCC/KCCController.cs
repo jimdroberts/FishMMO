@@ -2080,7 +2080,16 @@ namespace FishMMO.Shared
 					MaxAirMoveSpeed, Motor.GroundingStatus.FoundAnyGround, Motor.GroundingStatus.GroundNormal);
 			}
 
-			BeginGravityStep(ref currentVelocity, AirGravity(abilityType), deltaTime);
+			// A wind that rises carries whoever is in it, unless they crouch to fall through it, or nobody steers them.
+			if (!isCrouching && !controlsSuppressedThisTick &&
+				Updraft.TryGet(StepScene, Motor.TransientPosition, currentVelocity, out Vector3 lifted))
+			{
+				BeginGravityStep(ref currentVelocity, lifted, deltaTime);
+			}
+			else
+			{
+				BeginGravityStep(ref currentVelocity, AirGravity(abilityType), deltaTime);
+			}
 
 			currentVelocity *= DragFactor(AirDrag, deltaTime);
 		}

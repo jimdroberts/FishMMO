@@ -22,8 +22,22 @@ MonoBehaviour:
     - Scene_Shared
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 141139c7c15baf021abbacb4312faa16
+    m_Address: Crevice of Celestials
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Scene_Shared
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 1543472ad0644ec4fbae5c4413d88243
     m_Address: MainBootstrap
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Scene_Shared
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 161b6dce9572d97778d3ca7a4e2dd545
+    m_Address: Antenna Tumulus of the Empty Bone
     m_ReadOnly: 0
     m_SerializedLabels:
     - Scene_Shared
@@ -50,6 +64,13 @@ MonoBehaviour:
     - Scene_Shared
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 31179603302c6e0c4a71d8c06d0d16b3
+    m_Address: Saliir's Barrow
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Scene_Shared
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 4421ff33e86120247a8ae615ef06f2c7
     m_Address: Dungeon
     m_ReadOnly: 0
@@ -64,8 +85,50 @@ MonoBehaviour:
     - Scene_Shared
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 5fa2938de8c16b8b1b39026a0fb8b24f
+    m_Address: Oak Crypt
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Scene_Shared
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 736d9986f3b3ef9da968322f9ece0d5d
+    m_Address: The Misty Holmosscave
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Scene_Shared
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7c56573a1d0c84d60b273bd7d625a509
+    m_Address: The Hail-black Stanice cave
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Scene_Shared
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 81f5e7e54d11dda069ce15757fd247cd
+    m_Address: Hole Sepulchre
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Scene_Shared
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: a62283ffe50a807b8a46c72e7873dd64
     m_Address: Ithaewyn 1
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Scene_Shared
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c7c58757d7ea4d7b9b0aeed15f175720
+    m_Address: Air Elemental Alcove
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Scene_Shared
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: e6a10e37a7eeacee89e74314566a61e9
+    m_Address: Win Kurgan
     m_ReadOnly: 0
     m_SerializedLabels:
     - Scene_Shared
