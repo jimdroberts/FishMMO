@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11222f2e61021b74dab28957b1bece4e, type: 3}
+  m_Name: Lunge
+  m_EditorClassIdentifier: FishMMO.Abilities::FishMMO.Shared.AbilityTemplate
+  icon:
+    m_AssetGUID: d39236c74615ab6384b644071b96dafb
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Description: 'Throw yourself 4 m forward: the first foe in your path takes 8 physical damage.'
+  ActivationTime: 0
+  LifeTime: 0.4
+  Speed: 0
+  Cooldown: 6
+  Modifiers: []
+  Price: 0
+  ActivationConditions:
+  - rid: 1287296820864352274
+  AbilityObjectPrefab: {fileID: 7477845698768692465, guid: 75aff5bd1b61f1c48b1950fa4b07dc9c, type: 3}
+  AbilitySpawnTarget: 3
+  RequiresTarget: 0
+  InterruptedByDamage: 0
+  AdditionalEventSlots: 1
+  HitCount: 1
+  StrikesCharactersOnly: 1
+  Type: 3
+  ChargeStages: 0
+  Guard:
+    ReducePercent: 75
+    ArcDegrees: 150
+    CostResource: {fileID: 0}
+    CostPerHit: 5
+    CostPerDamage: 0.5
+  PulseSeconds: 0
+  IntentOverride: 0
+  OnTickEvents:
+  - {fileID: 11400000, guid: d30c8a87da6a468beb728a1702286dc7, type: 2}
+  OnHitEvents:
+  - {fileID: 11400000, guid: d2c9a63f35eb8224aa785157a719ec2b, type: 2}
+  - {fileID: 11400000, guid: cb75fdc031d97dea9be5624ccb816c96, type: 2}
+  OnPreSpawnEvents: []
+  OnSpawnEvents:
+  - {fileID: 11400000, guid: 99ec2afba208682d3804011718eafe7f, type: 2}
+  OnDestroyEvents: []
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 1287296820864352274
+      type: {class: HasResourceCondition, ns: FishMMO.Shared, asm: FishMMO.Shared}
+      data:
+        TargetSelector:
+          rid: -2
+        Combine: 0
+        Invert: 0
+        Template: {fileID: 11400000, guid: f9116fa7190f01a4a93eb32cafac787b, type: 2}
+        RequiredAmount: 12

@@ -97,6 +97,12 @@ namespace FishMMO.Shared.WorldDesign
 		public readonly List<PointOfInterestKeepOut> KeepClear = new List<PointOfInterestKeepOut>();
 
 		/// <summary>
+		/// Ways and bare ground of the caller's own, scene metres, for a <see cref="SceneryOnly"/> cut: surfaced, and kept
+		/// clear of grass and trees, as the ways a planned scene lays are.
+		/// </summary>
+		public readonly List<ScenePath> Ways = new List<ScenePath>();
+
+		/// <summary>
 		/// True for ground that is only looked at, round something the caller builds itself: terrain, biomes, plants, water and
 		/// horizon, and nothing to play on. No points of interest, lots, wildlife, NavMesh, shelter, portal views or boundary, and
 		/// the caller writes the atlas entry and registers what was written (<see cref="SceneGenerationResult.Wrote"/>).

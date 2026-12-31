@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8af2ae14ee4e8ac4884479b1c275296e, type: 3}
+  m_Name: Rusty Sword
+  m_EditorClassIdentifier: 
+  IsIdentifiable: 0
+  Generate: 1
+  MaxStackSize: 1
+  Price: 0
+  IconPools: 
+  icon:
+    m_AssetGUID: aed56a8a3dd1d4e50cc85ec3a76ab1e4
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  MeshReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Attributes: []
+  Slot: 7
+  MaxItemAttributes: 0
+  RandomAttributeDatabases: []
+  ModelSeed: 0
+  ModelPools: 
+  EquipmentMeshes:
+  - m_AssetGUID: 765031d55de4c1180bc20d86f12d9ff1
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  HiddenRegions: 
+  BlendShapes:
+    Entries: []
+  WornShapes:
+    Entries: []
+  AttackPower: {fileID: 11400000, guid: 23b76e39682ae764690280034e76f280, type: 2}
+  AttackSpeed: {fileID: 11400000, guid: 8a24237090e0f5a45a5ea60c0137f86e, type: 2}
+  AttachBoneName: RightHand

@@ -446,6 +446,7 @@ namespace FishMMO.Bot
 				Features = choice.Features,
 				SceneName = choice.Spawn.SceneName,
 				SpawnerName = choice.Spawn.SpawnerName,
+				SkipTutorial = !options.Tutorial,
 			}, Channel.Reliable);
 		}
 

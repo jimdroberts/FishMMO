@@ -224,6 +224,13 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 17926c3d8bd1d7710bf8a556eae95459
+    m_Address: Gale Palm Gust
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 17d16850692b5848a423f51565ad367f
     m_Address: World Sound/Rain On Water Light
     m_ReadOnly: 0
@@ -658,6 +665,13 @@ MonoBehaviour:
     - ClientWorldGUI_Panels
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 453bce5c7e9ace386962abb28128d271
+    m_Address: Blighted Boar.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 45abd51c277e5befa0a2cfff7e45a73b
     m_Address: World Sound/Rain On Dirt Light
     m_ReadOnly: 0
@@ -962,6 +976,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 685ee5600fb378626a2e0a8eb9952274
     m_Address: Searing Beam Line
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 688e0d5a2278214d0a17fce3b4043923
+    m_Address: Stone Spike Burst
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Dynamic
@@ -1355,6 +1376,13 @@ MonoBehaviour:
     m_Address: UIArenaHud
     m_ReadOnly: 0
     m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 943688ec6d65dc2119c2066558c355ba
+    m_Address: UITutorial
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ClientWorldGUI_Panels
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 9566467d5e9e6e5c8a346bfab74a6ed3
@@ -2162,6 +2190,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: f5d5e58417da47d0ba72e0bf990d825e
     m_Address: UIHotkeyBar
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ClientWorldGUI_Panels
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f6151fc457a292a0f99eac2837662b6c
+    m_Address: UITutorialWindow
     m_ReadOnly: 0
     m_SerializedLabels:
     - ClientWorldGUI_Panels

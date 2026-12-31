@@ -300,8 +300,9 @@ namespace FishMMO.Shared.WorldDesign
 			}
 			if (Request.SceneryOnly)
 			{
-				// Ground only looked at: no sites, no ways.
+				// Ground only looked at: no sites, and no ways but the caller's own.
 				Plan = new PointOfInterestPlan();
+				Plan.Paths.AddRange(Request.Ways);
 				return;
 			}
 			if (water != null && !water.Any)

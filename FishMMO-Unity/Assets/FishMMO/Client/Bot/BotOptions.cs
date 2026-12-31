@@ -62,6 +62,9 @@ namespace FishMMO.Bot
 		/// <summary>Race to create the character as (by name), or null for a seeded choice.</summary>
 		public string Race;
 
+		/// <summary>Plays its race's tutorial from start to finish and quits (0: finished, 6: stuck). Other bots skip it.</summary>
+		public bool Tutorial;
+
 		/// <summary>Starting location to create the character at (spawner name), or null for a seeded choice.</summary>
 		public string Spawner;
 
@@ -73,7 +76,7 @@ namespace FishMMO.Bot
 	/// Reads a bot's command line:
 	/// <c>-bot -botAccount &lt;name&gt; -botPassword &lt;pw&gt; -botSeed &lt;n&gt; -botCharacter &lt;name&gt; -loginHost &lt;host:port&gt;</c>
 	/// and the optional <c>-apiHost &lt;url&gt;</c>, <c>-botWorld empty|full</c>, <c>-botFps &lt;n&gt;</c>, <c>-botNoCast</c>,
-	/// <c>-botNoChat</c>, <c>-botIdle</c>, <c>-botRace &lt;name&gt;</c>, <c>-botSpawner &lt;name&gt;</c>, <c>-botQuitAfter &lt;seconds&gt;</c>.
+	/// <c>-botNoChat</c>, <c>-botIdle</c>, <c>-botTutorial</c>, <c>-botRace &lt;name&gt;</c>, <c>-botSpawner &lt;name&gt;</c>, <c>-botQuitAfter &lt;seconds&gt;</c>.
 	/// </summary>
 	/// <remarks>
 	/// Pure: no Unity, no environment read except through the password fallback the caller passes in, so it is tested
@@ -144,6 +147,11 @@ namespace FishMMO.Bot
 				if (Is(arg, "-botNoChat"))
 				{
 					parsed.Chat = false;
+					continue;
+				}
+				if (Is(arg, "-botTutorial"))
+				{
+					parsed.Tutorial = true;
 					continue;
 				}
 				if (Is(arg, "-botIdle"))

@@ -198,12 +198,13 @@ namespace FishMMO.Client
 		/// <summary>Before the animation is evaluated: stands it, still, on the ground.</summary>
 		public void Pose(float deltaTime)
 		{
-			if (body == null)
-			{
-				return;
-			}
-			var motion = new CharacterMotion { Grounded = true, StillWater = float.NaN };
-			body.Pose(in motion, deltaTime);
+			Pose(new CharacterMotion { Grounded = true, StillWater = float.NaN }, deltaTime);
+		}
+
+		/// <summary>Before the animation is evaluated: moves it as <paramref name="motion"/> says.</summary>
+		public void Pose(in CharacterMotion motion, float deltaTime)
+		{
+			body?.Pose(in motion, deltaTime);
 		}
 
 		/// <summary>After the animation has posed it: sets its feet on the ground under them.</summary>

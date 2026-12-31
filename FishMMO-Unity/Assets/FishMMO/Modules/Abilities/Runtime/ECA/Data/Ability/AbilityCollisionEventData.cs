@@ -52,6 +52,33 @@ namespace FishMMO.Shared
 		/// </summary>
 		public bool IsSplash { get; set; }
 
+		// The damage types whose attribute this hit has already been given (see TryClaimAttributeDamage).
+		private DamageAttributeTemplate firstClaimed, secondClaimed;
+
+		/// <summary>
+		/// Whether the attacker's damage attribute of this type may still be added to this hit, and takes it. One blow of a
+		/// sword is one blow however many effects its ability is made of (Stab with Backstab crafted onto it): the sword's
+		/// point is added once, and once more only for damage of another type.
+		/// </summary>
+		public bool TryClaimAttributeDamage(DamageAttributeTemplate type)
+		{
+			if (type == null || type == firstClaimed || type == secondClaimed)
+			{
+				return false;
+			}
+			if (firstClaimed == null)
+			{
+				firstClaimed = type;
+				return true;
+			}
+			if (secondClaimed == null)
+			{
+				secondClaimed = type;
+				return true;
+			}
+			return false;
+		}
+
 		/// <summary>
 		/// Initializes event data for a hit with no single impact point — a self-target dispatch or
 		/// an area effect, where the whole overlap resolves at once.
@@ -100,6 +127,8 @@ namespace FishMMO.Shared
 			AbilityObject = abilityObject;
 			IsAuthoritativeEcho = isAuthoritativeEcho;
 			IsSplash = false;
+			firstClaimed = null;
+			secondClaimed = null;
 			TargetCharacter = hitCharacter;
 			Target = hitCharacter?.GameObject;
 			RNG = rng;

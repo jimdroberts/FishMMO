@@ -57,7 +57,7 @@ namespace FishMMO.UnitTests.Harness
 		public Transform Transform { get; set; }
 		public GameObject GameObject => null;
 		public Connection Owner => null;
-		public NetworkSystemObject NetworkObject => null;
+		public NetworkSystemObject NetworkObject { get; set; }
 		public NetworkSystem NetworkSystem => null;
 		public HashSet<Connection> Observers => null;
 		public bool IsTeleporting => false;

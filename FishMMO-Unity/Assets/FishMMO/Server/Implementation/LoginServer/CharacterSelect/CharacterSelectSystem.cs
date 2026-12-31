@@ -429,6 +429,12 @@ namespace FishMMO.Server.Implementation.LoginServer
 							r = await mercenaryService.DeleteAsync(characterId);
 							if (!r.IsSuccess) await Log.Warning("CharacterSelectSystem", $"Failed to delete the mercenary for character {characterId}: [{r.ErrorCode}] {r.ErrorMessage}");
 						}
+						// The tutorial's progress (the Tutorial module). Optional, as the mark is.
+						if (TryGetDbService(out ICharacterTutorialService tutorialService))
+						{
+							r = await tutorialService.DeleteAsync(characterId);
+							if (!r.IsSuccess) await Log.Warning("CharacterSelectSystem", $"Failed to delete the tutorial progress for character {characterId}: [{r.ErrorCode}] {r.ErrorMessage}");
+						}
 						r = await archetypeService.DeleteAsync(characterId, deleteVersion);
 						if (!r.IsSuccess) await Log.Warning("CharacterSelectSystem", $"Failed to delete archetypes for character {characterId}: [{r.ErrorCode}] {r.ErrorMessage}");
 					}

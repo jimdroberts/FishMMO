@@ -89,6 +89,37 @@ namespace FishMMO.UnitTests
 			Assert.That(offenders, Is.Empty, "no hit, tick or spawn events and no crafting slots: the ability can never act");
 		}
 
+		/// <summary>
+		/// Abilities whose object stays where it appears on purpose, though they have a Speed: it gives them their Range.
+		/// </summary>
+		private static readonly HashSet<string> StaysOnPurpose = new HashSet<string>
+		{
+			"Ember Orb", // Hangs in the air until the player adds Forward Motion, which needs the Speed.
+			"Stone Spike", // Opens under the target, as far off as its Range.
+		};
+
+		[Test]
+		public void WhatStaysOnPurpose_HasAReasonForItsSpeed()
+		{
+			List<string> offenders = new List<string>();
+			HashSet<string> found = new HashSet<string>();
+			foreach (AbilityTemplate t in ShippedAbilities())
+			{
+				if (!StaysOnPurpose.Contains(t.name))
+				{
+					continue;
+				}
+				found.Add(t.name);
+				bool atTheTarget = t.AbilitySpawnTarget == AbilitySpawnTarget.Target && t.RequiresTarget;
+				if (HasMoveAction(t) || t.Speed <= 0f || !(atTheTarget || t.AdditionalEventSlots > 0))
+				{
+					offenders.Add(t.name);
+				}
+			}
+			Assert.That(offenders, Is.Empty, "no longer stays, or neither appears at its target nor has a slot for the event that moves it: take it off the list or mend it");
+			Assert.That(found, Is.EquivalentTo(StaysOnPurpose), "listed, but no such ability ships");
+		}
+
 		[Test]
 		public void SpeedAndMoveEvent_AgreeOnWhetherTheObjectTravels()
 		{
@@ -97,7 +128,7 @@ namespace FishMMO.UnitTests
 			{
 				bool travels = t.Speed > 0f && t.AbilityObjectPrefab != null;
 				bool moves = HasMoveAction(t);
-				if (travels != moves)
+				if (travels != moves && !StaysOnPurpose.Contains(t.name))
 				{
 					offenders.Add($"{t.name} (Speed {t.Speed}, prefab {(t.AbilityObjectPrefab ? "set" : "none")}, move event {moves})");
 				}

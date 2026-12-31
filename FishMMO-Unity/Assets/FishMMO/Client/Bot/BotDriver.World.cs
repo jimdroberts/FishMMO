@@ -45,6 +45,8 @@ namespace FishMMO.Bot
 		private float nextBindLookAt;
 		private float nextScanAt;
 		private float boundAt;
+		/// <summary>What it does instead of wandering, for as long as it runs; null for an ordinary bot.</summary>
+		private IBotErrand errand;
 
 		private Transform targetTransform;
 		private bool hasTarget;
@@ -107,6 +109,19 @@ namespace FishMMO.Bot
 				return;
 			}
 
+			if (errand != null)
+			{
+				errand.Update(now);
+				if (errand.Outcome is int code)
+				{
+					Say($"errand over with {code}: {errand.Describe()}");
+					EnterStage(Stage.Stopped);
+					UnbindCharacter();
+					Application.Quit(code);
+				}
+				return;
+			}
+
 			if (targetTransform != null)
 			{
 				if (targetTransform.gameObject.activeInHierarchy)
@@ -163,6 +178,10 @@ namespace FishMMO.Bot
 				return "not in the world.";
 			}
 			Vector3 at = boundCharacter.Transform.position;
+			if (errand != null)
+			{
+				return $"at ({at.x:0.0}, {at.y:0.0}, {at.z:0.0}) in '{boundCharacter.GameObject.scene.name}': {errand.Describe()}";
+			}
 			return $"in the world {now - boundAt:0} s at ({at.x:0}, {at.y:0}, {at.z:0}), {(damage == null || damage.IsAlive ? "alive" : "dead")}; " +
 				$"hotbar abilities {castCount}, casts {castsStarted}/{castsTried}, chat lines {chatsSent}, respawns {respawnsAsked}, " +
 				$"target {(hasTarget ? "yes" : "none")}; prediction corrections {PredictionHealth.CorrectionsPerMinute}/min " +
@@ -257,6 +276,8 @@ namespace FishMMO.Bot
 			}
 			brainSettings ??= new BotBrainSettings { CastEnabled = options.Cast, ChatEnabled = options.Chat };
 			brain = new BotBrain(options.Seed, brainSettings);
+			errand ??= BotErrands.Make?.Invoke(options);
+			errand?.Begin(character);
 			BotGround.Target = character.Transform;
 			hotbarFilled = false;
 
@@ -317,6 +338,10 @@ namespace FishMMO.Bot
 		{
 			IPlayerCharacter character = boundCharacter;
 			BotBrain mind = brain;
+			if (character != null && errand != null)
+			{
+				return errand.Input(tickDelta);
+			}
 			if (character == null || mind == null || (options != null && options.Idle))
 			{
 				BotIntent idle = default;

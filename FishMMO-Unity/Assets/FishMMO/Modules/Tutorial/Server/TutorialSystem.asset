@@ -1,0 +1,376 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 41fd8aa627cce70bc8192073c0f16051, type: 3}
+  m_Name: TutorialSystem
+  m_EditorClassIdentifier: FishMMO.Tutorial.Server::FishMMO.Server.Implementation.World.SceneServer.TutorialSystem
+  encounters:
+  - Id: Human Practice
+    Marker: Dummy
+    Entry:
+      NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+      MinimumRespawnTime: 0
+      MaximumRespawnTime: 0
+      SpawnChance: 0.5
+      YOffset: 0
+      AttributeBonusOverride: {fileID: 11400000, guid: 23fb80d44619c7c5085edc0378eb9165, type: 2}
+      CorpseDecayDurationOverride: 1
+      EmptyCorpseDecayDurationOverride: 1
+      LootTableOverride: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+      ArchetypeOverride: {fileID: 11400000, guid: 3f5e0862e1372bef29749256ea0bc191, type: 2}
+      AdditionalAbilities: []
+      ReplacePrefabAbilities: 1
+      FactionOverride: {fileID: 0}
+      Allegiance: {fileID: 0}
+      PackRole: 3
+      Mount: {fileID: 0}
+      StaysIn:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+      OnKilledTriggers: []
+      MinimumScale: 1
+      MaximumScale: 1
+    LootAgain: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+    Race: {fileID: 11400000, guid: 1c50d10609bd4a95ad149eb5bf92557e, type: 2}
+    Allegiance: {fileID: 11400000, guid: 6d0e796e453b5ecd2845c72bfd4da8f8, type: 2}
+    ForPractice: 1
+  - Id: Human First
+    Marker: Scout1
+    Entry:
+      NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+      MinimumRespawnTime: 0
+      MaximumRespawnTime: 0
+      SpawnChance: 0.5
+      YOffset: 0
+      AttributeBonusOverride: {fileID: 11400000, guid: e99575366627ccb378e44818d8954276, type: 2}
+      CorpseDecayDurationOverride: 600
+      EmptyCorpseDecayDurationOverride: 0
+      LootTableOverride: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+      ArchetypeOverride: {fileID: 11400000, guid: 85101878385c1fb4a97da8a029a8a775, type: 2}
+      AdditionalAbilities:
+      - {fileID: 11400000, guid: 6f2518fc5da3257d49ac5bfb1dacdb5a, type: 2}
+      ReplacePrefabAbilities: 1
+      FactionOverride: {fileID: 0}
+      Allegiance: {fileID: 0}
+      PackRole: 3
+      Mount: {fileID: 0}
+      StaysIn:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+      OnKilledTriggers: []
+      MinimumScale: 1
+      MaximumScale: 1
+    LootAgain: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+    Race: {fileID: 11400000, guid: 570b8e070c073834abac548a07706b47, type: 2}
+    Allegiance: {fileID: 11400000, guid: 6d0e796e453b5ecd2845c72bfd4da8f8, type: 2}
+    ForPractice: 0
+  - Id: Human Second
+    Marker: Scout2
+    Entry:
+      NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+      MinimumRespawnTime: 0
+      MaximumRespawnTime: 0
+      SpawnChance: 0.5
+      YOffset: 0
+      AttributeBonusOverride: {fileID: 11400000, guid: 2c7c088e52dabe8408f08607bee2e7fa, type: 2}
+      CorpseDecayDurationOverride: 600
+      EmptyCorpseDecayDurationOverride: 0
+      LootTableOverride: {fileID: 11400000, guid: a3c461f4a5081c7d489ded6de81babca, type: 2}
+      ArchetypeOverride: {fileID: 11400000, guid: f0b1cc8a3977a042c97b430ce77fd0f2, type: 2}
+      AdditionalAbilities:
+      - {fileID: 11400000, guid: 6f2518fc5da3257d49ac5bfb1dacdb5a, type: 2}
+      ReplacePrefabAbilities: 1
+      FactionOverride: {fileID: 0}
+      Allegiance: {fileID: 0}
+      PackRole: 3
+      Mount: {fileID: 0}
+      StaysIn:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+      OnKilledTriggers: []
+      MinimumScale: 1
+      MaximumScale: 1
+    LootAgain: {fileID: 11400000, guid: 55260dcd44644218897b73d07276183a, type: 2}
+    Race: {fileID: 11400000, guid: 570b8e070c073834abac548a07706b47, type: 2}
+    Allegiance: {fileID: 11400000, guid: 6d0e796e453b5ecd2845c72bfd4da8f8, type: 2}
+    ForPractice: 0
+  - Id: Human Practice Again
+    Marker: Dummy2
+    Entry:
+      NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+      MinimumRespawnTime: 0
+      MaximumRespawnTime: 0
+      SpawnChance: 0.5
+      YOffset: 0
+      AttributeBonusOverride: {fileID: 11400000, guid: 23fb80d44619c7c5085edc0378eb9165, type: 2}
+      CorpseDecayDurationOverride: 1
+      EmptyCorpseDecayDurationOverride: 1
+      LootTableOverride: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+      ArchetypeOverride: {fileID: 11400000, guid: 3f5e0862e1372bef29749256ea0bc191, type: 2}
+      AdditionalAbilities: []
+      ReplacePrefabAbilities: 1
+      FactionOverride: {fileID: 0}
+      Allegiance: {fileID: 0}
+      PackRole: 3
+      Mount: {fileID: 0}
+      StaysIn:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+      OnKilledTriggers: []
+      MinimumScale: 1
+      MaximumScale: 1
+    LootAgain: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+    Race: {fileID: 11400000, guid: 1c50d10609bd4a95ad149eb5bf92557e, type: 2}
+    Allegiance: {fileID: 11400000, guid: 6d0e796e453b5ecd2845c72bfd4da8f8, type: 2}
+    ForPractice: 1
+  - Id: Elf Practice
+    Marker: Dummy
+    Entry:
+      NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+      MinimumRespawnTime: 0
+      MaximumRespawnTime: 0
+      SpawnChance: 0.5
+      YOffset: 0
+      AttributeBonusOverride: {fileID: 11400000, guid: 23fb80d44619c7c5085edc0378eb9165, type: 2}
+      CorpseDecayDurationOverride: 1
+      EmptyCorpseDecayDurationOverride: 1
+      LootTableOverride: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+      ArchetypeOverride: {fileID: 11400000, guid: 3f5e0862e1372bef29749256ea0bc191, type: 2}
+      AdditionalAbilities: []
+      ReplacePrefabAbilities: 1
+      FactionOverride: {fileID: 0}
+      Allegiance: {fileID: 0}
+      PackRole: 3
+      Mount: {fileID: 0}
+      StaysIn:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+      OnKilledTriggers: []
+      MinimumScale: 1
+      MaximumScale: 1
+    LootAgain: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+    Race: {fileID: 11400000, guid: f57436ec582443c29f11368cf14946ff, type: 2}
+    Allegiance: {fileID: 11400000, guid: 6d0e796e453b5ecd2845c72bfd4da8f8, type: 2}
+    ForPractice: 1
+  - Id: Elf First
+    Marker: Scout1
+    Entry:
+      NetworkObject: {fileID: -4468559157413045786, guid: d362885c420d23bbebc43a03565506f0, type: 3}
+      MinimumRespawnTime: 0
+      MaximumRespawnTime: 0
+      SpawnChance: 0.5
+      YOffset: 0
+      AttributeBonusOverride: {fileID: 11400000, guid: e99575366627ccb378e44818d8954276, type: 2}
+      CorpseDecayDurationOverride: 600
+      EmptyCorpseDecayDurationOverride: 0
+      LootTableOverride: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+      ArchetypeOverride: {fileID: 11400000, guid: 85101878385c1fb4a97da8a029a8a775, type: 2}
+      AdditionalAbilities:
+      - {fileID: 11400000, guid: 6f2518fc5da3257d49ac5bfb1dacdb5a, type: 2}
+      ReplacePrefabAbilities: 1
+      FactionOverride: {fileID: 0}
+      Allegiance: {fileID: 0}
+      PackRole: 3
+      Mount: {fileID: 0}
+      StaysIn:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+      OnKilledTriggers: []
+      MinimumScale: 1
+      MaximumScale: 1
+    LootAgain: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+    Race: {fileID: 0}
+    Allegiance: {fileID: 0}
+    ForPractice: 0
+  - Id: Elf Second
+    Marker: Scout2
+    Entry:
+      NetworkObject: {fileID: -4468559157413045786, guid: d362885c420d23bbebc43a03565506f0, type: 3}
+      MinimumRespawnTime: 0
+      MaximumRespawnTime: 0
+      SpawnChance: 0.5
+      YOffset: 0
+      AttributeBonusOverride: {fileID: 11400000, guid: 2c7c088e52dabe8408f08607bee2e7fa, type: 2}
+      CorpseDecayDurationOverride: 600
+      EmptyCorpseDecayDurationOverride: 0
+      LootTableOverride: {fileID: 11400000, guid: 191e121114be83b1cbc6472804b4226e, type: 2}
+      ArchetypeOverride: {fileID: 11400000, guid: f0b1cc8a3977a042c97b430ce77fd0f2, type: 2}
+      AdditionalAbilities:
+      - {fileID: 11400000, guid: 6f2518fc5da3257d49ac5bfb1dacdb5a, type: 2}
+      ReplacePrefabAbilities: 1
+      FactionOverride: {fileID: 0}
+      Allegiance: {fileID: 0}
+      PackRole: 3
+      Mount: {fileID: 0}
+      StaysIn:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+      OnKilledTriggers: []
+      MinimumScale: 1
+      MaximumScale: 1
+    LootAgain: {fileID: 11400000, guid: 0b4d80558f011bafa8c0d24520bea7e6, type: 2}
+    Race: {fileID: 0}
+    Allegiance: {fileID: 0}
+    ForPractice: 0
+  - Id: Elf Practice Again
+    Marker: Dummy2
+    Entry:
+      NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+      MinimumRespawnTime: 0
+      MaximumRespawnTime: 0
+      SpawnChance: 0.5
+      YOffset: 0
+      AttributeBonusOverride: {fileID: 11400000, guid: 23fb80d44619c7c5085edc0378eb9165, type: 2}
+      CorpseDecayDurationOverride: 1
+      EmptyCorpseDecayDurationOverride: 1
+      LootTableOverride: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+      ArchetypeOverride: {fileID: 11400000, guid: 3f5e0862e1372bef29749256ea0bc191, type: 2}
+      AdditionalAbilities: []
+      ReplacePrefabAbilities: 1
+      FactionOverride: {fileID: 0}
+      Allegiance: {fileID: 0}
+      PackRole: 3
+      Mount: {fileID: 0}
+      StaysIn:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+      OnKilledTriggers: []
+      MinimumScale: 1
+      MaximumScale: 1
+    LootAgain: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+    Race: {fileID: 11400000, guid: f57436ec582443c29f11368cf14946ff, type: 2}
+    Allegiance: {fileID: 11400000, guid: 6d0e796e453b5ecd2845c72bfd4da8f8, type: 2}
+    ForPractice: 1
+  - Id: Orc Practice
+    Marker: Dummy
+    Entry:
+      NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+      MinimumRespawnTime: 0
+      MaximumRespawnTime: 0
+      SpawnChance: 0.5
+      YOffset: 0
+      AttributeBonusOverride: {fileID: 11400000, guid: 23fb80d44619c7c5085edc0378eb9165, type: 2}
+      CorpseDecayDurationOverride: 1
+      EmptyCorpseDecayDurationOverride: 1
+      LootTableOverride: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+      ArchetypeOverride: {fileID: 11400000, guid: 3f5e0862e1372bef29749256ea0bc191, type: 2}
+      AdditionalAbilities: []
+      ReplacePrefabAbilities: 1
+      FactionOverride: {fileID: 0}
+      Allegiance: {fileID: 0}
+      PackRole: 3
+      Mount: {fileID: 0}
+      StaysIn:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+      OnKilledTriggers: []
+      MinimumScale: 1
+      MaximumScale: 1
+    LootAgain: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+    Race: {fileID: 11400000, guid: 048005a659b94d50af3814f23d7e5694, type: 2}
+    Allegiance: {fileID: 11400000, guid: 6d0e796e453b5ecd2845c72bfd4da8f8, type: 2}
+    ForPractice: 1
+  - Id: Orc First
+    Marker: Scout1
+    Entry:
+      NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+      MinimumRespawnTime: 0
+      MaximumRespawnTime: 0
+      SpawnChance: 0.5
+      YOffset: 0
+      AttributeBonusOverride: {fileID: 11400000, guid: e99575366627ccb378e44818d8954276, type: 2}
+      CorpseDecayDurationOverride: 600
+      EmptyCorpseDecayDurationOverride: 0
+      LootTableOverride: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+      ArchetypeOverride: {fileID: 11400000, guid: 85101878385c1fb4a97da8a029a8a775, type: 2}
+      AdditionalAbilities:
+      - {fileID: 11400000, guid: 6f2518fc5da3257d49ac5bfb1dacdb5a, type: 2}
+      ReplacePrefabAbilities: 1
+      FactionOverride: {fileID: 0}
+      Allegiance: {fileID: 0}
+      PackRole: 3
+      Mount: {fileID: 0}
+      StaysIn:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+      OnKilledTriggers: []
+      MinimumScale: 1
+      MaximumScale: 1
+    LootAgain: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+    Race: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+    Allegiance: {fileID: 11400000, guid: 1cf6b8a26d01790149e06a905e8dac22, type: 2}
+    ForPractice: 0
+  - Id: Orc Second
+    Marker: Scout2
+    Entry:
+      NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+      MinimumRespawnTime: 0
+      MaximumRespawnTime: 0
+      SpawnChance: 0.5
+      YOffset: 0
+      AttributeBonusOverride: {fileID: 11400000, guid: 2c7c088e52dabe8408f08607bee2e7fa, type: 2}
+      CorpseDecayDurationOverride: 600
+      EmptyCorpseDecayDurationOverride: 0
+      LootTableOverride: {fileID: 11400000, guid: c7e5f076b4398b9d9ada50bb02d2109b, type: 2}
+      ArchetypeOverride: {fileID: 11400000, guid: f0b1cc8a3977a042c97b430ce77fd0f2, type: 2}
+      AdditionalAbilities:
+      - {fileID: 11400000, guid: 6f2518fc5da3257d49ac5bfb1dacdb5a, type: 2}
+      ReplacePrefabAbilities: 1
+      FactionOverride: {fileID: 0}
+      Allegiance: {fileID: 0}
+      PackRole: 3
+      Mount: {fileID: 0}
+      StaysIn:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+      OnKilledTriggers: []
+      MinimumScale: 1
+      MaximumScale: 1
+    LootAgain: {fileID: 11400000, guid: 4d61196948e74cfafb0f7fc45ea765fc, type: 2}
+    Race: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+    Allegiance: {fileID: 11400000, guid: 1cf6b8a26d01790149e06a905e8dac22, type: 2}
+    ForPractice: 0
+  - Id: Orc Practice Again
+    Marker: Dummy2
+    Entry:
+      NetworkObject: {fileID: -4468559157413045786, guid: 240dd0d626945646ab2c688035d64837, type: 3}
+      MinimumRespawnTime: 0
+      MaximumRespawnTime: 0
+      SpawnChance: 0.5
+      YOffset: 0
+      AttributeBonusOverride: {fileID: 11400000, guid: 23fb80d44619c7c5085edc0378eb9165, type: 2}
+      CorpseDecayDurationOverride: 1
+      EmptyCorpseDecayDurationOverride: 1
+      LootTableOverride: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+      ArchetypeOverride: {fileID: 11400000, guid: 3f5e0862e1372bef29749256ea0bc191, type: 2}
+      AdditionalAbilities: []
+      ReplacePrefabAbilities: 1
+      FactionOverride: {fileID: 0}
+      Allegiance: {fileID: 0}
+      PackRole: 3
+      Mount: {fileID: 0}
+      StaysIn:
+        m_Center: {x: 0, y: 0, z: 0}
+        m_Extent: {x: 0, y: 0, z: 0}
+      OnKilledTriggers: []
+      MinimumScale: 1
+      MaximumScale: 1
+    LootAgain: {fileID: 11400000, guid: f8c954a6479fd367383a1136780ee693, type: 2}
+    Race: {fileID: 11400000, guid: 048005a659b94d50af3814f23d7e5694, type: 2}
+    Allegiance: {fileID: 11400000, guid: 6d0e796e453b5ecd2845c72bfd4da8f8, type: 2}
+    ForPractice: 1
+  groundItemPrefab: {fileID: 7260598054390996014, guid: fe3425a466033e34ead49fcfc3204895, type: 3}
+  currencyTemplate: {fileID: 11400000, guid: 5f83904fcedd0864fbb6162f45fbeb9e, type: 2}
+  checkIntervalSeconds: 0.15
+  standAgainSeconds: 3
+  mercyHealth: 0.6
+  leaveAfterSeconds: 25
+  maxMainThreadActionsPerFrame: 100

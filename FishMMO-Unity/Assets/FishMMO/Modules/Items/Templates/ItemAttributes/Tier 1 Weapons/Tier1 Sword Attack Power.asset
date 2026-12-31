@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: Tier1 Sword Attack Power
   m_EditorClassIdentifier: 
   MinValue: 1
-  MaxValue: 3
+  MaxValue: 1
   CharacterAttribute: {fileID: 11400000, guid: c4eb5f1a4b50f884c92f82a0e7ad26f3, type: 2}

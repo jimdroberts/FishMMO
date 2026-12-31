@@ -1,0 +1,36 @@
+{
+    "name": "FishMMO.Tutorial.Server",
+    "rootNamespace": "FishMMO.Server",
+    "references": [
+        "FishMMO.Core",
+        "FishMMO.Shared",
+        "FishMMO.Server",
+        "FishMMO.Tutorial",
+        "FishMMO.NPCs",
+        "FishMMO.NPCs.Server",
+        "FishMMO.Abilities",
+        "FishMMO.Abilities.Server",
+        "FishMMO.Combat",
+        "FishMMO.Hotkeys",
+        "FishMMO.Items",
+        "Unity.Addressables",
+        "Unity.ResourceManager",
+        "KinematicCharacterController",
+        "Nucleus.Integrations.Unity"
+    ],
+    "includePlatforms": [
+        "Editor",
+        "LinuxStandalone64Server",
+        "CloudRendering",
+        "WindowsStandalone32Server",
+        "WindowsStandalone64Server"
+    ],
+    "excludePlatforms": [],
+    "defineConstraints": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "versionDefines": [],
+    "noEngineReferences": false
+}

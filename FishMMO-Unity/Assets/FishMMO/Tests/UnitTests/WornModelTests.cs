@@ -123,8 +123,10 @@ namespace FishMMO.UnitTests
 		public void ANewCharacterStartsDressed_InPiecesThatFollowItsBody(string race, CharacterGender gender)
 		{
 			var template = AssetDatabase.LoadAssetAtPath<RaceTemplate>($"Assets/FishMMO/Templates/Entity/Races/Humanoid/{race}.asset");
-			var worn = template.StartingEquipment.OfType<ArmorTemplate>().Where(item => item.Slot <= ItemSlot.Feet).ToList();
-			Assert.That(worn.Select(item => item.Slot), Is.EquivalentTo(new[] { ItemSlot.Head, ItemSlot.Chest, ItemSlot.Shoulders, ItemSlot.Hands, ItemSlot.Legs, ItemSlot.Feet }));
+			var starting = template.StartingEquipment.OfType<ArmorTemplate>().Where(item => item.Slot <= ItemSlot.Feet).ToList();
+			Assert.That(starting.Select(item => item.Slot), Is.EquivalentTo(new[] { ItemSlot.Chest, ItemSlot.Legs, ItemSlot.Feet }), "tunic, pants and shoes, nothing more");
+			List<ArmorTemplate> worn = ClothSet();
+			Assert.That(starting, Is.SubsetOf(worn));
 
 			GameObject root = Object.Instantiate(Body(race, gender));
 			made.Add(root);
@@ -152,6 +154,11 @@ namespace FishMMO.UnitTests
 			}
 		}
 
+		/// <summary>The whole ripped cloth set, of which a new character wears three pieces.</summary>
+		private static List<ArmorTemplate> ClothSet() =>
+			new[] { "Head/Ripped Cloth Hood", "Chest/Ripped Cloth Tunic", "Shoulders/Ripped Cloth Mantle", "Hands/Ripped Cloth Gloves", "Legs/Ripped Cloth Pants", "Feet/Ripped Cloth Shoes" }
+				.Select(path => AssetDatabase.LoadAssetAtPath<ArmorTemplate>($"Assets/FishMMO/Modules/Items/Templates/{path}.asset")).ToList();
+
 		private GameObject Dressed(string race, CharacterGender gender, CharacterFeatures features, out CharacterModel model, out List<SkinnedMeshRenderer> worn)
 		{
 			var template = AssetDatabase.LoadAssetAtPath<RaceTemplate>($"Assets/FishMMO/Templates/Entity/Races/Humanoid/{race}.asset");
@@ -160,7 +167,7 @@ namespace FishMMO.UnitTests
 			model = root.GetComponent<CharacterModel>();
 			model.Shape(features, template);
 			worn = new List<SkinnedMeshRenderer>();
-			foreach (ArmorTemplate item in template.StartingEquipment.OfType<ArmorTemplate>().Where(item => item.Slot <= ItemSlot.Feet))
+			foreach (ArmorTemplate item in ClothSet())
 			{
 				var piece = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(item.GetEquipmentMesh(0).AssetGUID));
 				var target = new GameObject(item.name).AddComponent<SkinnedMeshRenderer>();

@@ -53,6 +53,8 @@ namespace FishMMO.Shared.Structures
 		StreetHead = 1029,
 		/// <summary>A flagstone box with a shutter of horn: on a wall (Any), or in the head of its own pillar (Stone).</summary>
 		HornBole = 1030,
+		/// <summary>A fire basket heaped with coals and no flames of its own, for a scene that burns its own over it.</summary>
+		EmberBasket = 1031,
 
 		TorchHead = 1032,
 		WallTorch = 1033,
@@ -72,6 +74,8 @@ namespace FishMMO.Shared.Structures
 		CandleRack = 1045,
 		Sconce = 1046,
 		Chandelier = 1047,
+		/// <summary>A pitch torch with no flame of its own, for a scene that burns its own over it.</summary>
+		EmberTorch = 1048,
 
 		Mushrooms = 1049,
 		Crystals = 1050,

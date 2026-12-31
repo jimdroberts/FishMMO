@@ -14,6 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   items:
     m_keys:
-    - Test Sword
+    - Rusty Sword
     m_values:
     - {fileID: 11400000, guid: 2a666181fba14f54a8a1e2729e38e44e, type: 2}

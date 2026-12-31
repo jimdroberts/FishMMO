@@ -131,3 +131,11 @@ Label.create-result {
     margin-right: 4px;
     height: 32px;
 }
+
+.create-skip-tutorial {
+    margin: 6px 0 2px 0;
+}
+
+.create-skip-tutorial .unity-toggle__text {
+    margin-left: 6px;
+}

@@ -15,14 +15,13 @@ MonoBehaviour:
   Playable: 0
   Prefab: {fileID: 0}
   PlaceholderModel:
-    m_AssetGUID: 
+    m_AssetGUID: 69ee2838c50768e28a6587fc762f15a8
     m_SubObjectName: 
     m_SubObjectType: 
     m_SubObjectGUID: 
     m_EditorAssetChanged: 0
   GenderedModels: []
-  Description: "Straw-stuffed field guardians that walk at night \u2014 rustling,
-    creaking names"
+  Description: "Straw-stuffed field guardians that walk at night \u2014 rustling, creaking names"
   DefaultProportions:
     Height: 1
     ArmLength: 1
@@ -31,8 +30,9 @@ MonoBehaviour:
     ShoulderWidth: 1
     HeadScale: 1
   BodyHeight: 1.9
+  HeightRange: {x: 0.92, y: 1.08}
+  SkinTones: []
   InitialAttributes: {fileID: 0}
-  InitialFaction: {fileID: 0}
   StartingAbilities: []
   StartingInventoryItems: []
   StartingEquipment: []
@@ -84,8 +84,7 @@ MonoBehaviour:
       - ock
       - orr
       - ang
-      Description: "Straw-stuffed field guardians that walk at night \u2014 rustling,
-        creaking names"
+      Description: "Straw-stuffed field guardians that walk at night \u2014 rustling, creaking names"
       Tags:
       - Straw-names
       - Field-marks

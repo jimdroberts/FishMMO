@@ -42,9 +42,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 		/// <param name="overrideRace">The race it spawns as instead of the entry's (and the prefab's); null keeps that one.</param>
 		/// <param name="allegiance">The faction it fights for instead of the entry's (a Factions module template); null keeps the entry's.</param>
 		/// <param name="npc">The NPC spawned, or null.</param>
+		/// <param name="beforeSpawn">Run on the finished instance just before it is spawned (to make it one player's, say); null for nothing.</param>
 		/// <returns>True when it is in the world.</returns>
 		public static bool TrySpawn(CoreManager nm, Scene scene, NPCSpawnableSettings entry, Vector3 position, Quaternion rotation,
-			RaceTemplate overrideRace, CachedScriptableObject allegiance, out NPC npc)
+			RaceTemplate overrideRace, CachedScriptableObject allegiance, out NPC npc, System.Action<NPC> beforeSpawn = null)
 		{
 			npc = null;
 			if (nm == null || entry == null || entry.NetworkObject == null || !scene.IsValid() || !scene.isLoaded)
@@ -106,6 +107,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Spawner
 				{
 					Log.Warning("RuntimeNpcSpawner", $"No AI brain host is running; {made.gameObject.name} spawned without a brain.");
 				}
+
+				beforeSpawn?.Invoke(made);
 
 				completed = PersistentPool.Spawn(nob, null, scene);
 			}

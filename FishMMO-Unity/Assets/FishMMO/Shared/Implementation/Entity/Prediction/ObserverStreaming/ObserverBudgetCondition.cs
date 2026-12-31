@@ -111,6 +111,14 @@ namespace FishMMO.Shared
 				return InterestResult.Spawn(false);
 			}
 
+			/* What is private to one player is withheld from every other, staff too: to them it is not there. */
+			if (!PrivateObjects.IsEmpty &&
+				NetworkSystemObject.TryGetLinkedObject(networkSystem, out NetworkSystemObject privateObject) &&
+				PrivateObjects.HidesFrom(privateObject, connection))
+			{
+				return InterestResult.Spawn(false);
+			}
+
 			/* Characters register themselves from OnStartServer, and a classified object is filed by its own distance
 			 * condition on first evaluation. Either way an object with no entry is admitted: during the spawn window a
 			 * character's entry does not exist yet, and an unclassified object never will. */

@@ -750,6 +750,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 0b4d80558f011bafa8c0d24520bea7e6
+    m_Address: Blighted Boar Loot Again
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 0b5a0c762af450414a1b9cdaaf9225d9
     m_Address: Tragacanth Gum
     m_ReadOnly: 0
@@ -1296,6 +1303,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 121ed83c7cf943ebbaa313d622a0387e
+    m_Address: Premade Lunge
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 1224ad6a0c97a9524adb0c91c7abd38c
     m_Address: Vivianite
     m_ReadOnly: 0
@@ -1403,6 +1417,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 13626ab6923c8c740966e5646175988a
     m_Address: Salsola Ash Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 1367cdd5f0b8f5d458a0bae12de3920c
+    m_Address: Lantern Boughs Survivor
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -1884,6 +1905,20 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 1877ab5a658c82adea089c1bfcdac963
+    m_Address: Stone Spike Burst
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 188018c94fd96c677bf20b5955ee407b
+    m_Address: Ember Orb
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 18849a752601da1c9ba1dea90396445d
     m_Address: CorruptedGrove - Altar (Small)
     m_ReadOnly: 0
@@ -1914,6 +1949,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 18e87e7a4d09c844fa3221b9ed8da77f
     m_Address: Killed
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 191e121114be83b1cbc6472804b4226e
+    m_Address: Blighted Boar Loot
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -2137,7 +2179,14 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 1bd40dadbe68381429a0ce918130a642
-    m_Address: Test Helmet
+    m_Address: Ripped Cloth Hood
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 1c1630427b96bfb1892bbe8c69f2434a
+    m_Address: Stone Spike
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -2235,7 +2284,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 1cc999ebd456f0943bbcfc4c09497b1b
-    m_Address: Test Tunic
+    m_Address: Ripped Cloth Tunic
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -3299,7 +3348,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 2a666181fba14f54a8a1e2729e38e44e
-    m_Address: Test Sword
+    m_Address: Rusty Sword
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -3419,6 +3468,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 2be56502840b57bfa9ae1048c54e35fb
     m_Address: Coneflower Root Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 2befa7d71c1ecbeefbb3cb7d06247971
+    m_Address: Dazed
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -3767,6 +3823,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 3067441d3c608b71f865341a7242bd13
+    m_Address: Black Quarry Smuggler
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 3084353bad778b1efa99a5b5857f5755
     m_Address: Area Lesser Heal
     m_ReadOnly: 0
@@ -3916,6 +3979,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 326b0c85308d2e85d92af5e546ae7a11
     m_Address: HumanWeaponsmith
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 3280beb35b884805d9f477d6e68ac58d
+    m_Address: Lantern Boughs Herbalist
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -4236,6 +4306,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 37db27dd6e9d2801d90ab15df9e57bf9
+    m_Address: Clumsy Blow Impact
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 3808d76d702f2899793db81ded0f4752
     m_Address: Pamir Hips
     m_ReadOnly: 0
@@ -4502,6 +4579,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 3b87d72ec3981509aac9813023bf25b1
+    m_Address: The Black Quarry
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 3bb5a71ff029207b88cb09979f6195e3
     m_Address: Date Cluster Node
     m_ReadOnly: 0
@@ -4602,6 +4686,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 3d4e1283d3d944549883c098371ed863
     m_Address: Sunblessed
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 3d51403e5b1990fd09ef17182fd4f761
+    m_Address: Ember Dart
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -4931,6 +5022,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 4133343b8b4800641914ebf7a9364e66
     m_Address: Balanites Date Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 41433e32856423118afcb33561c03f9e
+    m_Address: Pommel Strike Impact
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -5546,7 +5644,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 4a7063529ee215d4a915672973d299db
-    m_Address: Test Leggings
+    m_Address: Ripped Cloth Pants
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -5568,6 +5666,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 4af07a829cfca5aff8b75d70772140f8
     m_Address: Rainglass
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 4afa108e0785b0610b8a078a4def0a42
+    m_Address: Harrow's End Baker
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -5638,6 +5743,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 4bb042fb209aa10babdd705fce7e731e
     m_Address: Saguaro Fruit
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 4bd5415383d2682c18f439ef866c376a
+    m_Address: Frost Shard
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -5715,6 +5827,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 4d528f5bf975d653baf221120b131a3c
     m_Address: Sea Lavender
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 4d61196948e74cfafb0f7fc45ea765fc
+    m_Address: Overseer Loot Again
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -5946,6 +6065,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 503fae51595e4b47ae446fd21af4d1a7
     m_Address: Satyr
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 50496324a18cac8f6a98375281d1261f
+    m_Address: Premade Gale Palm
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -6296,6 +6422,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 5519774bf7c63715096abbc644ece2d3
     m_Address: AuroraShrine - Light Stones
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 55260dcd44644218897b73d07276183a
+    m_Address: Raider Scout Loot Again
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -7057,6 +7190,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 5f78d814d2e35a24385bf58548b1b711
+    m_Address: Premade Ember Dart
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 5f7f342d517295066ba0825a10bd9df1
     m_Address: Necropolis - City of the Dead (Small)
     m_ReadOnly: 0
@@ -7162,6 +7302,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 60ce5bb1f7aac623baf5471ffc28ccce
+    m_Address: Lunge
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 60d7b5198a6357a7697014058b8f81e0
     m_Address: Saliir's Barrow
     m_ReadOnly: 0
@@ -7213,6 +7360,20 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 61adeb7499d65f1b08b76f2f27220d34
     m_Address: SwampCathedral - Sunk Minster (Small)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 61d82ee0d6799d1039ca8894c9bd3fd3
+    m_Address: Premade Rend
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 61dd04b6abe916fa8b99885851d91121
+    m_Address: Gale Palm Burst
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -7428,6 +7589,20 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 65822a1e70e6d0c69bd99430590e3126
+    m_Address: Black Quarry Shaman
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 659d05d663f4ad7b4a3335a4f675f6d8
+    m_Address: Premade Frost Shard
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 65c4e80d27c1cb2cfb39d2e3f1e196af
     m_Address: NomadCamp - Felt Yurts
     m_ReadOnly: 0
@@ -7603,6 +7778,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 687ac8295985aa744bc01324d15ee00f
+    m_Address: Stolen Candlestick
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 68b8e9507f861c9af93e2924d6c3bcb9
     m_Address: Alligator Pepper
     m_ReadOnly: 0
@@ -7738,6 +7920,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 6afb28004c877f3da8eb42379292be89
     m_Address: a wolffolk guard
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 6afe928a134b15fba833bf82e5ca8cf5
+    m_Address: The Black Quarry
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -8102,6 +8291,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 6f1b1e488a4e04cae8a20e26449a3f5a
     m_Address: Faction/Wall Crawler
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 6f2518fc5da3257d49ac5bfb1dacdb5a
+    m_Address: Clumsy Blow
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -8646,6 +8842,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 7736757b8452a4d94b4e7a4e67c56a33
+    m_Address: Gale Palm
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 77a34a8b6c994b27860aa0d3e0268775
     m_Address: PvP Wins Leaderboard
     m_ReadOnly: 0
@@ -8676,6 +8879,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 784713073f5f133de92f97139a666b5e
     m_Address: Cenote - Serpent Well
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7856f84442f2167a0af735d209851fb5
+    m_Address: Frost Shard Impact
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -8865,6 +9075,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 7b96a8c61db3a844ebc4c92b2487b0d1
     m_Address: Orc
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 7bab547fc1a1141c1b4c532ce9a7ac59
+    m_Address: Cleave Burst
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -9355,6 +9572,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 81a0e08652a41c7d6a4ffb6a9b0e3c96
     m_Address: Allardia
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 81a3cfa2cc9ebae3dbccedadad7abaf4
+    m_Address: Scroll of Ember Orb
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -10109,6 +10333,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 8c37e22f332023953ba1b8d5a1c21024
+    m_Address: Forward Motion
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 8c51faa264e30fc2eba73dea4b173689
     m_Address: Bridge - Timber
     m_ReadOnly: 0
@@ -10179,6 +10410,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 8d40dabb8cd9e8b35b117a47a530ec95
+    m_Address: Ember Dart Projectile
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 8d4760bac1e41eccdbbf60d43e39ad7a
     m_Address: Solarsteinn
     m_ReadOnly: 0
@@ -10216,6 +10454,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 8db26b6c5ddbfa7d69df12a5055cd8e2
     m_Address: FrostGiantSteading - Sundered Steading
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 8dc14a0edac390d8080f52b3a1e7056b
+    m_Address: Stone Spike Impact
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -10396,6 +10641,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 8f9979d6bc0774d09974bcf4080ab650
+    m_Address: The Lantern Boughs
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 8fb2b2a3594883f139bf99deb45e0888
     m_Address: Lure Bulb
     m_ReadOnly: 0
@@ -10447,6 +10699,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 8fec2b819cdea80c6aa056f50b4a2e27
     m_Address: Marula Fruit
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 8feed272c66a654b1bc54e31b3fa8c13
+    m_Address: Lantern Boughs Elder
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -10718,6 +10977,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 929eadde3f72a4d9d998df8ce7196cc3
+    m_Address: Harrow's End
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 92aa38a5dc811a1e5b078c98df76b113
     m_Address: Camp - Hide Tents (Small)
     m_ReadOnly: 0
@@ -10839,6 +11105,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 946757e53f5e3698db33c759ee5a3272
     m_Address: Emerald Prism Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 94761d1b7b82a2da1a0e6ad924d281ce
+    m_Address: Ember Orb Impact
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11103,6 +11376,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 97f4713c59717750284c0d52e15bc072
+    m_Address: Lantern Boughs Herbalist
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 98048065f78a222b89c7e8ad1f401db4
     m_Address: Samphire Patch Node
     m_ReadOnly: 0
@@ -11196,6 +11476,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 99d8d311f09942cbb054e7c27bd03fc9
     m_Address: Gorgon
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 99ec2afba208682d3804011718eafe7f
+    m_Address: Lunge Rush Event
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11775,7 +12062,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: a1dacb85622c31db0b2847b40cfc35f5
-    m_Address: Test Shoulders
+    m_Address: Ripped Cloth Mantle
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -11900,6 +12187,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: a3c461f4a5081c7d489ded6de81babca
+    m_Address: Raider Scout Loot
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: a3cfdc184e1b170bea82d657c16cebab
     m_Address: a mercenary warrior
     m_ReadOnly: 0
@@ -11937,6 +12231,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: a4d8278c839b407dba6b461ed4b7ad42
     m_Address: Ashenfolk
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a4e69216b5c5b6194984ec32f429cf44
+    m_Address: Black Quarry Smuggler
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -12110,6 +12411,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: a6e0bc520e555c2feb3637da2b19a31f
+    m_Address: The Lantern Boughs
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: a6e5f60fd69e2dc2bb2d4f7fbb6a7c01
     m_Address: Termite Mushroom Ring Node
     m_ReadOnly: 0
@@ -12196,6 +12504,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: a7a3a1c3508fbfcdf9d8fafd512fd2df
     m_Address: Faction/Human
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a7b2692c2ae9d252cbe9fcdc51f70fdc
+    m_Address: Grave Siphon
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -13202,6 +13517,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: b6d547b66af405f25b8bd761e58df896
+    m_Address: Ember Dart Impact
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: b6de7ade1b29f034fbf44a945173a021
     m_Address: Gate
     m_ReadOnly: 0
@@ -13358,6 +13680,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: b8141b6a248a6e334a1ec57a308250bd
     m_Address: Mark Event
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: b820efb82903073779aea1d2022aa947
+    m_Address: Grave Siphon Impact
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -14162,7 +14491,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: c44327c9e1311ab4289d7debd893f0b6
-    m_Address: Test Shield
+    m_Address: Worn Shield
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -14385,6 +14714,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: c7e5f076b4398b9d9ada50bb02d2109b
+    m_Address: Overseer Loot
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: c7e80a600ccc4b0f8390d4361ea2980a
     m_Address: Revenant
     m_ReadOnly: 0
@@ -14602,6 +14938,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: cb2cdcfe9bba799f39f608a3d2666776
+    m_Address: Harrow's End Baker
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: cb59ad7dc19adac4286eff2a66fd3b7a
     m_Address: Cooldown Reduction
     m_ReadOnly: 0
@@ -14791,6 +15134,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: ce406c40a68f73f5ca0456a8544f5f8d
+    m_Address: Gale Palm Impact
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: ce49271f47c18816fb1c0ea574fe5794
     m_Address: CliffPalace - Alcove (Small)
     m_ReadOnly: 0
@@ -14912,6 +15262,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: cfb372614f62a6833891d9d65e0fe534
     m_Address: Temple - Court
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: cfcdcaa79a65741e892f6a79ca70e271
+    m_Address: Pommel Strike
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15134,6 +15491,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: d2c9a63f35eb8224aa785157a719ec2b
+    m_Address: Lunge Strike
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: d2ce7daf8f836b27dabcdb304b658a3d
     m_Address: Baobab Bast
     m_ReadOnly: 0
@@ -15178,6 +15542,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: d35d3b06371b253b28d67e8bd1514cac
     m_Address: Enraged
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: d362885c420d23bbebc43a03565506f0
+    m_Address: a blighted boar
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15233,7 +15604,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: d4194c9fc4a87c84cbdde10c40a67656
-    m_Address: Test Boots
+    m_Address: Ripped Cloth Shoes
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15652,6 +16023,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: db017c8c38189034f9d46c5a887df2e4
+    m_Address: Grave Siphon Projectile
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: db26ba8598f67dc37aafb61f831bf7ef
     m_Address: Capital - Timber
     m_ReadOnly: 0
@@ -15717,6 +16095,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: dbcb67b88078f0f2caf5f4c04bbebb2d
     m_Address: Chapel - Chapel
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: dbe35e54e20c2e536ae578cf91c5aca5
+    m_Address: Premade Stone Spike
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -15934,6 +16319,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: df120a1c81ffd30cfb1604323a13091a
     m_Address: Faction/Wraith
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: df14a10696cda413f8f912f38d2c22c9
+    m_Address: Harrow's End
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -16317,6 +16709,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: e2e1f65fe812ffc128aa7c921fc50cb6
+    m_Address: Cleave Strike
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: e2f4c9fa92644ac898eea4770fda7c9e
     m_Address: Deep Gnome
     m_ReadOnly: 0
@@ -16333,6 +16732,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: e31a159aae8e3948fb5e5d715ccbfcd0
     m_Address: Port - Timber
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: e32137687dbd53422863a731b7d1b39d
+    m_Address: Cleave
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -16387,6 +16793,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: e3991a42035f8d05f83bb87d79b6a07a
+    m_Address: Rend
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: e3b0f75b37b8831e1a8fc9807d4829af
     m_Address: Premade See Invisible
     m_ReadOnly: 0
@@ -16396,6 +16809,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: e3c1e95338fb65eb89349f17a87bce6b
     m_Address: Faction/Wildblood
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: e3c388e46217ab2eb910698944d92024
+    m_Address: Premade Cleave
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -16424,6 +16844,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: e3f0cc8fe741bf5e1b1e58253f7af84a
     m_Address: Area Knockback Burst
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: e3fb5312f422acf349cfb5bf7cab5cd7
+    m_Address: Frostbitten
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -16709,6 +17136,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: e8435a5f8ec48e52685cf1d45bc4c191
+    m_Address: Rend Impact
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: e87507f4e47bd106aab623aa2bca50dc
     m_Address: Premade Stunning Blow
     m_ReadOnly: 0
@@ -16872,6 +17306,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: ea9409c51f767e0a9ba8e813c444829c
     m_Address: Necropolis - City of the Dead (Large)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: ea9c17d588f81bdb1bbc3da9d33571c1
+    m_Address: Overseer's Signet
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -17150,8 +17591,22 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: edba9d33a1204a4a89363dd04c625548
+    m_Address: Bleeding
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: edd391ac51401ed92989d614d7b29e9e
     m_Address: Noble Crayfish
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: edfd5a5c0f1359d33bee00dc2807fb1a
+    m_Address: Frost Shard Projectile
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -17382,7 +17837,7 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: f069d2a30c555ce42bb8079226fc8f14
-    m_Address: Test Gloves
+    m_Address: Ripped Cloth Gloves
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -17794,6 +18249,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: f50feea4715b8e534b56f3a5f655d9b7
+    m_Address: Premade Pommel Strike
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: f5153220fc125d58cb64719a34d3944e
     m_Address: BeeGarden - Skeps
     m_ReadOnly: 0
@@ -18101,6 +18563,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: f89d5f4eb2046d958a8e54c51030c37d
+    m_Address: Tarnished Seed Lantern
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: f8aff03bd58476973b30010248b7ad36
     m_Address: Sandarusi Copal
     m_ReadOnly: 0
@@ -18117,6 +18586,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: f8c46400dec30f5a68570ada9d5cdee5
     m_Address: DryadOak - Heartwood
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f8c954a6479fd367383a1136780ee693
+    m_Address: No Loot
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -18383,6 +18859,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: fc47d0b00a290c2298f652491a6295b4
     m_Address: KoboldDelving - Delving Door (Medium-Large)
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: fc4ee6e27b21e3b6686da9b8ba296ef7
+    m_Address: Premade Grave Siphon
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent

@@ -45,5 +45,11 @@ namespace FishMMO.Server.Core.World.SceneServer
 	{
 		/// <summary>The installed redirector, or null (always the bind point).</summary>
 		public static BindPointRespawnRedirector Redirector;
+
+		/// <summary>
+		/// Asked before <see cref="Redirector"/>: a module that keeps the player where they are for now, whatever their bind
+		/// point is worth (the tutorial puts them back at its last checkpoint). Null when there is none.
+		/// </summary>
+		public static BindPointRespawnRedirector FirstRedirector;
 	}
 }

@@ -245,6 +245,13 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 69ee2838c50768e28a6587fc762f15a8
+    m_Address: Scarecrow
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 6aaee2dd0139999da8c55c8f5bae941c
     m_Address: Dungeons/Suite/Wetlands
     m_ReadOnly: 0
@@ -263,6 +270,13 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 745e3eeb6e44ce1ec9a1206c23f9db9d
+    m_Address: Carved Guardian
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 76865bfeb1117339cbb2364d51f78399
     m_Address: Dungeons/Suite/Coral Reef
     m_ReadOnly: 0
@@ -279,6 +293,13 @@ MonoBehaviour:
     m_Address: Dungeons/Suite/Geyser Basin
     m_ReadOnly: 0
     m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 817f75d3ab6a99ec38b323ba76a2f0b5
+    m_Address: Armour Post
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Dynamic
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 84ef6595550e350d4ab2d3dcbb38bcdf

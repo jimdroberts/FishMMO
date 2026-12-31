@@ -15,14 +15,13 @@ MonoBehaviour:
   Playable: 0
   Prefab: {fileID: 0}
   PlaceholderModel:
-    m_AssetGUID: 
+    m_AssetGUID: 817f75d3ab6a99ec38b323ba76a2f0b5
     m_SubObjectName: 
     m_SubObjectType: 
     m_SubObjectGUID: 
     m_EditorAssetChanged: 0
   GenderedModels: []
-  Description: An empty suit of plate that walks, fights and guards as though someone
-    were inside. Nobody is.
+  Description: An empty suit of plate that walks, fights and guards as though someone were inside. Nobody is.
   DefaultProportions:
     Height: 1
     ArmLength: 1
@@ -31,8 +30,9 @@ MonoBehaviour:
     ShoulderWidth: 1
     HeadScale: 1
   BodyHeight: 1.9
+  HeightRange: {x: 0.92, y: 1.08}
+  SkinTones: []
   InitialAttributes: {fileID: 0}
-  InitialFaction: {fileID: 0}
   StartingAbilities: []
   StartingInventoryItems: []
   StartingEquipment: []

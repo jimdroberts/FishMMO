@@ -10,7 +10,7 @@ namespace FishMMO.Shared
 	public class ArmorTemplate : EquippableItemTemplate
 	{
 		/// <summary>
-		/// The attribute template representing the armor bonus provided by this item.
+		/// The attribute template representing the armor bonus provided by this item. None: the piece is worn for its looks.
 		/// </summary>
 		public ItemAttributeTemplate ArmorBonus;
 

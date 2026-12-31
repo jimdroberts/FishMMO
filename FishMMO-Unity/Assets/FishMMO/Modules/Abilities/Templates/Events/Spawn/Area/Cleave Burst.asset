@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c436e9b2cc1a904891ecd559911ba4b, type: 3}
+  m_Name: Cleave Burst
+  m_EditorClassIdentifier: FishMMO.Abilities::FishMMO.Shared.AbilityOnSpawnEvent
+  TargetSelector:
+    rid: -2
+  Conditions: []
+  OnConditionsMetActions:
+  - rid: 1287296820864352262
+  - rid: 1287296820864352263
+  OnConditionsNotMetActions: []
+  Verbose: 0
+  icon: {fileID: 21300000, guid: 286c8a522fb440512bc206e99d63eca8, type: 3}
+  ActivationTime: 0
+  LifeTime: 0
+  Speed: 0
+  Cooldown: 0
+  Modifiers: []
+  Price: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 1287296820864352262
+      type: {class: PlayFXAction, ns: FishMMO.Shared, asm: FishMMO.Shared}
+      data:
+        TargetSelector:
+          rid: -2
+        StopChainOnFailure: 0
+        FXPrefab: {fileID: 3700341431296503438, guid: eca0279377f37cdd2ab7f3bc8b6df657, type: 3}
+        Size: 6
+        HeightOffset: 0.9
+    - rid: 1287296820864352263
+      type: {class: AbilityApplyAreaAction, ns: FishMMO.Shared, asm: FishMMO.Abilities}
+      data:
+        TargetSelector:
+          rid: -2
+        StopChainOnFailure: 0
+        RadiusValue:
+          rid: 1287296820864352264
+        MaxHitsValue:
+          rid: 1287296820864352265
+        TargetLayerMask:
+          serializedVersion: 2
+          m_Bits: 4294967295
+        ArcDegrees: 120
+    - rid: 1287296820864352264
+      type: {class: ConstantFloatValue, ns: FishMMO.Shared, asm: FishMMO.Shared}
+      data:
+        Amount: 3
+    - rid: 1287296820864352265
+      type: {class: ConstantValue, ns: FishMMO.Shared, asm: FishMMO.Shared}
+      data:
+        Amount: 3

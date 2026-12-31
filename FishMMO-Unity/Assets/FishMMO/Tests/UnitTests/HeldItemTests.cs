@@ -194,7 +194,7 @@ namespace FishMMO.UnitTests
 		{
 			Animator body = Body(HumanoidModel.Male);
 			HandGrip left = HandGrip.Of(body, true);
-			GameObject shield = Hold(body, "Test Shield", true), sword = Hold(body, "Test Sword", false);
+			GameObject shield = Hold(body, "Worn Shield", true), sword = Hold(body, "Rusty Sword", false);
 			// The palm is where the fingers close to: the shield's face looks the other way.
 			Vector3 palm = left.Hand.rotation * left.Turn * -left.Back;
 			Assert.That(Vector3.Angle(shield.transform.forward, -palm), Is.EqualTo(EquipmentVisualAttach.ShieldAhead).Within(1f));
@@ -204,8 +204,8 @@ namespace FishMMO.UnitTests
 			Assert.That(blade.max.y, Is.GreaterThan(0.6f), "the blade goes up from the grip");
 			Assert.That(blade.min.y, Is.InRange(-0.2f, -0.05f), "and the pommel is just under it");
 			Assert.That(sword.transform.lossyScale.x, Is.EqualTo(1f).Within(0.01f), "at its own size");
-			Assert.That(EquipmentVisualAttach.InLeftHand(Item("Test Shield")), Is.True);
-			Assert.That(EquipmentVisualAttach.InLeftHand(Item("Test Sword")), Is.False);
+			Assert.That(EquipmentVisualAttach.InLeftHand(Item("Worn Shield")), Is.True);
+			Assert.That(EquipmentVisualAttach.InLeftHand(Item("Rusty Sword")), Is.False);
 		}
 
 		[Test]
@@ -217,7 +217,7 @@ namespace FishMMO.UnitTests
 			// The arm at the side, its forearm from hanging to level.
 			upper.rotation = Quaternion.FromToRotation(forearm.position - upper.position, new Vector3(-0.15f, -1f, 0f)) * upper.rotation;
 			forearm.rotation = Quaternion.FromToRotation(grip.Hand.position - forearm.position, new Vector3(0f, -1f, ahead)) * forearm.rotation;
-			GameObject shield = Hold(body, "Test Shield", true);
+			GameObject shield = Hold(body, "Worn Shield", true);
 			var pose = new HoldingPose(body);
 			for (int i = 0; i < 60; i++)
 			{

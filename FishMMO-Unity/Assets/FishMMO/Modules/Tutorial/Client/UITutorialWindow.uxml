@@ -1,0 +1,18 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="/Assets/FishMMO/Client/GUI/FishMMO-Theme.uss" />
+    <Style src="/Assets/FishMMO/Modules/Tutorial/Client/UITutorial.uss" />
+    <Style src="/Assets/FishMMO/Modules/Tutorial/Client/UITutorialWindow.uss" />
+    <ui:VisualElement name="tutorial-window" class="fish-panel tutorial-window">
+        <ui:Label name="tutorial-window-title" text="" class="fish-label fish-label--title tutorial-window-title" />
+        <ui:Label name="tutorial-window-subtitle" text="" class="fish-hint tutorial-window-subtitle" />
+        <!-- The starting abilities, three to a row. Built in C#. -->
+        <ui:VisualElement name="tutorial-window-choice" class="tutorial-window-choice" />
+        <!-- Every window and its key. Built in C#. -->
+        <ui:VisualElement name="tutorial-window-guide" class="tutorial-window-guide tutorial-window-hidden" />
+        <ui:VisualElement class="tutorial-window-buttons">
+            <ui:Button name="tutorial-window-later" text="Later" class="fish-button tutorial-window-button" />
+            <ui:Button name="tutorial-window-choose" text="Pick one" class="fish-button fish-button--primary tutorial-window-button" />
+            <ui:Button name="tutorial-window-close" text="Close" class="fish-button tutorial-window-button tutorial-window-hidden" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

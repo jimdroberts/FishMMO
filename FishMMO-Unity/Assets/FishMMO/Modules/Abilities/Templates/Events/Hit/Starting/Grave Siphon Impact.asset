@@ -1,0 +1,101 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea7aee09008239645929137fb5b60abb, type: 3}
+  m_Name: Grave Siphon Impact
+  m_EditorClassIdentifier: FishMMO.Abilities::FishMMO.Shared.AbilityOnHitEvent
+  TargetSelector:
+    rid: 1287296820864352329
+  Conditions: []
+  OnConditionsMetActions:
+  - rid: 1287296820864352330
+  - rid: 1287296820864352331
+  - rid: 1287296820864352332
+  OnConditionsNotMetActions: []
+  Verbose: 0
+  icon: {fileID: 21300000, guid: 9a8a442f381bf3cc99fbc9d48ed361a2, type: 3}
+  ActivationTime: 0
+  LifeTime: 0
+  Speed: 0
+  Cooldown: 0
+  Modifiers: []
+  Price: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 1287296820864352329
+      type: {class: EventTargetSelector, ns: FishMMO.Shared, asm: FishMMO.Shared}
+      data:
+        Conditions:
+        - rid: 1287296820864352333
+        - rid: 1287296820864352334
+        FallbackToInitiator: 0
+    - rid: 1287296820864352330
+      type: {class: ApplyDamageAction, ns: FishMMO.Shared, asm: FishMMO.Abilities}
+      data:
+        TargetSelector:
+          rid: -2
+        StopChainOnFailure: 0
+        DamageValue:
+          rid: 1287296820864352335
+        DamageAttributeTemplate: {fileID: 11400000, guid: efbdd45dd1adc6b4e828526c3e28fdf0, type: 2}
+    - rid: 1287296820864352331
+      type: {class: ApplyHealAction, ns: FishMMO.Shared, asm: FishMMO.Abilities}
+      data:
+        TargetSelector:
+          rid: 1287296820864352336
+        StopChainOnFailure: 0
+        HealValue:
+          rid: 1287296820864352337
+    - rid: 1287296820864352332
+      type: {class: PlayLinkFXAction, ns: FishMMO.Shared, asm: FishMMO.Abilities}
+      data:
+        TargetSelector:
+          rid: -2
+        StopChainOnFailure: 0
+        LinkPrefab: {fileID: 981736042631104704, guid: 2e1dc014e00432b66a784d8653268ba0, type: 3}
+        BodyHeight: 1.1
+        Seconds: 0.45
+    - rid: 1287296820864352333
+      type: {class: TargetAllianceCondition, ns: FishMMO.Shared, asm: FishMMO.Shared}
+      data:
+        TargetSelector:
+          rid: -2
+        Combine: 0
+        Invert: 0
+        ApplyToSelf: 0
+        ApplyToEnemy: 1
+        ApplyToNeutral: 1
+        ApplyToAllies: 0
+        NeutralPlayersOnly: 0
+        NeutralExcludesWildlifeAndPets: 0
+        ExcludeOthersPets: 0
+    - rid: 1287296820864352334
+      type: {class: IsCharacterAliveCondition, ns: FishMMO.Shared, asm: FishMMO.Shared}
+      data:
+        TargetSelector:
+          rid: -2
+        Combine: 0
+        Invert: 0
+    - rid: 1287296820864352335
+      type: {class: ConstantValue, ns: FishMMO.Shared, asm: FishMMO.Shared}
+      data:
+        Amount: 5
+    - rid: 1287296820864352336
+      type: {class: InitiatorTargetSelector, ns: FishMMO.Shared, asm: FishMMO.Shared}
+      data:
+        Conditions: []
+    - rid: 1287296820864352337
+      type: {class: ConstantValue, ns: FishMMO.Shared, asm: FishMMO.Shared}
+      data:
+        Amount: 3

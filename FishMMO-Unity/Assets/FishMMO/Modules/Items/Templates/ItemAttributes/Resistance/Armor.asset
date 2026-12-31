@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: Armor
   m_EditorClassIdentifier: 
   MinValue: 1
-  MaxValue: 3
+  MaxValue: 1
   CharacterAttribute: {fileID: 11400000, guid: 0892f64b2462ac94db21d06df7047e06, type: 2}

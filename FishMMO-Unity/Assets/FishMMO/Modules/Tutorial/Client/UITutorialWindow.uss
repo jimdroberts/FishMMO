@@ -1,0 +1,124 @@
+/*
+    UITutorialWindow.uss
+    The choice of the starting ability and the field guide.
+*/
+
+.tutorial-window-hidden {
+    display: none;
+}
+
+.tutorial-window {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    width: 760px;
+    padding: 18px 22px 16px 22px;
+}
+
+.tutorial-window-title {
+    height: 26px;
+    flex-shrink: 0;
+}
+
+.tutorial-window-subtitle {
+    margin-top: 2px;
+    margin-bottom: 10px;
+    white-space: normal;
+    font-size: 13px;
+}
+
+.tutorial-window-choice,
+.tutorial-window-guide {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.tutorial-option {
+    width: 32%;
+    margin: 0.6%;
+    padding: 9px;
+    height: 74px;
+    flex-direction: row;
+    align-items: center;
+    background-color: var(--abyss-700);
+    border-width: 1px;
+    border-color: var(--abyss-400);
+    border-radius: 5px;
+    -unity-text-align: middle-left;
+}
+
+.tutorial-option:hover {
+    background-color: var(--brand-hover);
+    border-color: var(--brand-border);
+}
+
+.tutorial-option--picked,
+.tutorial-option--picked:hover {
+    border-color: var(--gold);
+    border-width: 2px;
+    background-color: var(--brand-mid);
+}
+
+.tutorial-option-icon {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    margin-right: 10px;
+}
+
+.tutorial-option-words {
+    flex-shrink: 1;
+    flex-grow: 1;
+}
+
+Label.tutorial-option-name {
+    font-size: 16px;
+    -unity-font-style: bold;
+    color: var(--text-bright);
+    padding: 0;
+    margin: 0 0 2px 0;
+}
+
+Label.tutorial-option-use {
+    font-size: 12px;
+    color: var(--abyss-200);
+    white-space: normal;
+    padding: 0;
+    margin: 0;
+}
+
+.tutorial-window-guide > .tutorial-list-row {
+    padding: 3px 0;
+}
+
+.tutorial-window-guide Label.tutorial-key {
+    width: 84px;
+    margin-right: 8px;
+}
+
+.tutorial-window-guide Label.tutorial-word {
+    width: 98px;
+    -unity-font-style: bold;
+}
+
+Label.tutorial-guide-about {
+    font-size: 12px;
+    color: var(--abyss-200);
+    white-space: normal;
+    flex-shrink: 1;
+    flex-grow: 1;
+    padding: 0;
+}
+
+.tutorial-window-buttons {
+    flex-direction: row;
+    justify-content: flex-end;
+    margin-top: 14px;
+}
+
+.tutorial-window-button {
+    min-width: 150px;
+    height: 32px;
+    margin-left: 8px;
+}

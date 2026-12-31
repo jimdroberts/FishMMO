@@ -1,0 +1,34 @@
+{
+    "name": "FishMMO.Tutorial.Bot",
+    "rootNamespace": "FishMMO.Bot",
+    "references": [
+        "FishMMO.Core",
+        "FishMMO.Shared",
+        "FishMMO.Client",
+        "FishMMO.Bot",
+        "FishMMO.Tutorial",
+        "FishMMO.Hotkeys",
+        "FishMMO.Abilities",
+        "FishMMO.AbilityCrafting",
+        "FishMMO.Commerce",
+        "KinematicCharacterController",
+        "Nucleus.Integrations.Unity"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [
+        "LinuxStandalone64Server",
+        "CloudRendering",
+        "WindowsStandalone32Server",
+        "WindowsStandalone64Server"
+    ],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "!UNITY_SERVER",
+        "UNITY_EDITOR || FISHMMO_BOT_CLIENT"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

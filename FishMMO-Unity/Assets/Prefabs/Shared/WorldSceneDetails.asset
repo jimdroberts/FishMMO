@@ -17,6 +17,9 @@ MonoBehaviour:
   Scenes:
     m_keys:
     - Dungeon
+    - Harrow's End
+    - The Black Quarry
+    - The Lantern Boughs
     - Moron 1
     - Moron 2
     - Moron 3
@@ -49,6 +52,130 @@ MonoBehaviour:
         m_values:
         - BoundaryOrigin: {x: 0, y: 75, z: 0}
           BoundarySize: {x: 300, y: 150, z: 200}
+      Waypoints:
+        m_keys: 
+        m_values: []
+      PointsOfInterest: []
+      Plots:
+        m_keys: []
+        m_values: []
+    - MaxClients: 200
+      SceneTransitionImage: {fileID: 0}
+      MapDefinition: {fileID: 0}
+      InitialSpawnPositions:
+        m_keys: []
+        m_values: []
+      RespawnPositions:
+        m_keys:
+        - Tutorial Start
+        m_values:
+        - Position: {x: -116, y: 14.8, z: 0}
+          Rotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
+      Teleporters:
+        m_keys: []
+        m_values: []
+      Boundaries:
+        m_keys:
+        - Scene Boundary
+        m_values:
+        - BoundaryOrigin: {x: 0, y: 100, z: 0}
+          BoundarySize: {x: 512, y: 900, z: 512}
+      Waypoints:
+        m_keys: 
+        m_values: []
+      PointsOfInterest: []
+      Plots:
+        m_keys: []
+        m_values: []
+    - MaxClients: 200
+      SceneTransitionImage: {fileID: 0}
+      MapDefinition: {fileID: 0}
+      InitialSpawnPositions:
+        m_keys: []
+        m_values: []
+      RespawnPositions:
+        m_keys:
+        - Tutorial Start
+        m_values:
+        - Position: {x: -116, y: 14.8, z: 0}
+          Rotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
+      Teleporters:
+        m_keys: []
+        m_values: []
+      Boundaries:
+        m_keys:
+        - Scene Boundary
+        m_values:
+        - BoundaryOrigin: {x: 0, y: 100, z: 0}
+          BoundarySize: {x: 512, y: 900, z: 512}
+      Waypoints:
+        m_keys: 
+        m_values: []
+      PointsOfInterest:
+      - Name: Ash Fumarole
+        Description: A fumarole in the Volcanic.
+        Position: {x: -72.47, y: 42.57, z: -67.27}
+        Type: 167
+        Icon: {fileID: 0}
+        DetailTier: 3
+        RequiresDiscovery: 1
+        ShowOnMinimap: 1
+      - Name: Brea Steam Vent
+        Description: A fumarole in the Volcanic.
+        Position: {x: 251.57, y: 11.44, z: -109.97}
+        Type: 167
+        Icon: {fileID: 0}
+        DetailTier: 3
+        RequiresDiscovery: 1
+        ShowOnMinimap: 1
+      - Name: Fen Steam Vent
+        Description: A fumarole in the Volcanic.
+        Position: {x: 245.18, y: 8.31, z: 153.39}
+        Type: 167
+        Icon: {fileID: 0}
+        DetailTier: 3
+        RequiresDiscovery: 1
+        ShowOnMinimap: 1
+      - Name: Goror Reek
+        Description: A fumarole in the Volcanic.
+        Position: {x: -158.96, y: 43.21, z: -107.49}
+        Type: 167
+        Icon: {fileID: 0}
+        DetailTier: 3
+        RequiresDiscovery: 1
+        ShowOnMinimap: 1
+      - Name: Kra Steam Hole
+        Description: A fumarole in the Volcanic.
+        Position: {x: 19.54, y: 32.98, z: 49.27}
+        Type: 167
+        Icon: {fileID: 0}
+        DetailTier: 3
+        RequiresDiscovery: 1
+        ShowOnMinimap: 1
+      Plots:
+        m_keys: []
+        m_values: []
+    - MaxClients: 200
+      SceneTransitionImage: {fileID: 0}
+      MapDefinition: {fileID: 0}
+      InitialSpawnPositions:
+        m_keys: []
+        m_values: []
+      RespawnPositions:
+        m_keys:
+        - Tutorial Start
+        m_values:
+        - Position: {x: -116, y: 54.8, z: 0}
+          Rotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
+      Teleporters:
+        m_keys: []
+        m_values: []
+      Boundaries:
+        m_keys:
+        - Scene Boundary
+        m_values:
+        - BoundaryOrigin: {x: 0, y: 100, z: 0}
+          BoundarySize: {x: 512, y: 900, z: 512}
       Waypoints:
         m_keys: 
         m_values: []

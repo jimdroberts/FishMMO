@@ -24,6 +24,8 @@ namespace FishMMO.Shared
 		public string SceneName;
 		/// <summary>Name of the spawner to use for character placement.</summary>
 		public string SpawnerName;
+		/// <summary>Whether to start there at once instead of playing the race's tutorial first (the Tutorial module).</summary>
+		public bool SkipTutorial;
 	}
 
 	/// <summary>

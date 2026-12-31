@@ -1,0 +1,274 @@
+/*
+    UITutorial.uss
+    The tutorial's instructions, cards and films. Colours come from FishMMO-Theme.uss.
+*/
+
+.tutorial-hidden {
+    display: none;
+}
+
+.tutorial-fill {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}
+
+/* Below the target frame, above the character: read without looking away from the way ahead. */
+.tutorial-bar {
+    position: absolute;
+    left: 50%;
+    top: 132px;
+    translate: -50% 0;
+    max-width: 620px;
+    min-width: 300px;
+    padding: 12px 20px 8px 20px;
+    align-items: center;
+    border-color: var(--gold);
+}
+
+.tutorial-text {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+}
+
+Label.tutorial-word {
+    font-size: 18px;
+    color: var(--text-bright);
+    margin: 0 0 0 5px;
+    padding: 0;
+}
+
+Label.tutorial-word--joined {
+    margin-left: 0;
+}
+
+Label.tutorial-key {
+    font-size: 15px;
+    -unity-font-style: bold;
+    color: var(--abyss-900);
+    background-color: var(--text-bright);
+    border-width: 1px 1px 3px 1px;
+    border-color: var(--abyss-200);
+    border-radius: 4px;
+    margin: 1px 0 1px 5px;
+    padding: 1px 8px;
+    min-width: 26px;
+    -unity-text-align: middle-center;
+}
+
+.tutorial-text--hint {
+    margin-top: 5px;
+}
+
+.tutorial-text--hint > Label.tutorial-word {
+    font-size: 14px;
+    color: var(--gold);
+}
+
+.tutorial-text--hint > Label.tutorial-key {
+    font-size: 12px;
+}
+
+Label.tutorial-shout {
+    font-size: 14px;
+    -unity-font-style: italic;
+    color: var(--warn);
+    margin-bottom: 4px;
+    padding: 0;
+}
+
+.tutorial-pips {
+    flex-direction: row;
+    margin-top: 8px;
+}
+
+.tutorial-pip {
+    width: 26px;
+    height: 3px;
+    margin: 0 2px;
+    background-color: var(--abyss-400);
+}
+
+.tutorial-pip--done {
+    background-color: var(--gold);
+}
+
+.tutorial-pip--now {
+    background-color: var(--text-bright);
+}
+
+/* The windows to open, two to a row. */
+.tutorial-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 6px;
+    width: 560px;
+}
+
+.tutorial-list-row {
+    flex-direction: row;
+    align-items: center;
+    width: 50%;
+    padding: 1px 0;
+}
+
+.tutorial-list-row > Label.tutorial-key {
+    font-size: 12px;
+    min-width: 44px;
+    margin-right: 6px;
+}
+
+.tutorial-list-row > Label.tutorial-word {
+    font-size: 14px;
+    margin-left: 0;
+}
+
+.tutorial-list-row--done > Label.tutorial-word {
+    color: var(--stam);
+}
+
+.tutorial-card {
+    position: absolute;
+    left: 50%;
+    bottom: 190px;
+    translate: -50% 0;
+    width: 440px;
+    padding: 14px 20px 12px 20px;
+    border-color: var(--gold);
+}
+
+/* A tip in the open world: to the side, over the chat window (its top is 354px up), and it goes away by itself. */
+.tutorial-card--tip {
+    left: 24px;
+    translate: 0 0;
+    bottom: 364px;
+    width: 340px;
+}
+
+.tutorial-card-title {
+    margin-bottom: 6px;
+    height: 24px;
+    flex-shrink: 0;
+}
+
+.tutorial-card-text {
+    justify-content: flex-start;
+}
+
+.tutorial-card-text > Label.tutorial-word {
+    font-size: 15px;
+    margin: 1px 4px 1px 0;
+}
+
+.tutorial-card-text > Label.tutorial-key {
+    margin: 1px 4px 1px 0;
+    font-size: 13px;
+}
+
+.tutorial-card-foot {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 10px;
+}
+
+.tutorial-card-next {
+    min-width: 120px;
+    height: 28px;
+}
+
+.tutorial-frame {
+    position: absolute;
+    border-width: 2px;
+    border-color: var(--gold);
+    border-radius: 5px;
+}
+
+.tutorial-pointer {
+    position: absolute;
+    width: 80px;
+    height: 44px;
+    margin-left: -40px;
+    margin-top: -44px;
+    align-items: center;
+}
+
+.tutorial-pointer-mark {
+    width: 16px;
+    height: 16px;
+    rotate: 45deg;
+    background-color: var(--gold);
+    border-width: 2px;
+    border-color: var(--abyss-900);
+}
+
+Label.tutorial-pointer-distance {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: var(--text-bright);
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: var(--abyss-900);
+    margin-top: 3px;
+    padding: 0;
+}
+
+.tutorial-film-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 12%;
+    background-color: rgb(0, 0, 0);
+}
+
+.tutorial-film-bar--top {
+    top: 0;
+}
+
+.tutorial-film-bar--bottom {
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+Label.tutorial-film-line {
+    font-size: 20px;
+    color: var(--text-bright);
+    -unity-text-align: middle-center;
+    white-space: normal;
+    max-width: 70%;
+}
+
+.tutorial-film-skip {
+    position: absolute;
+    right: 24px;
+    bottom: 12px;
+}
+
+.tutorial-film-skip > Label.tutorial-word {
+    font-size: 13px;
+    color: var(--abyss-200);
+}
+
+.tutorial-film-skip > Label.tutorial-key {
+    font-size: 11px;
+}
+
+Label.tutorial-film-title {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 40%;
+    font-size: 54px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    color: var(--text-bright);
+    text-shadow: 0 3px 10px var(--edge-dark);
+}
+
+.tutorial-film-black {
+    background-color: rgb(0, 0, 0);
+}

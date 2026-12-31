@@ -200,7 +200,7 @@ namespace FishMMO.UnitTests
 			Button max = Live.Q<Button>("merchant-qty-max");
 			Label total = Live.Q<Label>("merchant-transaction-total");
 
-			Select(new VisualElement(), 25, 1, "Test Sword", false, 0);
+			Select(new VisualElement(), 25, 1, "Rusty Sword", false, 0);
 
 			LogAssert.AreEqual(DisplayStyle.None, field.style.display.value, "no quantity box for a single item");
 			LogAssert.AreEqual(DisplayStyle.None, less.style.display.value, "nothing to decrement");
@@ -231,7 +231,7 @@ namespace FishMMO.UnitTests
 			 * session. */
 			IntegerField field = Live.Q<IntegerField>("merchant-qty-field");
 
-			Select(new VisualElement(), 25, 1, "Test Sword", false, 0);
+			Select(new VisualElement(), 25, 1, "Rusty Sword", false, 0);
 			LogAssert.AreEqual(DisplayStyle.None, field.style.display.value, "hidden for the sword");
 
 			Select(new VisualElement(), 4, 20, "Bread", false, 0);
@@ -475,7 +475,7 @@ namespace FishMMO.UnitTests
 			/* A completed purchase closes the footer. The result used to be written inside it, so the
 			 * line saying where the purchase went was hidden as it arrived. */
 			Label status = Live.Q<Label>("merchant-status");
-			Select(new VisualElement(), 25, 1, "Test Sword", false, 0);
+			Select(new VisualElement(), 25, 1, "Rusty Sword", false, 0);
 
 			Invoke(merchant, "OnClientMerchantPurchaseResultReceived",
 				default(Nucleus.Managers.Messages.MessageContext),

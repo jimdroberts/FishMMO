@@ -1,0 +1,34 @@
+{
+    "name": "FishMMO.Tutorial.Client",
+    "rootNamespace": "FishMMO.Client",
+    "references": [
+        "FishMMO.Core",
+        "FishMMO.Shared",
+        "FishMMO.Client",
+        "FishMMO.Client.Input.Generated",
+        "FishMMO.Abilities",
+        "FishMMO.Tutorial",
+        "FishMMO.Wildlife",
+        "KinematicCharacterController",
+        "Nucleus.Integrations.Unity",
+        "Unity.Addressables",
+        "Unity.InputSystem",
+        "Unity.ResourceManager"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [
+        "LinuxStandalone64Server",
+        "CloudRendering",
+        "WindowsStandalone32Server",
+        "WindowsStandalone64Server"
+    ],
+    "defineConstraints": [
+        "!UNITY_SERVER"
+    ],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "versionDefines": [],
+    "noEngineReferences": false
+}

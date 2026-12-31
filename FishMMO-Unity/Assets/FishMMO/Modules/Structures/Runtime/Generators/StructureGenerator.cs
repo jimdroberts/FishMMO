@@ -31,6 +31,16 @@ namespace FishMMO.Shared.Structures
 			return Make(spec, TypeOf(spec), style, style.Palette, kit ?? BuiltinKit.Instance, models ?? Builtin);
 		}
 
+		/// <summary>Builds a type of the caller's own, one that need not be in the list: a building made for one place only.</summary>
+		/// <param name="kit">Where variants are picked from; null is the built-in kit.</param>
+		/// <param name="models">The nearest geometry of a piece; null is the built-in kit's.</param>
+		public static StructureBuilt Make(StructureSpec spec, StructureType type, StructureStyleData style, IStructureKit kit = null, Func<StructurePiece, PieceModel> models = null)
+		{
+			if (type == null) throw new ArgumentNullException(nameof(type));
+			if (style == null) throw new ArgumentNullException(nameof(style));
+			return Make(spec, type, style, style.Palette, kit ?? BuiltinKit.Instance, models ?? Builtin);
+		}
+
 		/// <summary>The built-in kit's geometry of a piece.</summary>
 		internal static PieceModel Builtin(StructurePiece piece) => BuiltinKit.Instance.Model(piece, 0);
 

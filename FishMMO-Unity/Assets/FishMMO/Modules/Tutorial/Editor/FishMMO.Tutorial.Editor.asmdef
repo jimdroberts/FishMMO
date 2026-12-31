@@ -1,0 +1,51 @@
+{
+    "name": "FishMMO.Tutorial.Editor",
+    "rootNamespace": "FishMMO.Tutorials",
+    "references": [
+        "FishMMO.Tutorial",
+		"FishMMO.Water",
+        "FishMMO.Core",
+        "FishMMO.Shared",
+        "FishMMO.Client",
+        "FishMMO.Server",
+        "FishMMO.Modular",
+        "FishMMO.Structures",
+        "FishMMO.Shared.Structures.Editor",
+        "FishMMO.Shared.Tools.Editor",
+        "FishMMO.Naming",
+        "FishMMO.WorldSimulation",
+        "FishMMO.WorldSimulation.Client",
+        "FishMMO.WorldSimulation.Editor",
+        "FishMMO.WorldDesign.Editor",
+        "FishMMO.NPCs",
+        "FishMMO.NPCs.Editor",
+        "FishMMO.NPCs.Server",
+        "FishMMO.Commerce",
+        "FishMMO.Abilities",
+        "FishMMO.AbilityCrafting",
+        "FishMMO.Items",
+        "KinematicCharacterController",
+        "Nucleus.Integrations.Unity",
+        "Nucleus.Integrations.Unity.Editor",
+        "Unity.Mathematics",
+        "Unity.Splines",
+        "Unity.Addressables",
+        "Unity.Addressables.Editor",
+        "Unity.ResourceManager",
+        "Unity.AI.Navigation",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "!UNITY_SERVER"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -149,7 +149,7 @@ namespace FishMMO.Shared
 				attributes.Add(weapon.AttackPower.Name, new ItemAttribute(weapon.AttackPower.ID, RollValue(random, weapon.AttackPower)));
 				attributes.Add(weapon.AttackSpeed.Name, new ItemAttribute(weapon.AttackSpeed.ID, RollValue(random, weapon.AttackSpeed)));
 			}
-			else if (equippable is ArmorTemplate armor)
+			else if (equippable is ArmorTemplate armor && armor.ArmorBonus != null) // none: worn for its looks
 			{
 				attributes.Add(armor.ArmorBonus.Name, new ItemAttribute(armor.ArmorBonus.ID, RollValue(random, armor.ArmorBonus)));
 			}

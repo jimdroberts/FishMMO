@@ -106,8 +106,8 @@ namespace FishMMO.UnitTests
 			LogAssert.IsNull(name);
 			LogAssert.AreEqual("500", rest);
 
-			LogAssert.IsFalse(OperatorCommandParsing.TrySplitLeadingCharacter("5 Test Tunic", out name, out rest));
-			LogAssert.AreEqual("5 Test Tunic", rest, "the item name must survive whole");
+			LogAssert.IsFalse(OperatorCommandParsing.TrySplitLeadingCharacter("5 Ripped Cloth Tunic", out name, out rest));
+			LogAssert.AreEqual("5 Ripped Cloth Tunic", rest, "the item name must survive whole");
 		}
 
 		[Test]

@@ -138,7 +138,7 @@ namespace FishMMO.UnitTests
 				{
 					asked.Add(m.Groups[1].Value);
 				}
-				foreach (Match m in Regex.Matches(text, @"Archetype\(Archetypes\.Player\)\s*\.Add\((?:new\s+)?(\w+)"))
+				foreach (Match m in Regex.Matches(text, @"Archetype\(Archetypes\.Player\)\s*\.Add\((?:\(\)\s*=>\s*)?(?:new\s+)?(\w+)"))
 				{
 					given.Add(m.Groups[1].Value);
 				}

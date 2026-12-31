@@ -30,7 +30,7 @@ namespace FishMMO.Shared
 		/// <summary>Where the models' folders are.</summary>
 		public const string Folder = "Assets/Prefabs/Client/Models/Held";
 		/// <summary>What the guards hold in the dark, and in a fight.</summary>
-		public const string GuardLight = "Torch", GuardWeapon = "Test Sword";
+		public const string GuardLight = "Torch", GuardWeapon = "Rusty Sword";
 		private const string GuardsFolder = "Assets/Prefabs/Shared/Entity/NPCs";
 
 		private static int errors;

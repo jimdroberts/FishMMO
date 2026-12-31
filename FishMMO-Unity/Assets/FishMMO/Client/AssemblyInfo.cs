@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("FishMMO.WorldSimulation.Tests")]
 [assembly: InternalsVisibleTo("FishMMO.Client.Weather.Editor")]
 [assembly: InternalsVisibleTo("FishMMO.Shared.Biomes.Editor")]
+[assembly: InternalsVisibleTo("FishMMO.Tutorial.Client")]
 [assembly: InternalsVisibleTo("FishMMO.UnitTests")]
 [assembly: InternalsVisibleTo("FishMMO.Abilities.Tests")]
 [assembly: InternalsVisibleTo("FishMMO.NPCs.Tests")]

@@ -1,0 +1,633 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 744eff5888c2cacde894defca6a8420a, type: 3}
+  m_Name: The Black Quarry
+  m_EditorClassIdentifier: FishMMO.Tutorial::FishMMO.Shared.TutorialTemplate
+  Race: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+  Title: The Black Quarry
+  SceneName: The Black Quarry
+  Weapon: {fileID: 11400000, guid: 2a666181fba14f54a8a1e2729e38e44e, type: 2}
+  StartingAbilities:
+  - Ability: {fileID: 11400000, guid: e32137687dbd53422863a731b7d1b39d, type: 2}
+    GoodFor: Melee. Several enemies at once.
+  - Ability: {fileID: 11400000, guid: 60ce5bb1f7aac623baf5471ffc28ccce, type: 2}
+    GoodFor: Melee. Closing the distance.
+  - Ability: {fileID: 11400000, guid: cfcdcaa79a65741e892f6a79ca70e271, type: 2}
+    GoodFor: Melee. Stopping a caster.
+  - Ability: {fileID: 11400000, guid: e3991a42035f8d05f83bb87d79b6a07a, type: 2}
+    GoodFor: Melee. Long fights.
+  - Ability: {fileID: 11400000, guid: 3d51403e5b1990fd09ef17182fd4f761, type: 2}
+    GoodFor: Fire. Plain damage from afar.
+  - Ability: {fileID: 11400000, guid: 4bd5415383d2682c18f439ef866c376a, type: 2}
+    GoodFor: Water. Keeping them away.
+  - Ability: {fileID: 11400000, guid: 1c1630427b96bfb1892bbe8c69f2434a, type: 2}
+    GoodFor: Earth. Groups.
+  - Ability: {fileID: 11400000, guid: 7736757b8452a4d94b4e7a4e67c56a33, type: 2}
+    GoodFor: Wind. Edges and escapes.
+  - Ability: {fileID: 11400000, guid: a7b2692c2ae9d252cbe9fcdc51f70fdc, type: 2}
+    GoodFor: Death. Staying alive.
+  Steps:
+  - Id: film
+    Phase: 1
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 0
+    Marker: 
+    Ring: 0
+    Text: 
+    Hint: 
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: 
+  - Id: run
+    Phase: 1
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 1
+    Marker: RunEnd
+    Ring: 0
+    Text: Run! Hold [Move/up] and look around with the mouse.
+    Hint: '[Move/left] and [Move/right] step aside, [Move/down] goes back.'
+    HintSeconds: 6
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: 
+  - Id: jump
+    Phase: 1
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 1
+    Marker: AfterShortGaps
+    Ring: 0
+    Text: Press [Jump] to jump to the next pillar.
+    Hint: Keep running and jump at the edge. If you fall, you start again from the last pillar.
+    HintSeconds: 12
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: 
+  - Id: sprint
+    Phase: 1
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 1
+    Marker: AfterWideGaps
+    Ring: 0
+    Text: Too wide? Hold [Sprint] to sprint, then jump at the edge.
+    Hint: Sprinting and jumping use stamina. It comes back when you slow down.
+    HintSeconds: 10
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: stamina
+  - Id: chapel
+    Phase: 2
+    Checkpoint: 1
+    ReturnTo: AfterWideGaps
+    Goal: 1
+    Marker: Chapel
+    Ring: 0
+    Text: The rocks have cut them off. Go in among the old stones.
+    Hint: Follow the arrow.
+    HintSeconds: 10
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: 
+  - Id: sword
+    Phase: 2
+    Checkpoint: 1
+    ReturnTo: Chapel
+    Goal: 2
+    Marker: Sword
+    Ring: 0
+    Text: A sword, by the anvil where they made the chains. Go to it and press [Interact] to pick it up.
+    Hint: Look straight at it from close by.
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 11400000, guid: 2a666181fba14f54a8a1e2729e38e44e, type: 2}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: 
+  - Id: windows
+    Phase: 2
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 13
+    Marker: 
+    Ring: 0
+    Text: Open your inventory with [Inventory] and your equipment with [Equipment].
+    Hint: 
+    HintSeconds: 20
+    Count: 2
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows:
+    - UIInventory
+    - UIEquipment
+    Cards: []
+    Highlight: 
+  - Id: equip
+    Phase: 2
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 3
+    Marker: 
+    Ring: 0
+    Text: Drag the sword onto the weapon slot.
+    Hint: Windows closed? [Inventory] and [Equipment] open them. [ToggleMouseMode] frees the mouse.
+    HintSeconds: 12
+    Count: 1
+    Subject: {fileID: 11400000, guid: 2a666181fba14f54a8a1e2729e38e44e, type: 2}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: UIInventory,UIEquipment
+  - Id: choose
+    Phase: 2
+    Checkpoint: 1
+    ReturnTo: Chapel
+    Goal: 6
+    Marker: 
+    Ring: 0
+    Text: Choose how you fight.
+    Hint: 
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: 
+  - Id: bar
+    Phase: 2
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 7
+    Marker: 
+    Ring: 0
+    Text: Open your abilities with [Abilities]. Drag the new one to the bar below.
+    Hint: Hold the left mouse button on its picture, move it over a free slot, and let go.
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: UIAbilities,hotbar
+  - Id: practice
+    Phase: 2
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 8
+    Marker: Dummy
+    Ring: 0
+    Text: That is an overseer's armour on the post. Face it and press the ability's number.
+    Hint: 'Windows open? [ToggleMouseMode] gives you the view back. Punch works too: it costs nothing.'
+    HintSeconds: 20
+    Count: 3
+    Subject: {fileID: 0}
+    Encounter: Orc Practice
+    Brings:
+    - Orc Practice
+    Windows: []
+    Cards: []
+    Highlight: hotbar
+  - Id: bars
+    Phase: 3
+    Checkpoint: 1
+    ReturnTo: Chapel
+    Goal: 14
+    Marker: 
+    Ring: 0
+    Text: 
+    Hint: 
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards:
+    - Title: Health
+      Text: Health keeps you alive. At nothing you fall, and wake up at the last safe place.
+      Highlight: health
+    - Title: Mana
+      Text: Mana pays for magic. It comes back by itself.
+      Highlight: mana
+    - Title: Stamina
+      Text: Stamina pays for sprinting, jumping and melee attacks. It comes back faster when you rest.
+      Highlight: stamina
+    Highlight: 
+  - Id: fold
+    Phase: 3
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 1
+    Marker: Fold
+    Ring: 0
+    Text: The only way out leads through the fighting pit. Go and look.
+    Hint: 
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: 
+  - Id: enemy1
+    Phase: 3
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 9
+    Marker: Scout1
+    Ring: 7
+    Text: Overseers attack when you come too close. This one is counting coins, and sees as far as the ring. Face it and attack!
+    Hint: The number on the bar shows when you can use the ability again. Use your fists in between.
+    HintSeconds: 12
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: Orc First
+    Brings:
+    - Orc First
+    Windows: []
+    Cards: []
+    Highlight: 
+  - Id: enemy2
+    Phase: 3
+    Checkpoint: 1
+    ReturnTo: Fold
+    Goal: 9
+    Marker: Scout2
+    Ring: 0
+    Text: This one has seen you! Look at it and press [PinTarget] to keep it as your target.
+    Hint: Keep facing it and use your ability whenever it is ready.
+    HintSeconds: 10
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: Orc Second
+    Brings:
+    - Orc Second
+    Windows: []
+    Cards: []
+    Highlight: 
+  - Id: recover
+    Phase: 3
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 14
+    Marker: 
+    Ring: 0
+    Text: 
+    Hint: 
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards:
+    - Title: Well fought
+      Text: Out of danger, health, mana and stamina come back by themselves. Food and potions are faster.
+      Highlight: health
+    Highlight: 
+  - Id: search
+    Phase: 4
+    Checkpoint: 1
+    ReturnTo: Fold
+    Goal: 2
+    Marker: Scout2
+    Ring: 0
+    Text: Search the body with [Interact], and take everything. They owe you.
+    Hint: Go to the overseer you beat last and look at the body.
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 11400000, guid: 81a3cfa2cc9ebae3dbccedadad7abaf4, type: 2}
+    Encounter: Orc Second
+    Brings:
+    - Orc Second
+    Windows: []
+    Cards: []
+    Highlight: 
+  - Id: read
+    Phase: 4
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 10
+    Marker: 
+    Ring: 0
+    Text: 'Read the scroll: right-click it in your inventory. It teaches you a part of an ability.'
+    Hint: '[Inventory] opens the inventory. Stand still while you read.'
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 11400000, guid: 188018c94fd96c677bf20b5955ee407b, type: 2}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: UIInventory
+  - Id: camp
+    Phase: 4
+    Checkpoint: 1
+    ReturnTo: Fold
+    Goal: 1
+    Marker: Camp
+    Ring: 0
+    Text: There is firelight in the cave by the sea. Others got out before you.
+    Hint: 
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: 
+  - Id: sell
+    Phase: 4
+    Checkpoint: 1
+    ReturnTo: Camp
+    Goal: 4
+    Marker: Merchant
+    Ring: 0
+    Text: Talk to the smuggler with [Interact], and sell the signet.
+    Hint: Choose Sell in the smuggler's window, then the signet.
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 11400000, guid: ea9c17d588f81bdb1bbc3da9d33571c1, type: 2}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: UIMerchant
+  - Id: buy
+    Phase: 4
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 5
+    Marker: Merchant
+    Ring: 0
+    Text: Buy a Minor Healing Potion, and drag it from your inventory to the bar.
+    Hint: Anything you use often belongs on the bar.
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 11400000, guid: 0ec11e24101f9ddd1a002b65004cb524, type: 2}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: UIMerchant,hotbar
+  - Id: parts
+    Phase: 4
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 14
+    Marker: 
+    Ring: 0
+    Text: 
+    Hint: 
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards:
+    - Title: Ready to use, or parts
+      Text: Merchants sell abilities in two ways. Under Abilities they are ready to use. Templates and Effects are parts, for making your own.
+      Highlight: 
+    - Title: The one you know
+      Text: 'The overseer''s scroll taught you a template: Ember Orb, a flame that only hangs in the air. It needs an effect to fly.'
+      Highlight: 
+    Highlight: 
+  - Id: effect
+    Phase: 4
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 11
+    Marker: Merchant
+    Ring: 0
+    Text: Buy the effect Forward Motion from the smuggler.
+    Hint: It is under Effects.
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 11400000, guid: 8c37e22f332023953ba1b8d5a1c21024, type: 2}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: UIMerchant
+  - Id: craft
+    Phase: 4
+    Checkpoint: 1
+    ReturnTo: Camp
+    Goal: 12
+    Marker: Crafter
+    Ring: 0
+    Text: The shaman joins them. Choose Ember Orb, add Forward Motion, and craft.
+    Hint: Talk to the shaman at the fire with [Interact].
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 11400000, guid: 188018c94fd96c677bf20b5955ee407b, type: 2}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: UIAbilityCraft
+  - Id: throw
+    Phase: 4
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 8
+    Marker: Dummy2
+    Ring: 0
+    Text: Your own ability! Put it on the bar and throw it at the armour on the post.
+    Hint: '[Abilities] opens your abilities. Aim with the middle of the screen.'
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: Orc Practice Again
+    Brings:
+    - Orc Practice Again
+    Windows: []
+    Cards: []
+    Highlight: hotbar
+  - Id: map
+    Phase: 4
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 13
+    Marker: 
+    Ring: 0
+    Text: '[WorldMap] opens the map. [Minimap] shows or hides the small one.'
+    Hint: 
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows:
+    - UIMap
+    Cards: []
+    Highlight: minimap
+  - Id: guide
+    Phase: 4
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 13
+    Marker: 
+    Ring: 0
+    Text: Every window has its key. Open any three.
+    Hint: This list stays in the game menu as the field guide.
+    HintSeconds: 8
+    Count: 3
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows:
+    - UIAchievements
+    - UIFactions
+    - UILore
+    - UIGuild
+    - UIParty
+    - UIFriendList
+    - UIOptions
+    - UIMenu
+    Cards: []
+    Highlight: 
+  - Id: chat
+    Phase: 4
+    Checkpoint: 0
+    ReturnTo: 
+    Goal: 14
+    Marker: 
+    Ring: 0
+    Text: 
+    Hint: 
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards:
+    - Title: Talking
+      Text: Press [Chat] to write to others, and again to send it.
+      Highlight: chat
+    - Title: Bindstones
+      Text: The stone at the back of the cave is a bindstone. Use one in a town, and that is where you wake up after you fall.
+      Highlight: 
+    Highlight: 
+  - Id: ferry
+    Phase: 5
+    Checkpoint: 1
+    ReturnTo: Camp
+    Goal: 1
+    Marker: Ferry
+    Ring: 0
+    Text: It is time to go. The longship is waiting at the jetty.
+    Hint: 
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: 
+  - Id: leave
+    Phase: 5
+    Checkpoint: 1
+    ReturnTo: Ferry
+    Goal: 15
+    Marker: 
+    Ring: 0
+    Text: 
+    Hint: 
+    HintSeconds: 20
+    Count: 1
+    Subject: {fileID: 0}
+    Encounter: 
+    Brings: []
+    Windows: []
+    Cards: []
+    Highlight: 
+  OpeningLines:
+  - The Black Quarry. The slavers say nobody has ever walked out of it.
+  - You have broken stone here for so long that you have stopped counting.
+  - Tonight the mountain breaks instead.
+  - And with it, your chain.
+  LeavingLines:
+  - The longship takes whoever is left.
+  - Behind you, the mountain comes down. Ahead, nobody owns you.
+  Chasers:
+  - Race: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+    Gender: 1
+    ModelIndex: 0
+    Animal: {fileID: 0}
+    Wears:
+    - {fileID: 11400000, guid: 1bd40dadbe68381429a0ce918130a642, type: 2}
+    - {fileID: 11400000, guid: 1cc999ebd456f0943bbcfc4c09497b1b, type: 2}
+    - {fileID: 11400000, guid: 4a7063529ee215d4a915672973d299db, type: 2}
+    - {fileID: 11400000, guid: d4194c9fc4a87c84cbdde10c40a67656, type: 2}
+    - {fileID: 11400000, guid: 2a666181fba14f54a8a1e2729e38e44e, type: 2}
+  - Race: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+    Gender: 2
+    ModelIndex: 0
+    Animal: {fileID: 0}
+    Wears:
+    - {fileID: 11400000, guid: a1dacb85622c31db0b2847b40cfc35f5, type: 2}
+    - {fileID: 11400000, guid: 1cc999ebd456f0943bbcfc4c09497b1b, type: 2}
+    - {fileID: 11400000, guid: 4a7063529ee215d4a915672973d299db, type: 2}
+    - {fileID: 11400000, guid: d4194c9fc4a87c84cbdde10c40a67656, type: 2}
+    - {fileID: 11400000, guid: 2a666181fba14f54a8a1e2729e38e44e, type: 2}
+  - Race: {fileID: 11400000, guid: f1bedd6f4354a7e41be26aee87734d66, type: 2}
+    Gender: 1
+    ModelIndex: 0
+    Animal: {fileID: 0}
+    Wears:
+    - {fileID: 11400000, guid: 1bd40dadbe68381429a0ce918130a642, type: 2}
+    - {fileID: 11400000, guid: f069d2a30c555ce42bb8079226fc8f14, type: 2}
+    - {fileID: 11400000, guid: 1cc999ebd456f0943bbcfc4c09497b1b, type: 2}
+    - {fileID: 11400000, guid: 4a7063529ee215d4a915672973d299db, type: 2}
+    - {fileID: 11400000, guid: d4194c9fc4a87c84cbdde10c40a67656, type: 2}
+    - {fileID: 11400000, guid: c44327c9e1311ab4289d7debd893f0b6, type: 2}
+  Shouts:
+  - That one's loose! Stop them!
+  - Back to your chain!
+  - The master wants that one alive!
+  - Go round! Cut them off!

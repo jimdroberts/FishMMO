@@ -15,7 +15,7 @@ MonoBehaviour:
   Playable: 0
   Prefab: {fileID: 0}
   PlaceholderModel:
-    m_AssetGUID: 
+    m_AssetGUID: 745e3eeb6e44ce1ec9a1206c23f9db9d
     m_SubObjectName: 
     m_SubObjectType: 
     m_SubObjectGUID: 
@@ -30,8 +30,9 @@ MonoBehaviour:
     ShoulderWidth: 1
     HeadScale: 1
   BodyHeight: 2.6
+  HeightRange: {x: 0.92, y: 1.08}
+  SkinTones: []
   InitialAttributes: {fileID: 0}
-  InitialFaction: {fileID: 0}
   StartingAbilities: []
   StartingInventoryItems: []
   StartingEquipment: []

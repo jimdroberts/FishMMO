@@ -122,12 +122,26 @@ namespace FishMMO.UnitTests
 		}
 
 		/// <summary>
+		/// Whether a collider is an unseen wall that keeps characters on a way: on the Water layer, which stops bodies and
+		/// lets the view and spells through, drawn by nothing, upright and at least twice as high as it is thick. Nobody is
+		/// meant to stand on one, and whoever lands on its edge should slide off.
+		/// </summary>
+		private static bool IsGuardWall(Collider collider)
+		{
+			return collider is BoxCollider box
+				&& collider.gameObject.layer == LayerMask.NameToLayer("Water")
+				&& collider.GetComponent<Renderer>() == null
+				&& Vector3.Dot(collider.transform.up, Vector3.up) > 0.99f
+				&& box.size.y >= 2f * Mathf.Min(box.size.x, box.size.z);
+		}
+
+		/// <summary>
 		/// Layers used by solid (non-trigger) colliders across the world scenes.
 		/// </summary>
 		/// <remarks>
 		/// Triggers are excluded deliberately — a trigger volume is never stood on, so requiring its
 		/// layer to be stable ground would force unrelated layers into the mask and defeat the
-		/// point of the check.
+		/// point of the check. A guard wall is left out for the same reason (<see cref="IsGuardWall"/>).
 		/// </remarks>
 		private static HashSet<int> WalkableColliderLayers(out int colliderCount)
 		{
@@ -148,7 +162,7 @@ namespace FishMMO.UnitTests
 					{
 						foreach (Collider collider in root.GetComponentsInChildren<Collider>(includeInactive: true))
 						{
-							if (collider.isTrigger)
+							if (collider.isTrigger || IsGuardWall(collider))
 							{
 								continue;
 							}

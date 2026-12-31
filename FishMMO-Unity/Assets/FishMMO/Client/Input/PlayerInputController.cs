@@ -480,8 +480,8 @@ namespace FishMMO.Client
 					return false;
 				}
 			}
-			// A spectating game master flying the free camera is not driving their character.
-			return !PlayerInputController.MouseMode && !UIManager.InputControlHasFocus() && !ArenaSpectatorCamera.Active;
+			// Whoever watches a film or flies the free camera is not driving their character.
+			return !PlayerInputController.MouseMode && !UIManager.InputControlHasFocus() && !WorldCameraHold.Held;
 		}
 
 		/// <summary>
@@ -597,9 +597,9 @@ namespace FishMMO.Client
 		/// <summary>The frame whose look and zoom input the camera last took, so each frame's is taken once.</summary>
 		private int cameraInputFrame = -1;
 
-		/// <summary>True when there is a player camera to move, and it is not watching an arena match.</summary>
+		/// <summary>True when there is a player camera to move, and nothing else holds it.</summary>
 		private bool HasCamera() => Character != null && Character.KCCPlayer != null &&
-			Character.KCCPlayer.CharacterCamera != null && !ArenaSpectatorCamera.Active;
+			Character.KCCPlayer.CharacterCamera != null && !WorldCameraHold.Held;
 
 		/// <summary>
 		/// Before a tick: takes this frame's look and zoom input and moves the camera, so the tick's input traces along the
@@ -777,7 +777,7 @@ namespace FishMMO.Client
 			 * look control — the same reason CanUpdateInput() excludes the spectator. Without
 			 * this, holding it to look opened a menu on whoever the camera happened to be
 			 * pointed at. */
-			if (ArenaSpectatorCamera.Active)
+			if (WorldCameraHold.Held)
 			{
 				return;
 			}

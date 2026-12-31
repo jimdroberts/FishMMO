@@ -150,6 +150,9 @@ namespace FishMMO.Client
 		public const string IgnorePartyInvitesKey = "IgnorePartyInvites";
 		/// <summary>Configuration key for suppressing guild invitations.</summary>
 		public const string IgnoreGuildInvitesKey = "IgnoreGuildInvites";
+
+		/// <summary>Configuration key for the short explanations shown the first time a player meets something.</summary>
+		public const string ShowTipsKey = "Gameplay.ShowTips";
 		/// <summary>Configuration key for outlining the interactable object the player is aiming at (<see cref="TargetOutline"/>).</summary>
 		public const string HighlightInteractablesKey = "HighlightInteractables";
 
@@ -180,6 +183,7 @@ namespace FishMMO.Client
 			(ShowHealsKey,              "Show Healing Numbers",    true,  ToggleSection.CombatText),
 			(ShowAchievementsKey,       "Show Achievement Popups", true,  ToggleSection.CombatText),
 			(HighlightInteractablesKey, "Highlight Interactables", true,  ToggleSection.Gameplay),
+			(ShowTipsKey,               "Show Tips",               true,  ToggleSection.Gameplay),
 			(IgnorePartyInvitesKey,     "Ignore Party Invites",    false, ToggleSection.Gameplay),
 			(IgnoreGuildInvitesKey,     "Ignore Guild Invites",    false, ToggleSection.Gameplay),
 		};

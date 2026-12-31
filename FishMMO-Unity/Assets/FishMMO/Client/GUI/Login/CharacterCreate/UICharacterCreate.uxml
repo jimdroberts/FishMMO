@@ -27,6 +27,8 @@
                 <ui:DropdownField name="create-model" class="fish-dropdown create-dropdown" />
                 <ui:Label text="Starting Location" class="fish-label fish-label--caption create-field-label" />
                 <ui:DropdownField name="create-location" class="fish-dropdown create-dropdown" />
+                <!-- Shown for a race that has a tutorial. -->
+                <ui:Toggle name="create-skip-tutorial" text="Skip Tutorial" class="fish-toggle create-skip-tutorial" />
                 </ui:VisualElement>
                 <!-- A slider for each feature. Built in C#. -->
                 <ui:VisualElement name="create-page-body" class="create-page--hidden" />

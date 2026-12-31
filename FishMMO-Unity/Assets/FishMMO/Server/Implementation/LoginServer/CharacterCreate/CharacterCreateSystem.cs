@@ -271,7 +271,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			var contributions = new List<KeyValuePair<CharacterCreationContributor, object>>();
 			foreach (CharacterCreationContributor contributor in CharacterCreationContributors.All)
 			{
-				object prepared = contributor.Prepare(raceTemplate);
+				object prepared = contributor.Prepare(raceTemplate, in msg);
 				if (prepared != null)
 				{
 					contributions.Add(new KeyValuePair<CharacterCreationContributor, object>(contributor, prepared));
@@ -346,6 +346,20 @@ namespace FishMMO.Server.Implementation.LoginServer
 				spawnDetails.Position.x, spawnDetails.Position.y, spawnDetails.Position.z,
 				spawnDetails.Rotation.x, spawnDetails.Rotation.y, spawnDetails.Rotation.z, spawnDetails.Rotation.w
 			);
+			// Where it enters first: there, unless a module sends new characters somewhere else before it.
+			var preparedFirst = preparedSpawn;
+			foreach (CharacterCreationContributor contributor in CharacterCreationContributors.All)
+			{
+				if (contributor.TryChooseFirstPlace(raceTemplate, in msg, worldSceneDetailsCache, out CharacterFirstPlace first) &&
+					worldSceneDetailsCache.Scenes.ContainsKey(first.SceneName))
+				{
+					preparedFirst = new PreparedSpawnDetails(
+						first.SceneName,
+						first.Position.x, first.Position.y, first.Position.z,
+						first.Rotation.x, first.Rotation.y, first.Rotation.z, first.Rotation.w);
+					break;
+				}
+			}
 
 			// --- Dispatch DTO construction + DB work to async ---
 			if (!TryBeginCreateRequest(conn))
@@ -360,7 +374,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			if (!TryEnqueueAsyncWork(() => ProcessCharacterCreateAsync(
 				conn, connId, msg, accountName,
 				raceTemplateName,
-				preparedSpawn,
+				preparedSpawn, preparedFirst,
 				preparedAttributes, contributions, preparedAbilities,
 				preparedInventory, preparedEquipment,
 				characterService, registry, abilityService,
@@ -389,6 +403,8 @@ namespace FishMMO.Server.Implementation.LoginServer
 		/// <param name="msg">Original CharacterCreateBroadcast to echo back on success.</param>
 		/// <param name="accountName">Validated account name.</param>
 		/// <param name="raceTemplate">Validated race template (immutable, main-thread lookup already done).</param>
+		/// <param name="preparedSpawn">The starting location picked: the character's bind point.</param>
+		/// <param name="preparedFirst">Where it enters the world first; the same place unless a module says otherwise.</param>
 		/// <param name="characterService">Resolved character service.</param>
 		/// <param name="services">The database services, for the modules' contributions.</param>
 		/// <param name="abilityService">Resolved ability service.</param>
@@ -402,6 +418,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 			string accountName,
 			string raceTemplateName,
 			PreparedSpawnDetails preparedSpawn,
+			PreparedSpawnDetails preparedFirst,
 			List<PreparedAttributeEntry> preparedAttributes,
 			List<KeyValuePair<CharacterCreationContributor, object>> contributions,
 			List<PreparedAbilityEntry> preparedAbilities,
@@ -509,7 +526,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 					account: accountName,
 					selected: false,
 					worldServerID: 0,
-					sceneName: preparedSpawn.SceneName,
+					sceneName: preparedFirst.SceneName,
 					sceneHandle: 0,
 					bindScene: msg.SceneName,
 					bindX: preparedSpawn.PosX,
@@ -526,13 +543,13 @@ namespace FishMMO.Server.Implementation.LoginServer
 					raceID: msg.RaceTemplateID,
 					modelIndex: msg.ModelIndex,
 					gender: (byte)msg.Gender,
-					x: preparedSpawn.PosX,
-					y: preparedSpawn.PosY,
-					z: preparedSpawn.PosZ,
-					rotX: preparedSpawn.RotX,
-					rotY: preparedSpawn.RotY,
-					rotZ: preparedSpawn.RotZ,
-					rotW: preparedSpawn.RotW,
+					x: preparedFirst.PosX,
+					y: preparedFirst.PosY,
+					z: preparedFirst.PosZ,
+					rotX: preparedFirst.RotX,
+					rotY: preparedFirst.RotY,
+					rotZ: preparedFirst.RotZ,
+					rotW: preparedFirst.RotW,
 					accessLevel: accountAccessLevel,
 					online: false,
 					flags: 0,

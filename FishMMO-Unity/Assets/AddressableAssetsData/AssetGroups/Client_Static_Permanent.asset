@@ -77,6 +77,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 05e9d4e86c98fabe55e6c284a93a5e4c
+    m_Address: AbilityIcon_PommelStrike
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 05f0268f8d5126f8e1150347c4074186
     m_Address: ItemIcon_Fiddlehead
     m_ReadOnly: 0
@@ -93,6 +100,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 069372521f400e7a7c4d5cbd81663c79
     m_Address: AbilityIcon_HealOverTimeHitEffect
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 06f5d1892711b6892fc53e0baa089bfd
+    m_Address: AbilityIcon_StoneSpikeSpawnEffect
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -194,6 +208,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 0f389f1b7b35c93ffc6fdf0e05bcb089
     m_Address: ItemIcon_ChiaSeed
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 1027f8b3ff032971ee5792cd3745bd25
+    m_Address: ItemIcon_TarnishedSeedLantern
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -440,6 +461,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 1de8cfd0fb89593fa0bafdcb266f0cb6
+    m_Address: AbilityIcon_FrostShard
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 1eb18bb28518e00fcab80b970b5ed096
     m_Address: FishRockfallStones
     m_ReadOnly: 0
@@ -475,6 +503,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 241f818d3a3b1b983bad029b44ad79a5
+    m_Address: AbilityIcon_GalePalmHitEffect
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 2433d3708a7dc325c4d624543e7af329
     m_Address: ItemIcon_CreosoteResin
     m_ReadOnly: 0
@@ -482,8 +517,22 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 24a5ba858bfe4a35e23f7738a84865a7
+    m_Address: AbilityIcon_EmberDartHitEffect
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 254e1e15b0bd06062b51c5fe54a5bd3f
     m_Address: ItemIcon_Antgold
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 25cde74dfeed5b44135536bc1abba347
+    m_Address: AbilityIcon_Cleave
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -540,6 +589,20 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 2839a0b1c2d3e4f5061728394a5b6c02
     m_Address: GroundDirt
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 286c8a522fb440512bc206e99d63eca8
+    m_Address: AbilityIcon_CleaveSpawnEffect
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 28c4159c1e11732491bc3d57cd2eaceb
+    m_Address: AbilityIcon_LungeSpawnEffect
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -1238,6 +1301,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 4a74ce72338449083bd1906f1afcb65d
+    m_Address: AbilityIcon_CleaveHitEffect
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 4aee10797571de392fe3ad35448e6881
     m_Address: AbilityIcon_BlinkBolt
     m_ReadOnly: 0
@@ -1350,6 +1420,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 4f9fd8ce56beb1dcc401a033aabdc062
+    m_Address: AbilityIcon_GalePalmSpawnEffect
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 4fc8fb1e6aa8cd01c026de3e870c2bdc
     m_Address: AbilityIcon_InterruptHitEffect
     m_ReadOnly: 0
@@ -1385,8 +1462,22 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 51c98ac6f75d0c5a344aaffd94f514f9
+    m_Address: AbilityIcon_GalePalm
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 528b2c0d54d318d2c5eaf7c733a38746
     m_Address: ItemIcon_TermiteMushroom
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5291ecb3c402e0553f999b112db6909f
+    m_Address: ItemIcon_OverseersSignet
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -1396,6 +1487,13 @@ MonoBehaviour:
     m_Address: BiomeTexture_Scree_4C4C4C
     m_ReadOnly: 0
     m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 52b0c27e0518c44a4b28800799fae510
+    m_Address: AbilityIcon_GraveSiphon
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 52f576717aa04ac500b783b57be01ff5
@@ -1531,6 +1629,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 598d90435cff0884594f8c19bcf86f81
+    m_Address: ItemIcon_RippedClothHood
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 5aa2577828491bf17a50c15b5401a5c2
     m_Address: Elder Ironbark 1
     m_ReadOnly: 0
@@ -1540,6 +1645,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 5ab392817fabe39693e5d5d36579adb3
     m_Address: ItemIcon_Cork
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5aec24eb63bb4c28c42a176570b72e14
+    m_Address: AbilityIcon_EmberDart
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -1836,6 +1948,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 698bb56b8216c64d197c49f4e931563c
+    m_Address: ItemIcon_ScrollofEmberOrb
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 69baeeda49ea89f268266955933d6961
     m_Address: Weather Render Profile
     m_ReadOnly: 0
@@ -1922,6 +2041,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 6c5c6356c0c536082411cdd5fc208334
     m_Address: ItemIcon_MarshClay
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 6cd5ef19871d7f036b0dd792473881e7
+    m_Address: AbilityIcon_ForwardMotionTickEffect
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -2378,6 +2504,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 854fa871f81a49d4cca0b3d204638869
+    m_Address: AbilityIcon_EmberOrb
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 85e649b7abf69566fd1cf31a4e9ce9f6
     m_Address: ItemIcon_IrokoTimber
     m_ReadOnly: 0
@@ -2468,6 +2601,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 8b4e90bb3d80133b9cbd2e52b4e67c07
+    m_Address: ItemIcon_StolenCandlestick
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 8bd7189a93a941d9b60c4f759d719be6
     m_Address: FishGrassBlades
     m_ReadOnly: 0
@@ -2538,6 +2678,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 8de10328a0c9f40550f6f529e3146c2e
+    m_Address: ItemIcon_RippedClothMantle
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 8de55235b8075c1b08216193970b56db
     m_Address: ItemIcon_GeshoLeaves
     m_ReadOnly: 0
@@ -2568,6 +2715,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 8f622b45f25d1bce155a606fed36ed47
     m_Address: AbilityIcon_Ricochet
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 8f6421b3cda91396eaba318d0c2f6d60
+    m_Address: AbilityIcon_Bleeding
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -2617,6 +2771,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 91fe2c2b7a5b40ee8adb4e06b16679c2
     m_Address: ItemIcon_FirResin
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 920e42414af6d7b986f68596ae661e4b
+    m_Address: AbilityIcon_FrostShardHitEffect
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -2751,6 +2912,13 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 9a8a442f381bf3cc99fbc9d48ed361a2
+    m_Address: AbilityIcon_GraveSiphonHitEffect
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 9cef617364ae201e09ed9069fc57c748
     m_Address: ItemIcon_GoldenMistletoe
     m_ReadOnly: 0
@@ -2851,6 +3019,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: a42b1fd535984e900a2de0bc4575c8d9
     m_Address: FishSeaFloats
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a43ae0ccad3438f559a3c3c62dd0a0a9
+    m_Address: AbilityIcon_ClumsyBlowHitEffect
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -3014,6 +3189,20 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: ad4ebd9db2c01cd0626e05012a71a54e
+    m_Address: AbilityIcon_LungeHitEffect
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: ad564d4e51163b699e0c4360d564f1c0
+    m_Address: AbilityIcon_StoneSpike
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: ad5dc8f2a96296a75cfb371261fca89b
     m_Address: AbilityIcon_HeartHealHitEffect
     m_ReadOnly: 0
@@ -3030,6 +3219,20 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: aec3b58b6ab7781acc28b6d11cab64bc
     m_Address: AbilityIcon_ChargeTickEffect
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: aed56a8a3dd1d4e50cc85ec3a76ab1e4
+    m_Address: ItemIcon_RustySword
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: af457362d4cfd8f69cc3b50cef79744d
+    m_Address: ItemIcon_WornShield
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -3239,6 +3442,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: b9b96d92d2e0eb762be486e40712aca8
+    m_Address: AbilityIcon_Dazed
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: ba072cacc4096292352e6493801cc010
     m_Address: AbilityIcon_TeleportSpawnEffect
     m_ReadOnly: 0
@@ -3267,6 +3477,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: bbc17a28d519b06dff0ce31786883bc2
+    m_Address: AbilityIcon_RendHitEffect
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: bbfdc4f6d3d44c64b910e0c97f592c3b
     m_Address: ItemIcon_WildPear
     m_ReadOnly: 0
@@ -3290,6 +3507,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: bc9c36397737aced519f88807678f29b
     m_Address: ItemIcon_ThatchingReed
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: bcee6a85933a87bb81c218b064361906
+    m_Address: AbilityIcon_Rend
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -3358,6 +3582,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: c03d35f2b2ff0a126f07415aa2a83218
+    m_Address: AbilityIcon_EmberOrbHitEffect
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: c03e5f43dc37fef62c94e1a35538ae9a
     m_Address: AbilityIcon_Ignite
     m_ReadOnly: 0
@@ -3395,6 +3626,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: c215dbc27ebf5f2f3140b2d6442c7c6d
     m_Address: AbilityIcon_Droplets
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c21616df37d021f5f2216519618f792f
+    m_Address: AbilityIcon_PommelStrikeHitEffect
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -3466,6 +3704,13 @@ MonoBehaviour:
     m_Address: Generated Sand
     m_ReadOnly: 0
     m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c5d39155109262daaf9d615f2c697d5c
+    m_Address: AbilityIcon_ClumsyBlow
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: c6b5e2787d0a37a2abb202e2c8e96346
@@ -3559,8 +3804,22 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: cd8817b890ce0bec3d18820f210e5e1b
+    m_Address: ItemIcon_RippedClothShoes
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: cdc77698304738fd98f0fa50b3ad9193
     m_Address: ItemIcon_Marram
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: cdfd3614adcafd4a9f374ac014e7eca9
+    m_Address: ItemIcon_RippedClothGloves
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -3630,6 +3889,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: d31999281a9a3bcaa2ca02067736987d
     m_Address: ItemIcon_LakeOre
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: d39236c74615ab6384b644071b96dafb
+    m_Address: AbilityIcon_Lunge
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -3865,6 +4131,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: dd3e3d7f8fb0b527bc67e11d8317110e
     m_Address: ItemIcon_PamirHips
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: dd423a67a345bbad80f9b1bb424ccfc6
+    m_Address: ItemIcon_RippedClothPants
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -4346,6 +4619,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: f7375bcbc64bb5fe33e4f58aeff56966
+    m_Address: ItemIcon_RippedClothTunic
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: f86c769a177b3e84085abaa1ddeefdc6
     m_Address: BiomeTexture_AbyssalPlain_050D33
     m_ReadOnly: 0
@@ -4396,6 +4676,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: fd2b52c304b098135225662da407b1af
     m_Address: ItemIcon_Tinstone
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: fd9c3fc6e9d7204c871a09401df3a1e7
+    m_Address: AbilityIcon_StoneSpikeHitEffect
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent

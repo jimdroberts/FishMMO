@@ -1,0 +1,42 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="/Assets/FishMMO/Client/GUI/FishMMO-Theme.uss" />
+    <Style src="/Assets/FishMMO/Modules/Tutorial/Client/UITutorial.uss" />
+    <!-- What lights up: frames around parts of the screen. Built in C#. -->
+    <ui:VisualElement name="tutorial-frames" class="tutorial-fill" picking-mode="Ignore" />
+
+    <!-- Where to go: an arrow over the place, at the edge of the screen when it is out of view. -->
+    <ui:VisualElement name="tutorial-pointer" class="tutorial-pointer tutorial-hidden" picking-mode="Ignore">
+        <ui:VisualElement name="tutorial-pointer-mark" class="tutorial-pointer-mark" picking-mode="Ignore" />
+        <ui:Label name="tutorial-pointer-distance" text="" class="tutorial-pointer-distance" picking-mode="Ignore" />
+    </ui:VisualElement>
+
+    <!-- What to do now. -->
+    <ui:VisualElement name="tutorial-bar" class="fish-panel tutorial-bar tutorial-hidden" picking-mode="Ignore">
+        <ui:Label name="tutorial-shout" text="" class="tutorial-shout tutorial-hidden" picking-mode="Ignore" />
+        <ui:VisualElement name="tutorial-text" class="tutorial-text" picking-mode="Ignore" />
+        <ui:VisualElement name="tutorial-hint" class="tutorial-text tutorial-text--hint tutorial-hidden" picking-mode="Ignore" />
+        <ui:VisualElement name="tutorial-list" class="tutorial-list tutorial-hidden" picking-mode="Ignore" />
+        <ui:VisualElement name="tutorial-pips" class="tutorial-pips" picking-mode="Ignore" />
+    </ui:VisualElement>
+
+    <!-- A card to read. -->
+    <ui:VisualElement name="tutorial-card" class="fish-panel tutorial-card tutorial-hidden">
+        <ui:Label name="tutorial-card-title" text="" class="fish-label fish-label--title tutorial-card-title" />
+        <ui:VisualElement name="tutorial-card-text" class="tutorial-text tutorial-card-text" />
+        <ui:VisualElement class="tutorial-card-foot">
+            <ui:Label name="tutorial-card-count" text="" class="fish-hint" />
+            <ui:Button name="tutorial-card-next" text="Next" class="fish-button fish-button--primary tutorial-card-next" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- A film: bars above and below, the title, the line said, how to skip. -->
+    <ui:VisualElement name="tutorial-film" class="tutorial-fill tutorial-hidden" picking-mode="Ignore">
+        <ui:VisualElement name="tutorial-film-top" class="tutorial-film-bar tutorial-film-bar--top" picking-mode="Ignore" />
+        <ui:VisualElement name="tutorial-film-bottom" class="tutorial-film-bar tutorial-film-bar--bottom" picking-mode="Ignore">
+            <ui:Label name="tutorial-film-line" text="" class="tutorial-film-line" picking-mode="Ignore" />
+            <ui:VisualElement name="tutorial-film-skip" class="tutorial-text tutorial-film-skip" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:Label name="tutorial-film-title" text="" class="tutorial-film-title" picking-mode="Ignore" />
+        <ui:VisualElement name="tutorial-film-black" class="tutorial-fill tutorial-film-black" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>

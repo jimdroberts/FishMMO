@@ -186,6 +186,10 @@ namespace FishMMO.Database.Npgsql
 		public DbSet<CharacterPortalEntity> CharacterPortals => Set<CharacterPortalEntity>();
 		/// <summary>Per-character marked location (the Mark spell): one row per character.</summary>
 		public DbSet<CharacterMarkEntity> CharacterMarks => Set<CharacterMarkEntity>();
+		/// <summary>
+		/// How far each character is in its race's tutorial.
+		/// </summary>
+		public DbSet<CharacterTutorialEntity> CharacterTutorials => Set<CharacterTutorialEntity>();
 		/// <summary>Per-character hired mercenary (the Mercenaries module): one row per character.</summary>
 		public DbSet<CharacterMercenaryEntity> CharacterMercenaries => Set<CharacterMercenaryEntity>();
 		/// <summary>Account-wide fog of war: one encoded explored map per account per scene.</summary>

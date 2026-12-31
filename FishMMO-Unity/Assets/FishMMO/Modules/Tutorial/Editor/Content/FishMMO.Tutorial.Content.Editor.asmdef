@@ -1,0 +1,40 @@
+{
+    "name": "FishMMO.Tutorial.Content.Editor",
+    "rootNamespace": "FishMMO.Tutorials",
+    "references": [
+        "FishMMO.Core",
+        "FishMMO.Shared",
+        "FishMMO.Shared.Tools.Editor",
+        "FishMMO.Client",
+        "FishMMO.Abilities",
+        "FishMMO.NPCs",
+        "FishMMO.NPCs.Server",
+        "FishMMO.NPCs.Editor",
+        "FishMMO.Commerce",
+        "FishMMO.Factions",
+        "FishMMO.Wildlife",
+        "FishMMO.Server",
+        "FishMMO.Tutorial",
+        "FishMMO.Tutorial.Server",
+        "FishMMO.Tutorial.Client",
+        "Nucleus.Integrations.Unity",
+        "Unity.Addressables",
+        "Unity.Addressables.Editor",
+        "Unity.ResourceManager",
+        "Unity.InputSystem",
+        "FishMMO.Client.Input.Generated"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "!UNITY_SERVER"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

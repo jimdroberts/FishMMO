@@ -1,0 +1,68 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11222f2e61021b74dab28957b1bece4e, type: 3}
+  m_Name: Frost Shard
+  m_EditorClassIdentifier: FishMMO.Abilities::FishMMO.Shared.AbilityTemplate
+  icon:
+    m_AssetGUID: 1de8cfd0fb89593fa0bafdcb266f0cb6
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Description: 'A splinter of ice: 5 water damage, and the foe moves 30% slower for 3 seconds.'
+  ActivationTime: 0.6
+  LifeTime: 1.25
+  Speed: 20
+  Cooldown: 4
+  Modifiers: []
+  Price: 0
+  ActivationConditions:
+  - rid: 1287296820864352306
+  AbilityObjectPrefab: {fileID: 8952436888717457280, guid: edfd5a5c0f1359d33bee00dc2807fb1a, type: 3}
+  AbilitySpawnTarget: 6
+  RequiresTarget: 0
+  InterruptedByDamage: 0
+  AdditionalEventSlots: 1
+  HitCount: 1
+  StrikesCharactersOnly: 0
+  Type: 4
+  ChargeStages: 0
+  Guard:
+    ReducePercent: 75
+    ArcDegrees: 150
+    CostResource: {fileID: 0}
+    CostPerHit: 5
+    CostPerDamage: 0.5
+  PulseSeconds: 0
+  IntentOverride: 0
+  OnTickEvents:
+  - {fileID: 11400000, guid: 4d4ceeca1eb78ef9cae0e864a6e3645f, type: 2}
+  OnHitEvents:
+  - {fileID: 11400000, guid: 7856f84442f2167a0af735d209851fb5, type: 2}
+  OnPreSpawnEvents: []
+  OnSpawnEvents: []
+  OnDestroyEvents:
+  - {fileID: 11400000, guid: d19684625eacae71f8e69dbee62fe6b1, type: 2}
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 1287296820864352306
+      type: {class: HasResourceCondition, ns: FishMMO.Shared, asm: FishMMO.Shared}
+      data:
+        TargetSelector:
+          rid: -2
+        Combine: 0
+        Invert: 0
+        Template: {fileID: 11400000, guid: f627a40e6b3ef5349b3c735f0bfd60c7, type: 2}
+        RequiredAmount: 9

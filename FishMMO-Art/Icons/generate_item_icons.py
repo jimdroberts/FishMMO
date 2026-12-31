@@ -613,6 +613,42 @@ def g_legs(g, rng, c):
 	g.cutline([(30, 30), (98, 30)])
 
 
+def g_candlestick(g, rng, c):
+	# A silver stick with three arms, one candle gone.
+	g.line(arc(64, 44, 34, 0, 180), 7)
+	for x, y in ((30, 44), (64, 38), (98, 44)):
+		g.poly(rrect(x - 10, y - 6, x + 10, y + 3, 3))
+	g.poly(rrect(59, 40, 69, 104, 4))
+	g.circle(64, 82, 9)
+	g.poly([(38, 116), (46, 102), (82, 102), (90, 116)])
+	g.cutline([(46, 109), (82, 109)])
+	g.layer(PARCHMENT)
+	g.poly(rrect(24, 16, 36, 40, 3))
+	g.poly(rrect(58, 8, 70, 34, 3))
+
+
+def g_seed_lantern(g, rng, c):
+	# A seed pod in a silver rim, hanging from its ring; the light in it is out.
+	g.line(arc(64, 20, 9, 0, 360), 4, closed=True)
+	g.line([(64, 29), (64, 40)], 5)
+	g.poly(rrect(44, 38, 84, 47, 4))
+	g.poly(rrect(48, 104, 80, 112, 4))
+	g.layer(rgb("#36594f"))
+	g.poly(qbez((48, 47), (22, 78), (50, 104)) + qbez((78, 104), (106, 78), (80, 47)))
+	g.cutline(qbez((64, 48), (54, 76), (64, 103)))
+	g.cutline(qbez((54, 48), (34, 77), (55, 103)))
+	g.cutline(qbez((74, 48), (94, 77), (73, 103)))
+
+
+def g_signet(g, rng, c):
+	# A heavy ring seen from the front, a broken chain link cut into its face.
+	g.line(arc(64, 78, 32, 0, 360), 13, closed=True)
+	g.poly([(38, 24), (90, 24), (98, 40), (84, 60), (44, 60), (30, 40)])
+	g.cutline([(46, 41), (58, 41)])
+	g.cutline([(70, 41), (82, 41)])
+	g.cutline([(60, 34), (68, 48)])
+
+
 def g_saddle(g, rng, c):
 	# A riding saddle in profile (issue #109): the seat dipping between the pommel and the cantle, the skirt below, a
 	# stirrup hanging from its leather.
@@ -645,6 +681,12 @@ def classify(item):
 		return {"Chest": (g_cuirass, metal), "Feet": (g_boot, "#9a6a40"), "Hands": (g_glove, "#9a6a40"), "Head": (g_helm, metal),
 				"Legs": (g_legs, metal), "Primary": (g_sword, "#c4ccd4"), "Secondary": (g_shield, "#8a6a4a")}.get(
 			slot, (g_sword, "#c4ccd4")) + ({},)
+	if "candlestick" in n:
+		return g_candlestick, "#c4ccd4", {}
+	if "seed lantern" in n:
+		return g_seed_lantern, "#c4ccd4", {}
+	if "signet" in n:
+		return g_signet, "#b98a3a", {}
 	if kind == "SaddleTemplate":
 		# Tinted by the mount it names (issue #109).
 		tint = {"cow": "#9a6a40", "llama": "#c9a27a", "horse": "#7a4a2a", "frog": "#5a8a3a", "dragon": "#8a2a22"}

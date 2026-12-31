@@ -31,6 +31,15 @@ MonoBehaviour:
       m_EditorAssetChanged: 1
     Position: {x: 0, y: 0, z: 0}
     Rotation: {x: 0, y: 0, z: 0, w: 1}
+  - SceneName: Harrow's End
+    DataReference:
+      m_AssetGUID: 1ec9aade06f340c61a16e89ec1d0c327
+      m_SubObjectName: Harrow's End NavMesh
+      m_SubObjectType: UnityEngine.AI.NavMeshData, UnityEngine.AIModule, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 1
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
   - SceneName: Ithaewyn 1
     DataReference:
       m_AssetGUID: f97399325986d3f1bb73fd8884745c66
@@ -62,6 +71,24 @@ MonoBehaviour:
     DataReference:
       m_AssetGUID: 4a3875f4023f26402b19554e6e52ef67
       m_SubObjectName: ' NavMesh'
+      m_SubObjectType: UnityEngine.AI.NavMeshData, UnityEngine.AIModule, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 1
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
+  - SceneName: The Black Quarry
+    DataReference:
+      m_AssetGUID: bd0ad33fedb8be9479c2764d564119b3
+      m_SubObjectName: The Black Quarry NavMesh
+      m_SubObjectType: UnityEngine.AI.NavMeshData, UnityEngine.AIModule, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 1
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
+  - SceneName: The Lantern Boughs
+    DataReference:
+      m_AssetGUID: 2484513c511b4186281181bf877ec709
+      m_SubObjectName: The Lantern Boughs NavMesh
       m_SubObjectType: UnityEngine.AI.NavMeshData, UnityEngine.AIModule, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
       m_SubObjectGUID: 
       m_EditorAssetChanged: 1

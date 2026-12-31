@@ -59,13 +59,18 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		}
 
 		/// <summary>
-		/// Asks the installed <see cref="BindPointRespawn.Redirector"/> where the respawn goes instead of the bind point,
+		/// Asks the installed <see cref="BindPointRespawn"/> redirectors where the respawn goes instead of the bind point,
 		/// and moves the player there: locally when it names the scene the player is in, by a hand-off otherwise.
 		/// </summary>
 		/// <returns>True when the player was redirected; false to use the bind point.</returns>
 		private bool TryRedirectBindPointRespawn(Connection conn, IPlayerCharacter player)
 		{
-			BindPointRespawnRedirector redirector = BindPointRespawn.Redirector;
+			return TryRedirectBindPointRespawn(conn, player, BindPointRespawn.FirstRedirector) ||
+				TryRedirectBindPointRespawn(conn, player, BindPointRespawn.Redirector);
+		}
+
+		private bool TryRedirectBindPointRespawn(Connection conn, IPlayerCharacter player, BindPointRespawnRedirector redirector)
+		{
 			if (redirector == null)
 			{
 				return false;

@@ -111,6 +111,12 @@ MonoBehaviour:
     - Server_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 1ec9aade06f340c61a16e89ec1d0c327
+    m_Address: Assets/Scenes/WorldScene/Tutorial/Harrow's End Terrain/Harrow's End NavMesh.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 1f056302a57810f9a8b37fc68f17cf04
     m_Address: Pet - Defender
     m_ReadOnly: 0
@@ -130,6 +136,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - Server_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 2484513c511b4186281181bf877ec709
+    m_Address: Assets/Scenes/WorldScene/Tutorial/The Lantern Boughs Terrain/The Lantern Boughs NavMesh.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 260f705e0b783a22a98703d7337d55c6
@@ -672,6 +684,20 @@ MonoBehaviour:
     - Server_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: af97e6c598e21b8e3a4250a9794a08a3
+    m_Address: Assets/Prefabs/Server/SceneServer/SpawnTables/The Lantern Boughs.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Server_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: b2ba6eebca9c2bae7aa566b9df4c8ae8
+    m_Address: Assets/Prefabs/Server/SceneServer/SpawnTables/Harrow's End.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Server_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: b38303e17b56f239d5b65493c5077e23
     m_Address: Enemy - Pathetic Critter
     m_ReadOnly: 0
@@ -737,6 +763,12 @@ MonoBehaviour:
     - Server_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: bd0ad33fedb8be9479c2764d564119b3
+    m_Address: Assets/Scenes/WorldScene/Tutorial/The Black Quarry Terrain/The Black Quarry NavMesh.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: be2f4833d770099f2fb9a66541ec48d2
     m_Address: Crowd Controller Personality
     m_ReadOnly: 0
@@ -746,6 +778,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: bfb81bf76967bb24098b2eb22e2a386e
     m_Address: Basic Orbit State
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Server_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: bfcb23564063a191db6cdf4efeba495c
+    m_Address: Assets/Prefabs/Server/SceneServer/SpawnTables/The Black Quarry.asset
     m_ReadOnly: 0
     m_SerializedLabels:
     - Server_Static_Permanent
@@ -856,6 +895,13 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - Server_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: df2ae8074c03f3e4991e05f15d584732
+    m_Address: TutorialSystem
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - SceneServer_Systems
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: dfdce6e33e2616ef0b55cad7b8cd1a28

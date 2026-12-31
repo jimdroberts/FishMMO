@@ -62,6 +62,10 @@ namespace FishMMO.Client
 		/// </summary>
 		private const string LOCATION_DROPDOWN_NAME = "create-location";
 		/// <summary>
+		/// The name of the box that sends the new character straight to its starting location.
+		/// </summary>
+		private const string SKIP_TUTORIAL_NAME = "create-skip-tutorial";
+		/// <summary>
 		/// The name of the result Label in the UI.
 		/// </summary>
 		private const string RESULT_NAME = "create-result";
@@ -201,6 +205,7 @@ namespace FishMMO.Client
 		private DropdownField genderDropdown;
 		private DropdownField modelDropdown;
 		private DropdownField locationDropdown;
+		private Toggle skipTutorialToggle;
 		private Button createButton;
 		private Label resultLabel;
 		private VisualElement stage;
@@ -236,6 +241,7 @@ namespace FishMMO.Client
 			genderDropdown = Root.Q<DropdownField>(GENDER_DROPDOWN_NAME);
 			modelDropdown = Root.Q<DropdownField>(MODEL_DROPDOWN_NAME);
 			locationDropdown = Root.Q<DropdownField>(LOCATION_DROPDOWN_NAME);
+			skipTutorialToggle = Root.Q<Toggle>(SKIP_TUTORIAL_NAME);
 			createButton = Root.Q<Button>(CREATE_BUTTON_NAME);
 			resultLabel = Root.Q<Label>(RESULT_NAME);
 			stage = Root.Q<VisualElement>(STAGE_NAME);
@@ -314,7 +320,7 @@ namespace FishMMO.Client
 			// and the Back button share OnClick_Back for exactly that reason.
 			// Enter observes the same lock as the Create button it mirrors; see LoginKeys.Attach.
 			LoginKeys.Attach(this, Root, OnClick_CreateCharacter, OnClick_Back, () => !replyGuard.IsPending);
-			LoginKeys.SetTabOrder(Root, nameField, raceDropdown, genderDropdown, modelDropdown, locationDropdown, createButton, quitToLoginButton, quitButton);
+			LoginKeys.SetTabOrder(Root, nameField, raceDropdown, genderDropdown, modelDropdown, locationDropdown, skipTutorialToggle, createButton, quitToLoginButton, quitButton);
 		}
 
 		/// <summary>Wires the tabs and makes the body's and the face's sliders.</summary>
@@ -1039,7 +1045,15 @@ namespace FishMMO.Client
 			}
 			SelectedSpawnPosition = spawnIndex;
 			locationDropdown.index = spawnIndex;
+			skipTutorialToggle?.EnableInClassList(PAGE_HIDDEN_CLASS,
+				OffersTutorial == null || !raceNameMap.TryGetValue(raceName, out int race) || !OffersTutorial(race));
 		}
+
+		/// <summary>
+		/// Whether a race (by template ID) has a tutorial to skip, answered by the module that brings tutorials. Without one
+		/// the box is not shown.
+		/// </summary>
+		public static System.Func<int, bool> OffersTutorial;
 
 		/// <summary>What a cut names a site's respawn point: the site's name, this, and the site's number.</summary>
 		private static readonly System.Text.RegularExpressions.Regex RespawnPointSuffix =
@@ -1161,6 +1175,7 @@ namespace FishMMO.Client
 					Features = Features,
 					SceneName = spawnPosition.SceneName,
 					SpawnerName = spawnPosition.SpawnerName,
+					SkipTutorial = skipTutorialToggle != null && skipTutorialToggle.value,
 				}, Channel.Reliable);
 				SetCreateButtonLocked(true);
 				return;

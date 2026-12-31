@@ -109,6 +109,10 @@ namespace FishMMO.Shared
 			 * so evaluating behind the gate advanced it only on the peers that pass and left an
 			 * ungated action later in the chain reading a different number. */
 			int amount = DamageValue.GetValue(initiator, eventData);
+			if (amount > 0)
+			{
+				amount += AttributeDamage(initiator, eventData, DamageAttributeTemplate);
+			}
 
 			if (!EcaAuthority.MayPredict(initiator, eventData))
 			{
@@ -151,6 +155,27 @@ namespace FishMMO.Shared
 						movedHealth: PredictedCombatEvents.HealthMoved(healthBefore, PredictedCombatEvents.CurrentHealth(target)));
 				}
 			}
+		}
+
+		/// <summary>
+		/// What the attacker's own attribute of this damage type adds to the hit: a sword's physical damage to physical
+		/// hits, and to nothing else. Added once a hit (<see cref="AbilityCollisionEventData.TryClaimAttributeDamage"/>), and
+		/// never to damage over time, which is a buff's and does not come through here.
+		/// </summary>
+		internal static int AttributeDamage(ICharacter attacker, EventData eventData, DamageAttributeTemplate type)
+		{
+			if (attacker == null || type == null ||
+				!attacker.TryGet(out ICharacterAttributeController attributes) ||
+				!attributes.TryGetAttribute(type.ID, out CharacterAttribute attribute) ||
+				attribute.FinalValue <= 0)
+			{
+				return 0;
+			}
+			if (eventData != null && eventData.TryGet(out AbilityCollisionEventData collision) && !collision.TryClaimAttributeDamage(type))
+			{
+				return 0;
+			}
+			return attribute.FinalValue;
 		}
 
 		/// <summary>

@@ -120,8 +120,29 @@ MonoBehaviour:
     - Scene_Shared
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: c773c8f64cc9bb10aa10084260277e2c
+    m_Address: The Lantern Boughs
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Scene_Shared
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: c7c58757d7ea4d7b9b0aeed15f175720
     m_Address: Air Elemental Alcove
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Scene_Shared
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: d8e63779eb9723de482745a5db8ccedd
+    m_Address: Harrow's End
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Scene_Shared
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: da043bd5466e15c309c2f2b136bdef8e
+    m_Address: The Black Quarry
     m_ReadOnly: 0
     m_SerializedLabels:
     - Scene_Shared

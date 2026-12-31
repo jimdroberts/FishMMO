@@ -1276,6 +1276,171 @@ def _ricochet(g):
 	g.circle(90, 64, 9)
 
 
+# ---- starting abilities ---------------------------------------------------------------------
+
+@glyph("Cleave")
+def _cleave(g):
+	# A sword at the end of the wide arc it has cut.
+	path = arc(38, 92, 74, -100, 8)
+	g.poly(tapered(path, 2, 20))
+	g.layer()
+	sword(g, (22, 34), (102, 112), blade=14, guard=34)
+
+
+@glyph("Lunge")
+def _lunge(g):
+	# The point first, and the air behind it.
+	for y, x0, x1 in ((22, 6, 40), (106, 6, 40), (64, 4, 14)):
+		g.line([(x0, y), (x1, y)], 7)
+	g.layer()
+	sword(g, (30, 64), (124, 64), blade=18, guard=46)
+
+
+@glyph("PommelStrike")
+def _pommel_strike(g):
+	# The sword turned round: its pommel lands.
+	g.poly(star(36, 92, 34, 15, 8, rot=-90.0 + 22.5))
+	g.layer()
+	g.line([(40, 88), (66, 62)], 11)
+	g.circle(39, 89, 11)
+	g.line([(50, 46), (82, 78)], 10)
+	g.poly([(63, 57), (71, 65), (118, 18), (118, 10), (110, 10)])
+	g.cutline([(74, 54), (106, 22)])
+
+
+@glyph("Rend")
+def _rend(g):
+	# Three torn cuts, and what runs from them.
+	for off in (-26, 0, 26):
+		o = off * 0.7071
+		path = qbez((26 + o, 88 + o), (48 + o, 56 + o), (84 + o, 32 + o))
+		g.poly(tapered(path, 2, 13))
+	g.layer()
+	droplet(g, 38, 106, 11)
+	droplet(g, 78, 104, 8)
+
+
+@glyph("Bleeding")
+def _bleeding(g):
+	droplet(g, 50, 74, 28)
+	g.cutline(arc(50, 74, 16, 110, 170))
+	g.layer()
+	droplet(g, 98, 50, 13)
+	droplet(g, 98, 102, 10)
+
+
+@glyph("Dazed")
+def _dazed(g):
+	# A head, and a star going round it.
+	g.circle(64, 78, 32)
+	for x in (52, 76):
+		g.cutline([(x - 5, 72), (x + 5, 82)])
+		g.cutline([(x + 5, 72), (x - 5, 82)])
+	g.layer()
+	g.line(circle_pts(64, 38, 48, 16), 6, closed=True)
+	g.layer()
+	g.poly(star(100, 28, 18, 8, 5))
+	g.poly(star(34, 26, 13, 6, 5))
+
+
+@glyph("EmberDart")
+def _ember_dart(g):
+	# A dart whose flight is fire.
+	with g.at(place(36, 92, 0.62, -135)):
+		flame(g, inner=False)
+	g.layer()
+	g.line([(36, 92), (92, 36)], 9)
+	g.poly([(118, 10), (104, 52), (76, 24)])
+	g.cutline([(110, 18), (90, 38)])
+
+
+@glyph("EmberOrb")
+def _ember_orb(g):
+	g.circle(64, 72, 40)
+	with g.at(place(64, 74, 0.5)):
+		g.cutline(teardrop(64, 84, 28, 60, 10, -10), closed=True)
+	g.layer()
+	for x, y, r in ((22, 28, 7), (64, 14, 8), (106, 28, 7)):
+		g.circle(x, y, r)
+
+
+@glyph("FrostShard")
+def _frost_shard(g):
+	# A long splinter of ice, with two smaller beside it.
+	def shard(p0, p1, w):
+		a = math.radians(angle(p0, p1))
+		ux, uy = math.cos(a), math.sin(a)
+		vx, vy = -uy * w, ux * w
+		mid = lerp(p0, p1, 0.62)
+		low = lerp(p0, p1, 0.12)
+		g.poly([p0, (low[0] + vx * 0.7, low[1] + vy * 0.7), (mid[0] + vx, mid[1] + vy), p1, (mid[0] - vx, mid[1] - vy), (low[0] - vx * 0.7, low[1] - vy * 0.7)])
+		g.cutline([lerp(p0, p1, 0.06), (mid[0] - vx * 0.2, mid[1] - vy * 0.2), p1])
+	shard((8, 76), (58, 26), 9)
+	shard((52, 120), (102, 70), 9)
+	g.layer()
+	shard((20, 108), (118, 10), 16)
+
+
+@glyph("StoneSpike")
+def _stone_spike(g):
+	# Rock driven up out of the ground.
+	g.poly([(14, 112), (24, 52), (46, 112)])
+	g.poly([(84, 112), (106, 46), (116, 112)])
+	g.layer()
+	g.poly([(34, 114), (58, 34), (66, 10), (78, 48), (96, 114)])
+	g.cutline([(66, 12), (60, 60), (70, 84), (62, 112)])
+	g.layer()
+	g.poly(rrect(6, 106, 122, 118, 5))
+
+
+@glyph("GalePalm")
+def _gale_palm(g):
+	# Three gusts, curling at the end.
+	def gust(y, x0, x1, r, up):
+		s = -1 if up else 1
+		a0, a1 = (90, -150) if up else (-90, 150)
+		g.line([(x0, y), (x1, y)] + arc(x1, y + s * r, r, a0, a1), 9)
+	gust(54, 10, 74, 19, True)
+	gust(72, 24, 98, 13, True)
+	gust(90, 10, 66, 14, False)
+
+
+@glyph("GraveSiphon")
+def _grave_siphon(g):
+	# A skull, drinking.
+	g.circle(64, 50, 40)
+	g.poly(rrect(42, 70, 86, 102, 8))
+	g.circle(48, 54, 11, ERASE)
+	g.circle(80, 54, 11, ERASE)
+	g.poly([(64, 66), (57, 80), (71, 80)], ERASE)
+	for x in (54, 64, 74):
+		g.cutline([(x, 88), (x, 101)])
+	g.layer()
+	droplet(g, 18, 104, 10)
+	droplet(g, 110, 104, 10)
+
+
+@glyph("ForwardMotion")
+def _forward_motion(g):
+	# What makes a thing fly on.
+	g.circle(38, 64, 20)
+	g.layer()
+	arrow(g, (62, 64), (122, 64), w=13, head=32, headw=44, fletch=False)
+	for y in (30, 98):
+		g.line([(34, y), (86, y)], 7)
+
+
+@glyph("ClumsyBlow")
+def _clumsy_blow(g):
+	# A club, swung wide.
+	g.poly(tapered(arc(30, 100, 78, -92, -28), 2, 10))
+	g.layer()
+	g.poly(tapered([(20, 110), (96, 34)], 9, 34))
+	g.circle(96, 34, 17)
+	g.cutline([(74, 44), (84, 54)])
+	g.cutline([(88, 30), (98, 40)])
+
+
 # ---- weather -------------------------------------------------------------------------------
 
 @glyph("Snowflake")
@@ -1576,6 +1741,23 @@ EVENT_ICONS = {
 	"Abilities/Events/Destroy/Drain Life FX Event": ("DrainLife", "FX"),
 	"Abilities/Events/Hit/Beam/Searing Beam Pulse": ("Beam", "Spawn"),
 	"Abilities/Events/Hit/Beam/Searing Beam Burn": ("Beam", "Hit"),
+	# The starting abilities' own effects, and the part that makes a hanging orb fly.
+	"Abilities/Events/Hit/Starting/Cleave Strike": ("Cleave", "Hit"),
+	"Abilities/Events/Hit/Starting/Lunge Strike": ("Lunge", "Hit"),
+	"Abilities/Events/Hit/Starting/Pommel Strike Impact": ("PommelStrike", "Hit"),
+	"Abilities/Events/Hit/Starting/Rend Impact": ("Rend", "Hit"),
+	"Abilities/Events/Hit/Starting/Ember Dart Impact": ("EmberDart", "Hit"),
+	"Abilities/Events/Hit/Starting/Frost Shard Impact": ("FrostShard", "Hit"),
+	"Abilities/Events/Hit/Starting/Stone Spike Impact": ("StoneSpike", "Hit"),
+	"Abilities/Events/Hit/Starting/Gale Palm Impact": ("GalePalm", "Hit"),
+	"Abilities/Events/Hit/Starting/Grave Siphon Impact": ("GraveSiphon", "Hit"),
+	"Abilities/Events/Hit/Starting/Clumsy Blow Impact": ("ClumsyBlow", "Hit"),
+	"Abilities/Events/Hit/Starting/Ember Orb Impact": ("EmberOrb", "Hit"),
+	"Abilities/Events/Spawn/Area/Cleave Burst": ("Cleave", "Spawn"),
+	"Abilities/Events/Spawn/Area/Stone Spike Burst": ("StoneSpike", "Spawn"),
+	"Abilities/Events/Spawn/Area/Gale Palm Burst": ("GalePalm", "Spawn"),
+	"Abilities/Events/Movement/Lunge Rush Event": ("Lunge", "Spawn"),
+	"Abilities/Events/Move/Forward Motion": ("ForwardMotion", "Tick"),
 }
 
 
@@ -1628,6 +1810,18 @@ TEMPLATE_ICONS = {
 	"Abilities/Types/Projectile/Crossbow Shot": "Bolt",
 	"Abilities/Types/Projectile/Drain Life": "DrainLife",
 	"Abilities/Types/Beam/Searing Beam": "Beam",
+	# The choice of a first ability, and the two abilities only the tutorial uses.
+	"Abilities/Types/Starting/Cleave": "Cleave",
+	"Abilities/Types/Starting/Lunge": "Lunge",
+	"Abilities/Types/Starting/Pommel Strike": "PommelStrike",
+	"Abilities/Types/Starting/Rend": "Rend",
+	"Abilities/Types/Starting/Ember Dart": "EmberDart",
+	"Abilities/Types/Starting/Frost Shard": "FrostShard",
+	"Abilities/Types/Starting/Stone Spike": "StoneSpike",
+	"Abilities/Types/Starting/Gale Palm": "GalePalm",
+	"Abilities/Types/Starting/Grave Siphon": "GraveSiphon",
+	"Abilities/Types/Starting/Ember Orb": "EmberOrb",
+	"Abilities/Types/Starting/Clumsy Blow": "ClumsyBlow",
 	# Buffs and debuffs (an ability and the effect it leaves share an icon)
 	"Buffs/Minor Increase Armor": "Cuirass",
 	"Buffs/Minor Increase Move Speed": "WingedBoot",
@@ -1641,6 +1835,9 @@ TEMPLATE_ICONS = {
 	"Buffs/Invisible": "Invisible",
 	"Buffs/See Invisible": "SeeInvisible",
 	"Buffs/Hamstrung": "Snail",
+	"Buffs/Dazed": "Dazed",
+	"Buffs/Bleeding": "Bleeding",
+	"Buffs/Frostbitten": "FrostShard",
 	"Buffs/Arcane Ward": "AbsorbBubble",
 	"Buffs/Pet Regeneration": "HealOverTimeSummonEffect",
 	"Buffs/Weather/Campfire Warmth": "Campfire",

@@ -13,16 +13,13 @@ namespace FishMMO.Shared.Structures
 			// Torch heads go on a post's top or stand by themselves on a stake driven through a pillar.
 			list.Add(LightsPart.TorchHead, Facing.Timber, "Pitch Torch", b =>
 			{
-				b.Use(Surface.Timber);
-				b.Round(V(0f, -0.05f, 0f), V(0f, 0.26f, 0f), 0.05f, 0.06f, 8);
-				b.Use(Swatch.Sack);
-				b.Lathe(V(0f, 0.2f, 0f), new[] { P(0.055f, 0f), P(0.09f, 0.04f), P(0.095f, 0.15f), P(0.07f, 0.22f), P(0f, 0.23f) }, 9, 0f, 360f, 60f);
-				if (b.Fine)
-				{
-					b.Use(Swatch.Soot);
-					for (int i = 0; i < 4; i++) Hoop(b, V(0f, 0.25f + 0.045f * i, 0f), 0.094f, 0.013f, 10);
-				}
+				PitchHead(b);
 				BigFlame(b, V(0f, 0.36f, 0f), 0.09f, 0.42f);
+				b.Mark(MarkKind.Torch, V(0f, 0.58f, 0f), 1.2f);
+			});
+			list.Add(LightsPart.EmberTorch, Facing.Any, "Ember Torch", b =>
+			{
+				PitchHead(b);
 				b.Mark(MarkKind.Torch, V(0f, 0.58f, 0f), 1.2f);
 			});
 			list.Add(LightsPart.TorchHead, Facing.Bamboo, "Cane Torch", b =>
@@ -239,15 +236,13 @@ namespace FishMMO.Shared.Structures
 
 			list.Add(LightsPart.FireBasket, Facing.Any, "Fire Basket", b =>
 			{
-				b.SolidBetween(-0.32f, 0f, -0.32f, 0.32f, 1f, 0.32f);
-				b.Push(V(0f, 0.34f, 0f));
-				Basket(b, 0.24f, 0.38f, 0.62f, b.Fine ? 12 : b.Middling ? 8 : 5, 3);
-				b.Pop();
-				b.Use(Surface.Metal);
-				b.Lathe(V(0f, 0.31f, 0f), new[] { P(0f, 0f), P(0.26f, 0f), P(0.27f, 0.03f), P(0f, 0.035f) }, 12);
-				for (int i = 0; i < 4; i++) b.Tube(new[] { Round(i * 90f + 45f, 0.34f), Round(i * 90f + 45f, 0.25f, 0.33f) }, 0.024f, 5);
-				Fuel(b, V(0f, 0.52f, 0f), 0.27f, 0.3f);
+				CoalBasket(b);
 				BigFlame(b, V(0f, 0.78f, 0f), 0.26f, 0.72f);
+				b.Mark(MarkKind.Brazier, V(0f, 1.15f, 0f), 1.4f);
+			});
+			list.Add(LightsPart.EmberBasket, Facing.Any, "Ember Basket", b =>
+			{
+				CoalBasket(b);
 				b.Mark(MarkKind.Brazier, V(0f, 1.15f, 0f), 1.4f);
 			});
 
@@ -429,6 +424,31 @@ namespace FishMMO.Shared.Structures
 				BigFlame(b, V(0f, 1.4f, 0.01f), 0.2f, 0.5f);
 				b.Mark(MarkKind.Fire, V(0f, 1.65f, 0.01f), 1f);
 			});
+		}
+
+		/// <summary>An iron basket on four feet, heaped with burning wood.</summary>
+		private static void CoalBasket(PieceBuilder b)
+		{
+			b.SolidBetween(-0.32f, 0f, -0.32f, 0.32f, 1f, 0.32f);
+			b.Push(V(0f, 0.34f, 0f));
+			Basket(b, 0.24f, 0.38f, 0.62f, b.Fine ? 12 : b.Middling ? 8 : 5, 3);
+			b.Pop();
+			b.Use(Surface.Metal);
+			b.Lathe(V(0f, 0.31f, 0f), new[] { P(0f, 0f), P(0.26f, 0f), P(0.27f, 0.03f), P(0f, 0.035f) }, 12);
+			for (int i = 0; i < 4; i++) b.Tube(new[] { Round(i * 90f + 45f, 0.34f), Round(i * 90f + 45f, 0.25f, 0.33f) }, 0.024f, 5);
+			Fuel(b, V(0f, 0.52f, 0f), 0.27f, 0.3f);
+		}
+
+		/// <summary>A stick with sacking tied round its head, soaked in pitch.</summary>
+		private static void PitchHead(PieceBuilder b)
+		{
+			b.Use(Surface.Timber);
+			b.Round(V(0f, -0.05f, 0f), V(0f, 0.26f, 0f), 0.05f, 0.06f, 8);
+			b.Use(Swatch.Sack);
+			b.Lathe(V(0f, 0.2f, 0f), new[] { P(0.055f, 0f), P(0.09f, 0.04f), P(0.095f, 0.15f), P(0.07f, 0.22f), P(0f, 0.23f) }, 9, 0f, 360f, 60f);
+			if (!b.Fine) return;
+			b.Use(Swatch.Soot);
+			for (int i = 0; i < 4; i++) Hoop(b, V(0f, 0.25f + 0.045f * i, 0f), 0.094f, 0.013f, 10);
 		}
 
 		/// <summary>Several tongues of fire that lean on one another.</summary>

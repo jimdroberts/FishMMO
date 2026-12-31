@@ -63,6 +63,8 @@ namespace FishMMO.Shared
 		[Header("Sky")]
 		[Tooltip("This scene's sky. Empty: the sky of the body the scene is on.")]
 		public SkyProfile SkyOverride;
+		[Tooltip("For a scene whose time is fixed: the day whose sky it shows, in hours of the world clock, so that its moon is always as full and in the same place. 0: today's.")]
+		[Min(0f)] public double FixedMomentHours;
 
 		[Tooltip("Objects that turn with the stars, keeping the rotation they were authored with.")]
 		public List<GameObject> RotateObjects = new List<GameObject>();
@@ -261,6 +263,11 @@ namespace FishMMO.Shared
 			float heading = PreviewHeading ?? (settings != null && settings.AtlasEntry() != null ? settings.AtlasEntry().HeadingDegrees : 0f);
 
 			double? fixedTime = PreviewLocalTime01 ?? (settings != null && settings.TimeMode() == SceneTimeMode.Fixed ? settings.FixedTimeOfDay01() : (double?)null);
+			if (fixedTime.HasValue && !PreviewLocalTime01.HasValue && FixedMomentHours > 0.0)
+			{
+				// Not only the hour but the day is the scene's own: its moon neither wanes nor wanders.
+				hours = FixedMomentHours;
+			}
 			if (fixedTime.HasValue && system != null && body != null)
 			{
 				// Show the sky at the fixed local time: move to the nearest moment that has it.

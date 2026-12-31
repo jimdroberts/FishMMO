@@ -13,6 +13,9 @@ MonoBehaviour:
   m_Name: AIBrainCatalogue
   m_EditorClassIdentifier: FishMMO.Server::FishMMO.Server.Implementation.World.SceneServer.AI.AIBrainCatalogue
   Entries:
+  - Prefab: {fileID: 6349228138187238843, guid: cb2cdcfe9bba799f39f608a3d2666776, type: 3}
+    Archetype: {fileID: 11400000, guid: 3c1e7a9b5d2f4e8a9b6c0d1e2f3a4b5c, type: 2}
+    BossScript: {fileID: 0}
   - Prefab: {fileID: -4468559157413045786, guid: 2ce4d12b80ddd9f4ca8a389e6c91c7e3, type: 3}
     Archetype: {fileID: 11400000, guid: 3c1e7a9b5d2f4e8a9b6c0d1e2f3a4b5c, type: 2}
     BossScript: {fileID: 0}
@@ -28,6 +31,15 @@ MonoBehaviour:
   - Prefab: {fileID: 6349228138187238843, guid: 326b0c85308d2e85d92af5e546ae7a11, type: 3}
     Archetype: {fileID: 11400000, guid: 3c1e7a9b5d2f4e8a9b6c0d1e2f3a4b5c, type: 2}
     BossScript: {fileID: 0}
+  - Prefab: {fileID: -4468559157413045786, guid: 8feed272c66a654b1bc54e31b3fa8c13, type: 3}
+    Archetype: {fileID: 11400000, guid: 3c1e7a9b5d2f4e8a9b6c0d1e2f3a4b5c, type: 2}
+    BossScript: {fileID: 0}
+  - Prefab: {fileID: 6349228138187238843, guid: 97f4713c59717750284c0d52e15bc072, type: 3}
+    Archetype: {fileID: 11400000, guid: 3c1e7a9b5d2f4e8a9b6c0d1e2f3a4b5c, type: 2}
+    BossScript: {fileID: 0}
+  - Prefab: {fileID: 6349228138187238843, guid: 1367cdd5f0b8f5d458a0bae12de3920c, type: 3}
+    Archetype: {fileID: 11400000, guid: 3c1e7a9b5d2f4e8a9b6c0d1e2f3a4b5c, type: 2}
+    BossScript: {fileID: 0}
   - Prefab: {fileID: 7250114663715075110, guid: dc086b43c817e4cadbc5ee1d0104c824, type: 3}
     Archetype: {fileID: 11400000, guid: 46b4f2113db9e56288655a9be0e7166f, type: 2}
     BossScript: {fileID: 0}
@@ -39,6 +51,9 @@ MonoBehaviour:
     BossScript: {fileID: 0}
   - Prefab: {fileID: 6349228138187238843, guid: c68e80df1dd3710eb992c2200e4bca20, type: 3}
     Archetype: {fileID: 11400000, guid: 3c1e7a9b5d2f4e8a9b6c0d1e2f3a4b5c, type: 2}
+    BossScript: {fileID: 0}
+  - Prefab: {fileID: -4468559157413045786, guid: d362885c420d23bbebc43a03565506f0, type: 3}
+    Archetype: {fileID: 11400000, guid: 8246ec1831e1f6efc93c65048ba09716, type: 2}
     BossScript: {fileID: 0}
   - Prefab: {fileID: -4468559157413045786, guid: bd9feef207c6fcc1c9f5c5e9c689c5ab, type: 3}
     Archetype: {fileID: 11400000, guid: 8246ec1831e1f6efc93c65048ba09716, type: 2}
@@ -309,5 +324,11 @@ MonoBehaviour:
     BossScript: {fileID: 0}
   - Prefab: {fileID: -4468559157413045786, guid: ecf1db3ea5ffe04438c0c425adb9bb32, type: 3}
     Archetype: {fileID: 11400000, guid: b80bc0482ed9646928250918c4f9a266, type: 2}
+    BossScript: {fileID: 0}
+  - Prefab: {fileID: -4468559157413045786, guid: 65822a1e70e6d0c69bd99430590e3126, type: 3}
+    Archetype: {fileID: 11400000, guid: 3c1e7a9b5d2f4e8a9b6c0d1e2f3a4b5c, type: 2}
+    BossScript: {fileID: 0}
+  - Prefab: {fileID: 6349228138187238843, guid: a4e69216b5c5b6194984ec32f429cf44, type: 3}
+    Archetype: {fileID: 11400000, guid: 3c1e7a9b5d2f4e8a9b6c0d1e2f3a4b5c, type: 2}
     BossScript: {fileID: 0}
   TownGuardArchetype: {fileID: 11400000, guid: c533c1166c0a402facd99aa76672703f, type: 2}

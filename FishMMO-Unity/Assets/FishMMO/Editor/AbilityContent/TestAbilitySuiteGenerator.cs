@@ -156,6 +156,8 @@ namespace FishMMO.AbilityContent
 				// Stealth, skirmish and utility, and the Pet Regeneration effect (TestAbilitySuiteGenerator.Skirmish.cs).
 				extraPremades.Clear();
 				GenerateSkirmishSuite(abilities, allEvents);
+				// What a new character chooses from (TestAbilitySuiteGenerator.Starting.cs).
+				GenerateStartingAbilities(abilities, allEvents);
 				List<PremadeAbilityTemplate> premades = GeneratePremades(abilities);
 				premades.AddRange(extraPremades);
 				WireHasteAnkles(fx);

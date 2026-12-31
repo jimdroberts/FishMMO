@@ -537,6 +537,12 @@ namespace FishMMO.Shared
 				return false;
 			}
 
+			// Somebody else's (a tutorial player's own enemy, sword or body): to this player it is not there.
+			if (!PrivateObjects.IsEmpty && PrivateObjects.HidesFrom(NetworkObject, character.Owner))
+			{
+				return false;
+			}
+
 			if (!InRange(character.Transform))
 			{
 				return false;
