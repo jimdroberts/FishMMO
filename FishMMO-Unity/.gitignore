@@ -51,6 +51,7 @@ crashlytics-build.properties
 # --- Local & Dependencies ---
 /[Aa]ssets/[Ll][Oo][Cc][Aa][Ll]*
 /[Aa]ssets/Resources/Prefabs/Shared/WorldSceneDetails*
+/[Aa]ssets/Prefabs/Shared/WorldSceneDetails.asset*
 /[Aa]ssets/[Dd]ependencies*
 /[Aa]ssets/[Tt]emplates/[Ww]orld/[Aa]tlas*
 /[Aa]ssets/[Tt]emplates/[Ww]orld/[Ss]ystems*
