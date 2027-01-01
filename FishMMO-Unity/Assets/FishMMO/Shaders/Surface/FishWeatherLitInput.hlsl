@@ -54,6 +54,16 @@
 #endif
 #endif
 
+// ── FishMMO edit: a model's surface map (_FISH_SURFACE_MAP; ModelSurfaceImporter): its normal, smoothness and occlusion in one
+// texture, and its metal in the picture's alpha, so a character binds two textures and no more. A keyword of its own: URP's
+// material validation drops _NORMALMAP from a material whose _BumpMap is empty. ──
+#if defined(_FISH_SURFACE_MAP) && !defined(FISH_LOOK_ARRAYS)
+#define FISH_SURFACE_MAP 1
+#ifndef _NORMALMAP
+    #define _NORMALMAP 1
+#endif
+#endif
+
 #include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/NormalMap.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/DetailMap.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/ParallaxMap.hlsl"
@@ -101,6 +111,13 @@ half _FishMoss;
 half _FishShadowLift;
 // FishMMO edit: 1 on a character's skin: the colour tints only what the picture's alpha marks as skin (0, the default: all of it).
 half _FishSkin;
+// FishMMO edit: metres nearer to the camera than it is that this surface's depth is written and tested (0, the default: where
+// it is). What is worn over something else pulls more than that does, so that what pokes through it by less stays hidden.
+// Only where it faces the camera: the inside of a cape, seen from the front, stays behind the legs.
+half _FishLayerPull;
+// FishMMO edit: the colour an item is dyed; a is how much of the dye shows (0, the default: not dyed). The picture is recoloured by
+// its brightness (FishDyed), so its folds, seams and wear still show.
+half4 _FishDye;
 // FishMMO edit: cave rock (keyword _FISH_CAVE_ROCK, FishCaveRock.hlsl; set by the cave shaper's CaveRockMaterials): the floor
 // grounds' tiling (1/m: silt, gravel, litter, worn way), the walls' stain (a its strength) and crust, the glow crust's colour
 // (HDR), the guano's, and x moss in the twilight, y wet gloss, z 1 when the grounds' textures are bound. In every variant so the
@@ -123,6 +140,35 @@ float _FishLookEmissionSlice;
 float _FishLook;
 UNITY_TEXTURE_STREAMING_DEBUG_VARS;
 CBUFFER_END
+
+// FishMMO edit: the depth of _FishLayerPull. Only z changes, so it covers the same pixels. Every pass drawn from the camera
+// that writes or tests depth calls this, or one fails against the other's; the shadow caster does not.
+float4 FishLayerPulled(float4 positionCS, float3 positionOS, float3 normalOS)
+{
+    if (_FishLayerPull > 0.0h)
+    {
+        float3 toCamera = GetWorldSpaceNormalizeViewDir(TransformObjectToWorld(positionOS));
+        float pull = _FishLayerPull * saturate(0.5 + 3.0 * dot(TransformObjectToWorldNormal(normalOS), toCamera));
+        float4x4 projection = UNITY_MATRIX_P;
+        if (projection[3][3] == 0.0)
+        {
+            // Never past the near plane; what is nearer than that already stays where it is.
+            float nearer = min(positionCS.w, max(positionCS.w - pull, _ProjectionParams.y * 1.01));
+            if (nearer > 0.0)
+            {
+                positionCS.z = (projection[2][3] - projection[2][2] * nearer) * (positionCS.w / nearer);
+            }
+        }
+        else
+        {
+            // Orthographic: z runs evenly from the near plane to the far one.
+            float pulled = positionCS.z + projection[2][2] * pull;
+            float nearest = projection[2][3] - projection[2][2] * _ProjectionParams.y;
+            positionCS.z = projection[2][2] > 0.0 ? max(positionCS.z, min(pulled, nearest)) : min(positionCS.z, max(pulled, nearest));
+        }
+    }
+    return positionCS;
+}
 
 // NOTE: Do not ifdef the properties for dots instancing, but ifdef the actual usage.
 // Otherwise you might break CPU-side as property constant-buffer offsets change per variant.
@@ -435,12 +481,48 @@ half4 SampleOcclusionMap(float2 uv)     { return FISH_LOOK_SAMPLE(_FishLookMask,
 half4 SampleMetallicGlossMap(float2 uv) { return FISH_LOOK_SAMPLE(_FishLookMask, uv, FISH_LOOK_SLICES.z, half4((half)_Metallic, (half)_Metallic, (half)_Metallic, 1.0)); }
 half4 SampleSpecGlossMap(float2 uv)     { return FISH_LOOK_SAMPLE(_FishLookMask, uv, FISH_LOOK_SLICES.z, half4(_SpecColor.rgb, 1.0)); }
 #else
+#if defined(FISH_SURFACE_MAP)
+TEXTURE2D(_FishSurfaceMap);     SAMPLER(sampler_FishSurfaceMap);
+
+// The normal two channels hold, scaled by _BumpScale.
+half3 FishSurfaceNormal(half2 packed)
+{
+    half3 normal;
+    normal.xy = (packed * 2.0h - 1.0h) * GetBumpScale();
+    normal.z = max(1.0e-4h, sqrt(1.0h - saturate(dot(normal.xy, normal.xy))));
+    return normal;
+}
+
+// For the passes that ask for a normal map's texel (depth and normals): it unpacks to the surface's normal whichever way the
+// platform packs normals.
+half4 SampleBumpMap(float2 uv)
+{
+    half2 packed = SAMPLE_TEXTURE2D(_FishSurfaceMap, sampler_FishSurfaceMap, uv).rg;
+#if defined(UNITY_NO_DXT5nm)
+    half2 n = packed * 2.0h - 1.0h;
+    return half4(packed, sqrt(1.0h - saturate(dot(n, n))) * 0.5h + 0.5h, 1.0h);
+#else
+    return half4(1.0h, packed.g, 1.0h, packed.r);
+#endif
+}
+#else
 half4 SampleBumpMap(float2 uv)          { return SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv); }
+#endif
 half4 SampleEmissionMap(float2 uv)      { return SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, uv); }
 half4 SampleOcclusionMap(float2 uv)     { return SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, uv); }
 half4 SampleMetallicGlossMap(float2 uv) { return SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, uv); }
 half4 SampleSpecGlossMap(float2 uv)     { return SAMPLE_TEXTURE2D(_SpecGlossMap, sampler_SpecGlossMap, uv); }
 #endif
+
+// FishMMO edit: a surface's colour under a dye (_FishDye). Cloth as bright as a middling picture (0.18) becomes the dye's own colour;
+// what is darker or lighter than that is a darker or lighter dye, by less than it was, so black leather still takes a colour.
+half3 FishDyed(half3 albedo)
+{
+    if (_FishDye.a <= 0.0h)
+        return albedo;
+    half shade = sqrt(max(dot(albedo, half3(0.2126h, 0.7152h, 0.0722h)), 0.0h) / 0.18h);
+    return lerp(albedo, saturate(_FishDye.rgb * (1.5h * shade / (shade + 0.5h))), _FishDye.a);
+}
 
 inline void InitializeStandardLitSurfaceData(float2 uv, out SurfaceData outSurfaceData)
 {
@@ -456,6 +538,7 @@ inline void InitializeStandardLitSurfaceData(float2 uv, out SurfaceData outSurfa
 
     // FishMMO edit: a character's colour is its skin's (_FishSkin).
     outSurfaceData.albedo = albedoAlpha.rgb * lerp(half3(1.0, 1.0, 1.0), GetBaseColor().rgb, lerp(half(1.0), albedoAlpha.a, _FishSkin));
+    outSurfaceData.albedo = FishDyed(outSurfaceData.albedo);
     if (UseAlphaModulate())
         outSurfaceData.albedo = ApplyAlphaModulate(outSurfaceData.albedo, outSurfaceData.alpha);
 
@@ -471,8 +554,17 @@ inline void InitializeStandardLitSurfaceData(float2 uv, out SurfaceData outSurfa
     }
 
     outSurfaceData.smoothness = specGloss.a;
+#if defined(FISH_SURFACE_MAP)
+    // FishMMO edit: a model's surface. The picture's alpha is where its metal is, or a character's skin, which is none.
+    half4 fishSurface = SAMPLE_TEXTURE2D(_FishSurfaceMap, sampler_FishSurfaceMap, uv);
+    outSurfaceData.metallic = _FishSkin > 0.5h ? 0.0h : albedoAlpha.a * GetMetallic();
+    outSurfaceData.smoothness = fishSurface.b;
+    outSurfaceData.normalTS = FishSurfaceNormal(fishSurface.rg);
+    outSurfaceData.occlusion = LerpWhiteTo(fishSurface.a, GetOcclusionStrength());
+#else
     outSurfaceData.normalTS = SampleNormal(uv);
     outSurfaceData.occlusion = SampleOcclusion(uv);
+#endif
     outSurfaceData.emission = SampleEmission(uv);
 
     half2 clearCoatMaskSmoothness = SampleClearCoat(uv);

@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Bridge House
     Form: 0
     Weight: 0.5
-    Share: 0.55
+    Share: 0.48
     Where: 0
   - Kit: Dungeons/Kit/Rille - Cave
     Name: The Roofed Reach
     Form: 1
     Weight: 0.75
-    Share: 0.68
+    Share: 0.59
     Where: 0
   - Kit: Dungeons/Kit/Rille - Open
     Name: Trench Floor
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rille - Open
@@ -109,12 +113,16 @@ MonoBehaviour:
       Style: 7
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rille - Built
@@ -162,12 +170,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rille - Cave
@@ -211,22 +223,30 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
+      Moving: 0.5
+      Areas: 3
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rille - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Rille - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Lava Tube - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -244,15 +264,15 @@ MonoBehaviour:
   - Entry: texts/about
     Print: A dead lava river's trench, roofed over in places, winding out of sight.
   - Entry: kits/Dungeons/Kit/Rille - Built
-    Print: "Dungeons/Kit/Rille - Built\xB7Bridge House\xB7Built\xB70.5\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Rille - Built\xB7Bridge House\xB7Built\xB70.5\xB70.48\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Rille - Cave
-    Print: "Dungeons/Kit/Rille - Cave\xB7The Roofed Reach\xB7Cave\xB70.75\xB70.68\xB7Anywhere"
+    Print: "Dungeons/Kit/Rille - Cave\xB7The Roofed Reach\xB7Cave\xB70.75\xB70.59\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Rille - Open
     Print: "Dungeons/Kit/Rille - Open\xB7Trench Floor\xB7Open\xB70.75\xB70.28\xB7Anywhere"
   - Entry: presets/Glass Beads
     Print: "Glass Beads\xB7They glitter all along the tunnel. They roll toward one, uphill.\xB7Normal\xB71\xB7crystal golem\xB7crystal golem,void spawn\xB7\xB79\xB74\xB74\xB7Down\xB70\xB73\xB75\xB71\xB73\xB72\xB70\xB70.05\xB71.3\xB70\xB70.7\xB73.1\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Rille - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Rille - Open\xB70.1\xB7End\xB7Open"
   - Entry: presets/The River's Bed-chamber
-    Print: "The River's Bed-chamber\xB7Where the lava slept before it ran.\xB7Normal\xB71\xB7iron golem\xB7animated armor,clockwork soldier\xB7Chapel,Store,Den\xB710\xB77\xB76\xB7Down\xB71\xB74\xB75\xB71\xB72\xB72\xB72\xB70.1\xB71\xB70.6\xB70.7\xB70\xB70\xB73.1\xB73|style Cavern|lifts 1|areas 1\xB7|Dungeons/Kit/Rille - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Rille - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The River's Bed-chamber\xB7Where the lava slept before it ran.\xB7Normal\xB71\xB7iron golem\xB7animated armor,clockwork soldier\xB7Chapel,Store,Den\xB710\xB77\xB76\xB7Down\xB71\xB74\xB75\xB71\xB72\xB72\xB72\xB70.1\xB71\xB70.6\xB70.7\xB70\xB70\xB73.1\xB73|style Cavern|lifts 1|areas 3\xB7|Dungeons/Kit/Rille - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Rille - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Lava Tube - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/The Winding Trench
     Print: "The Winding Trench\xB7In the open, under the roof, in the open; and it never runs straight.\xB7Normal\xB71\xB7lindworm\xB7gloomcrawler,crystal golem\xB7\xB713\xB75\xB74\xB7Wander\xB71\xB70\xB74\xB72\xB73\xB71\xB70\xB70.1\xB71.1\xB70\xB70.75\xB73.1\xB70\xB70\xB79|style Rift|Dungeons/Kit/Rille - Open\xB70.5\xB7Anywhere\xB7Open|Dungeons/Kit/Rille - Cave\xB70.5\xB7Anywhere\xB7Cave"
   - Entry: presets/Two Gates

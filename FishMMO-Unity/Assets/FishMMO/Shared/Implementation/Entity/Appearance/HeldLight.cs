@@ -38,6 +38,8 @@ namespace FishMMO.Shared
 		private static int rankedFrame = -1;
 
 		private LightSourceTemplate template;
+		/// <summary>The light whose model is held, which says where its flame stands.</summary>
+		private LightSourceTemplate looks;
 		private CharacterAnimationController bearer;
 		private Transform frame;
 		private Renderer model;
@@ -58,7 +60,7 @@ namespace FishMMO.Shared
 		public bool HasFlame => Lit && template != null && template.Flame;
 
 		/// <summary>Where its flame stands, in the world.</summary>
-		public Vector3 Flame => transform.TransformPoint(template.FlamePoint);
+		public Vector3 Flame => transform.TransformPoint(looks.FlamePoint);
 
 		/// <summary>The bearer's scale: a giant's torch has a giant's flame.</summary>
 		public float Scale => transform.lossyScale.y;
@@ -79,10 +81,12 @@ namespace FishMMO.Shared
 		/// <param name="bearer">Whose hand it is in; null for a figure with no character, whose light always burns.</param>
 		/// <param name="frame">What the bearer is drawn under, which moves with it and not with its arm.</param>
 		/// <param name="own">The player's own.</param>
-		public static HeldLight Attach(GameObject torch, LightSourceTemplate template, CharacterAnimationController bearer, Transform frame, bool own)
+		/// <param name="looks">The light whose model <paramref name="torch"/> is, when it is seen as another than the one that burns.</param>
+		public static HeldLight Attach(GameObject torch, LightSourceTemplate template, CharacterAnimationController bearer, Transform frame, bool own, LightSourceTemplate looks = null)
 		{
 			HeldLight light = torch.AddComponent<HeldLight>();
 			light.template = template;
+			light.looks = looks != null ? looks : template;
 			light.bearer = bearer;
 			light.frame = frame != null ? frame : torch.transform.root;
 			light.own = own;

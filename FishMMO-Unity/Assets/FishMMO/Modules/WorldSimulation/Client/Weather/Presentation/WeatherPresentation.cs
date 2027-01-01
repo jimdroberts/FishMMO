@@ -51,6 +51,7 @@ namespace FishMMO.Client
 		private WeatherCoverMap coverMap;
 		private WeatherAudioPresenter audioPresenter;
 		private WaterfallPresenter waterfalls;
+		private readonly SnowfallOnMovers snowOnMovers = new SnowfallOnMovers();
 		private WindZone wind;
 
 		public static WeatherPresentation Instance => instance;
@@ -335,6 +336,8 @@ namespace FishMMO.Client
 				coverMap.Update(ground, context.Settings, context.Scene, camera.transform.position, groundSeconds, dt);
 				CoverMarker.End();
 			}
+
+			snowOnMovers.Update(dt, hasContext, context, occlusion);
 
 			GlobalsMarker.Begin();
 			WeatherShaderGlobals.Apply(shown, hasContext ? context.Cover : default, hasContext ? context.Temperature : 0f, shelter, time, LightningFlash,

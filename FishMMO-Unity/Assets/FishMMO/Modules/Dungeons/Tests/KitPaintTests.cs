@@ -53,6 +53,26 @@ namespace FishMMO.UnitTests
 			Assert.Less(border / Side, 12 * inside / (Side * (Side - 1)) + 1e-4, "it does not go on where it begins again");
 		}
 
+		/// <summary>Over half red is metal to the shader (FishDungeonLit.hlsl), under it how deep the relief is.</summary>
+		[Test]
+		public void OnlyIron_IsMetal([ValueSource(nameof(Bodies))] string body)
+		{
+			Color32[] mask = KitPaint.Of(body, null, Side).MaskMap();
+			if (body == "Iron")
+			{
+				Assert.That(mask.Min(m => m.r), Is.GreaterThan(127), "read as deep where it is rusted");
+				Assert.That(mask.Average(m => m.r / 255f), Is.GreaterThan(0.6f), "most of it is bare");
+				return;
+			}
+			Assert.That(mask.Max(m => m.r), Is.LessThan(129), "stone, wood and bone mirror nothing");
+		}
+
+		[Test]
+		public void MossOnIron_IsNoMetal()
+		{
+			Assert.Less(KitPaint.Of("Iron", "Mossy", Side).MaskMap().Average(m => m.r), KitPaint.Of("Iron", null, Side).MaskMap().Average(m => m.r) - 2);
+		}
+
 		[Test]
 		public void EveryGroundOfTheSuites_IsPainted_OrLeftAsItIsOnPurpose()
 		{

@@ -163,6 +163,22 @@ namespace FishMMO.Shared
 			return high > 0 ? high : low;
 		}
 
+		/// <summary>The colour this item is dyed (<see cref="ItemDye"/>), or <see cref="ItemDye.None"/> for its own colours.</summary>
+		/// <remarks>It belongs to the item and goes wherever the item goes. It changes how the item looks and nothing else.</remarks>
+		public int Dye { get; private set; }
+
+		/// <summary>Dyes the item, or gives it its own colours back (<see cref="ItemDye.None"/>).</summary>
+		/// <returns>True when that changed it; false for the dye it has already and for a value that is no dye.</returns>
+		public bool SetDye(int dye)
+		{
+			if (dye == Dye || !ItemDye.IsValid(dye))
+			{
+				return false;
+			}
+			Dye = dye;
+			return true;
+		}
+
 		/// <summary>
 		/// Version number for this item instance, used for client synchronization and updates.
 		/// Incremented whenever the item's state changes in a way that requires client updates.
@@ -246,9 +262,11 @@ namespace FishMMO.Shared
 		/// <param name="seed">The random seed for generation.</param>
 		/// <param name="template">The item template.</param>
 		/// <param name="amount">The stack amount.</param>
-		public Item(long id, int seed, BaseItemTemplate template, uint amount)
+		/// <param name="dye">The colour it is dyed (<see cref="ItemDye"/>).</param>
+		public Item(long id, int seed, BaseItemTemplate template, uint amount, int dye = ItemDye.None)
 		{
 			ID = id;
+			SetDye(dye);
 			Slot = -1;
 			Template = template;
 
@@ -262,9 +280,11 @@ namespace FishMMO.Shared
 		/// <param name="seed">The random seed for generation.</param>
 		/// <param name="templateID">The template ID.</param>
 		/// <param name="amount">The stack amount.</param>
-		public Item(long id, int seed, int templateID, uint amount)
+		/// <param name="dye">The colour it is dyed (<see cref="ItemDye"/>).</param>
+		public Item(long id, int seed, int templateID, uint amount, int dye = ItemDye.None)
 		{
 			ID = id;
+			SetDye(dye);
 			Slot = -1;
 			Template = BaseItemTemplate.Get<BaseItemTemplate>(templateID);
 
@@ -387,7 +407,7 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Determines if this item matches another item, comparing template ID and generation seed.
+		/// Determines if this item matches another item, comparing template ID, generation seed and dye.
 		/// Used for stacking and item comparison logic.
 		/// </summary>
 		/// <param name="other">The other item to compare.</param>
@@ -396,6 +416,7 @@ namespace FishMMO.Shared
 		{
 			// Parenthesized for clarity: && binds before ||.
 			return Template.ID == other.Template.ID &&
+					Dye == other.Dye &&
 					(IsGenerated && other.IsGenerated && Generator.Seed == other.Generator.Seed ||
 					!IsGenerated && !other.IsGenerated);
 		}
@@ -416,6 +437,11 @@ namespace FishMMO.Shared
 			if (IsStackable && Stackable.Amount > 1)
 			{
 				content.AddStat("Amount", Stackable.Amount.ToString(), TooltipPriority.Identity);
+			}
+
+			if (ItemDye.TryGetColor(Dye, out Color32 dyed))
+			{
+				content.AddStat("Dye", $"#{dyed.r:X2}{dyed.g:X2}{dyed.b:X2}", TooltipPriority.Identity);
 			}
 
 			/* Identity last, and muted. It is diagnostic — which row of which container this is —

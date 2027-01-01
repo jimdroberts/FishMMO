@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Brimstone Works
     Form: 0
     Weight: 0.5
-    Share: 0.57
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Sulphur Flats - Cave
     Name: Yellow Throats
     Form: 1
     Weight: 1
-    Share: 0.48
+    Share: 0.42
     Where: 0
   - Kit: Dungeons/Kit/Sulphur Flats - Open
     Name: Fumarole Field
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Sulphur Flats - Open
@@ -109,12 +113,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Sulphur Flats - Built
@@ -164,12 +172,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Sulphur Flats - Cave
@@ -213,22 +225,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Sulphur Flats - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Sulphur Flats - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Geyser Basin - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -246,9 +266,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Yellow ground, bad air, and people who mine it all the same.
   - Entry: kits/Dungeons/Kit/Sulphur Flats - Built
-    Print: "Dungeons/Kit/Sulphur Flats - Built\xB7Brimstone Works\xB7Built\xB70.5\xB70.57\xB7Anywhere"
+    Print: "Dungeons/Kit/Sulphur Flats - Built\xB7Brimstone Works\xB7Built\xB70.5\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Sulphur Flats - Cave
-    Print: "Dungeons/Kit/Sulphur Flats - Cave\xB7Yellow Throats\xB7Cave\xB71\xB70.48\xB7Anywhere"
+    Print: "Dungeons/Kit/Sulphur Flats - Cave\xB7Yellow Throats\xB7Cave\xB71\xB70.42\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Sulphur Flats - Open
     Print: "Dungeons/Kit/Sulphur Flats - Open\xB7Fumarole Field\xB7Open\xB70.5\xB70.45\xB7Anywhere"
   - Entry: presets/Breath of the Pit
@@ -258,4 +278,4 @@ MonoBehaviour:
   - Entry: presets/The Blue Fires
     Print: "The Blue Fires\xB7At night the ground burns, quite quietly.\xB7Normal\xB71\xB7hellborn\xB7imp,salamander\xB7\xB78\xB75\xB74\xB7Wander\xB71\xB71\xB74\xB71\xB73\xB73\xB72\xB70.55\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB72|style Cavern|Dungeons/Kit/Sulphur Flats - Open\xB70.75\xB7Anywhere\xB7Open|Dungeons/Kit/Sulphur Flats - Cave\xB70.25\xB7End\xB7Cave"
   - Entry: presets/The Yellow Stair
-    Print: "The Yellow Stair\xB7The miners go as far as the third landing. It pays enough.\xB7Normal\xB71\xB7demon\xB7imp,giant bat\xB7Chapel,Store,Den\xB78\xB76\xB77\xB7Wander\xB72\xB72\xB74\xB72\xB71\xB72\xB74\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB72.9\xB73|style Rift|lifts 2|areas 1\xB7|Dungeons/Kit/Sulphur Flats - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Sulphur Flats - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Yellow Stair\xB7The miners go as far as the third landing. It pays enough.\xB7Normal\xB71\xB7demon\xB7imp,giant bat\xB7Chapel,Store,Den\xB78\xB76\xB77\xB7Wander\xB72\xB72\xB74\xB72\xB71\xB72\xB74\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB72.9\xB73|style Rift|lifts 2|areas 2\xB7|Dungeons/Kit/Sulphur Flats - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Sulphur Flats - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Geyser Basin - Cave\xB70.4\xB7End\xB7Cave"

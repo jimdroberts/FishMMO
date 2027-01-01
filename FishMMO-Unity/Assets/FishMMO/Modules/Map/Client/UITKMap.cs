@@ -258,6 +258,12 @@ namespace FishMMO.Client
 		/// <summary>Label showing how much of the scene has been explored.</summary>
 		private Label exploredLabel;
 
+		/// <summary>Which floor is on show, where there are several over one another, and the way to the others.</summary>
+		private VisualElement floorRow;
+		private Label floorName;
+		private Button floorUp;
+		private Button floorDown;
+
 		/// <summary>The explored count and grid size the readout last showed, so it is rebuilt only on change.</summary>
 		private int shownExploredChunks = -1;
 
@@ -394,8 +400,24 @@ namespace FishMMO.Client
 			Button recenter = root.Q<Button>(RECENTER_BUTTON_NAME);
 			if (recenter != null)
 			{
-				recenter.clicked += CenterOnCharacter;
+				recenter.clicked += () =>
+				{
+					ClientMapSystem.ViewFloor(null);
+					CenterOnCharacter();
+					RefreshFloors();
+				};
 			}
+
+			floorRow = root.Q<VisualElement>("map-floors");
+			floorName = root.Q<Label>("map-floor-name");
+			floorUp = root.Q<Button>("map-floor-up");
+			floorDown = root.Q<Button>("map-floor-down");
+			if (floorUp != null && floorDown != null)
+			{
+				floorUp.clicked += () => ShowFloor(1);
+				floorDown.clicked += () => ShowFloor(-1);
+			}
+			RefreshFloors();
 
 			if (zoomSlider != null)
 			{
@@ -628,6 +650,7 @@ namespace FishMMO.Client
 			ApplyView();
 			RefreshMarkers();
 			RefreshExplored();
+			RefreshFloors();
 			RefreshGuidePanel();
 		}
 
@@ -760,8 +783,45 @@ namespace FishMMO.Client
 					markerBuffer.RemoveAt(i);
 				}
 			}
+			if (view.IsCurrent)
+			{
+				ClientMapSystem.KeepFloor(markerBuffer, ClientMapSystem.ViewedFloor);
+			}
 
 			mapView.SetMarkers(markerBuffer);
+		}
+
+		/// <summary>Names the floor on show and offers the ones over and under it; hidden where there is only the one ground.</summary>
+		private void RefreshFloors()
+		{
+			if (floorRow == null)
+			{
+				return;
+			}
+			bool floors = ClientMapSystem.Floors != null && ClientMapSystem.Viewed.IsCurrent;
+			floorRow.style.display = floors ? DisplayStyle.Flex : DisplayStyle.None;
+			if (floors)
+			{
+				floorName.text = ClientMapSystem.Floors.FloorName(ClientMapSystem.ViewedFloor);
+				floorUp.SetEnabled(ClientMapSystem.NextFloor(1) >= 0);
+				floorDown.SetEnabled(ClientMapSystem.NextFloor(-1) >= 0);
+			}
+		}
+
+		private void ShowFloor(int way)
+		{
+			int floor = ClientMapSystem.NextFloor(way);
+			if (floor < 0)
+			{
+				return;
+			}
+			ClientMapSystem.ViewFloor(floor);
+			hasPendingNotePosition = false;
+			RefreshNoteEditor();
+			ApplyView();
+			RefreshMarkers();
+			RefreshExplored();
+			RefreshFloors();
 		}
 
 		/// <summary>
@@ -1025,6 +1085,11 @@ namespace FishMMO.Client
 				return;
 			}
 
+			if (ClientMapSystem.Floors != null)
+			{
+				// The picture is flat: the note goes on the floor it was pinned to.
+				world.y = ClientMapSystem.Floors.HeightOf(ClientMapSystem.ViewedFloor);
+			}
 			pendingNotePosition = world;
 			hasPendingNotePosition = true;
 			RefreshNoteEditor();

@@ -73,6 +73,7 @@ namespace FishMMO.Database.Npgsql.Services
 			int itemAttachmentTemplateID,
 			int itemAttachmentSeed,
 			uint itemAttachmentAmount,
+			int itemAttachmentDye,
 			int currencyAttachment,
 			long incomingVersion,
 			CancellationToken cancellationToken = default)
@@ -131,9 +132,9 @@ namespace FishMMO.Database.Npgsql.Services
 				// even if the recipient has deleted it since.
 				var sql = $@"
 					INSERT INTO {TableName}
-						(sender_id, sender_name, character_id, subject, body, item_attachment_template_id, item_attachment_seed, item_attachment_amount, currency_attachment, read, version, time_created, deleted, time_deleted)
+						(sender_id, sender_name, character_id, subject, body, item_attachment_template_id, item_attachment_seed, item_attachment_amount, currency_attachment, item_attachment_dye, read, version, time_created, deleted, time_deleted)
 					SELECT
-						{{0}}, {{1}}, {{2}}, {{3}}, {{4}}, {{5}}, {{6}}, {{7}}, {{8}}, {{9}}, {{10}}, {{11}}, FALSE, NULL
+						{{0}}, {{1}}, {{2}}, {{3}}, {{4}}, {{5}}, {{6}}, {{7}}, {{8}}, {{12}}, {{9}}, {{10}}, {{11}}, FALSE, NULL
 					WHERE NOT EXISTS (
 						SELECT 1 FROM {TableName}
 						WHERE character_id = {{2}} AND time_created = {{11}} AND sender_id = {{0}})";
@@ -147,7 +148,7 @@ namespace FishMMO.Database.Npgsql.Services
 					// currencyAttachment was hard-coded to 0 here, so a mail could carry an item but
 					// never money — the column existed, the DTO exposed it, and nothing could put a
 					// value in it.
-					new object[] { senderCharacterId, senderName, recipientCharacterId, subject, body, itemAttachmentTemplateID, itemAttachmentSeed, (long)itemAttachmentAmount, currencyAttachment, false, incomingVersion, sentAtUtc },
+					new object[] { senderCharacterId, senderName, recipientCharacterId, subject, body, itemAttachmentTemplateID, itemAttachmentSeed, (long)itemAttachmentAmount, currencyAttachment, false, incomingVersion, sentAtUtc, itemAttachmentDye },
 					cancellationToken)
 					.ConfigureAwait(false);
 			}, saveChanges: false, cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -190,6 +191,7 @@ namespace FishMMO.Database.Npgsql.Services
 						item_attachment_seed = 0,
 						item_attachment_amount = 0,
 						currency_attachment = 0,
+						item_attachment_dye = 0,
 						version = {{2}}
 					FROM {TableName} AS prev
 					WHERE m.id = prev.id
@@ -201,7 +203,8 @@ namespace FishMMO.Database.Npgsql.Services
 					RETURNING prev.item_attachment_template_id,
 							  prev.item_attachment_seed,
 							  prev.item_attachment_amount,
-							  prev.currency_attachment";
+							  prev.currency_attachment,
+							  prev.item_attachment_dye";
 
 				return await ExecuteReturningOrDefaultAsync<CharacterMailAttachmentData?>(
 					dbContext,
@@ -213,7 +216,8 @@ namespace FishMMO.Database.Npgsql.Services
 						// item_attachment_amount is bigint; Npgsql cannot bind or read uint
 						// directly, so it is stored and read as long and narrowed here.
 						(uint)reader.GetInt64(2),
-						reader.GetInt32(3)),
+						reader.GetInt32(3),
+						reader.GetInt32(4)),
 					cancellationToken).ConfigureAwait(false);
 			}, saveChanges: false, cancellationToken: cancellationToken).ConfigureAwait(false);
 		}
@@ -343,7 +347,8 @@ namespace FishMMO.Database.Npgsql.Services
 					currencyAttachment: m.CurrencyAttachment,
 					itemAttachmentTemplateID: m.ItemAttachmentTemplateID,
 					itemAttachmentSeed: m.ItemAttachmentSeed,
-					itemAttachmentAmount: m.ItemAttachmentAmount
+					itemAttachmentAmount: m.ItemAttachmentAmount,
+					itemAttachmentDye: m.ItemAttachmentDye
 				)).ToList();
 
 				return (IReadOnlyList<CharacterMailData>)mail;

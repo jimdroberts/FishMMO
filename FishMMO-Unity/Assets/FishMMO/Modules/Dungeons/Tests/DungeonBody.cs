@@ -28,13 +28,24 @@ namespace FishMMO.UnitTests
 		public Vector3 Feet => motor.TransientPosition;
 		public bool Grounded => motor.GroundingStatus.IsStableOnGround;
 		public bool Swimming => controller.IsSwimming;
+		/// <summary>Whether it touches anything it could stand on: without it the figure is shown falling.</summary>
+		public bool Touches => motor.GroundingStatus.FoundAnyGround;
+		internal KinematicCharacterMotor Motor => motor;
+		/// <summary>Held down, it sprints.</summary>
+		public bool Sprints;
 		public int Ticks { get; private set; }
 		/// <summary>The tick its next step runs at.</summary>
 		public uint Tick => tick;
 
-		public DungeonBody(Vector3 start, float radius, float height)
+		/// <param name="asPlayer">With the very settings the playable characters' prefabs have, instead of the more forgiving ones.</param>
+		/// <param name="scene">The scene it is put into, or none for the active one.</param>
+		public DungeonBody(Vector3 start, float radius, float height, bool asPlayer = false, Scene scene = default)
 		{
 			host = new GameObject("Dungeon Walker") { layer = CharacterLayer };
+			if (scene.IsValid())
+			{
+				SceneManager.MoveGameObjectToScene(host, scene);
+			}
 			host.SetActive(false);
 			host.AddComponent<CapsuleCollider>();
 			Rigidbody body = host.AddComponent<Rigidbody>();
@@ -59,11 +70,19 @@ namespace FishMMO.UnitTests
 			controller.FullCapsuleHeight = height;
 			controller.CapsuleBaseOffset = height * 0.5f;
 			motor.CharacterController = controller;
+			if (asPlayer)
+			{
+				motor.StepHandling = StepHandlingMethod.Standard;
+				motor.GroundDetectionExtraDistance = 0.001f;
+				motor.MaxStableDistanceFromLedge = 0.3f;
+				motor.MaxDecollisionIterations = 1;
+				controller.StableMovementSharpness = 10000f;
+			}
 			host.SetActive(true);
 			// EditMode runs no Awake: the motor caches its transform and capsule there.
 			typeof(KinematicCharacterMotor).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(motor, null);
 			motor.SetCapsuleDimensions(radius, height, height * 0.5f);
-			collision = new UnityPhysicsMotorCollision(MotorCollisionWorlds.ForScene(SceneManager.GetActiveScene()));
+			collision = new UnityPhysicsMotorCollision(MotorCollisionWorlds.ForScene(host.scene));
 			motor.SetCollision(collision);
 			motor.SetPosition(start);
 			host.transform.position = start;
@@ -81,8 +100,8 @@ namespace FishMMO.UnitTests
 		{
 			Vector3 way = toward - motor.TransientPosition;
 			way.y = 0f;
-			int flags = 1 << (int)KCCMoveFlags.IsActualData | (jump ? 1 << (int)KCCMoveFlags.Jump : 0);
-			var step = new KCCMotorStepInput
+			int flags = 1 << (int)KCCMoveFlags.IsActualData | (jump ? 1 << (int)KCCMoveFlags.Jump : 0) | (Sprints ? 1 << (int)KCCMoveFlags.Sprint : 0);
+			Run(new KCCMotorStepInput
 			{
 				MoveAxisForward = MoveAxisCompression.Quantize(run ? 1f : 0f),
 				MoveAxisRight = MoveAxisCompression.Quantize(0f),
@@ -91,15 +110,32 @@ namespace FishMMO.UnitTests
 				AimDirection = AimDirectionCompression.Quantize(way.sqrMagnitude > 1e-4f ? way.normalized : Vector3.forward),
 				DeltaTime = TickSeconds,
 				PlatformVelocity = platform,
-				Tick = tick++,
-			};
+				Tick = tick,
+			}, tick);
+			tick++;
+		}
+
+		/// <summary>One tick of the movement as it is given, in a world that stands as it does at a server tick.</summary>
+		/// <param name="compiled">Stepped by it, as the servers step their players, where it can; or none.</param>
+		public void Run(in KCCMotorStepInput step, uint serverTick, MotorKernelRunner compiled = null)
+		{
 			MotorCollisionTick.Current++;
-			controller.WaterTick = step.Tick;
+			controller.WaterTick = serverTick;
 			controller.PrepareStep(host.scene);
 			try
 			{
 				collision.PrepareForStep();
-				KCCMotorKernel.Step(motor, controller, step);
+				if (compiled == null)
+				{
+					KCCMotorKernel.Step(motor, controller, step);
+				}
+				else
+				{
+					compiled.EnsureCapacity(1);
+					MotorKernelBatch.Pass[0] = new HeldStep { KernelMotor = motor, KernelController = controller, Input = step };
+					compiled.Schedule(0, 1, 1).Complete();
+					MotorKernelBatch.Pass[0] = null;
+				}
 			}
 			finally
 			{
@@ -108,6 +144,34 @@ namespace FishMMO.UnitTests
 			host.transform.SetPositionAndRotation(motor.TransientPosition, motor.TransientRotation);
 			Ticks++;
 		}
+
+		/// <summary>A step held for the batch.</summary>
+		private sealed class HeldStep : IKernelMotorStep
+		{
+			public KinematicCharacterMotor KernelMotor { get; set; }
+			public KCCController KernelController { get; set; }
+			public KCCMotorStepInput Input;
+			public float KernelDeltaTime => Input.DeltaTime;
+
+			public bool KernelBegin()
+			{
+				KCCMotorKernel.Begin(KernelMotor, KernelController, Input);
+				return true;
+			}
+
+			public void KernelFinishManaged() => KCCMotorKernel.Finish(KernelMotor, Input);
+
+			public void KernelDone() { }
+		}
+
+		/// <summary>Puts the body somewhere before its step.</summary>
+		public void Move(Vector3 to)
+		{
+			motor.SetPosition(to);
+			host.transform.position = to;
+		}
+
+		internal KCCController Controller => controller;
 
 		public void Remove() => Object.DestroyImmediate(host);
 	}

@@ -1,0 +1,198 @@
+/*
+    UIDyeMerchant.uss
+    Layout for the dye merchant's window. Colors come from FishMMO-Theme.uss; the two swatches are filled from C#.
+*/
+
+/* The theme sizes and aligns labels as Label.fish-label, so what differs here names the type as well. */
+
+/* Where the bank opens: between the character sheet and the bags, covering neither, since items come from both. */
+.dye-panel {
+    position: absolute;
+    left: 46%; top: 50%; translate: 0 -50%;
+    width: 380px;
+}
+
+.dye-header {
+    flex-direction: row;
+    align-items: center;
+    height: 44px;
+    padding-left: 10px;
+    padding-right: 8px;
+    flex-shrink: 0;
+}
+
+.dye-header__icon {
+    width: 12px;
+    height: 12px;
+    margin-right: 9px;
+    flex-shrink: 0;
+}
+
+.dye-header__titles {
+    flex-grow: 1;
+    justify-content: center;
+}
+
+/* Two lines in a 44px header: at their own heights they come to more, and the second is cut. */
+.dye-header__titles > .fish-panel__title {
+    height: 15px;
+    flex-shrink: 0;
+}
+
+.dye-header__titles > .fish-panel__subtitle {
+    height: 14px;
+    flex-shrink: 0;
+}
+
+/* ── The item ─────────────────────────────────────────── */
+
+.dye-item {
+    flex-direction: row;
+    align-items: center;
+    padding: 14px;
+}
+
+.dye-slot {
+    width: 72px;
+    height: 72px;
+    flex-shrink: 0;
+    margin-right: 14px;
+}
+
+.dye-slot__icon {
+    position: absolute;
+    left: 5px; right: 5px; top: 5px; bottom: 5px;
+}
+
+.dye-slot__label {
+    position: absolute;
+    left: 0; right: 0; bottom: 4px;
+}
+
+/* The slot's name is only for an empty slot. */
+.dye-slot--filled > .dye-slot__label {
+    display: none;
+}
+
+.dye-item__text {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+Label.dye-item__name {
+    letter-spacing: 0.5px;
+    white-space: normal;
+}
+
+.dye-item__meta {
+    margin-top: 4px;
+    white-space: normal;
+}
+
+/* ── The colors ───────────────────────────────────────── */
+
+.dye-colors {
+    flex-direction: row;
+    align-items: center;
+    margin-left: 14px;
+    margin-right: 14px;
+    margin-bottom: 14px;
+    padding: 12px;
+}
+
+.dye-color {
+    width: 72px;
+    align-items: center;
+}
+
+Label.dye-color__head,
+Label.dye-color__value {
+    -unity-text-align: middle-center;
+}
+
+Label.dye-color__value {
+    font-size: 10px;
+}
+
+.dye-swatch {
+    width: 64px;
+    height: 40px;
+    margin: 6px 0;
+    padding: 0;
+    border-width: 1px;
+    border-radius: 4px;
+    border-color: var(--swatch-border);
+    background-color: var(--abyss-700);
+}
+
+.dye-swatch--pick {
+    border-color: var(--brand-400);
+}
+
+.dye-swatch--pick:hover {
+    border-color: var(--brand-300);
+}
+
+/* Not dyed: the item's own colors, which are not one color to show. */
+.dye-swatch--none {
+    background-color: var(--clear);
+    border-color: var(--abyss-300);
+}
+
+.dye-colors__arrow {
+    width: 28px;
+    font-size: 20px;
+    color: var(--text-muted);
+    -unity-text-align: middle-center;
+}
+
+.dye-pick {
+    flex-grow: 1;
+    height: 32px;
+    margin: 0 0 0 14px;
+}
+
+/* ── Cost and actions ─────────────────────────────────── */
+
+.dye-footer {
+    padding: 10px 14px 14px 14px;
+    flex-shrink: 0;
+}
+
+.dye-cost-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    height: 20px;
+}
+
+Label.dye-cost {
+    font-size: 13px;
+    -unity-font-style: bold;
+}
+
+Label.dye-balance--short {
+    color: var(--danger);
+}
+
+.dye-status {
+    min-height: 14px;
+    white-space: normal;
+    margin-top: 4px;
+}
+
+.dye-actions {
+    flex-direction: row;
+    margin-top: 8px;
+}
+
+.dye-action {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 34px;
+    margin: 0 8px 0 0;
+}
+
+.dye-action--last {
+    margin-right: 0;
+}

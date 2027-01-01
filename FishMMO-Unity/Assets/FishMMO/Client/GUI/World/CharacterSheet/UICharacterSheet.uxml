@@ -68,6 +68,12 @@
 
             </ui:VisualElement>
 
+            <!--
+                Turns every socket over to the appearance items and back. Shown by the player's own
+                sheet (UITKEquipment); an inspected character has no other side to show.
+            -->
+            <ui:Button name="appearance-toggle" class="fish-button eq-appearance-toggle eq-hidden" text="Appearance" />
+
             <!-- fish-close-btn carries the whole control: size, colors, border, -->
             <!-- transitions. Panels add a class only where they need a margin.   -->
             <ui:Button name="close-button" class="fish-close-btn" text="×" />

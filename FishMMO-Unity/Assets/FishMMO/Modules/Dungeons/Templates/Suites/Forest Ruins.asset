@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Overgrown Quarter
     Form: 0
     Weight: 0.75
-    Share: 0.65
+    Share: 0.6
     Where: 0
   - Kit: Dungeons/Kit/Forest Ruins - Cave
     Name: Sunken Sewers
     Form: 1
     Weight: 0.75
-    Share: 0.51
+    Share: 0.43
     Where: 0
   - Kit: Dungeons/Kit/Forest Ruins - Open
     Name: Broken Forum
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 8
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Forest Ruins - Built
@@ -119,12 +123,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Forest Ruins - Open
@@ -168,12 +176,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Forest Ruins - Built
@@ -217,22 +229,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
-      AreaKinds: 
+      Moving: 0.5
+      Areas: 2
+      AreaKinds: 570000005f000000i
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Forest Ruins - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Forest Ruins - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Swamp Temple - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -250,15 +270,15 @@ MonoBehaviour:
   - Entry: texts/about
     Print: A city's edge the forest walked over. Its roads still go somewhere.
   - Entry: kits/Dungeons/Kit/Forest Ruins - Built
-    Print: "Dungeons/Kit/Forest Ruins - Built\xB7Overgrown Quarter\xB7Built\xB70.75\xB70.65\xB7Anywhere"
+    Print: "Dungeons/Kit/Forest Ruins - Built\xB7Overgrown Quarter\xB7Built\xB70.75\xB70.6\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Forest Ruins - Cave
-    Print: "Dungeons/Kit/Forest Ruins - Cave\xB7Sunken Sewers\xB7Cave\xB70.75\xB70.51\xB7Anywhere"
+    Print: "Dungeons/Kit/Forest Ruins - Cave\xB7Sunken Sewers\xB7Cave\xB70.75\xB70.43\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Forest Ruins - Open
     Print: "Dungeons/Kit/Forest Ruins - Open\xB7Broken Forum\xB7Open\xB70.5\xB70.25\xB7Start"
   - Entry: presets/The Forgotten Quarter
     Print: "The Forgotten Quarter\xB7Street by street through a district nobody has swept for a thousand years.\xB7Large\xB71\xB7forest giant\xB7goblin,skeleton\xB7Library,Study,Forge\xB715\xB79\xB76\xB7Wander\xB73\xB74\xB75\xB74\xB73\xB73\xB77\xB70.25\xB71.05\xB70\xB70.95\xB70\xB70\xB75.2\xB76|style Court|lifts 3|Dungeons/Kit/Forest Ruins - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Forest Ruins - Open\xB70.25\xB7Middle\xB7Open|Dungeons/Kit/Forest Ruins - Cave\xB70.15\xB7End\xB7Cave"
   - Entry: presets/The Road That Goes Down
-    Print: "The Road That Goes Down\xB7Four carts wide, with kerbs, and never a milestone.\xB7Normal\xB71\xB7rat king\xB7ratfolk,ooze\xB7Chapel,Store,Den\xB712\xB79\xB79\xB7Down\xB71\xB76\xB76\xB74\xB71\xB72\xB73\xB70.4\xB71\xB70.3\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 1|areas 1\xB7|Dungeons/Kit/Forest Ruins - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Forest Ruins - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Road That Goes Down\xB7Four carts wide, with kerbs, and never a milestone.\xB7Normal\xB71\xB7rat king\xB7ratfolk,ooze\xB7Chapel,Store,Den\xB712\xB79\xB79\xB7Down\xB71\xB76\xB76\xB74\xB71\xB72\xB73\xB70.4\xB71\xB70.3\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 1|areas 2\xB787,95|Dungeons/Kit/Forest Ruins - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Forest Ruins - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Swamp Temple - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/Under the Forum
     Print: "Under the Forum\xB7The good things rolled down into the drains.\xB7Normal\xB71\xB7rat king\xB7ratfolk,ooze\xB7\xB711\xB76\xB77\xB7Down\xB73\xB72\xB71\xB73\xB77\xB72\xB71\xB70.25\xB70.95\xB70\xB70.5\xB70\xB70\xB70\xB72|style Works|lifts 3|Dungeons/Kit/Forest Ruins - Open\xB70.25\xB7Start\xB7Open|Dungeons/Kit/Forest Ruins - Cave\xB70.75\xB7Anywhere\xB7Cave"
   - Entry: presets/Watchtower Stump

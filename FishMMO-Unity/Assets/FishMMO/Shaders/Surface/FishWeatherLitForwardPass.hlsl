@@ -13,6 +13,7 @@
 #define FISH_NO_TRAILS
 #endif
 #include "Assets/FishMMO/Shaders/Surface/FishSurface.hlsl"
+#include "Assets/FishMMO/Shaders/Surface/FishCarriedSnow.hlsl"
 // ── FishMMO edit: the instanced tree channels' per-instance LOD cross-fade (contract in the file). ──
 #include "Assets/FishMMO/Shaders/FishLodFade.hlsl"
 #include "Assets/FishMMO/Shaders/Surface/FishGroundColour.hlsl"
@@ -332,7 +333,8 @@ Varyings LitPassVertex(Attributes input)
     output.shadowCoord = GetShadowCoord(vertexInput);
 #endif
 
-    output.positionCS = vertexInput.positionCS;
+    // FishMMO edit: what is worn over something else lies nearer (_FishLayerPull). After the fog, which takes the true depth.
+    output.positionCS = FishLayerPulled(vertexInput.positionCS, input.positionOS.xyz, input.normalOS);
 
     return output;
 }
@@ -522,7 +524,16 @@ void LitPassFragment(
     if (_FishWeatherAmount > 0.0)
     {
         half3 weathered = inputData.normalWS;
-        FishWeatherSurface(inputData.positionWS, surfaceData.albedo, weathered, surfaceData.smoothness, surfaceData.metallic, surfaceData.occlusion);
+        // What moves carries its own snow and takes none of the ground's (FishCarriedSnow.hlsl).
+        float fishCarried;
+        bool fishCarries = FishCarriesSnow(fishCarried);
+        float4 fishCover = FishCoverAt(inputData.positionWS);
+        fishCover.x = fishCarries ? 0.0 : fishCover.x;
+        FishWeatherSurface(inputData.positionWS, fishCover, surfaceData.albedo, weathered, surfaceData.smoothness, surfaceData.metallic, surfaceData.occlusion);
+        if (fishCarries)
+        {
+            FishCarriedSnowSurface(fishCarried, inputData.positionWS, surfaceData.albedo, weathered, surfaceData.smoothness, surfaceData.metallic);
+        }
         inputData.normalWS = normalize(lerp(inputData.normalWS, weathered, _FishWeatherAmount));
     }
 #if defined(FISH_INDIRECT_TERRAIN)

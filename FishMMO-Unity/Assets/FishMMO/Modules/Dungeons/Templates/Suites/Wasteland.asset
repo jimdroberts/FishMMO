@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Burnt Works
     Form: 0
     Weight: 0.75
-    Share: 0.56
+    Share: 0.52
     Where: 0
   - Kit: Dungeons/Kit/Wasteland - Cave
     Name: Slag Tunnels
     Form: 1
     Weight: 0.75
-    Share: 0.53
+    Share: 0.44
     Where: 0
   - Kit: Dungeons/Kit/Wasteland - Open
     Name: Cracked Pan
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Wasteland - Built
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 8
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Wasteland - Open
@@ -169,12 +177,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Wasteland - Cave
@@ -218,22 +230,30 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Wasteland - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Wasteland - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Crater - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -251,9 +271,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Slag, cracked earth and works that still smoke.
   - Entry: kits/Dungeons/Kit/Wasteland - Built
-    Print: "Dungeons/Kit/Wasteland - Built\xB7Burnt Works\xB7Built\xB70.75\xB70.56\xB7Anywhere"
+    Print: "Dungeons/Kit/Wasteland - Built\xB7Burnt Works\xB7Built\xB70.75\xB70.52\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Wasteland - Cave
-    Print: "Dungeons/Kit/Wasteland - Cave\xB7Slag Tunnels\xB7Cave\xB70.75\xB70.53\xB7Anywhere"
+    Print: "Dungeons/Kit/Wasteland - Cave\xB7Slag Tunnels\xB7Cave\xB70.75\xB70.44\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Wasteland - Open
     Print: "Dungeons/Kit/Wasteland - Open\xB7Cracked Pan\xB7Open\xB70.5\xB70.35\xB7Anywhere"
   - Entry: presets/Heap
@@ -263,4 +283,4 @@ MonoBehaviour:
   - Entry: presets/The Last Shift
     Print: "The Last Shift\xB7Bells, heat, hammers. No one has told them it is over.\xB7Normal\xB71\xB7iron golem\xB7ashen dead,ghoul\xB7Forge,Store\xB712\xB78\xB76\xB7Wander\xB74\xB71\xB70\xB72\xB72\xB72\xB72\xB70.85\xB70.95\xB70\xB70.35\xB70\xB70\xB73.1\xB73|style Works|Dungeons/Kit/Wasteland - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Wasteland - Cave\xB70.2\xB7Middle\xB7Cave"
   - Entry: presets/The Works' Works
-    Print: "The Works' Works\xB7What the smoke is a by-product of.\xB7Normal\xB71\xB7lava elemental\xB7plague walker,giant beetle\xB7Chapel,Store,Den\xB78\xB77\xB76\xB7Down\xB72\xB72\xB73\xB71\xB71\xB73\xB76\xB70.1\xB71\xB70.4\xB70.7\xB70\xB70\xB73.1\xB73|style Cavern|lifts 2|areas 1\xB7|Dungeons/Kit/Wasteland - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Wasteland - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Works' Works\xB7What the smoke is a by-product of.\xB7Normal\xB71\xB7lava elemental\xB7plague walker,giant beetle\xB7Chapel,Store,Den\xB78\xB77\xB76\xB7Down\xB72\xB72\xB73\xB71\xB71\xB73\xB76\xB70.1\xB71\xB70.4\xB70.7\xB70\xB70\xB73.1\xB73|style Cavern|lifts 2|areas 2\xB7|Dungeons/Kit/Wasteland - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Wasteland - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Crater - Cave\xB70.4\xB7End\xB7Cave"

@@ -674,6 +674,7 @@ namespace FishMMO.Shared
 				TemplateID = item.Template.ID,
 				Seed = item.IsGenerated ? item.Generator.Seed : 0,
 				StackSize = item.IsStackable ? item.Stackable.Amount : 0,
+				Dye = item.Dye,
 			};
 		}
 
@@ -857,6 +858,7 @@ namespace FishMMO.Shared
 			{
 				item.Stackable.Amount = data.StackSize;
 			}
+			item.SetDye(data.Dye);
 			if (!isSameItem && current != null && current.ID != 0)
 			{
 				current.Slot = -1;
@@ -911,7 +913,7 @@ namespace FishMMO.Shared
 				Log.Error("ItemContainer", $"No BaseItemTemplate is registered for id {data.TemplateID} (slot {slot}); the slot is left as it is.");
 				return null;
 			}
-			return new Item(instanceID, data.Seed, template, data.StackSize);
+			return new Item(instanceID, data.Seed, template, data.StackSize, data.Dye);
 		}
 	}
 
@@ -929,6 +931,8 @@ namespace FishMMO.Shared
 		public int Seed;
 		/// <summary>Stack size of the item; 0 for an item that does not stack.</summary>
 		public uint StackSize;
+		/// <summary>The colour the item is dyed (<see cref="ItemDye"/>); 0 for its own colours.</summary>
+		public int Dye;
 	}
 
 	/// <summary>

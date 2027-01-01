@@ -70,6 +70,9 @@ namespace FishMMO.Client
 		private float nextAttributeRefresh;
 		private bool hadMercenary;
 
+		/// <summary>The player said yes to a mercenary and it has not joined yet: only then does the window open by itself.</summary>
+		private bool hiring;
+
 		[Tooltip("Open the bags with this window, so gear can be dragged (or right-clicked) onto the mercenary.")]
 		[SerializeField] private bool openInventoryOnShow = true;
 
@@ -207,6 +210,7 @@ namespace FishMMO.Client
 			base.OnPostUnsetCharacter();
 			ReleasePreview();
 			hadMercenary = false;
+			hiring = false;
 			Render();
 			Hide();
 		}
@@ -283,14 +287,21 @@ namespace FishMMO.Client
 			long interactableID = msg.InteractableID;
 			if (UIManager.TryGetTK(DIALOG_NAME, out UITKDialogBox dialog))
 			{
-				dialog.Open(text, () => Client.Broadcast(new MercenaryHireBroadcast() { InteractableID = interactableID }, Channel.Reliable),
-					() => { }, "Hire", "Not now");
+				dialog.Open(text, () =>
+				{
+					hiring = true;
+					Client.Broadcast(new MercenaryHireBroadcast() { InteractableID = interactableID }, Channel.Reliable);
+				}, () => { }, "Hire", "Not now");
 			}
 		}
 
 		/// <summary>The server's answer to a request, or news.</summary>
 		private void OnResult(in MessageContext context, MercenaryResultBroadcast msg)
 		{
+			if (msg.Result != MercenaryResult.Done)
+			{
+				hiring = false;
+			}
 			string text = MercenaryRules.Describe(msg.Result, msg.Name);
 			if (!string.IsNullOrEmpty(text))
 			{
@@ -491,9 +502,11 @@ namespace FishMMO.Client
 		private void OnControllerChanged(IMercenaryController changed)
 		{
 			bool has = changed != null && changed.HasMercenary;
-			if (has && !hadMercenary)
+			if (has && !hadMercenary && hiring)
 			{
-				// Just hired: say so and show them.
+				// Just hired: say so and show them. One that was there before comes along in every scene, a moment after the
+				// player's character, and that is no news.
+				hiring = false;
 				Toast($"{changed.MercenaryName} has joined you.", ToastSeverity.Info);
 				Show();
 			}

@@ -454,6 +454,20 @@
     flex-grow: 1;
 }
 
+.map-floors {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    margin-right: 12px;
+}
+
+.map-floors__name {
+    min-width: 96px;
+    margin-right: 10px;
+    font-size: 11px;
+    -unity-text-align: middle-center;
+}
+
 .map-footer__button {
     height: 22px;
     font-size: 10px;

@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Cistern House
     Form: 0
     Weight: 1
-    Share: 0.52
+    Share: 0.46
     Where: 0
   - Kit: Dungeons/Kit/Oasis - Cave
     Name: Spring Caves
     Form: 1
     Weight: 0.75
-    Share: 0.41
+    Share: 0.36
     Where: 0
   - Kit: Dungeons/Kit/Oasis - Open
     Name: Date Garden
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Oasis - Built
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 8
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Oasis - Open
@@ -166,12 +174,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Oasis - Built
@@ -215,22 +227,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Oasis - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Oasis - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Desert - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -248,15 +268,15 @@ MonoBehaviour:
   - Entry: texts/about
     Print: 'Mud-brick, palm and cisterns: a garden with its roots in something older.'
   - Entry: kits/Dungeons/Kit/Oasis - Built
-    Print: "Dungeons/Kit/Oasis - Built\xB7Cistern House\xB7Built\xB71\xB70.52\xB7Anywhere"
+    Print: "Dungeons/Kit/Oasis - Built\xB7Cistern House\xB7Built\xB71\xB70.46\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Oasis - Cave
-    Print: "Dungeons/Kit/Oasis - Cave\xB7Spring Caves\xB7Cave\xB70.75\xB70.41\xB7Anywhere"
+    Print: "Dungeons/Kit/Oasis - Cave\xB7Spring Caves\xB7Cave\xB70.75\xB70.36\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Oasis - Open
     Print: "Dungeons/Kit/Oasis - Open\xB7Date Garden\xB7Open\xB70.25\xB70.65\xB7Anywhere"
   - Entry: presets/Garden Tax
     Print: "Garden Tax\xB7The gardeners take a finger for a fig.\xB7Normal\xB71\xB7gorgon\xB7sandstrider,serpentfolk\xB7Store,Den\xB77\xB76\xB73\xB7Wander\xB72\xB73\xB74\xB71\xB70\xB71\xB74\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB73|style Court|Dungeons/Kit/Oasis - Open\xB70.65\xB7Anywhere\xB7Open|Dungeons/Kit/Oasis - Built\xB70.35\xB7End\xB7Built"
   - Entry: presets/The First Cistern
-    Print: "The First Cistern\xB7The others are only what it spills.\xB7Normal\xB71\xB7water elemental\xB7naga,eelfolk\xB7Chapel,Store,Den\xB78\xB77\xB77\xB7Down\xB70\xB72\xB74\xB72\xB70\xB73\xB71\xB70.2\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Rift|areas 1\xB7|Dungeons/Kit/Oasis - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Oasis - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The First Cistern\xB7The others are only what it spills.\xB7Normal\xB71\xB7water elemental\xB7naga,eelfolk\xB7Chapel,Store,Den\xB78\xB77\xB77\xB7Down\xB70\xB72\xB74\xB72\xB70\xB73\xB71\xB70.2\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Rift|areas 2\xB7|Dungeons/Kit/Oasis - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Oasis - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Desert - Built\xB70.4\xB7End\xB7Built"
   - Entry: presets/The Thousand Pillars
     Print: "The Thousand Pillars\xB7A lake with a roof, wide as a town, black as a well.\xB7Normal\xB71\xB7water elemental\xB7naga,eelfolk\xB7Store,Chapel\xB710\xB75\xB74\xB7Wander\xB72\xB73\xB78\xB70\xB70\xB71\xB70\xB70.25\xB71.4\xB70\xB70.3\xB70\xB70\xB70\xB71|style Drowned|Dungeons/Kit/Oasis - Built\xB70.9\xB7Anywhere\xB7Built|Dungeons/Kit/Oasis - Cave\xB70.1\xB7End\xB7Cave"
   - Entry: presets/What Fills the Well

@@ -2,7 +2,10 @@
     "name": "FishMMO.Dungeons.Client",
     "rootNamespace": "FishMMO.Client.Dungeons",
     "references": [
+        "FishMMO.Shared",
+        "FishMMO.Modular",
         "FishMMO.Dungeons",
+        "FishMMO.Dungeons.Generation",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime"
     ],

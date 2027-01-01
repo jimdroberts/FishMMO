@@ -385,7 +385,8 @@ namespace FishMMO.Shared.Structures.Tools
 				material.EnableKeyword("_EMISSION");
 				material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
 			}
-			material.enableInstancing = false;
+			// A town's houses and stalls are props, and the client draws a prop only when its materials are instanced.
+			material.enableInstancing = true;
 			return material;
 		}
 

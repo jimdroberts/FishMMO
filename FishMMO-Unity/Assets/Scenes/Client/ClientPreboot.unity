@@ -368,7 +368,7 @@ MonoBehaviour:
   RotationSpeed: 1
   RotationSharpness: 10000
   RotateWithPhysicsMover: 0
-  ObstructionCheckRadius: 0.2
+  ObstructionCheckRadius: 0.28
   ObstructionLayers:
     serializedVersion: 2
     m_Bits: 129

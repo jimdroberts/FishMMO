@@ -69,6 +69,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					SellerName = character.CharacterName,
 					ItemTemplateID = escrow.ItemTemplateID,
 					ItemSeed = escrow.ItemSeed,
+					ItemDye = escrow.ItemDye,
 					ItemName = template.Name,
 					Category = (short)AuctionRules.Categorize(template),
 					Quantity = quantity,

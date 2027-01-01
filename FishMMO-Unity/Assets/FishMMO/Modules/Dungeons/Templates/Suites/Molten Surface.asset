@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Crucible
     Form: 0
     Weight: 0.5
-    Share: 0.67
+    Share: 0.55
     Where: 0
   - Kit: Dungeons/Kit/Molten Surface - Cave
     Name: Under the Crust
     Form: 1
     Weight: 1
-    Share: 0.43
+    Share: 0.39
     Where: 0
   - Kit: Dungeons/Kit/Molten Surface - Open
     Name: The Raft
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Molten Surface - Open
@@ -109,12 +113,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Molten Surface - Built
@@ -162,12 +170,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Molten Surface - Cave
@@ -211,22 +223,30 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Molten Surface - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Molten Surface - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Volcanic Temple - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -244,13 +264,13 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Refuges on rafts of cooled rock. The sea around them is stone.
   - Entry: kits/Dungeons/Kit/Molten Surface - Built
-    Print: "Dungeons/Kit/Molten Surface - Built\xB7Crucible\xB7Built\xB70.5\xB70.67\xB7Anywhere"
+    Print: "Dungeons/Kit/Molten Surface - Built\xB7Crucible\xB7Built\xB70.5\xB70.55\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Molten Surface - Cave
-    Print: "Dungeons/Kit/Molten Surface - Cave\xB7Under the Crust\xB7Cave\xB71\xB70.43\xB7Anywhere"
+    Print: "Dungeons/Kit/Molten Surface - Cave\xB7Under the Crust\xB7Cave\xB71\xB70.39\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Molten Surface - Open
     Print: "Dungeons/Kit/Molten Surface - Open\xB7The Raft\xB7Open\xB70.5\xB70.45\xB7Anywhere"
   - Entry: presets/Below the Rafts
-    Print: "Below the Rafts\xB7There is a floor to the sea of stone, and someone has swept it.\xB7Normal\xB71\xB7phoenix\xB7lava elemental,magma hound\xB7Chapel,Store,Den\xB710\xB74\xB78\xB7Down\xB70\xB74\xB73\xB73\xB74\xB72\xB71\xB70.3\xB71\xB70.2\xB70.7\xB73.1\xB70\xB70\xB73|style Shaft|areas 1\xB7|Dungeons/Kit/Molten Surface - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Molten Surface - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "Below the Rafts\xB7There is a floor to the sea of stone, and someone has swept it.\xB7Normal\xB71\xB7phoenix\xB7lava elemental,magma hound\xB7Chapel,Store,Den\xB710\xB74\xB78\xB7Down\xB70\xB74\xB73\xB73\xB74\xB72\xB71\xB70.3\xB71\xB70.2\xB70.7\xB73.1\xB70\xB70\xB73|style Shaft|areas 2\xB7|Dungeons/Kit/Molten Surface - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Molten Surface - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Volcanic Temple - Built\xB70.4\xB7End\xB7Built"
   - Entry: presets/Raft to Raft
     Print: "Raft to Raft\xB7Do not stop on the small ones.\xB7Normal\xB71\xB7phoenix\xB7lava elemental,magma hound\xB7\xB711\xB71\xB74\xB7Wander\xB70\xB71\xB74\xB71\xB76\xB74\xB75\xB70.35\xB71.35\xB70\xB70.6\xB73.1\xB70\xB70\xB76|style Rift|Dungeons/Kit/Molten Surface - Open\xB70.7\xB7Anywhere\xB7Open|Dungeons/Kit/Molten Surface - Cave\xB70.3\xB7Middle\xB7Cave"
   - Entry: presets/Skin of the World

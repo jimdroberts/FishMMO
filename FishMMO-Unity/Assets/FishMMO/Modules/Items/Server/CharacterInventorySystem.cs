@@ -23,7 +23,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 	[RequiresDataContainer(typeof(CharacterInventorySystemRuntimeData))]
 	[RequiresDataContainer(typeof(CharacterInventorySystemMainThreadQueueData))]
 	[RequiresDataContainer(typeof(AsyncWorkerData))]
-	public class CharacterInventorySystem : ServerBehaviour, ICharacterInventorySystem
+	public partial class CharacterInventorySystem : ServerBehaviour, ICharacterInventorySystem
 	{
 		/// <summary>
 		/// Debounce window in milliseconds applied to inventory ingress operations.
@@ -131,6 +131,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			/// Split part of a stack into a bank slot.
 			/// </summary>
 			BankSplit = 8,
+			/// <summary>
+			/// Wear a bag item for its looks, or take one back.
+			/// </summary>
+			Appearance = 9,
 		}
 
 		/// <summary>
@@ -174,6 +178,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			 * EquipmentController inside the owner's replicate tick on both peers — and this system
 			 * hears about them through IEquipmentController.OnServerEquipmentChanged, subscribed per
 			 * character below. See EquipmentBroadcasts.cs for why the acknowledgements had to go. */
+
+			// Appearance messages
+			Server.NetworkWrapper.RegisterBroadcast<AppearanceSetBroadcast>(OnServerAppearanceSetBroadcastReceived);
+			Server.NetworkWrapper.RegisterBroadcast<AppearanceClearBroadcast>(OnServerAppearanceClearBroadcastReceived);
 
 			// Bank messages
 			Server.NetworkWrapper.RegisterBroadcast<BankRemoveItemBroadcast>(OnServerBankRemoveItemBroadcastReceived);
@@ -227,6 +235,10 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			Server.NetworkWrapper.UnregisterBroadcast<InventoryRemoveItemBroadcast>(OnServerInventoryRemoveItemBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<InventorySwapItemSlotsBroadcast>(OnServerInventorySwapItemSlotsBroadcastReceived);
 			Server.NetworkWrapper.UnregisterBroadcast<InventorySplitItemBroadcast>(OnServerInventorySplitItemBroadcastReceived);
+
+			// Appearance messages
+			Server.NetworkWrapper.UnregisterBroadcast<AppearanceSetBroadcast>(OnServerAppearanceSetBroadcastReceived);
+			Server.NetworkWrapper.UnregisterBroadcast<AppearanceClearBroadcast>(OnServerAppearanceClearBroadcastReceived);
 
 			// Bank messages
 			Server.NetworkWrapper.UnregisterBroadcast<BankRemoveItemBroadcast>(OnServerBankRemoveItemBroadcastReceived);
@@ -2754,7 +2766,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					templateID: row.TemplateID,
 					slot: row.Slot,
 					seed: row.Seed,
-					amount: row.Amount);
+					amount: row.Amount,
+					dye: row.Dye);
 				(carried ??= new List<CharacterItemIdAssignment>(1)).Add(pending);
 			}
 			return resolved ?? rows;
@@ -3144,7 +3157,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					templateID: item.Template.ID,
 					slot: i,
 					seed: item.IsGenerated ? item.Generator.Seed : 0,
-					amount: item.IsStackable ? item.Stackable.Amount : 1));
+					amount: item.IsStackable ? item.Stackable.Amount : 1,
+					dye: item.Dye));
 			}
 		}
 
@@ -4627,7 +4641,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				templateID: item.Template.ID,
 				slot: item.Slot,
 				seed: item.IsGenerated ? item.Generator.Seed : 0,
-				amount: item.IsStackable ? item.Stackable.Amount : 1
+				amount: item.IsStackable ? item.Stackable.Amount : 1,
+				dye: item.Dye
 			);
 		}
 

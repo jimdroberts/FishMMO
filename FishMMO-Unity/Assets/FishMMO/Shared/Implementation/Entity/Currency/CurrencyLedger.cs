@@ -128,5 +128,8 @@
 		/// A structure built on a housing plot. Recorded once it stands: a price given back is never in the ledger.
 		/// </summary>
 		HouseStructure = 15,
+
+		/// <summary>Dyeing a piece of equipment at a dye merchant (the Dyeing module).</summary>
+		ItemDye = 16,
 	}
 }

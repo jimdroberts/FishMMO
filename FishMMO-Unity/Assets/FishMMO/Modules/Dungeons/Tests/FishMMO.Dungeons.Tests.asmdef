@@ -28,6 +28,7 @@
         "Unity.Entities",
         "FishMMO.Dungeons.Server",
         "FishMMO.Dungeons.Random.Client",
+        "FishMMO.Dungeons.Client",
         "FishMMO.Client",
         "FishMMO.Server",
         "FishMMO.NPCs.Server"
@@ -41,6 +42,7 @@
     "precompiledReferences": [
         "Nucleus.dll",
         "CodeBoost.dll",
+        "Nucleus.Testing.dll",
         "nunit.framework.dll"
     ],
     "autoReferenced": false,

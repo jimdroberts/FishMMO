@@ -220,6 +220,29 @@
     position: relative;
     align-items: center;
     justify-content: center;
+    transition:
+        background-color 0.10s ease,
+        border-color     0.10s ease,
+        scale            0.12s ease-in-out;
+}
+
+/* Edge on, half way through being turned over (UITKEquipment.ToggleAppearance changes what it holds there). */
+.eq-slot.eq-slot--edge {
+    scale: 0 1;
+}
+
+/* The other side: what is worn for its looks. */
+.eq-panel--appearance .eq-slot {
+    background-color: var(--brand-lo);
+    border-color: var(--brand-border);
+}
+
+.eq-appearance-toggle {
+    height: 26px;
+    width: 96px;
+    margin: 0 8px 0 0;
+    padding: 0;
+    flex-shrink: 0;
 }
 
 /* Icon: fills slot, leaves room at bottom for the label */

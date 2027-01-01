@@ -767,9 +767,7 @@ namespace FishMMO.Client
 
 			RefreshStanding(card);
 
-			card.DisplayName = interactable != null
-				? interactable.Name
-				: target.name.Replace("(Clone)", string.Empty);
+			card.DisplayName = TeleporterKey.Shown(interactable != null ? interactable.Name : target.name);
 
 			/* Whether a health bar is shown follows from whether the target actually has a health
 			 * resource, rather than from what kind of thing it is. A portal or a signpost is

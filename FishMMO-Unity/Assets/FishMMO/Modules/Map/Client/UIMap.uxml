@@ -115,6 +115,12 @@
         <ui:VisualElement name="panel-footer" class="fish-panel__footer map-footer">
             <ui:Label name="map-explored" class="fish-label fish-label--caption map-footer__explored" text="" />
             <ui:VisualElement name="map-footer-spacer" class="map-footer__spacer" />
+            <!-- A place with floors over one another: which one is on show. Hidden elsewhere. -->
+            <ui:VisualElement name="map-floors" class="map-floors">
+                <ui:Button name="map-floor-down" class="fish-button fish-button--ghost map-footer__button" text="FLOOR DOWN" />
+                <ui:Label name="map-floor-name" class="fish-label fish-label--accent map-floors__name" text="" />
+                <ui:Button name="map-floor-up" class="fish-button fish-button--ghost map-footer__button" text="FLOOR UP" />
+            </ui:VisualElement>
             <ui:Button name="map-recenter" class="fish-button fish-button--ghost map-footer__button" text="CENTRE ON ME" />
             <ui:Slider name="map-zoom" class="fish-slider map-footer__zoom" low-value="30" high-value="500" direction="Horizontal" />
         </ui:VisualElement>

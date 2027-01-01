@@ -97,6 +97,11 @@ namespace FishMMO.Shared.Dungeons
 			{
 				return "There is no dungeon suite in the project. Write them on the Dungeons page first.";
 			}
+			string drawn = choice.Preset.Name;
+			if (DungeonEntrancePick.Another(choice, Taken(choice.Biome, hostScene, hostSite), hostScene, hostSite))
+			{
+				notes?.Add($"\"{drawn}\" is behind another entrance already: this one has \"{choice.Preset.Name}\".");
+			}
 			RandomDungeonVariant made = For(choice);
 			string missing = Kits(made);
 			if (missing != null)
@@ -116,6 +121,12 @@ namespace FishMMO.Shared.Dungeons
 			{
 				Populate(made, choice.Preset.Races, choice.Preset.Boss, notes);
 			}
+			// A description somebody wrote stays; the last ready-made dungeon's own words go with it.
+			string last = design.Variants.Count == 1 && design.Variants[0] != null ? design.Variants[0].Name : null;
+			if (string.IsNullOrWhiteSpace(design.Description) || last != made.Name && design.Description == Of(design.SuiteBiome)?.Presets.Find(p => p != null && p.Name == last)?.About)
+			{
+				design.Description = choice.Preset.About;
+			}
 			design.HostScene = hostScene;
 			design.HostSite = hostSite;
 			design.SuiteBiome = choice.Biome;
@@ -123,6 +134,27 @@ namespace FishMMO.Shared.Dungeons
 			design.Variants = new List<RandomDungeonVariant> { made };
 			EditorUtility.SetDirty(design);
 			return null;
+		}
+
+		/// <summary>The ready-made dungeons of a biome that stand behind other entrances than this one, by name.</summary>
+		private static HashSet<string> Taken(string biome, string hostScene, string hostSite)
+		{
+			var taken = new HashSet<string>();
+			foreach (RandomDungeonDesign other in RandomDungeonBuilder.Designs())
+			{
+				if (string.IsNullOrEmpty(other.HostScene) || other.SuiteBiome != biome || other.HostScene == hostScene && other.HostSite == hostSite)
+				{
+					continue;
+				}
+				foreach (RandomDungeonVariant variant in other.Variants)
+				{
+					if (variant != null)
+					{
+						taken.Add(variant.Name);
+					}
+				}
+			}
+			return taken;
 		}
 
 		/// <summary>The variant an entrance's choice turns into, before its kits are found.</summary>

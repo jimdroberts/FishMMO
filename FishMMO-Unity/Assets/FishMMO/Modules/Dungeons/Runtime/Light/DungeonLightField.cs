@@ -39,7 +39,8 @@ namespace FishMMO.Shared.Dungeons
 	{
 		/// <summary>The most lights a cell lists. Twins of FishDungeonField.hlsl.</summary>
 		public const int PerCell = 8;
-		public const int MaxLights = 1024;
+		/// <summary>The most fires that give light. A castle with its forges and mines has some two thousand; the table is only as long as there are.</summary>
+		public const int MaxLights = 4096;
 		/// <summary>Kept for a cell so a light that is let in later has somewhere to go; the faintest past <see cref="PerCell"/> are added to the grid.</summary>
 		private const int Kept = 20;
 		private const float Size = DungeonPlan.CellSize, Half = Size * 0.5f, Node = Size * 0.5f;
@@ -1301,8 +1302,9 @@ namespace FishMMO.Shared.Dungeons
 
 		// ── What is uploaded ──────────────────────────────────────────
 
-		public int LightWidth => MaxLights / 4;
-		public const int LightHeight = 8;
+		/// <summary>Lights to a pair of rows. FishDungeonField.hlsl has the same (FISH_DUNGEON_LIGHTS_ACROSS).</summary>
+		public const int LightWidth = 256;
+		public int LightHeight => Math.Max(1, (lights.Length + LightWidth - 1) / LightWidth) * 2;
 
 		/// <summary>The lights, two texels each: place and reach; colour and flicker (the phase in whole numbers, how much it wavers after the point).</summary>
 		public void WriteLights(float[] into)

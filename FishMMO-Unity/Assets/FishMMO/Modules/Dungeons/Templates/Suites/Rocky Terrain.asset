@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Caravan Fort
     Form: 0
     Weight: 0.75
-    Share: 0.45
-    Where: 0
+    Share: 0.4
+    Where: 1
   - Kit: Dungeons/Kit/Rocky Terrain - Cave
     Name: Lajvard Diggings
     Form: 1
     Weight: 0.75
-    Share: 0.6
+    Share: 0.51
     Where: 0
   - Kit: Dungeons/Kit/Rocky Terrain - Open
     Name: Splinter Field
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rocky Terrain - Cave
@@ -115,12 +119,16 @@ MonoBehaviour:
       Style: 7
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rocky Terrain - Built
@@ -170,12 +178,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rocky Terrain - Open
@@ -219,22 +231,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
-      AreaKinds: 
+      Moving: 0.5
+      Areas: 2
+      AreaKinds: 5b00000060000000i
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rocky Terrain - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Rocky Terrain - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Fortress - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -252,9 +272,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Caravan forts and lapis diggings among splintered hornfels.
   - Entry: kits/Dungeons/Kit/Rocky Terrain - Built
-    Print: "Dungeons/Kit/Rocky Terrain - Built\xB7Caravan Fort\xB7Built\xB70.75\xB70.45\xB7Anywhere"
+    Print: "Dungeons/Kit/Rocky Terrain - Built\xB7Caravan Fort\xB7Built\xB70.75\xB70.4\xB7Start"
   - Entry: kits/Dungeons/Kit/Rocky Terrain - Cave
-    Print: "Dungeons/Kit/Rocky Terrain - Cave\xB7Lajvard Diggings\xB7Cave\xB70.75\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Rocky Terrain - Cave\xB7Lajvard Diggings\xB7Cave\xB70.75\xB70.51\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Rocky Terrain - Open
     Print: "Dungeons/Kit/Rocky Terrain - Open\xB7Splinter Field\xB7Open\xB70.5\xB70.42\xB7Anywhere"
   - Entry: presets/Blue Seam
@@ -264,4 +284,4 @@ MonoBehaviour:
   - Entry: presets/Knife Mile
     Print: "Knife Mile\xB7A trail between edges; the ones above it throw them.\xB7Normal\xB71\xB7stone giant\xB7cragborn,goatfolk\xB7\xB710\xB73\xB73\xB7Wander\xB72\xB71\xB70\xB72\xB72\xB73\xB73\xB70.75\xB71.2\xB70\xB70.35\xB70\xB70\xB75.4\xB73|style Rift|Dungeons/Kit/Rocky Terrain - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Rocky Terrain - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/The Blue Seam
-    Print: "The Blue Seam\xB7They followed the lapis down until it was the walls.\xB7Normal\xB71\xB7ettin\xB7gnoll,hyenafolk\xB7Chapel,Store,Den\xB78\xB710\xB79\xB7Down\xB71\xB72\xB76\xB74\xB73\xB72\xB72\xB70.4\xB71\xB70.3\xB70.7\xB70\xB70\xB74.6\xB73|style Monument|lifts 1|areas 1\xB7|Dungeons/Kit/Rocky Terrain - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Rocky Terrain - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Blue Seam\xB7They followed the lapis down until it was the walls.\xB7Normal\xB71\xB7ettin\xB7gnoll,hyenafolk\xB7Chapel,Store,Den\xB78\xB710\xB79\xB7Down\xB71\xB72\xB76\xB74\xB73\xB72\xB72\xB70.4\xB71\xB70.3\xB70.7\xB70\xB70\xB74.6\xB73|style Monument|lifts 1|areas 2\xB791,96|Dungeons/Kit/Rocky Terrain - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Rocky Terrain - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Fortress - Cave\xB70.4\xB7End\xB7Cave"

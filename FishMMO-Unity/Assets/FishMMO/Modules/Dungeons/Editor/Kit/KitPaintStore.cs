@@ -16,6 +16,8 @@ namespace FishMMO.Shared.Dungeons
 		public const string Prefix = "paint:";
 		/// <summary>To be raised with every change of what the painter paints.</summary>
 		public const int Version = 4;
+		/// <summary>The bodies painted anew since <see cref="Version"/> was last raised, and how often: the others are kept. To be emptied when it is raised.</summary>
+		private static readonly Dictionary<string, int> repainted = new Dictionary<string, int> { { "Iron", 1 } };
 		/// <summary>What is laid over every surface near by. Always the first square of a set (FishDungeonLit.hlsl).</summary>
 		public const string Grain = Prefix + "Grain";
 		/// <summary>How light the middling grey is.</summary>
@@ -159,13 +161,16 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>What a painted surface is called by the painter: <c>paint:~Stone+Mossy</c> is Stone.</summary>
 		public static string BodyOf(string path) => path.Substring(Prefix.Length).TrimStart('~').Split('+')[0];
 
+		/// <summary>Changes with every change of how a surface is painted.</summary>
+		public static string VersionOf(string path) => repainted.TryGetValue(BodyOf(path), out int times) ? $"{Version}.{times}" : Version.ToString();
+
 		/// <summary>What somebody's own pictures in place of a painted surface are made from; null when it is painted.</summary>
 		public static string GivenPrint(string path) => DungeonSwaps.PicturePrint(BodyOf(path));
 
 		/// <summary>One map of a painted surface, <paramref name="side"/> pixels square.</summary>
 		public static Color32[] Map(string path, ProceduralArtLookArrays.Kind kind, int side)
 		{
-			string name = path.Substring(Prefix.Length), given = GivenPrint(path), file = $"{Folder}/{name.Replace('~', '-')} {kind} {side} v{Version}{(given != null ? " " + Hash128.Compute(given) : string.Empty)}.bin";
+			string name = path.Substring(Prefix.Length), given = GivenPrint(path), file = $"{Folder}/{name.Replace('~', '-')} {kind} {side} v{VersionOf(path)}{(given != null ? " " + Hash128.Compute(given) : string.Empty)}.bin";
 			if (File.Exists(file))
 			{
 				byte[] kept = File.ReadAllBytes(file);

@@ -61,6 +61,11 @@ namespace FishMMO.Database.Npgsql.Entities
 		/// </summary>
 		public uint Amount { get; set; }
 
+		/// <summary>
+		/// The colour the item is dyed, packed; 0 for its own colours.
+		/// </summary>
+		public int Dye { get; set; }
+
 		public DateTime TimeCreated { get; set; }
 
 		public bool Deleted { get; set; }

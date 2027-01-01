@@ -886,7 +886,7 @@ namespace FishMMO.Client
 				return;
 			}
 			// The seed rides along so a generated item shows the attributes it really has.
-			Item item = new Item(0, entry.Seed, template, (uint)Math.Max(1, Math.Min(entry.Quantity, (int)Math.Max(1, template.MaxStackSize))));
+			Item item = new Item(0, entry.Seed, template, (uint)Math.Max(1, Math.Min(entry.Quantity, (int)Math.Max(1, template.MaxStackSize))), entry.Dye);
 			TooltipContent content = item.BuildContent();
 			if (!entry.Own)
 			{

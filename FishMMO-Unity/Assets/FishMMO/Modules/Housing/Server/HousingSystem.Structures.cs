@@ -512,7 +512,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					int money = (int)Math.Min(int.MaxValue, left);
 					DatabaseResult sent = await mailService.SendAsync(characterID, "Housing", characterID,
 						"Building refund", "What you wanted to build could not be put up. Here is what you paid for it.",
-						kitID, 0, kitID != 0 ? 1u : 0u, money, 1);
+						kitID, 0, kitID != 0 ? 1u : 0u, ItemDye.None, money, 1);
 					if (!sent.IsSuccess)
 					{
 						Log.Error("HousingSystem", $"Could not mail CharID={characterID} the {left} and kit {kitID} owed for plot {plotID}: [{sent.ErrorCode}] {sent.ErrorMessage}");

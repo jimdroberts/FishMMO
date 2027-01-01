@@ -44,6 +44,9 @@ namespace FishMMO.Client
 		/// <summary>Pending slots of the character's equipment.</summary>
 		private static readonly ItemSlotPendingSet equipmentSlots = new ItemSlotPendingSet();
 
+		/// <summary>Appearance slots waiting on the server.</summary>
+		private static readonly ItemSlotPendingSet appearanceSlots = new ItemSlotPendingSet();
+
 		/// <summary>Number of panels currently attached to the broadcast handler.</summary>
 		private static int attachCount;
 
@@ -86,6 +89,7 @@ namespace FishMMO.Client
 				case ReferenceButtonType.Inventory: return inventorySlots;
 				case ReferenceButtonType.Bank:      return bankSlots;
 				case ReferenceButtonType.Equipment: return equipmentSlots;
+				case ReferenceButtonType.Appearance: return appearanceSlots;
 				default:                            return null;
 			}
 		}
@@ -102,6 +106,7 @@ namespace FishMMO.Client
 				case InventoryType.Inventory: return ReferenceButtonType.Inventory;
 				case InventoryType.Bank:      return ReferenceButtonType.Bank;
 				case InventoryType.Equipment: return ReferenceButtonType.Equipment;
+				case InventoryType.Appearance: return ReferenceButtonType.Appearance;
 				default:                      return ReferenceButtonType.None;
 			}
 		}
@@ -193,6 +198,7 @@ namespace FishMMO.Client
 			ReleaseAll(ReferenceButtonType.Inventory);
 			ReleaseAll(ReferenceButtonType.Bank);
 			ReleaseAll(ReferenceButtonType.Equipment);
+			ReleaseAll(ReferenceButtonType.Appearance);
 		}
 
 		/// <summary>
@@ -207,6 +213,7 @@ namespace FishMMO.Client
 			TickOne(ReferenceButtonType.Inventory, inventorySlots);
 			TickOne(ReferenceButtonType.Bank, bankSlots);
 			TickOne(ReferenceButtonType.Equipment, equipmentSlots);
+			TickOne(ReferenceButtonType.Appearance, appearanceSlots);
 		}
 
 		/// <summary>
@@ -353,6 +360,17 @@ namespace FishMMO.Client
 				case ItemOperationType.EquipmentUnequip:
 					// Container here is the DESTINATION, and the message names no slot in it.
 					Release(ReferenceButtonType.Equipment, msg.Slot);
+					break;
+
+				case ItemOperationType.AppearanceSet:
+					// The request names the bag slot alone; the slot it was for is one the server works out.
+					Release(ReferenceButtonType.Inventory, msg.Slot);
+					ReleaseAll(ReferenceButtonType.Appearance);
+					break;
+
+				case ItemOperationType.AppearanceClear:
+					Release(ReferenceButtonType.Appearance, msg.Slot);
+					Release(ReferenceButtonType.Inventory, msg.SecondarySlot);
 					break;
 
 				default:

@@ -32,9 +32,10 @@ half4 FishOutlineMaskFragment(float4 positionCS)
         else
         {
             // Its own surface is in the depth texture too: a little slack for the copy and for MSAA edges.
+            // More than a cloak's depth is drawn nearer than it is (_FishLayerPull, FishWeatherLitInput.hlsl), or it falls out of its outline.
             float sceneEye = LinearEyeDepth(scene, _ZBufferParams);
             float selfEye = LinearEyeDepth(self, _ZBufferParams);
-            if (selfEye > sceneEye * 1.005 + 0.05) discard;
+            if (selfEye > sceneEye * 1.005 + 0.1) discard;
         }
     }
     return half4(_FishOutlineMaskColor);

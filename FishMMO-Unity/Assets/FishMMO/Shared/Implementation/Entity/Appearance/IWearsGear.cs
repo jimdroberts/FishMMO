@@ -14,6 +14,9 @@ namespace FishMMO.Shared
 		/// <summary>Raised on a client when an item comes off, with its slot.</summary>
 		event Action<Item, ItemSlot> OnGearTakenOff;
 
+		/// <summary>Raised on a client when an item it is seen in changed colour where it is, with its slot.</summary>
+		event Action<Item, ItemSlot> OnGearDyed;
+
 		/// <summary>What is seen worn in a slot, on this client.</summary>
 		bool TryGetSeenGear(ItemSlot slot, out Item item);
 	}

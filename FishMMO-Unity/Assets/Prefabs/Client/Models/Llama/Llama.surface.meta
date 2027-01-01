@@ -1,0 +1,75 @@
+fileFormatVersion: 2
+guid: fc1ca45a4735ba87c9860cb307a20dac
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: 312c568651385bd9a9f1a3acc564168a, type: 3}
+  Kind: 2
+  NotSkin: 5
+  FindMetal: 0
+  FindLeather: 0
+  Areas:
+  - Kind: 6
+    Within:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 0.25
+      height: 0.0585
+    Colour: {r: 0, g: 0, b: 0, a: 1}
+    Tolerance: 0
+    Place: {x: 0, y: 0, z: 0}
+    Radius: 0
+  - Kind: 5
+    Within:
+      serializedVersion: 2
+      x: 0.25
+      y: 0
+      width: 0.25
+      height: 0.0585
+    Colour: {r: 0, g: 0, b: 0, a: 1}
+    Tolerance: 0
+    Place: {x: 0, y: 0, z: 0}
+    Radius: 0
+  - Kind: 9
+    Within:
+      serializedVersion: 2
+      x: 0.5
+      y: 0
+      width: 0.25
+      height: 0.0585
+    Colour: {r: 0, g: 0, b: 0, a: 1}
+    Tolerance: 0
+    Place: {x: 0, y: 0, z: 0}
+    Radius: 0
+  - Kind: 6
+    Within:
+      serializedVersion: 2
+      x: 0.75
+      y: 0
+      width: 0.25
+      height: 0.0585
+    Colour: {r: 0, g: 0, b: 0, a: 1}
+    Tolerance: 0
+    Place: {x: 0, y: 0, z: 0}
+    Radius: 0
+  - Kind: 1
+    Within:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 0
+      height: 0
+    Colour: {r: 0, g: 0, b: 0, a: 1}
+    Tolerance: 0
+    Place: {x: 0.0906, y: 1.8119, z: 0.8485}
+    Radius: 0.0334
+  Relief: 1
+  Grain: 1
+  Smoother: 0
+  MaxSize: 2048
+  Mesh: 

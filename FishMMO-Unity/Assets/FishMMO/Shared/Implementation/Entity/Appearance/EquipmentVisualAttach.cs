@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using FishMMO.Shared.Weather;
 
 namespace FishMMO.Shared
 {
@@ -47,6 +48,7 @@ namespace FishMMO.Shared
 				target.localBounds = src.localBounds;
 			}
 			FitArmor(target, skeletonRoot);
+			CarriedSnow.Dress(target);
 			target.enabled = true;
 			return true;
 		}
@@ -191,7 +193,9 @@ namespace FishMMO.Shared
 				go.transform.localScale = Vector3.one * (skeletonRoot.lossyScale.y / Mathf.Max(1e-5f, bone.lossyScale.y));
 			}
 			go.AddComponent<MeshFilter>().sharedMesh = mesh;
-			go.AddComponent<MeshRenderer>().sharedMaterials = materials;
+			MeshRenderer held = go.AddComponent<MeshRenderer>();
+			held.sharedMaterials = materials;
+			CarriedSnow.Dress(held);
 			return go;
 		}
 	}

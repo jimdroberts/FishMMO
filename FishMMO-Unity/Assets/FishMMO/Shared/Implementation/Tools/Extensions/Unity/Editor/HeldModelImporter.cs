@@ -141,7 +141,7 @@ namespace FishMMO.Shared
 				return;
 			}
 			string materialPath = $"{folder}/{file}.mat";
-			Material material = WornModelImport.Material(materialPath, picture, 0.1f);
+			Material material = WornModelImport.Material(materialPath, picture);
 			if (material == null || !WornModelImport.Register(materialPath, WornModelImport.ClientGroup, file + ".mat"))
 			{
 				Error($"{name}: its material could not be made or registered.");

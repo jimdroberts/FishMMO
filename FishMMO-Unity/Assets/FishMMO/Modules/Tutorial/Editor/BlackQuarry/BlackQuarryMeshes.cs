@@ -195,6 +195,9 @@ namespace FishMMO.Tutorials
 			material.DisableKeyword("_FISHSTRUCTURE_ON");
 			material.SetFloat("_FishStructure", 0f);
 			material.SetFloat("_FishMoss", 0f);
+			// The kit's rock brings its own surface with it.
+			material.SetTexture(ModelSurface.Property, null);
+			material.DisableKeyword(ModelSurface.Keyword);
 			material.enableInstancing = true;
 			if (shines)
 			{
@@ -219,6 +222,18 @@ namespace FishMMO.Tutorials
 				material.SetColor("_BaseColor", look.Tint);
 				material.SetFloat("_Smoothness", look.Smooth);
 				material.SetFloat("_Metallic", surface == Surface.Metal ? 0.6f : 0f);
+				// Where a picture has its surface beside it, that says how smooth each part is, and the picture's alpha where it is metal.
+				var parts = AssetDatabase.LoadAssetAtPath<Texture2D>(look.Normal.Replace(" Normal.png", " Surface.png"));
+				// Metal whose picture has no alpha would be bare metal all over, and black under a dim sky: it stays as it is.
+				bool told = surface != Surface.Metal || AssetImporter.GetAtPath(look.Colour) is TextureImporter picture && picture.DoesSourceTextureHaveAlpha();
+				if (parts != null && told)
+				{
+					material.SetTexture(ModelSurface.Property, parts);
+					material.EnableKeyword(ModelSurface.Keyword);
+					material.SetFloat("_Metallic", surface == Surface.Metal ? 1f : 0f);
+					material.SetTexture("_BumpMap", null);
+					material.DisableKeyword("_NORMALMAP");
+				}
 			}
 			EditorUtility.SetDirty(material);
 			AssetDatabase.SaveAssetIfDirty(material);

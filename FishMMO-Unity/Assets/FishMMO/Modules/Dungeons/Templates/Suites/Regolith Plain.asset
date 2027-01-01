@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Sealed Vault
     Form: 0
     Weight: 0.75
-    Share: 0.75
+    Share: 0.67
     Where: 0
   - Kit: Dungeons/Kit/Regolith Plain - Cave
     Name: Dust Hollows
     Form: 1
     Weight: 0.75
-    Share: 0.4
+    Share: 0.34
     Where: 0
   - Kit: Dungeons/Kit/Regolith Plain - Open
     Name: Quiet Field
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Regolith Plain - Open
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 10
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Regolith Plain - Built
@@ -168,12 +176,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Regolith Plain - Cave
@@ -217,22 +229,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Regolith Plain - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Regolith Plain - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Crater - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -250,9 +270,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Grey dust, black sky, and vaults with very good seals.
   - Entry: kits/Dungeons/Kit/Regolith Plain - Built
-    Print: "Dungeons/Kit/Regolith Plain - Built\xB7Sealed Vault\xB7Built\xB70.75\xB70.75\xB7Anywhere"
+    Print: "Dungeons/Kit/Regolith Plain - Built\xB7Sealed Vault\xB7Built\xB70.75\xB70.67\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Regolith Plain - Cave
-    Print: "Dungeons/Kit/Regolith Plain - Cave\xB7Dust Hollows\xB7Cave\xB70.75\xB70.4\xB7Anywhere"
+    Print: "Dungeons/Kit/Regolith Plain - Cave\xB7Dust Hollows\xB7Cave\xB70.75\xB70.34\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Regolith Plain - Open
     Print: "Dungeons/Kit/Regolith Plain - Open\xB7Quiet Field\xB7Open\xB70.5\xB70.27\xB7Start"
   - Entry: presets/One Set of Footprints
@@ -260,6 +280,6 @@ MonoBehaviour:
   - Entry: presets/Soft Ground
     Print: "Soft Ground\xB7It takes a footprint. It takes the foot.\xB7Normal\xB71\xB7sand worm\xB7sand elemental,void spawn\xB7\xB710\xB79\xB76\xB7Down\xB70\xB71\xB76\xB71\xB78\xB72\xB70\xB70.05\xB71.05\xB70\xB70.7\xB70\xB70\xB73.3\xB74|style Cavern|Dungeons/Kit/Regolith Plain - Cave\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Regolith Plain - Open\xB70.3\xB7Middle\xB7Open"
   - Entry: presets/The Good Seal's Reason
-    Print: "The Good Seal's Reason\xB7It held for longer than there had been anybody to open it.\xB7Normal\xB71\xB7gazer\xB7living statue,void spawn\xB7Chapel,Store,Den\xB79\xB76\xB79\xB7Down\xB70\xB73\xB75\xB74\xB72\xB71\xB72\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Monument|areas 1\xB7|Dungeons/Kit/Regolith Plain - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Regolith Plain - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Good Seal's Reason\xB7It held for longer than there had been anybody to open it.\xB7Normal\xB71\xB7gazer\xB7living statue,void spawn\xB7Chapel,Store,Den\xB79\xB76\xB79\xB7Down\xB70\xB73\xB75\xB74\xB72\xB71\xB72\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Monument|areas 2\xB7|Dungeons/Kit/Regolith Plain - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Regolith Plain - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Crater - Built\xB70.4\xB7End\xB7Built"
   - Entry: presets/The Vault That Counts
     Print: "The Vault That Counts\xB7Each door says a number. The numbers are going down.\xB7Normal\xB71\xB7rune guardian\xB7clockwork soldier,animated armor\xB7Store,Study,Library\xB716\xB74\xB77\xB7Down\xB74\xB75\xB71\xB72\xB70\xB73\xB70\xB70.75\xB70.9\xB70\xB70.05\xB70\xB70\xB73.3\xB71|style Vault|lifts 1|Dungeons/Kit/Regolith Plain - Built\xB70.9\xB7Anywhere\xB7Built|Dungeons/Kit/Regolith Plain - Cave\xB70.1\xB7Deep\xB7Cave"

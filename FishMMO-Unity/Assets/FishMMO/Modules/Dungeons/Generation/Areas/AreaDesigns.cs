@@ -12,6 +12,7 @@ namespace FishMMO.Shared.Dungeons
 		private static readonly object adding = new object();
 		// Never changed, only replaced: dungeons are laid on other threads meanwhile.
 		private static volatile AreaDesign[] all = Make();
+		private static readonly HashSet<int> added = new HashSet<int>();
 
 		private static AreaDesign[] Make()
 		{
@@ -50,6 +51,16 @@ namespace FishMMO.Shared.Dungeons
 				designs.RemoveAll(one => one.Number == design.Number);
 				designs.Add(design);
 				all = Sorted(designs);
+				added.Add(design.Number);
+			}
+		}
+
+		/// <summary>Whether a kind of area came from an assembly of the project's own.</summary>
+		public static bool IsAdded(int number)
+		{
+			lock (adding)
+			{
+				return added.Contains(number);
 			}
 		}
 

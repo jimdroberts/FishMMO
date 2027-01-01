@@ -17,7 +17,7 @@ namespace FishMMO.Database.Npgsql.Services
 	{
 		/// <summary>Every listing column, in the order <see cref="ReadListing"/> reads them.</summary>
 		private const string ListingColumns =
-			"id, seller_id, seller_name, item_template_id, item_seed, item_name, category, quantity, unit_price, deposit, created_utc, expires_utc";
+			"id, seller_id, seller_name, item_template_id, item_seed, item_name, category, quantity, unit_price, deposit, created_utc, expires_utc, item_dye";
 
 		/// <summary>Largest page a search may ask for.</summary>
 		public const int MaxPageSize = 200;
@@ -75,13 +75,13 @@ namespace FishMMO.Database.Npgsql.Services
 
 				long id = await ExecuteReturningAsync(dbContext,
 					$@"INSERT INTO {TableName}
-						(version, seller_id, seller_name, item_template_id, item_seed, item_name, category, quantity, unit_price, deposit, created_utc, expires_utc, request_key)
-					VALUES (1, {{0}}, {{1}}, {{2}}, {{3}}, {{4}}, {{5}}, {{6}}, {{7}}, {{8}}, {{9}}, {{10}}, {{11}})
+						(version, seller_id, seller_name, item_template_id, item_seed, item_name, category, quantity, unit_price, deposit, created_utc, expires_utc, request_key, item_dye)
+					VALUES (1, {{0}}, {{1}}, {{2}}, {{3}}, {{4}}, {{5}}, {{6}}, {{7}}, {{8}}, {{9}}, {{10}}, {{11}}, {{12}})
 					RETURNING id",
 					new object[]
 					{
 						post.SellerID, post.SellerName ?? string.Empty, post.ItemTemplateID, post.ItemSeed, (post.ItemName ?? string.Empty).ToLowerInvariant(),
-						post.Category, post.Quantity, post.UnitPrice, post.Deposit, post.CreatedUtc, post.ExpiresUtc, requestKey,
+						post.Category, post.Quantity, post.UnitPrice, post.Deposit, post.CreatedUtc, post.ExpiresUtc, requestKey, post.ItemDye,
 					},
 					r => r.GetInt64(0), cancellationToken).ConfigureAwait(false);
 
@@ -229,11 +229,11 @@ namespace FishMMO.Database.Npgsql.Services
 
 				AuctionMailText bought = composer.Bought(taken, buy.Quantity, total);
 				await InsertMailAsync(dbContext, mail, taken.SellerID, composer.SenderName, buy.BuyerID, bought,
-					taken.ItemTemplateID, taken.ItemSeed, buy.Quantity, 0, buy.AtUtc, cancellationToken).ConfigureAwait(false);
+					taken.ItemTemplateID, taken.ItemSeed, taken.ItemDye, buy.Quantity, 0, buy.AtUtc, cancellationToken).ConfigureAwait(false);
 
 				AuctionMailText sold = composer.Sold(taken, buy.Quantity, total, buy.Cut, proceeds, buy.BuyerName ?? string.Empty);
 				await InsertMailAsync(dbContext, mail, buy.BuyerID, composer.SenderName, taken.SellerID, sold,
-					0, 0, 0, (int)proceeds, buy.AtUtc, cancellationToken).ConfigureAwait(false);
+					0, 0, 0, 0, (int)proceeds, buy.AtUtc, cancellationToken).ConfigureAwait(false);
 
 				return new AuctionBuyResult
 				{
@@ -304,7 +304,7 @@ namespace FishMMO.Database.Npgsql.Services
 				}
 
 				await InsertMailAsync(dbContext, mail, sellerID, composer.SenderName, sellerID, composer.Cancelled(gone),
-					gone.ItemTemplateID, gone.ItemSeed, gone.Quantity, 0, atUtc, cancellationToken).ConfigureAwait(false);
+					gone.ItemTemplateID, gone.ItemSeed, gone.ItemDye, gone.Quantity, 0, atUtc, cancellationToken).ConfigureAwait(false);
 
 				return new AuctionCancelResult
 				{
@@ -340,7 +340,7 @@ namespace FishMMO.Database.Npgsql.Services
 				{
 					AuctionListingData row = expired[i];
 					await InsertMailAsync(dbContext, mail, row.SellerID, composer.SenderName, row.SellerID, composer.Expired(row),
-						row.ItemTemplateID, row.ItemSeed, row.Quantity, 0, nowUtc, cancellationToken).ConfigureAwait(false);
+						row.ItemTemplateID, row.ItemSeed, row.ItemDye, row.Quantity, 0, nowUtc, cancellationToken).ConfigureAwait(false);
 				}
 				return expired.Count;
 			}, saveChanges: false, cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -348,19 +348,19 @@ namespace FishMMO.Database.Npgsql.Services
 
 		/// <summary>Writes one auction mail on the ambient transaction.</summary>
 		private static async Task InsertMailAsync(NpgsqlDbContext dbContext, string mailTable, long senderID, string senderName, long recipientID,
-			AuctionMailText text, int itemTemplateID, int itemSeed, int itemAmount, int currency, DateTime atUtc, CancellationToken cancellationToken)
+			AuctionMailText text, int itemTemplateID, int itemSeed, int itemDye, int itemAmount, int currency, DateTime atUtc, CancellationToken cancellationToken)
 		{
 			await ExecuteScalarIntAsync(dbContext,
 				$@"WITH sent AS (
 					INSERT INTO {mailTable}
-						(sender_id, sender_name, character_id, subject, body, item_attachment_template_id, item_attachment_seed, item_attachment_amount, currency_attachment, read, version, time_created, deleted, time_deleted)
-					VALUES ({{0}}, {{1}}, {{2}}, {{3}}, {{4}}, {{5}}, {{6}}, {{7}}, {{8}}, FALSE, 1, {{9}}, FALSE, NULL)
+						(sender_id, sender_name, character_id, subject, body, item_attachment_template_id, item_attachment_seed, item_attachment_amount, currency_attachment, item_attachment_dye, read, version, time_created, deleted, time_deleted)
+					VALUES ({{0}}, {{1}}, {{2}}, {{3}}, {{4}}, {{5}}, {{6}}, {{7}}, {{8}}, {{10}}, FALSE, 1, {{9}}, FALSE, NULL)
 					RETURNING 1)
 				SELECT COUNT(*)::int FROM sent",
 				new object[]
 				{
 					senderID, senderName ?? string.Empty, recipientID, text.Subject ?? string.Empty, text.Body ?? string.Empty,
-					itemTemplateID, itemSeed, (long)itemAmount, currency, atUtc,
+					itemTemplateID, itemSeed, (long)itemAmount, currency, atUtc, itemDye,
 				},
 				cancellationToken).ConfigureAwait(false);
 		}
@@ -382,6 +382,7 @@ namespace FishMMO.Database.Npgsql.Services
 				Deposit = r.GetInt64(9),
 				CreatedUtc = DateTime.SpecifyKind(r.GetDateTime(10), DateTimeKind.Utc),
 				ExpiresUtc = DateTime.SpecifyKind(r.GetDateTime(11), DateTimeKind.Utc),
+				ItemDye = r.GetInt32(12),
 			};
 		}
 

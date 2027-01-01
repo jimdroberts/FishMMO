@@ -39,6 +39,7 @@ Assets/FishMMO/Modules/Map/
 | `[assembly: GameModule]` | `MapModule` ("map"). |
 | `ClientWorldGUI_Panels` label | `UIMap.prefab` and `UIMinimap.prefab` are placed into the world GUI. The core opens them by name (`UIManager`, the Minimap and World Map keys); a Show that comes before the panel registered is applied when it does. |
 | `MapMarkerRegistry`, `WorldSceneDetails` (shared core) | The markers objects register and the scene's baked map data are what the maps draw. |
+| `RuntimeMap` / `RuntimeMaps` (shared core) | A place with floors over one another and no baked picture lists a map of its own (the Dungeons module does); the windows show it, floor by floor, while the character is inside. |
 | `ExploreMapAction.OnExploreMap` / `OnServerExploreMap` | The minimap draws the reveal on the owning client; `MapFogSystem` records it on the server. |
 | `[assembly: ModuleServerSystem]` (scene server) | `MapFogSystem` is created by the scene server from its assembly declaration; no asset or Addressables entry. |
 | `account_map_fog` (database) | Account-wide explored maps, one encoded row per account per scene (`IAccountMapFogService`). |

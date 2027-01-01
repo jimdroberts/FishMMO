@@ -323,6 +323,12 @@ namespace FishMMO.Shared
 			MarkHulls();
 			if (sailing.Length > 0)
 			{
+				// A ship under way carries its own snow; a boat at its mooring stands in the ground's.
+				foreach (Sailing ship in sailing)
+				{
+					CarriedSnow.Begin(ship.Ship);
+					CarriedSnow.Begin(ship.Furled);
+				}
 				Fleet.Add(this);
 			}
 		}

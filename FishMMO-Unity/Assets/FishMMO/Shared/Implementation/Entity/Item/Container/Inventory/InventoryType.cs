@@ -25,5 +25,11 @@ namespace FishMMO.Shared
 		/// mercenary dies or rests, and goes onto the next one hired.
 		/// </summary>
 		MercenaryEquipment = 3,
+
+		/// <summary>
+		/// The items a character is seen in instead of what it has equipped, one slot per <see cref="ItemSlot"/>. They change
+		/// how it looks and nothing else.
+		/// </summary>
+		Appearance = 4,
 	}
 }

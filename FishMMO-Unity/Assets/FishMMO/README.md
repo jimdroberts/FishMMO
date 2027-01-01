@@ -41,6 +41,7 @@ assembly is the boundary, and scenes, prefabs and assets keep resolving their sc
 | [Commerce](Modules/Commerce/README.md) | `commerce` | Merchants, mail, corpse loot and player trade. | |
 | [Duels](Modules/Duels/README.md) | `duels` | One-on-one open-world duels: challenge, duel ground, countdown, non-lethal finish, duel rating and boards. | |
 | [Dungeons](Modules/Dungeons/README.md) | `dungeons` | Dungeons of any biome and size, drawn from a seed, built from preset pieces, checked to be finishable, linked to their entrances; random dungeons at run time. | |
+| [Dyeing](Modules/Dyeing/README.md) | `dyeing` | The dye merchant: any piece of equipment dyed any color for a price, its own colors back for nothing. | |
 | [Factions](Modules/Factions/README.md) | `factions` | A faction per race and outlaw banners, relations derived from affinity and lore, earned standings, the aggression toggle and their harm relation. | |
 | [Hotkeys](Modules/Hotkeys/README.md) | `hotkeys` | The hotkey bar: bindings, persistence, keys, stacked or paged bars. | |
 | [Housing](Modules/Housing/README.md) | `housing` | Plots, building, rent, guests and the house vault. | |

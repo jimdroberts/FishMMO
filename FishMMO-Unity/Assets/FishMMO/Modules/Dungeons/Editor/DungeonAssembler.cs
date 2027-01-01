@@ -42,8 +42,9 @@ namespace FishMMO.Shared.Dungeons
 			{
 				throw new InvalidOperationException(refusal);
 			}
+			int byHand = design.Hand.Apply(plan, build.Pieces, kits, pieces => DungeonHandwork.Walk(plan, pieces, kits), notes);
 			string path = $"{folder}/{LayoutName}.asset";
-			DungeonLayout layout = Write(path, build, kits, outlook.Scale);
+			DungeonLayout layout = Write(path, build, kits, outlook.Scale, byHand > 0);
 			if (wrote != null && !wrote.Contains(path))
 			{
 				wrote.Add(path);
@@ -73,6 +74,9 @@ namespace FishMMO.Shared.Dungeons
 			building.Refresh();
 			return root;
 		}
+
+		/// <summary>The child that holds the unseen boxes across the broken outer walls.</summary>
+		internal const string EdgesName = "Edges";
 
 		internal static int SolidLayer => Mathf.Max(0, LayerMask.NameToLayer("Ground"));
 
@@ -165,7 +169,7 @@ namespace FishMMO.Shared.Dungeons
 		// ── What is saved ────────────────────────────────────────────
 
 		/// <summary>Writes a dungeon as the game loads it, over the one that was there: the scene goes on naming the same asset.</summary>
-		public static DungeonLayout Write(string path, DungeonBuild build, IReadOnlyList<DungeonKit> kits, float scale)
+		public static DungeonLayout Write(string path, DungeonBuild build, IReadOnlyList<DungeonKit> kits, float scale, bool byHand = false)
 		{
 			var layout = AssetDatabase.LoadAssetAtPath<DungeonLayout>(path);
 			if (layout == null)
@@ -174,7 +178,8 @@ namespace FishMMO.Shared.Dungeons
 				AssetDatabase.CreateAsset(layout, path);
 			}
 			Fill(layout, build, kits, scale);
-			layout.ByHand = layout.Unpacked = false;
+			layout.ByHand = byHand;
+			layout.Unpacked = false;
 			EditorUtility.SetDirty(layout);
 			AssetDatabase.SaveAssetIfDirty(layout);
 			return layout;
@@ -195,7 +200,7 @@ namespace FishMMO.Shared.Dungeons
 			{
 				return;
 			}
-			var solid = new GameObject("Edges") { layer = SolidLayer };
+			var solid = new GameObject(EdgesName) { layer = SolidLayer };
 			solid.transform.SetParent(root, false);
 			foreach (DungeonBarrier barrier in build.Barriers)
 			{

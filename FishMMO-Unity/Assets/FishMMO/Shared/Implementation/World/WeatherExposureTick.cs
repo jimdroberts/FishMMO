@@ -17,19 +17,16 @@ namespace FishMMO.Shared.Weather
 	/// on the server, so the reconcile would fight the prediction for ever.
 	/// </para>
 	/// <para>
-	/// <b>The mapping.</b> The character's <see cref="CharacterPredictionController"/> records the
-	/// pairing of its last replayed step: <c>ClientStateTick</c> is that step's client tick and
-	/// <c>ServerStateTick</c> the server tick it was paired with. The difference between them is
-	/// the constant, so
+	/// <b>The mapping.</b> The server tells the controlling client how far its clock is ahead of the input it runs
+	/// (<see cref="CharacterReconcileDataComponent.ServerLead"/>). The character's <see cref="CharacterPredictionController"/>
+	/// records from it, at every predicted step, a pair of ticks: <c>ClientStateTick</c>, the client's, and
+	/// <c>ServerStateTick</c>, the server's at which that input is run. Their difference is the constant, so
 	/// </para>
 	/// <code>weatherTick = ServerStateTick + (inputTick − ClientStateTick)</code>
 	/// <para>
-	/// and this one line is correct both live and in replay. The pairing stays standing between
-	/// replays (it is recorded on every replayed step and cleared only when the character stops), so
-	/// live prediction and replay read the same numbers. In replay it is provably so: the replayed
-	/// steps walk the client and server ticks forward together, so for the replicate being replayed at
-	/// client tick <c>t</c> the server's tick is exactly what the formula returns. That identity is
-	/// what <see cref="ReplayAgrees"/> asserts, and what the closed-loop tests pin.
+	/// and this one line is correct both live and in replay. Before the server has said, the pair is that of the last replayed
+	/// step and the tick of the state applied then, which is a round trip too early: near enough for the weather, not for
+	/// anything a character stands on. That the pair moves on by one tick on each side is what <see cref="ReplayAgrees"/> asserts.
 	/// </para>
 	/// <para>
 	/// <b>On the server the input tick is not used at all.</b> The server IS the authority on when
@@ -55,8 +52,8 @@ namespace FishMMO.Shared.Weather
 		/// The client's best estimate of the server's tick (the controller's <c>CurrentRemoteTick</c>), used only before
 		/// a first reconcile has established the pairing.
 		/// </param>
-		/// <param name="clientStateTick">The last replayed step's client tick (<see cref="ReconcilePairing"/>), or <see cref="Unset"/>.</param>
-		/// <param name="serverStateTick">The last replayed step's server tick (<see cref="ReconcilePairing"/>), or <see cref="Unset"/>.</param>
+		/// <param name="clientStateTick">The pair's client tick (<see cref="CharacterPredictionController.ClientStateTick"/>), or <see cref="Unset"/>.</param>
+		/// <param name="serverStateTick">The pair's server tick (<see cref="CharacterPredictionController.ServerStateTick"/>), or <see cref="Unset"/>.</param>
 		/// <param name="inputTick">The replicate's own tick, in the owning client's domain.</param>
 		/// <returns>
 		/// A tick in the weather timeline's (server) domain. Zero is a real answer — it is the
@@ -79,7 +76,7 @@ namespace FishMMO.Shared.Weather
 				return serverTick == Unset ? 0u : serverTick;
 			}
 
-			// No reconcile yet (the first seconds after spawn), or a replicate with no real input:
+			// No pair yet (the first moments after spawn), or a replicate with no real input:
 			// the client's own synchronised estimate is the best available answer, and it is the
 			// same quantity the server will be using.
 			if (clientStateTick == Unset || serverStateTick == Unset || inputTick == Unset)
@@ -133,7 +130,7 @@ namespace FishMMO.Shared.Weather
 		/// </summary>
 		/// <remarks>
 		/// The same arithmetic as <c>KCCPlayer.ResolveWaterTick</c>: the server's own tick on the server, and on a client the
-		/// controller's reconcile pairing (<see cref="ReconcilePairing"/>), with its <c>CurrentRemoteTick</c> as the estimate
+		/// controller's tick pairing, with its <c>CurrentRemoteTick</c> as the estimate
 		/// before the first pairing.
 		/// </remarks>
 		/// <param name="character">The character being replicated; read only off the server, for the reconcile pairing.</param>

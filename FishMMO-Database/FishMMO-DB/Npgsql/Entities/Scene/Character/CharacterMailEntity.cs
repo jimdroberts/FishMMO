@@ -55,6 +55,10 @@ namespace FishMMO.Database.Npgsql.Entities
 		/// Quantity of the attached item.
 		/// </summary>
 		public uint ItemAttachmentAmount { get; set; }
+		/// <summary>
+		/// The colour the attached item is dyed, packed; 0 for its own colours.
+		/// </summary>
+		public int ItemAttachmentDye { get; set; }
 		public DateTime TimeCreated { get; set; }
 		public bool Deleted { get; set; }
 		public DateTime? TimeDeleted { get; set; }

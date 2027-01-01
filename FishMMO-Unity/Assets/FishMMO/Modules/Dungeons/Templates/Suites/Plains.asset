@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Rimrock House
     Form: 0
     Weight: 0.5
-    Share: 0.57
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Plains - Cave
     Name: Gypsum Holes
     Form: 1
     Weight: 0.75
-    Share: 0.66
+    Share: 0.58
     Where: 0
   - Kit: Dungeons/Kit/Plains - Open
     Name: Buffalo Jump
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Plains - Built
@@ -115,12 +119,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Plains - Open
@@ -164,12 +172,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Plains - Cave
@@ -209,22 +221,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
-      AreaKinds: 
+      Moving: 0.5
+      Areas: 2
+      AreaKinds: 510000005200000053000000540000005500000056000000i
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Plains - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Plains - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Badlands - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -242,13 +262,13 @@ MonoBehaviour:
   - Entry: texts/about
     Print: 'Redbeds and gypsum below a long horizon: rimrock towns and buffalo jumps.'
   - Entry: kits/Dungeons/Kit/Plains - Built
-    Print: "Dungeons/Kit/Plains - Built\xB7Rimrock House\xB7Built\xB70.5\xB70.57\xB7Anywhere"
+    Print: "Dungeons/Kit/Plains - Built\xB7Rimrock House\xB7Built\xB70.5\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Plains - Cave
-    Print: "Dungeons/Kit/Plains - Cave\xB7Gypsum Holes\xB7Cave\xB70.75\xB70.66\xB7Anywhere"
+    Print: "Dungeons/Kit/Plains - Cave\xB7Gypsum Holes\xB7Cave\xB70.75\xB70.58\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Plains - Open
     Print: "Dungeons/Kit/Plains - Open\xB7Buffalo Jump\xB7Open\xB70.5\xB70.42\xB7Anywhere"
   - Entry: presets/Below the Long Horizon
-    Print: "Below the Long Horizon\xB7The land is as deep as it is wide. Nobody had looked.\xB7Normal\xB71\xB7minotaur\xB7gnoll,hyenafolk\xB7Chapel,Store,Den\xB712\xB74\xB77\xB7Down\xB71\xB76\xB74\xB72\xB71\xB71\xB72\xB70.2\xB71\xB70.3\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 1|areas 1\xB7|Dungeons/Kit/Plains - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Plains - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "Below the Long Horizon\xB7The land is as deep as it is wide. Nobody had looked.\xB7Normal\xB71\xB7minotaur\xB7gnoll,hyenafolk\xB7Chapel,Store,Den\xB712\xB74\xB77\xB7Down\xB71\xB76\xB74\xB72\xB71\xB71\xB72\xB70.2\xB71\xB70.3\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 1|areas 2\xB781,82,83,84,85,86|Dungeons/Kit/Plains - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Plains - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Badlands - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/Prairie Sinks
     Print: "Prairie Sinks\xB7Holes in the grass that open on white rooms.\xB7Normal\xB71\xB7sand worm\xB7scorpion,giant serpent\xB7\xB711\xB76\xB76\xB7Down\xB70\xB71\xB75\xB71\xB75\xB72\xB70\xB70.05\xB71.25\xB70\xB70.7\xB70\xB70\xB73.3\xB70|style Cavern|Dungeons/Kit/Plains - Cave\xB71\xB7Anywhere\xB7Cave"
   - Entry: presets/The Drive

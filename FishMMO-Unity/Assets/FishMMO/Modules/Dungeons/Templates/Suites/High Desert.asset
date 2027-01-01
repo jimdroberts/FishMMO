@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Cliff Town
     Form: 0
     Weight: 1
-    Share: 0.53
+    Share: 0.47
     Where: 0
   - Kit: Dungeons/Kit/High Desert - Cave
     Name: Mesa Hollows
     Form: 1
     Weight: 0.75
-    Share: 0.36
+    Share: 0.31
     Where: 0
   - Kit: Dungeons/Kit/High Desert - Open
     Name: Mesa Top
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/High Desert - Built
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/High Desert - Open
@@ -166,12 +174,16 @@ MonoBehaviour:
       Style: 10
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/High Desert - Built
@@ -219,22 +231,30 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/High Desert - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/High Desert - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Badlands - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -252,9 +272,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: 'Cliff houses and juniper mesas: cold nights, long views, no water.'
   - Entry: kits/Dungeons/Kit/High Desert - Built
-    Print: "Dungeons/Kit/High Desert - Built\xB7Cliff Town\xB7Built\xB71\xB70.53\xB7Anywhere"
+    Print: "Dungeons/Kit/High Desert - Built\xB7Cliff Town\xB7Built\xB71\xB70.47\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/High Desert - Cave
-    Print: "Dungeons/Kit/High Desert - Cave\xB7Mesa Hollows\xB7Cave\xB70.75\xB70.36\xB7Anywhere"
+    Print: "Dungeons/Kit/High Desert - Cave\xB7Mesa Hollows\xB7Cave\xB70.75\xB70.31\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/High Desert - Open
     Print: "Dungeons/Kit/High Desert - Open\xB7Mesa Top\xB7Open\xB70.25\xB70.75\xB7Anywhere"
   - Entry: presets/Mesa to Mesa
@@ -264,4 +284,4 @@ MonoBehaviour:
   - Entry: presets/The Ladder Rooms
     Print: "The Ladder Rooms\xB7Each round room has a hole in its floor. Each hole has a ladder.\xB7Normal\xB71\xB7duskherald\xB7spirit,shade\xB7Tomb,Study\xB711\xB74\xB77\xB7Down\xB71\xB72\xB71\xB73\xB76\xB72\xB71\xB70.2\xB71.15\xB70\xB70.5\xB70\xB70\xB70\xB72|style Vault|lifts 3|Dungeons/Kit/High Desert - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/High Desert - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/The Mesa Is Hollow
-    Print: "The Mesa Is Hollow\xB7The cliff people knew it. All their doors are on the outside.\xB7Normal\xB71\xB7cockatrice\xB7birdfolk,harpy\xB7Chapel,Store,Den\xB712\xB77\xB76\xB7Down\xB70\xB76\xB73\xB71\xB73\xB71\xB74\xB70.1\xB71\xB70.2\xB70.7\xB70\xB70\xB70\xB73|style Cavern|areas 1\xB7|Dungeons/Kit/High Desert - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/High Desert - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Mesa Is Hollow\xB7The cliff people knew it. All their doors are on the outside.\xB7Normal\xB71\xB7cockatrice\xB7birdfolk,harpy\xB7Chapel,Store,Den\xB712\xB77\xB76\xB7Down\xB70\xB76\xB73\xB71\xB73\xB71\xB74\xB70.1\xB71\xB70.2\xB70.7\xB70\xB70\xB70\xB73|style Cavern|areas 2\xB7|Dungeons/Kit/High Desert - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/High Desert - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Badlands - Built\xB70.4\xB7End\xB7Built"

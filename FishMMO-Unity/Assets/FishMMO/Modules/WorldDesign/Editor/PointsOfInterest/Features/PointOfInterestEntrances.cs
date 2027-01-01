@@ -26,6 +26,8 @@ namespace FishMMO.Shared.WorldDesign
 	/// (<see cref="ScenePointOfInterest.Entrances"/>), saying how it is reached and which caves its passages join. A joined
 	/// cave is a site of its own and marks its own mouth.
 	/// </para>
+	/// <para><b>A dungeon's doorstep is quiet.</b> Its door known, the site's fighters are moved out of its sight
+	/// (<see cref="DungeonDoorstep"/>).</para>
 	/// <para>Not a registered site builder: a builder's draws are salted with its registration index, and a new one would move
 	/// every builder registered after it. Called by the stage after them with its own salt (<see cref="Salt"/>).</para>
 	/// </remarks>
@@ -48,6 +50,7 @@ namespace FishMMO.Shared.WorldDesign
 			}
 			EnsureDungeonAtDoor(context);
 			MarkCaveMouths(point, context.Points, context.Record);
+			DungeonDoorstep.Clear(context);
 		}
 
 		/// <summary>Builds a dungeon entrance in the door the site's props laid, where no feature built one.</summary>

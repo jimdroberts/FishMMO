@@ -334,13 +334,16 @@ namespace FishMMO.Shared.Dungeons
 		private void Rusty()
 		{
 			float[] fine = Against(Relief, 0.005f);
-			Vector3 iron = Hex(0x3d3b3b), worn = Hex(0x8b8781), brown = Hex(0x4d2c1a), orange = Hex(0x74401f), black = Hex(0x1f1b19);
+			// Bare iron is seen by what it mirrors, so its own grey is a light one; rust and what lies in the pits is no metal.
+			metal = new float[Colour.Length];
+			Vector3 iron = Hex(0x6a6764), worn = Hex(0xa9a59d), brown = Hex(0x4d2c1a), orange = Hex(0x74401f), black = Hex(0x1f1b19);
 			Each((i, u, v) =>
 			{
 				float rust = stone[i], cloud = Rough(u, v, 9, 5, 0.65f, seed + 80), edge = Mathf.Clamp01(fine[i] / 0.0012f), pit = Mathf.Clamp01(-fine[i] / 0.0012f);
 				Vector3 bare = Vector3.Lerp(iron * (0.85f + 0.3f * cloud), worn, edge * 0.5f), eaten = Vector3.Lerp(brown, orange, Mathf.Clamp01(0.42f + 0.8f * cloud));
 				Vector3 c = Vector3.Lerp(bare, eaten, rust * 0.8f);
 				Colour[i] = Vector3.Lerp(c, black, pit * 0.55f);
+				metal[i] = (1f - Step(0.1f, 0.6f, rust)) * (1f - 0.6f * pit) * (0.72f + 0.2f * edge);
 				Gloss[i] = Mathf.Clamp01(Mathf.Lerp(0.6f, 0.16f, rust) + 0.12f * edge - 0.1f * pit);
 			});
 		}
@@ -393,12 +396,14 @@ namespace FishMMO.Shared.Dungeons
 					Colour[i] = Vector3.Lerp(Colour[i], green, grows * 0.95f);
 					Relief[i] += grows * (0.007f + 0.0045f * clump + 0.0028f * tuft);
 					Gloss[i] = Mathf.Lerp(Gloss[i], 0.08f, grows);
+					Covered(i, grows);
 				}
 				else if (algae)
 				{
 					float hangs = Step(-0.15f, 0.45f, Rough(u, v, 18, 3, 4, 0.55f, seed + 93) + patch * 0.5f + low * 0.4f);
 					Colour[i] = Vector3.Lerp(Colour[i], Vector3.Scale(Colour[i], new Vector3(0.3f, 0.46f, 0.3f)) + Hex(0x161f0f), hangs * 0.85f);
 					Gloss[i] = Mathf.Lerp(Gloss[i], 0.72f, hangs);
+					Covered(i, hangs);
 				}
 				else
 				{
@@ -406,8 +411,18 @@ namespace FishMMO.Shared.Dungeons
 					Colour[i] = Vector3.Lerp(Colour[i], Vector3.Lerp(Hex(0x16130f), Hex(0x3a332c), flake * 0.6f), burnt * 0.92f);
 					Relief[i] -= burnt * (1f - flake) * 0.002f;
 					Gloss[i] = Mathf.Lerp(Gloss[i], 0.2f, burnt);
+					Covered(i, burnt);
 				}
 			});
+		}
+
+		/// <summary>What lies on metal hides it.</summary>
+		private void Covered(int i, float share)
+		{
+			if (metal != null)
+			{
+				metal[i] *= 1f - share;
+			}
 		}
 
 		// ── The maps ──────────────────────────────────────────────────
@@ -454,7 +469,10 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>How much relief full red stands for, metres (FishDungeonLit.hlsl). Never over half red: more is metal, in other art.</summary>
 		private const float Deepest = 0.5f;
 
-		/// <summary>Red how deep the whole relief is, green how open a place is, blue the relief, alpha how smooth.</summary>
+		/// <summary>
+		/// Red how deep the whole relief is, or, from a half up, how much of a metal is bare (FishDungeonLit.hlsl); green how open a
+		/// place is, blue the relief, alpha how smooth.
+		/// </summary>
 		public Color32[] MaskMap()
 		{
 			float[] near = Against(Relief, 0.006f), wide = Against(Relief, 0.03f), told = this.open;
@@ -469,7 +487,8 @@ namespace FishMMO.Shared.Dungeons
 			Each((i, u, v) =>
 			{
 				float open = told != null ? told[i] : Mathf.Clamp(1f - 0.4f * Mathf.Clamp01(-near[i] / 0.005f) - 0.45f * Mathf.Clamp01(-wide[i] / 0.022f), 0.3f, 1f);
-				map[i] = new Color32(deep, Byte(open), Byte((Relief[i] - low) / Mathf.Max(1e-5f, high - low)), Byte(Gloss[i]));
+				// Never under a half anywhere on a metal: between two texels it would read as deep.
+				map[i] = new Color32(metal != null ? Byte(0.51f + 0.25f * metal[i]) : deep, Byte(open), Byte((Relief[i] - low) / Mathf.Max(1e-5f, high - low)), Byte(Gloss[i]));
 			});
 			return map;
 		}

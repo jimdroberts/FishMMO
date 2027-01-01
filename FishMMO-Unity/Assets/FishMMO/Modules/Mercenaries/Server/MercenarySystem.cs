@@ -494,6 +494,13 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				return null;
 			}
 
+			/* The name over its head is the one its owner's window and the party's list show. One hired before the names were
+			 * drawn alike was saved under another: it takes the name it wears, and the seat, confirmed next, is told it. */
+			if (namer != null && !string.IsNullOrEmpty(namer.GeneratedName) && namer.GeneratedName != controller.MercenaryName)
+			{
+				controller.SetState(controller.KitID, namer.GeneratedName, controller.Resting, controller.Stance);
+			}
+
 			// Now live: what was saved has been put on it, and the next save reads it off it.
 			controller.SavedResources = null;
 			controller.SavedBuffs = null;

@@ -114,7 +114,9 @@ namespace FishMMO.Shared
 		[Header("Occlusion")]
 		/// <summary>Radius of the sphere swept along the boom to keep the view out of walls and ground.</summary>
 		[FormerlySerializedAs("ObstructionCheckRadius")]
-		public float OcclusionRadius = 0.2f;
+		public float OcclusionRadius = 0.28f;
+		/// <summary>How much farther in front of a wall than it has to the view stops, metres: rock is drawn a little before what is solid of it.</summary>
+		public float OcclusionClearance = 0.15f;
 		/// <summary>The layers that can pull the view in.</summary>
 		[FormerlySerializedAs("ObstructionLayers")]
 		public LayerMask OcclusionLayers = -1;
@@ -279,6 +281,9 @@ namespace FishMMO.Shared
 		/// have moved the camera. What <see cref="ReleaseFollowTarget"/> puts back.
 		/// </summary>
 		private Vector3 restPosition;
+		/// <summary>The camera this places, and the near plane it was authored with.</summary>
+		private Camera lens;
+		private float authoredNear;
 		/// <summary>
 		/// The rotation authored in the scene. See <see cref="restPosition"/>.
 		/// </summary>
@@ -301,8 +306,57 @@ namespace FishMMO.Shared
 			 * belongs to the object that has to restore it. */
 			restPosition = CameraTransform.position;
 			restRotation = CameraTransform.rotation;
+			TryGetComponent(out lens);
+			authoredNear = lens != null ? lens.nearClipPlane : 0f;
 
 			ResetMotionState();
+		}
+
+		/// <summary>The share of <see cref="OcclusionRadius"/> the near plane's corners may reach out to.</summary>
+		private const float NearCornerShare = 0.9f;
+
+		/// <summary>
+		/// The near plane whose corners stay within <paramref name="radius"/> of the camera, never farther than
+		/// <paramref name="authored"/>.
+		/// </summary>
+		/// <remarks>
+		/// The boom keeps a sphere of <see cref="OcclusionRadius"/> clear of every wall. What is cut away is the near plane's
+		/// rectangle, whose corners lie farther out than the plane itself, the more so the wider the picture: past the sphere
+		/// they cut into a wall the camera only slides along, and one looks through it.
+		/// </remarks>
+		/// <param name="authored">The near plane the scene gives the camera, metres.</param>
+		/// <param name="radius">The sphere kept clear, metres.</param>
+		/// <param name="verticalDegrees">The camera's vertical field of view.</param>
+		/// <param name="aspect">Width over height of the picture.</param>
+		public static float NearPlaneWithin(float authored, float radius, float verticalDegrees, float aspect)
+		{
+			float up = Mathf.Tan(Mathf.Clamp(verticalDegrees, 1f, 170f) * 0.5f * Mathf.Deg2Rad), aside = up * Mathf.Max(0.1f, aspect);
+			return Mathf.Clamp(radius * NearCornerShare / Mathf.Sqrt(1f + up * up + aside * aside), 0.03f, Mathf.Max(0.03f, authored));
+		}
+
+		/// <summary>
+		/// How far from the camera the near plane's corners may reach where there is room, metres. What is left of
+		/// <see cref="OcclusionRadius"/> is for what is drawn of a wall before what is solid of it: rock bulges, stones stand
+		/// out, trims run along it.
+		/// </summary>
+		private const float NearReach = 0.1f;
+
+		/// <summary>The share of the room there is round the camera that the near plane's corners take where there is less.</summary>
+		private const float NearRoomShare = 0.35f;
+
+		/// <summary>At the eye there is no boom and the near plane is the authored one, which also leaves the head out of the view.</summary>
+		/// <param name="room">How far it is from the camera to the nearest thing it may not look into (<see cref="RoomAt"/>).</param>
+		private void FitNearPlane(float room)
+		{
+			if (lens == null || lens.orthographic)
+			{
+				return;
+			}
+			float near = Style == KCCCameraStyle.FirstPerson ? authoredNear : NearPlaneWithin(authoredNear, Mathf.Min(NearReach, room * NearRoomShare), lens.fieldOfView, lens.aspect);
+			if (Mathf.Abs(lens.nearClipPlane - near) > 1e-4f)
+			{
+				lens.nearClipPlane = near;
+			}
 		}
 
 		/// <summary>
@@ -381,6 +435,10 @@ namespace FishMMO.Shared
 			ResetMotionState();
 
 			CameraTransform.SetPositionAndRotation(restPosition, restRotation);
+			if (lens != null)
+			{
+				lens.nearClipPlane = authoredNear;
+			}
 		}
 
 		/// <summary>
@@ -467,11 +525,83 @@ namespace FishMMO.Shared
 				boomLength = 0f;
 				boomBlocked = false;
 				CameraTransform.position = pivot;
+				FitNearPlane(OcclusionRadius);
 				return;
 			}
 
 			ResolveOcclusion(physicsScene, pivot, deltaTime);
-			CameraTransform.position = PlaceOnBoom(pivot, view);
+			CameraTransform.position = KeepClear(physicsScene, pivot, view, out float room);
+			FitNearPlane(room);
+		}
+
+		/// <summary>How many places between where the boom ends and the pivot are tried when it ends too close to something.</summary>
+		private const int ClearTries = 8;
+
+		/// <summary>
+		/// Where the camera goes once the boom has its length: there, if nothing is nearer than the boom's sphere is wide; else at
+		/// the farthest place along the boom where that is so, or where there is the most room.
+		/// </summary>
+		/// <remarks>
+		/// The sphere swept along the boom tells nothing of what it began in: with the pivot close under a roof or in a corner it
+		/// is a far thinner one that goes on, and it may end with a wall right beside the view. So the end is looked at by itself.
+		/// </remarks>
+		private Vector3 KeepClear(PhysicsScene physicsScene, Vector3 pivot, Quaternion view, out float room)
+		{
+			Vector3 at = PlaceOnBoom(physicsScene, pivot, view, boomLength);
+			room = RoomAt(physicsScene, at);
+			if (room >= OcclusionRadius)
+			{
+				return at;
+			}
+			float whole = boomLength, best = boomLength;
+			for (int i = 1; i <= ClearTries && room < OcclusionRadius; i++)
+			{
+				float length = whole * (1f - i / (float)ClearTries);
+				Vector3 nearer = PlaceOnBoom(physicsScene, pivot, view, length);
+				float there = RoomAt(physicsScene, nearer);
+				if (there > room)
+				{
+					(at, room, best) = (nearer, there, length);
+				}
+			}
+			if (best < whole)
+			{
+				boomLength = best;
+				boomBlocked = true;
+			}
+			return at;
+		}
+
+		/// <summary>What <see cref="RoomAt"/> tries, of <see cref="OcclusionRadius"/>, from the widest down.</summary>
+		private static readonly float[] RoomShares = { 1f, 0.75f, 0.5f, 0.3f, 0.15f };
+
+		/// <summary>The colliders <see cref="RoomAt"/> finds: with the character's own among them there is still space for one that is not.</summary>
+		private Collider[] roomHits = new Collider[TargetOrdering.QueryBufferSize(0)];
+
+		/// <summary>How wide a sphere fits round a place without touching anything that can stop the view: <see cref="OcclusionRadius"/>, one of its <see cref="RoomShares"/>, or 0.</summary>
+		private float RoomAt(PhysicsScene physicsScene, Vector3 at)
+		{
+			foreach (float share in RoomShares)
+			{
+				// A hair less than was swept: a sphere that came to rest against a wall touches it.
+				float radius = OcclusionRadius * share;
+				int count;
+				do
+				{
+					count = physicsScene.OverlapSphere(at, radius - 0.01f, roomHits, OcclusionLayers, QueryTriggerInteraction.Ignore);
+				}
+				while (TargetOrdering.TryGrowQueryBuffer(ref roomHits, count));
+				bool free = true;
+				for (int i = 0; i < count && free; i++)
+				{
+					free = IsColliderIgnored(roomHits[i]);
+				}
+				if (free)
+				{
+					return radius;
+				}
+			}
+			return 0f;
 		}
 
 		/// <summary>
@@ -663,7 +793,12 @@ namespace FishMMO.Shared
 		private void ResolveOcclusion(PhysicsScene physicsScene, Vector3 pivot, float deltaTime)
 		{
 			Vector3 back = -CameraTransform.forward;
-			float nearest = NearestOccluder(physicsScene, pivot, back, ZoomDistance);
+			// Looked for a clearance farther than the view goes back, so it is eased in on the way to a wall and never jumps.
+			float nearest = ShortOf(NearestOccluder(physicsScene, pivot, back, ZoomDistance + OcclusionClearance), OcclusionClearance);
+			if (nearest >= ZoomDistance)
+			{
+				nearest = Mathf.Infinity;
+			}
 			// The snow lying on the ground stops the boom too, short of whatever the cast met.
 			nearest = Mathf.Min(nearest, NearestSnowSurface(pivot, back, Mathf.Min(nearest, ZoomDistance)));
 
@@ -673,12 +808,37 @@ namespace FishMMO.Shared
 				: Mathf.Lerp(boomLength, ZoomDistance, Ease(ZoomSharpness, deltaTime));
 		}
 
+		/// <summary>Where the view stops before a wall it meets at <paramref name="met"/>: the clearance short of it, less where there is little room.</summary>
+		internal static float ShortOf(float met, float clearance) => met - Mathf.Min(clearance, met * 0.25f);
+
 		/// <summary>
 		/// How far a sphere of <see cref="OcclusionRadius"/> travels from <paramref name="origin"/> before it
 		/// touches something that is not the character's own; infinity when nothing is in reach.
 		/// </summary>
+		/// <remarks>
+		/// A sphere that begins inside a collider is told nothing of it: under a low roof, or crouched beneath one, the pivot
+		/// is nearer to it than the radius, and the boom would go straight through. A finer sphere from the same place is not
+		/// inside it yet and meets it.
+		/// </remarks>
 		private float NearestOccluder(PhysicsScene physicsScene, Vector3 origin, Vector3 direction, float maxDistance)
 		{
+			float nearest = NearestOccluder(physicsScene, origin, direction, maxDistance, OcclusionRadius, out bool inside);
+			if (inside)
+			{
+				float fine = OcclusionRadius * FineCastShare;
+				float met = NearestOccluder(physicsScene, origin, direction, maxDistance, fine, out _);
+				// As far off what it met as the full sphere would have been, or at the pivot when there is no room for that.
+				nearest = Mathf.Min(nearest, Mathf.Max(0f, met - (OcclusionRadius - fine)));
+			}
+			return nearest;
+		}
+
+		/// <summary>The size of the finer sphere, of <see cref="OcclusionRadius"/>.</summary>
+		private const float FineCastShare = 0.1f;
+
+		private float NearestOccluder(PhysicsScene physicsScene, Vector3 origin, Vector3 direction, float maxDistance, float radius, out bool inside)
+		{
+			inside = false;
 			if (maxDistance <= 0f)
 			{
 				return Mathf.Infinity;
@@ -690,7 +850,7 @@ namespace FishMMO.Shared
 			int hitCount;
 			while (true)
 			{
-				hitCount = physicsScene.SphereCast(origin, OcclusionRadius, direction, occlusionHits, maxDistance, OcclusionLayers, QueryTriggerInteraction.Ignore);
+				hitCount = physicsScene.SphereCast(origin, radius, direction, occlusionHits, maxDistance, OcclusionLayers, QueryTriggerInteraction.Ignore);
 				if (!TargetOrdering.TryGrowQueryBuffer(ref occlusionHits, hitCount))
 				{
 					break;
@@ -700,7 +860,15 @@ namespace FishMMO.Shared
 			float closest = Mathf.Infinity;
 			for (int i = 0; i < hitCount; i++)
 			{
-				if (!IsColliderIgnored(occlusionHits[i].collider) && occlusionHits[i].distance < closest && occlusionHits[i].distance > 0)
+				if (IsColliderIgnored(occlusionHits[i].collider))
+				{
+					continue;
+				}
+				if (!(occlusionHits[i].distance > 0f))
+				{
+					inside = true;
+				}
+				else if (occlusionHits[i].distance < closest)
 				{
 					closest = occlusionHits[i].distance;
 				}
@@ -820,13 +988,17 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>
-		/// Where the camera goes: <see cref="boomLength"/> back from the pivot along the view, shifted by the framing.
+		/// Where the camera is <paramref name="length"/> back from the pivot along the view, shifted by the framing.
 		/// </summary>
 		/// <param name="pivot">The point the boom starts from (<see cref="ResolvePivot"/>).</param>
 		/// <param name="view">The view's rotation this frame.</param>
-		private Vector3 PlaceOnBoom(Vector3 pivot, Quaternion view)
+		/// <param name="length">How far back.</param>
+		private Vector3 PlaceOnBoom(PhysicsScene physicsScene, Vector3 pivot, Quaternion view, float length)
 		{
-			return pivot - view * Vector3.forward * boomLength + FramingShift();
+			Vector3 at = pivot - view * Vector3.forward * length, shift = FramingShift();
+			float aside = shift.magnitude;
+			// The boom was swept without the shift, so a wall beside its end is met here.
+			return aside < 1e-4f ? at : at + shift / aside * Mathf.Min(aside, NearestOccluder(physicsScene, at, shift / aside, aside));
 		}
 
 		/// <summary>

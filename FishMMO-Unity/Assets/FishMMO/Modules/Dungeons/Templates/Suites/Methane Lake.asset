@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Lamp-Oil Works
     Form: 0
     Weight: 0.5
-    Share: 0.57
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Methane Lake - Cave
     Name: Tar Hollows
     Form: 1
     Weight: 0.75
-    Share: 0.58
+    Share: 0.49
     Where: 0
   - Kit: Dungeons/Kit/Methane Lake - Open
     Name: Ice-Pebble Shore
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Methane Lake - Built
@@ -115,12 +119,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Methane Lake - Open
@@ -164,12 +172,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Methane Lake - Cave
@@ -213,22 +225,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Methane Lake - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Methane Lake - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Tholin Plain - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -246,9 +266,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Orange dusk, shores of ice pebbles, and a lake one must not light a match beside.
   - Entry: kits/Dungeons/Kit/Methane Lake - Built
-    Print: "Dungeons/Kit/Methane Lake - Built\xB7Lamp-Oil Works\xB7Built\xB70.5\xB70.57\xB7Anywhere"
+    Print: "Dungeons/Kit/Methane Lake - Built\xB7Lamp-Oil Works\xB7Built\xB70.5\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Methane Lake - Cave
-    Print: "Dungeons/Kit/Methane Lake - Cave\xB7Tar Hollows\xB7Cave\xB70.75\xB70.58\xB7Anywhere"
+    Print: "Dungeons/Kit/Methane Lake - Cave\xB7Tar Hollows\xB7Cave\xB70.75\xB70.49\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Methane Lake - Open
     Print: "Dungeons/Kit/Methane Lake - Open\xB7Ice-Pebble Shore\xB7Open\xB70.75\xB70.36\xB7Anywhere"
   - Entry: presets/Black Mirror
@@ -258,4 +278,4 @@ MonoBehaviour:
   - Entry: presets/Tar Drip
     Print: "Tar Drip\xB7One drop in a hundred years. The room is full.\xB7Normal\xB71\xB7slime king\xB7ooze,slime\xB7\xB714\xB77\xB79\xB7Down\xB71\xB73\xB73\xB71\xB74\xB70\xB70\xB70.3\xB70.95\xB70\xB70.45\xB70\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Methane Lake - Cave\xB70.9\xB7Anywhere\xB7Cave|Dungeons/Kit/Methane Lake - Open\xB70.1\xB7Start\xB7Open"
   - Entry: presets/The Orange Deep
-    Print: "The Orange Deep\xB7No fires. The people who wrote that wrote it very small, on a very large wall.\xB7Normal\xB71\xB7slime king\xB7ooze,slime\xB7Chapel,Store,Den\xB79\xB710\xB77\xB7Wander\xB72\xB73\xB73\xB72\xB73\xB72\xB76\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 2|areas 1\xB7|Dungeons/Kit/Methane Lake - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Methane Lake - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Orange Deep\xB7No fires. The people who wrote that wrote it very small, on a very large wall.\xB7Normal\xB71\xB7slime king\xB7ooze,slime\xB7Chapel,Store,Den\xB79\xB710\xB77\xB7Wander\xB72\xB73\xB73\xB72\xB73\xB72\xB76\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 2|areas 2\xB7|Dungeons/Kit/Methane Lake - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Methane Lake - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Tholin Plain - Cave\xB70.4\xB7End\xB7Cave"

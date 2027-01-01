@@ -198,5 +198,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1c4978f14706f3cdf85b725f6b658215, type: 2}
   - {fileID: 11400000, guid: 70b3d1939734f47f5af8a7bf214b90aa, type: 2}
   - {fileID: 11400000, guid: 399b092d330422ae682c0caddb73c1d4, type: 2}
+  - {fileID: 11400000, guid: 9fc9c1c08f89b5b8f8a79be26bec205c, type: 2}
+  - {fileID: 11400000, guid: 239c896d7f99286c0a8594aab1dae85e, type: 2}
+  - {fileID: 11400000, guid: c1f9c7466ad545a2948ca74d6dcce1b0, type: 2}
   BuysItems: 0
   SellPriceMultiplier: 0.25

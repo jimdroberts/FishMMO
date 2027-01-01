@@ -37,5 +37,28 @@ namespace FishMMO.Shared.Core
 			}
 			return key;
 		}
+
+		/// <summary>
+		/// The name as a player reads it: <see cref="Normalize"/> without the number in brackets that keeps the objects of two
+		/// sites apart ("The Old Mine Dungeon Entrance [3dbdb5bc]"). For showing only; the number is part of the key.
+		/// </summary>
+		public static string Shown(string gameObjectName)
+		{
+			string name = Normalize(gameObjectName);
+			int open = name.Length - 10;
+			if (open < 1 || name[open] != '[' || name[name.Length - 1] != ']')
+			{
+				return name;
+			}
+			for (int i = open + 1; i < name.Length - 1; i++)
+			{
+				char c = name[i];
+				if (!(c >= '0' && c <= '9' || c >= 'a' && c <= 'f'))
+				{
+					return name;
+				}
+			}
+			return name.Substring(0, open).TrimEnd();
+		}
 	}
 }

@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Winter Court
     Form: 0
     Weight: 1
-    Share: 0.47
+    Share: 0.44
     Where: 0
   - Kit: Dungeons/Kit/Ice Palace - Cave
     Name: Under-Palace
     Form: 1
     Weight: 0.5
-    Share: 0.6
+    Share: 0.47
     Where: 0
   - Kit: Dungeons/Kit/Ice Palace - Open
     Name: Snow Garden
@@ -56,16 +56,20 @@ MonoBehaviour:
       Fits: 5.7
       FitsWide: 0
       BossFits: 6.5
-      ShortWays: 0
+      ShortWays: 0.25
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Palace - Built
@@ -115,12 +119,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Palace - Cave
@@ -168,12 +176,16 @@ MonoBehaviour:
       Style: 8
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Palace - Open
@@ -217,22 +229,30 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
-      AreaKinds: 
+      Moving: 0.5
+      Areas: 3
+      AreaKinds: 5d000000i
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Palace - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Ice Palace - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Permanent Ice - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -250,9 +270,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: A court of ice still kept as if the guests were expected.
   - Entry: kits/Dungeons/Kit/Ice Palace - Built
-    Print: "Dungeons/Kit/Ice Palace - Built\xB7Winter Court\xB7Built\xB71\xB70.47\xB7Anywhere"
+    Print: "Dungeons/Kit/Ice Palace - Built\xB7Winter Court\xB7Built\xB71\xB70.44\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ice Palace - Cave
-    Print: "Dungeons/Kit/Ice Palace - Cave\xB7Under-Palace\xB7Cave\xB70.5\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Ice Palace - Cave\xB7Under-Palace\xB7Cave\xB70.5\xB70.47\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ice Palace - Open
     Print: "Dungeons/Kit/Ice Palace - Open\xB7Snow Garden\xB7Open\xB70.5\xB70.45\xB7Middle"
   - Entry: presets/Garden of Glass
@@ -260,6 +280,6 @@ MonoBehaviour:
   - Entry: presets/Servants' Stair
     Print: "Servants' Stair\xB7In at the kitchens, up behind the walls, out behind the throne.\xB7Normal\xB71\xB7ice golem\xB7frostsprite,frostling\xB7Store,Study\xB713\xB75\xB79\xB7Up\xB72\xB76\xB71\xB73\xB72\xB72\xB74\xB70.2\xB70.95\xB70\xB70.4\xB70\xB70\xB73.1\xB72|style Shaft|lifts 4|Dungeons/Kit/Ice Palace - Cave\xB70.55\xB7Start\xB7Cave|Dungeons/Kit/Ice Palace - Built\xB70.45\xB7End\xB7Built"
   - Entry: presets/The Empty Feast
-    Print: "The Empty Feast\xB7Up through the state rooms to a table laid for hundreds.\xB7Normal\xB71\xB7elder giant\xB7frost giant,frostkin\xB7Library,Chapel,Armoury\xB711\xB76\xB77\xB7Up\xB72\xB74\xB70\xB71\xB70\xB73\xB72\xB70.35\xB71.45\xB70\xB70.1\xB75.7\xB70\xB76.5\xB72|style Monument|lifts 2|Dungeons/Kit/Ice Palace - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Palace - Open\xB70.2\xB7Middle\xB7Open"
+    Print: "The Empty Feast\xB7Up through the state rooms to a table laid for hundreds.\xB7Normal\xB71\xB7elder giant\xB7frost giant,frostkin\xB7Library,Chapel,Armoury\xB711\xB76\xB77\xB7Up\xB72\xB74\xB70\xB71\xB70\xB73\xB72\xB70.35\xB71.45\xB70.25\xB70.1\xB75.7\xB70\xB76.5\xB72|style Monument|lifts 2|Dungeons/Kit/Ice Palace - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Palace - Open\xB70.2\xB7Middle\xB7Open"
   - Entry: presets/The Undercourt
-    Print: "The Undercourt\xB7There are more guests below than were ever invited.\xB7Normal\xB71\xB7ice golem\xB7frostsprite,frostling\xB7Chapel,Store,Den\xB711\xB74\xB76\xB7Down\xB71\xB75\xB74\xB71\xB74\xB72\xB75\xB70.1\xB71\xB70.6\xB70.7\xB70\xB70\xB73.1\xB73|style Cavern|lifts 1|areas 1\xB7|Dungeons/Kit/Ice Palace - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Ice Palace - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Undercourt\xB7There are more guests below than were ever invited.\xB7Normal\xB71\xB7ice golem\xB7frostsprite,frostling\xB7Chapel,Store,Den\xB711\xB74\xB76\xB7Down\xB71\xB75\xB74\xB71\xB74\xB72\xB75\xB70.1\xB71\xB70.6\xB70.7\xB70\xB70\xB73.1\xB73|style Cavern|lifts 1|areas 3\xB793|Dungeons/Kit/Ice Palace - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Ice Palace - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Permanent Ice - Cave\xB70.4\xB7End\xB7Cave"

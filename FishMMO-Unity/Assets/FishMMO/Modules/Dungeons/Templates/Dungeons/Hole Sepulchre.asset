@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: FishMMO.Shared::FishMMO.Shared.DungeonTemplate
   DisplayName: Hole Sepulchre
   DungeonSceneName: Hole Sepulchre
-  Description: The roots go down to it, and round it, and none of them goes in.
+  Description: Forty doors, and whatever dug them was bigger than a badger.
   IconReference:
     m_AssetGUID: 
     m_SubObjectName: 

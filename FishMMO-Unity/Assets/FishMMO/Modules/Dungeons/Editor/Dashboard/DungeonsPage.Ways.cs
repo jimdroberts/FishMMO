@@ -189,6 +189,41 @@ namespace FishMMO.Shared.Dungeons
 			Say(build ? "dungeons-notice--bad" : "dungeons-notice--good", $"{DungeonDesignLibrary.Title(made)} is made. {where} " + (whyNot != null ? whyNot + "." : "Change what you like, then press \"Build scene\"."), notes);
 		}
 
+		/// <summary>
+		/// Keeps one of the dungeons a random design turned into: makes a design of it, opens that, and with
+		/// <paramref name="build"/> builds its scene.
+		/// </summary>
+		public void Keep(RandomDungeonDesign from, RandomDungeon dungeon, string name, bool build = true, string folder = null)
+		{
+			var notes = new List<string>();
+			DungeonDesign made;
+			string problem;
+			try
+			{
+				EditorUtility.DisplayProgressBar("Make this a scene", "Looking for a place for it…", 0.1f);
+				problem = DungeonFromRandom.Make(from, dungeon, name, services, notes, out made, folder);
+			}
+			finally
+			{
+				EditorUtility.ClearProgressBar();
+			}
+			notes = DungeonKitBook.Plain(notes);
+			if (problem != null)
+			{
+				Say("dungeons-notice--bad", "It was not made: " + DungeonKitBook.Plain(problem), notes);
+				return;
+			}
+			OpenNew(made, null);
+			const string After = "Nothing leads to it yet: pick an entrance for it here when it is to be played.";
+			string whyNot = WhyNot();
+			if (build && whyNot == null)
+			{
+				Build($"It is seed {dungeon.Seed} of {DungeonRandomLibrary.Title(from)}, and stays as it is now. {After}", notes);
+				return;
+			}
+			Say(whyNot != null ? "dungeons-notice--bad" : "dungeons-notice--good", $"{DungeonDesignLibrary.Title(made)} is made. " + (whyNot != null ? whyNot + "." : "Change what you like, then press \"Build scene\". " + After), notes);
+		}
+
 		/// <summary>Makes an empty dungeon and opens it.</summary>
 		public void StartOwn(DungeonPlace at)
 		{

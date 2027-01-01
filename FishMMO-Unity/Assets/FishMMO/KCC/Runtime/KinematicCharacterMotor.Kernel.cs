@@ -142,6 +142,15 @@ namespace KinematicCharacterController
 			}
 		}
 
+		/// <summary>The motor's capsule as its queries use it.</summary>
+		public MotorCapsule StepCapsule => QueryCapsule;
+
+		/// <summary>
+		/// Takes the pose the coming step starts from along by <paramref name="displacement"/> (a platform that pushed the body).
+		/// Between <see cref="CaptureStepPose"/> and the step.
+		/// </summary>
+		public void ShiftStepPose(Vector3 displacement) => _stepStartPosition += displacement;
+
 		/// <summary>True between <see cref="RunPreStep"/> and the step it began.</summary>
 		public bool PreStepTaken => _preStepTaken;
 

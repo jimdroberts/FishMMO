@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Carved Gallery
     Form: 0
     Weight: 0.75
-    Share: 0.41
+    Share: 0.37
     Where: 0
   - Kit: Dungeons/Kit/Ice Cave - Cave
     Name: Scalloped Ways
     Form: 1
     Weight: 1
-    Share: 0.65
+    Share: 0.58
     Where: 0
   - Kit: Dungeons/Kit/Ice Cave - Open
     Name: Fallen Dome
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Cave - Built
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Cave - Cave
@@ -162,12 +170,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Cave - Cave
@@ -211,22 +223,30 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Cave - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Ice Cave - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Glacier - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -244,9 +264,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Rooms of clear ice, lit from nowhere in particular.
   - Entry: kits/Dungeons/Kit/Ice Cave - Built
-    Print: "Dungeons/Kit/Ice Cave - Built\xB7Carved Gallery\xB7Built\xB70.75\xB70.41\xB7Anywhere"
+    Print: "Dungeons/Kit/Ice Cave - Built\xB7Carved Gallery\xB7Built\xB70.75\xB70.37\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ice Cave - Cave
-    Print: "Dungeons/Kit/Ice Cave - Cave\xB7Scalloped Ways\xB7Cave\xB71\xB70.65\xB7Anywhere"
+    Print: "Dungeons/Kit/Ice Cave - Cave\xB7Scalloped Ways\xB7Cave\xB71\xB70.58\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ice Cave - Open
     Print: "Dungeons/Kit/Ice Cave - Open\xB7Fallen Dome\xB7Open\xB70.25\xB70.15\xB7End"
   - Entry: presets/Blue Maze
@@ -254,6 +274,6 @@ MonoBehaviour:
   - Entry: presets/Hall of Still Faces
     Print: "Hall of Still Faces\xB7The dead look out of the walls, row after row.\xB7Normal\xB71\xB7lich\xB7frozen dead,ice wraith\xB7Tomb,Chapel\xB78\xB77\xB74\xB7Down\xB71\xB75\xB70\xB71\xB70\xB70\xB70\xB70.4\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB73|style Undercroft|Dungeons/Kit/Ice Cave - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Cave - Cave\xB70.4\xB7Start\xB7Cave"
   - Entry: presets/The Clear Hall
-    Print: "The Clear Hall\xB7One sees the other side at once, and reaches it on the third day.\xB7Normal\xB71\xB7crystal golem\xB7mirrorling,ice wraith\xB7Chapel,Store,Den\xB79\xB79\xB78\xB7Down\xB72\xB73\xB74\xB73\xB73\xB71\xB74\xB70.3\xB71\xB70.4\xB70.7\xB70\xB70\xB73.1\xB73|style Shaft|lifts 2|areas 1\xB7|Dungeons/Kit/Ice Cave - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Ice Cave - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Clear Hall\xB7One sees the other side at once, and reaches it on the third day.\xB7Normal\xB71\xB7crystal golem\xB7mirrorling,ice wraith\xB7Chapel,Store,Den\xB79\xB79\xB78\xB7Down\xB72\xB73\xB74\xB73\xB73\xB71\xB74\xB70.3\xB71\xB70.4\xB70.7\xB70\xB70\xB73.1\xB73|style Shaft|lifts 2|areas 2\xB7|Dungeons/Kit/Ice Cave - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Ice Cave - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Glacier - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/The Hollow Ice
     Print: "The Hollow Ice\xB7Room into room into room, with no made thing in it.\xB7Normal\xB71\xB7frost drake\xB7frostling,ice elemental\xB7\xB713\xB74\xB77\xB7Down\xB70\xB71\xB75\xB71\xB75\xB71\xB70\xB70.05\xB71.5\xB70\xB70.7\xB72.9\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Ice Cave - Cave\xB70.85\xB7Anywhere\xB7Cave|Dungeons/Kit/Ice Cave - Open\xB70.15\xB7End\xB7Open"

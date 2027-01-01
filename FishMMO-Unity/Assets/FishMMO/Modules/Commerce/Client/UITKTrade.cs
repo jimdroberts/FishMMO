@@ -895,7 +895,7 @@ namespace FishMMO.Client
 				if (!ownSide && template != null)
 				{
 					// Built once per paint, not per hover. See SlotView.TooltipItem.
-					view.TooltipItem = new Item(entry.ItemID, entry.Seed, template, Math.Max(1u, entry.Amount));
+					view.TooltipItem = new Item(entry.ItemID, entry.Seed, template, Math.Max(1u, entry.Amount), entry.Dye);
 				}
 			}
 		}

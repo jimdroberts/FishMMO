@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Glass Domes
     Form: 0
     Weight: 0.5
-    Share: 0.52
+    Share: 0.45
     Where: 0
   - Kit: Dungeons/Kit/Abyssal Plain - Cave
     Name: Worm Halls
     Form: 1
     Weight: 0.75
-    Share: 0.6
+    Share: 0.51
     Where: 0
   - Kit: Dungeons/Kit/Abyssal Plain - Open
     Name: The Even Dark
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 10
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Abyssal Plain - Built
@@ -115,12 +119,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Abyssal Plain - Open
@@ -164,12 +172,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Abyssal Plain - Cave
@@ -209,22 +221,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
-      AreaKinds: 
+      Moving: 0.5
+      Areas: 2
+      AreaKinds: 5a000000i
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Abyssal Plain - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Abyssal Plain - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Abyss - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -242,9 +262,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Flat grey ooze from here to anywhere, and domes nobody remembers sealing.
   - Entry: kits/Dungeons/Kit/Abyssal Plain - Built
-    Print: "Dungeons/Kit/Abyssal Plain - Built\xB7Glass Domes\xB7Built\xB70.5\xB70.52\xB7Anywhere"
+    Print: "Dungeons/Kit/Abyssal Plain - Built\xB7Glass Domes\xB7Built\xB70.5\xB70.45\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Abyssal Plain - Cave
-    Print: "Dungeons/Kit/Abyssal Plain - Cave\xB7Worm Halls\xB7Cave\xB70.75\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Abyssal Plain - Cave\xB7Worm Halls\xB7Cave\xB70.75\xB70.51\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Abyssal Plain - Open
     Print: "Dungeons/Kit/Abyssal Plain - Open\xB7The Even Dark\xB7Open\xB70.5\xB70.57\xB7Anywhere"
   - Entry: presets/Follow the Lamps
@@ -254,4 +274,4 @@ MonoBehaviour:
   - Entry: presets/Same Tunnel Twice
     Print: "Same Tunnel Twice\xB7It bores in circles. One should hope to be behind it.\xB7Normal\xB71\xB7sand worm\xB7gloomcrawler,void spawn\xB7\xB712\xB73\xB77\xB7Wander\xB72\xB71\xB78\xB70\xB76\xB71\xB70\xB70\xB70.8\xB70\xB70.3\xB70\xB70\xB73.3\xB70|style Cavern|Dungeons/Kit/Abyssal Plain - Cave\xB71\xB7Anywhere\xB7Cave"
   - Entry: presets/The Hollow under the Ooze
-    Print: "The Hollow under the Ooze\xB7One dome was not a dome. It was the top of something.\xB7Normal\xB71\xB7leviathan\xB7drowned one,void spawn\xB7Chapel,Store,Den\xB79\xB75\xB77\xB7Down\xB71\xB73\xB73\xB72\xB70\xB71\xB71\xB70.2\xB71\xB70.3\xB70.7\xB70\xB70\xB78.7\xB73|style Rift|lifts 1|areas 1\xB7|Dungeons/Kit/Abyssal Plain - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Abyssal Plain - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Hollow under the Ooze\xB7One dome was not a dome. It was the top of something.\xB7Normal\xB71\xB7leviathan\xB7drowned one,void spawn\xB7Chapel,Store,Den\xB79\xB75\xB77\xB7Down\xB71\xB73\xB73\xB72\xB70\xB71\xB71\xB70.2\xB71\xB70.3\xB70.7\xB70\xB70\xB78.7\xB73|style Rift|lifts 1|areas 2\xB790|Dungeons/Kit/Abyssal Plain - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Abyssal Plain - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Abyss - Cave\xB70.4\xB7End\xB7Cave"

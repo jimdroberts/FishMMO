@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Pressure Hold
     Form: 0
     Weight: 0.75
-    Share: 0.51
+    Share: 0.47
     Where: 0
   - Kit: Dungeons/Kit/Deep Ocean - Cave
     Name: Nodule Caves
     Form: 1
     Weight: 1
-    Share: 0.42
+    Share: 0.36
     Where: 0
   - Kit: Dungeons/Kit/Deep Ocean - Open
     Name: Lantern Field
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 10
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Deep Ocean - Built
@@ -115,12 +119,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Deep Ocean - Open
@@ -164,12 +172,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Deep Ocean - Cave
@@ -213,22 +225,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
-      AreaKinds: 
+      Moving: 0.5
+      Areas: 2
+      AreaKinds: 510000005200000053000000540000005500000056000000i
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Deep Ocean - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Deep Ocean - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Abyss - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -246,9 +266,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: 'Below the light: pressure doors, lamps that call things, and slow snow.'
   - Entry: kits/Dungeons/Kit/Deep Ocean - Built
-    Print: "Dungeons/Kit/Deep Ocean - Built\xB7Pressure Hold\xB7Built\xB70.75\xB70.51\xB7Anywhere"
+    Print: "Dungeons/Kit/Deep Ocean - Built\xB7Pressure Hold\xB7Built\xB70.75\xB70.47\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Deep Ocean - Cave
-    Print: "Dungeons/Kit/Deep Ocean - Cave\xB7Nodule Caves\xB7Cave\xB71\xB70.42\xB7Anywhere"
+    Print: "Dungeons/Kit/Deep Ocean - Cave\xB7Nodule Caves\xB7Cave\xB71\xB70.36\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Deep Ocean - Open
     Print: "Dungeons/Kit/Deep Ocean - Open\xB7Lantern Field\xB7Open\xB70.25\xB70.75\xB7Anywhere"
   - Entry: presets/Bone Fall
@@ -256,6 +276,6 @@ MonoBehaviour:
   - Entry: presets/Station of the Last Watch
     Print: "Station of the Last Watch\xB7The log's final entry is a knock at the outer door.\xB7Normal\xB71\xB7mindreaver\xB7drowned one,deepfin\xB7Barracks,Study,Store\xB711\xB77\xB77\xB7Down\xB73\xB72\xB71\xB73\xB71\xB72\xB70\xB70.4\xB70.85\xB70\xB70.5\xB70\xB70\xB70\xB71|style Vault|lifts 3|Dungeons/Kit/Deep Ocean - Built\xB70.85\xB7Anywhere\xB7Built|Dungeons/Kit/Deep Ocean - Cave\xB70.15\xB7Deep\xB7Cave"
   - Entry: presets/The Lamp That Calls
-    Print: "The Lamp That Calls\xB7Whoever built it meant it to be seen from a long way down.\xB7Normal\xB71\xB7leviathan\xB7sharkfolk,giant crab\xB7Chapel,Store,Den\xB711\xB710\xB77\xB7Down\xB71\xB75\xB75\xB72\xB74\xB71\xB72\xB70.2\xB71\xB70.3\xB70.7\xB70\xB70\xB78.7\xB73|style Rift|lifts 1|areas 1\xB7|Dungeons/Kit/Deep Ocean - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Deep Ocean - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Lamp That Calls\xB7Whoever built it meant it to be seen from a long way down.\xB7Normal\xB71\xB7leviathan\xB7sharkfolk,giant crab\xB7Chapel,Store,Den\xB711\xB710\xB77\xB7Down\xB71\xB75\xB75\xB72\xB74\xB71\xB72\xB70.2\xB71\xB70.3\xB70.7\xB70\xB70\xB78.7\xB73|style Rift|lifts 1|areas 2\xB781,82,83,84,85,86|Dungeons/Kit/Deep Ocean - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Deep Ocean - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Abyss - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/The Lamplighters
     Print: "The Lamplighters\xB7Put one out and another comes on, a little further down.\xB7Normal\xB71\xB7kraken\xB7squidfolk,wisp\xB7\xB713\xB73\xB79\xB7Wander\xB70\xB75\xB77\xB71\xB75\xB72\xB70\xB70.1\xB70.75\xB70\xB70.5\xB70\xB70\xB78.7\xB74|style Cavern|Dungeons/Kit/Deep Ocean - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Deep Ocean - Built\xB70.35\xB7Middle\xB7Built"

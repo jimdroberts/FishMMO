@@ -146,6 +146,19 @@ namespace FishMMO.Shared
 			int biomeID, byte variantIndex, Scene scene, out string name, out string error);
 	}
 
+	/// <summary>
+	/// An object with a say in its generated name: what it works as, and how the name is fitted where it is kept. Two
+	/// objects that wear one name (a mercenary for hire, and the same one hired) answer alike, or one seed makes two names.
+	/// </summary>
+	public interface IGeneratedNameBearer
+	{
+		/// <summary>The profession a title may be drawn from, when the naming settings give none; null for none.</summary>
+		string NameProfession { get; }
+
+		/// <summary>The generated name as this object shows it.</summary>
+		string FitName(string generated);
+	}
+
 	/// <summary>The installed scene object name source; null without the Naming module, when every object keeps its authored name.</summary>
 	public static class SceneObjectNames
 	{

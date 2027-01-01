@@ -193,7 +193,7 @@ namespace FishMMO.Shared.Dungeons
 				}
 				case AreaMark.Anvil:
 				{
-					float size = Mathf.Min(wide * 0.8f, high * 0.3f);
+					float size = AnvilSize(high, wide);
 					Vector3 A(float x, float y, float z) => at + turn * new Vector3(x * size, y * size, z * size);
 					stone.Block(Rock, A(0f, 0.15f, 0f), new Vector3(0.8f, 0.35f, 0.55f) * size, turn, size * 0.06f);
 					stone.Block(Iron, A(0f, 0.62f, 0f), new Vector3(0.55f, 0.14f, 0.36f) * size, turn, size * 0.05f);

@@ -418,9 +418,19 @@ namespace FishMMO.Shared.Structures.Tools
 			string look = $"{Mathf.RoundToInt(tint.r * 100f)} {Mathf.RoundToInt(tint.g * 100f)} {Mathf.RoundToInt(tint.b * 100f)} {(material.HasProperty(moss) ? Mathf.RoundToInt(material.GetFloat(moss) * 100f) : 0)}";
 			string path = $"{Folder}/Materials/{StructureAssets.FileName(material.name)} {look}.mat", record = $"stand-in material {material.name} {look}";
 			var kept = AssetDatabase.LoadAssetAtPath<Material>(path);
-			if (kept != null && files.Same(record, print)) return kept;
+			if (kept != null && files.Same(record, print))
+			{
+				if (!kept.enableInstancing)
+				{
+					// Saved before props needed it: the client would not draw what wears it.
+					kept.enableInstancing = true;
+					EditorUtility.SetDirty(kept);
+					AssetDatabase.SaveAssetIfDirty(kept);
+				}
+				return kept;
+			}
 			WorldEditorAssets.EnsureFolder($"{Folder}/Materials");
-			var copy = new Material(material) { hideFlags = HideFlags.None };
+			var copy = new Material(material) { hideFlags = HideFlags.None, enableInstancing = true };
 			if (copy.GetTexture("_BaseMap") is Texture2D picture && !AssetDatabase.Contains(picture))
 			{
 				Texture2D saved = Object.Instantiate(picture);

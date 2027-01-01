@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Red Gate Shrine
     Form: 0
     Weight: 0.75
-    Share: 0.55
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Bamboo Forest - Cave
     Name: Foxfire Caves
     Form: 1
     Weight: 0.5
-    Share: 0.7
+    Share: 0.57
     Where: 0
   - Kit: Dungeons/Kit/Bamboo Forest - Open
     Name: Bamboo Court
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Bamboo Forest - Open
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 8
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Bamboo Forest - Built
@@ -168,12 +176,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Bamboo Forest - Cave
@@ -217,22 +229,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Bamboo Forest - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Bamboo Forest - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Jungle Temple - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -250,15 +270,15 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Mossed steps, red gates and quiet rooms with paper walls.
   - Entry: kits/Dungeons/Kit/Bamboo Forest - Built
-    Print: "Dungeons/Kit/Bamboo Forest - Built\xB7Red Gate Shrine\xB7Built\xB70.75\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Bamboo Forest - Built\xB7Red Gate Shrine\xB7Built\xB70.75\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Bamboo Forest - Cave
-    Print: "Dungeons/Kit/Bamboo Forest - Cave\xB7Foxfire Caves\xB7Cave\xB70.5\xB70.7\xB7Anywhere"
+    Print: "Dungeons/Kit/Bamboo Forest - Cave\xB7Foxfire Caves\xB7Cave\xB70.5\xB70.57\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Bamboo Forest - Open
     Print: "Dungeons/Kit/Bamboo Forest - Open\xB7Bamboo Court\xB7Open\xB70.75\xB70.31\xB7Anywhere"
   - Entry: presets/A Thousand Gates
     Print: "A Thousand Gates\xB7Up the hill beneath red gates; count them, or don't.\xB7Normal\xB71\xB7foxfolk\xB7foxfolk,spirit\xB7Chapel,Study\xB716\xB73\xB77\xB7Up\xB72\xB71\xB71\xB73\xB70\xB73\xB77\xB70.15\xB70.95\xB70\xB70.4\xB70\xB70\xB70\xB76|style Monument|lifts 4|Dungeons/Kit/Bamboo Forest - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Bamboo Forest - Built\xB70.45\xB7End\xB7Built"
   - Entry: presets/Behind the Quiet Rooms
-    Print: "Behind the Quiet Rooms\xB7The paper wall at the end has a wind behind it.\xB7Normal\xB71\xB7lantern ghost\xB7foxfolk,wisp\xB7Chapel,Store,Den\xB78\xB79\xB77\xB7Wander\xB72\xB72\xB74\xB72\xB71\xB72\xB71\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 2|areas 1\xB7|Dungeons/Kit/Bamboo Forest - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Bamboo Forest - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "Behind the Quiet Rooms\xB7The paper wall at the end has a wind behind it.\xB7Normal\xB71\xB7lantern ghost\xB7foxfolk,wisp\xB7Chapel,Store,Den\xB78\xB79\xB77\xB7Wander\xB72\xB72\xB74\xB72\xB71\xB72\xB71\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 2|areas 2\xB7|Dungeons/Kit/Bamboo Forest - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Bamboo Forest - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Jungle Temple - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/Fox's Lantern
     Print: "Fox's Lantern\xB7Follow the green light. Do not let it follow you.\xB7Normal\xB71\xB7lantern ghost\xB7foxfolk,wisp\xB7\xB710\xB78\xB76\xB7Wander\xB70\xB73\xB74\xB70\xB73\xB71\xB70\xB70.1\xB70.75\xB70\xB70.5\xB70\xB70\xB70\xB72|style Cavern|Dungeons/Kit/Bamboo Forest - Cave\xB70.75\xB7Anywhere\xB7Cave|Dungeons/Kit/Bamboo Forest - Open\xB70.25\xB7End\xB7Open"
   - Entry: presets/The Paper House

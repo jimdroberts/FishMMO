@@ -147,10 +147,11 @@ namespace FishMMO.Shared
 		internal uint CurrentRemoteTick { get; private set; } = NetworkLoopManager.UnsetTick;
 
 		/// <summary>
-		/// The reconcile pairing of the last replayed step, for <see cref="Weather.WeatherExposureTick"/>: its client tick
-		/// (<see cref="ClientStateTick"/>) and the server tick Nucleus paired it with (<see cref="ServerStateTick"/>), so an
+		/// The tick pairing of the last predicted step, for <see cref="Weather.WeatherExposureTick"/>: its client tick
+		/// (<see cref="ClientStateTick"/>) and the server tick that input is run at (<see cref="ServerStateTick"/>), so an
 		/// input tick maps to the server's as <c>ServerStateTick + (inputTick - ClientStateTick)</c>, live and in replay alike.
-		/// Recorded on every replayed step (the server tick is unset while no state has arrived); unset
+		/// Recorded on every step of the controlling client from what the server says
+		/// (<see cref="CharacterReconcileDataComponent.ServerLead"/>), and before it has, on every replayed one; unset
 		/// (<see cref="NetworkLoopManager.UnsetTick"/>) until the first, and again when the character stops.
 		/// </summary>
 		internal uint ClientStateTick { get; private set; } = NetworkLoopManager.UnsetTick;
@@ -1177,11 +1178,22 @@ namespace FishMMO.Shared
 			}
 
 			CurrentRemoteTick = simulationContext.RemoteTick;
-			if (simulationType == SimulationType.Replayed)
+			if (!isServer)
 			{
-				// The reconcile pairing, for the weather's input-tick mapping (WeatherExposureTick) and the posed world below.
-				ClientStateTick = stepDelta.Tick;
-				ServerStateTick = simulationContext.RemoteTick;
+				/* The tick pairing, for the weather's input-tick mapping (WeatherExposureTick) and the posed world below: the server
+				 * tick this very input is run at, as the server says. A replayed step's remote tick is not that: it is the tick of
+				 * the state that had arrived, a round trip earlier, and a lift predicted by it stands where it was then. It serves
+				 * until the server has said. */
+				if (isOwner && Component1.TryGetServerTick(stepDelta.Tick, out uint runAt))
+				{
+					ClientStateTick = stepDelta.Tick;
+					ServerStateTick = runAt;
+				}
+				else if (simulationType == SimulationType.Replayed)
+				{
+					ClientStateTick = stepDelta.Tick;
+					ServerStateTick = simulationContext.RemoteTick;
+				}
 			}
 			if (!isServer)
 			{
@@ -1597,6 +1609,10 @@ namespace FishMMO.Shared
 			{
 				writtenFrame = frame;
 				hasWrittenFrame = true;
+				if (hasControllerTickOffset)
+				{
+					Component1.TellServerLead(unchecked((uint)-controllerTickOffset));
+				}
 			}
 			Component3.Position.Value = frame.MotorState.Position;
 			Component3.Rotation.Value = frame.MotorState.Rotation;

@@ -29,12 +29,15 @@ namespace FishMMO.Shared.Dungeons
 		private readonly Button mapTab, solidTab, kitsTab, buildButton;
 		private readonly List<Button> needsOne = new List<Button>();
 		private readonly Label line, sub;
+		private TextField seedField, keepName;
 		/// <summary>The designs' files, in the order of the list: the designs themselves may be unloaded when a scene is opened.</summary>
 		private List<string> listed = new List<string>();
 		private RandomDungeonDesign shown;
 		private string shownPath;
 		private RandomDungeon dungeon;
 		private ulong fresh = 1;
+		/// <summary>The seed somebody typed in, of a run they were in; null for one that this page picks.</summary>
+		private ulong? wanted;
 		private bool inside, solidStale = true;
 		/// <summary>Who finds no room in each variant, and the design it was worked out for.</summary>
 		private List<string>[] cramped = Array.Empty<List<string>>();
@@ -56,6 +59,7 @@ namespace FishMMO.Shared.Dungeons
 
 		/// <summary>The design shown, for tests.</summary>
 		internal RandomDungeonDesign Design => design;
+		internal RandomDungeon Dungeon => dungeon;
 
 		public DungeonRandomView(DungeonsPage page)
 		{
@@ -115,6 +119,9 @@ namespace FishMMO.Shared.Dungeons
 				List<DungeonKit> kits = design.Variants[one.Variant].Kits;
 				page.Film(DungeonRandomLibrary.Title(design), () => new DungeonPreview(one.Plan, kits, one.Build));
 			}));
+			Button keep = Press(bar, "Make this a scene", "Keeps the dungeon shown: it gets a design and a scene of its own, to be changed as you like and played as it is.", Keep);
+			keep.AddToClassList("dungeons-go");
+			needsOne.Add(keep);
 			buildButton = Press(bar, "Build its scene", "Makes the small scene its runs happen in, and everything entrances and the server need.", Build);
 			buildButton.AddToClassList("dungeons-go");
 			needsOne.Add(buildButton);
@@ -164,6 +171,7 @@ namespace FishMMO.Shared.Dungeons
 		public void Select(RandomDungeonDesign chosen)
 		{
 			Save();
+			wanted = design == chosen ? wanted : null;
 			design = chosen;
 			SessionState.SetString(SelectedKey, design != null ? AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(design)) : string.Empty);
 			Refresh();
@@ -297,7 +305,7 @@ namespace FishMMO.Shared.Dungeons
 				List<string> wrong = RandomDungeonCheck.Problems(design);
 				try
 				{
-					dungeon = wrong.Count == 0 ? RandomDungeonCheck.Plan(design, SeedShown(design, DateTime.UtcNow, fresh)) : null;
+					dungeon = wrong.Count == 0 ? RandomDungeonCheck.Plan(design, wanted ?? SeedShown(design, DateTime.UtcNow, fresh)) : null;
 					problem = dungeon == null ? design.Variants.Count == 0 ? "It has no dungeons to turn into yet. Add some on the right." : string.Join("\n", wrong) : null;
 				}
 				catch (InvalidOperationException e)
@@ -309,6 +317,7 @@ namespace FishMMO.Shared.Dungeons
 			{
 				button.SetEnabled(dungeon != null);
 			}
+			ShowSeed();
 			Show(kitsTab, !inside);
 			if (dungeon == null)
 			{
@@ -362,6 +371,7 @@ namespace FishMMO.Shared.Dungeons
 
 		private void Another()
 		{
+			wanted = null;
 			fresh = (ulong)DungeonDesignLibrary.RandomSeed((long)fresh);
 			if (design.Changes == RandomDungeonSeedRule.EveryRun)
 			{
@@ -469,9 +479,10 @@ namespace FishMMO.Shared.Dungeons
 			}
 			LookForRoom();
 			NameControls(Section(controls, "1 Name"));
-			ChangeControls(Section(controls, "2 How often it changes"));
-			VariantControls(Section(controls, "3 What it can turn into"));
-			VisualElement who = Section(controls, "4 Who lives there");
+			KeepControls(Section(controls, "2 The one shown"));
+			ChangeControls(Section(controls, "3 How often it changes"));
+			VariantControls(Section(controls, "4 What it can turn into"));
+			VisualElement who = Section(controls, "5 Who lives there");
 			Text(who, "Used by every dungeon above that has nobody of its own. After you change who lives here, or for what size a dungeon is made, build its scene again: the server only knows what was built.", "dungeons-small");
 			RaceList(who, d => d.Races, "No one chosen: whoever the kits are the home of.");
 			BossRace(who, d => d.BossRace, (d, race) => d.BossRace = race, "The same as the others.");
@@ -510,6 +521,52 @@ namespace FishMMO.Shared.Dungeons
 					}
 				});
 			}
+		}
+
+		// ── Keeping one ───────────────────────────────────────────────
+
+		private void KeepControls(VisualElement section)
+		{
+			seedField = new TextField("Its seed") { isDelayed = true, tooltip = "Type or paste the seed of a run you liked to see that dungeon. In the game, \"/gm dungeon\" tells a game master the seed of the one they are in; the server's log has it too." };
+			seedField.RegisterValueChangedCallback(evt =>
+			{
+				if (!Want(evt.newValue))
+				{
+					page.Say("dungeons-notice--bad", "A seed is a whole number, such as 48151623.", null);
+					ShowSeed();
+				}
+			});
+			section.Add(seedField);
+			keepName = new TextField("Name") { value = string.Empty, tooltip = "What it is called as a dungeon of its own. Left empty it takes this one's name and the end of the seed." };
+			section.Add(keepName);
+			Button keep = Press(section, "Make this a scene", "Keeps the dungeon shown: it gets a design and a scene of its own.", Keep);
+			keep.AddToClassList("dungeons-go");
+			Text(section, "It stays as it is now, whatever becomes of this random dungeon. You find it under \"My dungeons\".", "dungeons-small");
+			ShowSeed();
+		}
+
+		/// <summary>Shows the dungeon of a seed somebody typed in. Returns whether it is one.</summary>
+		public bool Want(string typed)
+		{
+			if (!ulong.TryParse((typed ?? string.Empty).Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out ulong seed))
+			{
+				return false;
+			}
+			wanted = seed;
+			Plan();
+			return true;
+		}
+
+		private void ShowSeed() => seedField?.SetValueWithoutNotify(dungeon != null ? dungeon.Seed.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty);
+
+		private void Keep()
+		{
+			if (dungeon == null)
+			{
+				return;
+			}
+			Save();
+			page.Keep(design, dungeon, keepName?.value);
 		}
 
 		private static string ScenePath(RandomDungeonDesign design)
@@ -590,6 +647,7 @@ namespace FishMMO.Shared.Dungeons
 					if (design.VariantOf(SeedShown(design, DateTime.UtcNow, fresh + i)) == index)
 					{
 						fresh += i;
+						wanted = null;
 						Plan();
 						return;
 					}

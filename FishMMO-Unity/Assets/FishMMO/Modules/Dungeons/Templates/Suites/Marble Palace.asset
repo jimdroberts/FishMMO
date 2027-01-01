@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: White Apartments
     Form: 0
     Weight: 1
-    Share: 0.57
+    Share: 0.54
     Where: 0
   - Kit: Dungeons/Kit/Marble Palace - Cave
     Name: The Quarry Beneath
     Form: 1
     Weight: 0.75
-    Share: 0.45
+    Share: 0.36
     Where: 0
   - Kit: Dungeons/Kit/Marble Palace - Open
     Name: Peristyle
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 8
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Marble Palace - Built
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 10
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Marble Palace - Built
@@ -168,12 +176,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Marble Palace - Cave
@@ -223,22 +235,30 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
-      AreaKinds: 
+      Moving: 0.5
+      Areas: 3
+      AreaKinds: 510000005200000053000000540000005500000056000000i
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Marble Palace - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Marble Palace - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Ice Palace - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -256,9 +276,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Colonnades, baths and a treasury under a white palace.
   - Entry: kits/Dungeons/Kit/Marble Palace - Built
-    Print: "Dungeons/Kit/Marble Palace - Built\xB7White Apartments\xB7Built\xB71\xB70.57\xB7Anywhere"
+    Print: "Dungeons/Kit/Marble Palace - Built\xB7White Apartments\xB7Built\xB71\xB70.54\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Marble Palace - Cave
-    Print: "Dungeons/Kit/Marble Palace - Cave\xB7The Quarry Beneath\xB7Cave\xB70.75\xB70.45\xB7Anywhere"
+    Print: "Dungeons/Kit/Marble Palace - Cave\xB7The Quarry Beneath\xB7Cave\xB70.75\xB70.36\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Marble Palace - Open
     Print: "Dungeons/Kit/Marble Palace - Open\xB7Peristyle\xB7Open\xB70.25\xB70.35\xB7Middle"
   - Entry: presets/Quarry Stairs
@@ -268,4 +288,4 @@ MonoBehaviour:
   - Entry: presets/The Statue Walk
     Print: "The Statue Walk\xB7Nobody has seen them move. Everybody has counted twice.\xB7Normal\xB71\xB7angel\xB7living statue,celestial\xB7Library,Chapel\xB712\xB75\xB76\xB7Up\xB72\xB74\xB70\xB71\xB70\xB72\xB76\xB70.45\xB71.45\xB70\xB70.1\xB70\xB70\xB70\xB74|style Court|lifts 2|Dungeons/Kit/Marble Palace - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Marble Palace - Open\xB70.35\xB7Middle\xB7Open"
   - Entry: presets/The White Descent
-    Print: "The White Descent\xB7The stairs are for show. There are nine hundred of them, and they show it well.\xB7Normal\xB71\xB7gorgon\xB7animated armor,mimic\xB7Chapel,Store,Den\xB78\xB79\xB76\xB7Down\xB71\xB72\xB73\xB71\xB73\xB72\xB76\xB70.1\xB71\xB70.6\xB70.7\xB70\xB70\xB70\xB73|style Cavern|lifts 1|areas 1\xB7|Dungeons/Kit/Marble Palace - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Marble Palace - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The White Descent\xB7The stairs are for show. There are nine hundred of them, and they show it well.\xB7Normal\xB71\xB7gorgon\xB7animated armor,mimic\xB7Chapel,Store,Den\xB78\xB79\xB76\xB7Down\xB71\xB72\xB73\xB71\xB73\xB72\xB76\xB70.1\xB71\xB70.6\xB70.7\xB70\xB70\xB70\xB73|style Cavern|lifts 1|areas 3\xB781,82,83,84,85,86|Dungeons/Kit/Marble Palace - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Marble Palace - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Ice Palace - Cave\xB70.4\xB7End\xB7Cave"

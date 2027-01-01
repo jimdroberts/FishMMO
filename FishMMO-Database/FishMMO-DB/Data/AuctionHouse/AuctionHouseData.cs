@@ -16,6 +16,8 @@ namespace FishMMO.Database.Data
 		public int ItemTemplateID { get; set; }
 		/// <summary>The item's generation seed.</summary>
 		public int ItemSeed { get; set; }
+		/// <summary>The colour the item is dyed, packed; 0 for its own colours.</summary>
+		public int ItemDye { get; set; }
 		/// <summary>The item's name (lower case), as searched.</summary>
 		public string ItemName { get; set; } = string.Empty;
 		/// <summary>The browse category.</summary>
@@ -43,6 +45,8 @@ namespace FishMMO.Database.Data
 		public int ItemTemplateID { get; set; }
 		/// <summary>The item's generation seed.</summary>
 		public int ItemSeed { get; set; }
+		/// <summary>The colour the item is dyed, packed; 0 for its own colours.</summary>
+		public int ItemDye { get; set; }
 		/// <summary>The item's name, lower case.</summary>
 		public string ItemName { get; set; } = string.Empty;
 		/// <summary>The browse category.</summary>

@@ -62,6 +62,22 @@ A dungeon can be made for a race: it is then built up to three times larger, so 
 
 A random design holds one or more dungeons it can turn into. A run gets a seed; the server and every player make the same dungeon from it. **Try 100 seeds** makes a hundred and says whether each can be finished.
 
+### Keeping one
+
+**Make this a scene** turns the dungeon shown into one of your own, with the same rooms, kits and creatures. It gets a design under **My dungeons** and a scene, and never changes unless you change it. To keep one you met in the game, type its seed under **The one shown**: `/gm dungeon` says the seed of the dungeon you stand in, and the server writes it to its log. A seed gives the same dungeon only while the random design is as it was.
+
+## Changing a built dungeon
+
+Open its scene and change it. Building it again keeps what you changed.
+
+| What | How |
+| --- | --- |
+| Walls, floors, furniture | **Unpack** under **By hand** stands every piece in the scene as a prefab. Move, exchange, add or remove them, then press **Pack**. |
+| Doors, seals, levers, traps, chests, creatures | Change them in the scene at any time, or take them out. |
+| Your own things | Add them under `Dungeon`, or anywhere in the scene. What lies under `Exterior (yours)` stays even when the rest is thrown away. |
+
+The changes are kept with the design. A change that no longer fits, because another seed or other settings moved the rooms, is left out; the page asks before that happens and names it afterwards. The light, the boundary, the ground outside and the walkable ground are always made anew. **Forget my changes** goes back to the dungeon as the generator lays it.
+
 ## What is in a dungeon
 
 | Part | How it works |
@@ -80,6 +96,7 @@ A random design holds one or more dungeons it can turn into. A run gets a seed; 
 | Doors | A shut door stops creatures and their sight. |
 | Creatures | From the design, or fitting the theme. The boss's death completes the run. |
 | Way out | An arch in the first room and one behind the boss. |
+| Map | Drawn on the player's machine from the plan (`Client/DungeonFloorMap`), a floor at a time: rooms, corridors, stairs, water, and locked doors in their colour. A secret room stays off it until somebody has been in. |
 
 ## Great caverns
 
@@ -119,6 +136,7 @@ Both work in any scene, not only in dungeons:
 | `Generation/Layout` | The plan: rooms, corridors, stairs, locks, and the checks that it can be played. Plain C#, no scene. |
 | `Generation/Geometry` | Which piece stands where, furniture, traps, and the proof that the dungeon can be walked and finished. Plain C#, no scene; runs on worker threads. |
 | `Runtime` | The kit, the built dungeon as a few kilobytes of pieces, its light and air, random dungeons. |
+| `Client` | Its light in the render pipeline, and its map. |
 | `Editor` | Building the scene, its land, materials and place in the atlas. |
 | `Editor/Kit` | The pieces (`Built*`, `Cave*`, `Open*`), the recipes of kits, their prefabs, and `DungeonFit`: whether a piece fits and whether a whole dungeon has gaps. |
 | `Editor/Suites` | The kits and ready-made dungeons of every biome. |

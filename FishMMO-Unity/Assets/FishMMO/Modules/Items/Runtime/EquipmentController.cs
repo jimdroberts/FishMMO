@@ -48,6 +48,8 @@ namespace FishMMO.Shared
 		/// <inheritdoc />
 		public event Action<IEquipmentController, EquipmentChange> OnServerEquipmentChanged;
 		/// <inheritdoc />
+		public event Action<Item, ItemSlot> OnItemDyed;
+		/// <inheritdoc />
 		public event Action OnLightChanged;
 
 		/// <inheritdoc />
@@ -562,6 +564,7 @@ namespace FishMMO.Shared
 						Slot = (byte)slot,
 						Seed = data.Seed,
 						ItemID = data.InstanceID,
+						Dye = data.Dye,
 					};
 				}
 			}
@@ -745,7 +748,7 @@ namespace FishMMO.Shared
 					{
 						Log.Warning("EquipmentController",
 							$"Reconcile names item {entry.ItemID} (template {entry.TemplateID}) in socket {slot}, but this client holds no such item; materialising it.");
-						newItem = new Item(entry.ItemID, entry.Seed, entry.TemplateID, 1); // Equipment items are never stackable
+						newItem = new Item(entry.ItemID, entry.Seed, entry.TemplateID, 1, entry.Dye); // Equipment items are never stackable
 					}
 
 					SetItemSlot(newItem, slot);
@@ -1365,6 +1368,7 @@ namespace FishMMO.Shared
 			{
 				TemplateID = item.Template.ID,
 				Seed = item.IsGenerated ? item.Generator.Seed : 0,
+				Dye = item.Dye,
 			};
 		}
 
@@ -1389,6 +1393,7 @@ namespace FishMMO.Shared
 				{
 					ReadOwnedSlots(component);
 				}
+				ReadOwnedDyes(component);
 				return;
 			}
 
@@ -1398,6 +1403,25 @@ namespace FishMMO.Shared
 			ownedSlotsRead = false;
 			ReadObservedSlots(component, isSpawn);
 			ShowLight((LightHand)component.LightHand.Value);
+		}
+
+		/// <summary>
+		/// Owner: gives each worn item the dye the server has for it. Only the item the server names is touched, and nothing is
+		/// moved: which item is in a socket stays the reconcile's.
+		/// </summary>
+		private void ReadOwnedDyes(EquipmentControllerComponent component)
+		{
+			for (int i = 0; i < Items.Count; ++i)
+			{
+				Item item = Items[i];
+				if (item != null && item.ID != 0 &&
+					component.Slots.TryGetValue(i, out ItemContainerSlotData data) &&
+					data.InstanceID == item.ID &&
+					item.SetDye(data.Dye))
+				{
+					OnItemDyed?.Invoke(item, (ItemSlot)i);
+				}
+			}
 		}
 
 		/// <summary>Server: shows everyone else the hand the character's own client says its light is in.</summary>
@@ -1477,7 +1501,7 @@ namespace FishMMO.Shared
 					continue;
 				}
 
-				Item item = new Item(data.InstanceID, data.Seed, template, data.StackSize);
+				Item item = new Item(data.InstanceID, data.Seed, template, data.StackSize, data.Dye);
 
 				/* A refused slot must not be equipped: that would apply the item's generated
 				 * attribute modifiers to the character while the item itself lived in no container,
@@ -1540,7 +1564,7 @@ namespace FishMMO.Shared
 		{
 			if (observedSlots.TryGetValue((byte)slot, out EquipmentObservedSlotData data))
 			{
-				ApplyObservedSlot(slot, data.TemplateID, data.Seed);
+				ApplyObservedSlot(slot, data.TemplateID, data.Seed, data.Dye);
 			}
 			else
 			{
@@ -1561,7 +1585,8 @@ namespace FishMMO.Shared
 		/// <param name="slot">Equipment slot index.</param>
 		/// <param name="templateID">Template now in the slot, or 0 for empty.</param>
 		/// <param name="seed">Generation seed of the item now in the slot.</param>
-		internal void ApplyObservedSlot(int slot, int templateID, int seed)
+		/// <param name="dye">The colour the item now in the slot is dyed.</param>
+		internal void ApplyObservedSlot(int slot, int templateID, int seed, int dye = ItemDye.None)
 		{
 			if (!IsValidSlot(slot))
 			{
@@ -1585,6 +1610,10 @@ namespace FishMMO.Shared
 				current.Template.ID == templateID &&
 				(current.IsGenerated ? current.Generator.Seed : 0) == seed)
 			{
+				if (current.SetDye(dye))
+				{
+					OnItemDyed?.Invoke(current, (ItemSlot)slot);
+				}
 				return;
 			}
 
@@ -1605,7 +1634,7 @@ namespace FishMMO.Shared
 				DetachFromSlot(current, (byte)slot, applyAttributeModifiers: false);
 			}
 
-			Item item = new Item(0, seed, template, 1);
+			Item item = new Item(0, seed, template, 1, dye);
 			if (!SetItemSlot(item, slot))
 			{
 				return;
@@ -1913,7 +1942,7 @@ namespace FishMMO.Shared
 
 	/// <summary>
 	/// What one equipment slot holds, as an observer receives it (<see cref="EquipmentControllerComponent.ObservedSlots"/>):
-	/// the template and seed that choose a mesh.
+	/// the template and seed that choose a mesh, and its dye.
 	/// </summary>
 	[NetworkType]
 	public struct EquipmentObservedSlotData
@@ -1922,6 +1951,8 @@ namespace FishMMO.Shared
 		public int TemplateID;
 		/// <summary>Generation seed of the item in the slot (0 when not generated).</summary>
 		public int Seed;
+		/// <summary>The colour the item is dyed (<see cref="ItemDye"/>); 0 for its own colours.</summary>
+		public int Dye;
 	}
 
 	/// <summary>

@@ -13,6 +13,17 @@ namespace FishMMO.UnitTests
 	public class TeleportTests
 	{
 		[Test]
+		public void AnObjectsShownName_LeavesOutTheNumberOfItsSite_AndNothingElse()
+		{
+			Assert.AreEqual("The Old Mine Dungeon Entrance", TeleporterKey.Shown("The Old Mine Dungeon Entrance [3dbdb5bc](Clone)"));
+			foreach (string kept in new[] { "Chest", "Chest [12]", "Gate [Westgate]", "Gate [WESTGATE]", "[3dbdb5bc]", string.Empty })
+			{
+				Assert.AreEqual(kept, TeleporterKey.Shown(kept));
+			}
+			Assert.AreEqual("Gate [3dbdb5bc]", TeleporterKey.Normalize("Gate [3dbdb5bc]"), "the key keeps it");
+		}
+
+		[Test]
 		public void TeleporterKey_TrimsAndStripsEveryCloneSuffix()
 		{
 			Assert.AreEqual("Teleporter", TeleporterKey.Normalize("Teleporter"));

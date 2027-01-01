@@ -41,13 +41,17 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		/// <summary>Quantity offered.</summary>
 		public readonly uint Amount;
 
-		public TradeOffer(int slot, long itemID, int templateID, int seed, uint amount)
+		/// <summary>The colour the item is dyed, for the partner's tooltip.</summary>
+		public readonly int Dye;
+
+		public TradeOffer(int slot, long itemID, int templateID, int seed, uint amount, int dye = ItemDye.None)
 		{
 			Slot = slot;
 			ItemID = itemID;
 			TemplateID = templateID;
 			Seed = seed;
 			Amount = amount;
+			Dye = dye;
 		}
 
 		/// <summary>The wire form of this offer.</summary>
@@ -60,6 +64,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				TemplateID = TemplateID,
 				Seed = Seed,
 				Amount = Amount,
+				Dye = Dye,
 			};
 		}
 	}

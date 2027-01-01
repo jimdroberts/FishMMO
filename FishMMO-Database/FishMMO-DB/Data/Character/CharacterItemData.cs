@@ -50,14 +50,17 @@ namespace FishMMO.Database.Data
 		/// <summary>Stack amount.</summary>
 		public readonly uint Amount;
 
+		/// <summary>The colour it is dyed, packed (<c>FishMMO.Shared.ItemDye</c>); 0 for its own colours.</summary>
+		public readonly int Dye;
+
 		long IVersioned<CharacterItemData>.Version => Version;
 
-		public CharacterItemData(long id, long characterID, ItemContainerType container, int templateID, int slot, int seed, uint amount)
-			: this(id, version: 0, characterID, container, templateID, slot, seed, amount)
+		public CharacterItemData(long id, long characterID, ItemContainerType container, int templateID, int slot, int seed, uint amount, int dye)
+			: this(id, version: 0, characterID, container, templateID, slot, seed, amount, dye)
 		{
 		}
 
-		public CharacterItemData(long id, long version, long characterID, ItemContainerType container, int templateID, int slot, int seed, uint amount)
+		public CharacterItemData(long id, long version, long characterID, ItemContainerType container, int templateID, int slot, int seed, uint amount, int dye)
 		{
 			ID = id;
 			Version = version;
@@ -67,11 +70,12 @@ namespace FishMMO.Database.Data
 			Slot = slot;
 			Seed = seed;
 			Amount = amount;
+			Dye = dye;
 		}
 
 		public CharacterItemData WithVersion(long newVersion)
 		{
-			return new CharacterItemData(ID, newVersion, CharacterID, Container, TemplateID, Slot, Seed, Amount);
+			return new CharacterItemData(ID, newVersion, CharacterID, Container, TemplateID, Slot, Seed, Amount, Dye);
 		}
 
 		/// <summary>The same row with a database-assigned <see cref="ID"/> filled in.</summary>
@@ -82,7 +86,7 @@ namespace FishMMO.Database.Data
 		/// </remarks>
 		public CharacterItemData WithID(long newID)
 		{
-			return new CharacterItemData(newID, Version, CharacterID, Container, TemplateID, Slot, Seed, Amount);
+			return new CharacterItemData(newID, Version, CharacterID, Container, TemplateID, Slot, Seed, Amount, Dye);
 		}
 	}
 }

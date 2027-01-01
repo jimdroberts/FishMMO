@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Hadal Sanctum
     Form: 0
     Weight: 0.75
-    Share: 0.68
+    Share: 0.6
     Where: 0
   - Kit: Dungeons/Kit/Abyss - Cave
     Name: Seep Vents
     Form: 1
     Weight: 0.75
-    Share: 0.51
+    Share: 0.46
     Where: 0
   - Kit: Dungeons/Kit/Abyss - Open
     Name: Processional
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Abyss - Open
@@ -117,12 +121,16 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Abyss - Built
@@ -168,12 +176,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Abyss - Cave
@@ -217,22 +229,30 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Abyss - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Abyss - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Subsurface Ocean Vent - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -250,9 +270,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: 'The trench: serpentine walls, cold seeps, and a paved way going down.'
   - Entry: kits/Dungeons/Kit/Abyss - Built
-    Print: "Dungeons/Kit/Abyss - Built\xB7Hadal Sanctum\xB7Built\xB70.75\xB70.68\xB7Anywhere"
+    Print: "Dungeons/Kit/Abyss - Built\xB7Hadal Sanctum\xB7Built\xB70.75\xB70.6\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Abyss - Cave
-    Print: "Dungeons/Kit/Abyss - Cave\xB7Seep Vents\xB7Cave\xB70.75\xB70.51\xB7Anywhere"
+    Print: "Dungeons/Kit/Abyss - Cave\xB7Seep Vents\xB7Cave\xB70.75\xB70.46\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Abyss - Open
     Print: "Dungeons/Kit/Abyss - Open\xB7Processional\xB7Open\xB70.5\xB70.2\xB7Start"
   - Entry: presets/Burning Ice
@@ -262,4 +282,4 @@ MonoBehaviour:
   - Entry: presets/The Sleeper's House
     Print: "The Sleeper's House\xB7Do not wake it. Do not listen to it, either.\xB7Normal\xB71\xB7abyssal dreamer\xB7abyssal dreamer,brain leech\xB7Chapel,Library,Tomb\xB710\xB79\xB76\xB7Down\xB72\xB77\xB70\xB71\xB70\xB72\xB70\xB70.6\xB71.45\xB70\xB70.25\xB74.4\xB70\xB70\xB70|style Monument|lifts 2|Dungeons/Kit/Abyss - Built\xB71\xB7Anywhere\xB7Built"
   - Entry: presets/Where the Trench Goes On
-    Print: "Where the Trench Goes On\xB7The paved way does not stop at the bottom. It only gets wider.\xB7Normal\xB71\xB7leviathan\xB7abyssal dreamer,deep grasper\xB7Chapel,Store,Den\xB78\xB74\xB76\xB7Down\xB70\xB72\xB73\xB71\xB70\xB71\xB71\xB70.1\xB71\xB70.2\xB70.7\xB74.4\xB70\xB78.7\xB73|style Cavern|areas 1\xB7|Dungeons/Kit/Abyss - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Abyss - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "Where the Trench Goes On\xB7The paved way does not stop at the bottom. It only gets wider.\xB7Normal\xB71\xB7leviathan\xB7abyssal dreamer,deep grasper\xB7Chapel,Store,Den\xB78\xB74\xB76\xB7Down\xB70\xB72\xB73\xB71\xB70\xB71\xB71\xB70.1\xB71\xB70.2\xB70.7\xB74.4\xB70\xB78.7\xB73|style Cavern|areas 2\xB7|Dungeons/Kit/Abyss - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Abyss - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Subsurface Ocean Vent - Built\xB70.4\xB7End\xB7Built"

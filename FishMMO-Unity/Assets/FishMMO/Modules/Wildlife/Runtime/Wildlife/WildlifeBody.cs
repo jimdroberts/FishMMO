@@ -1,4 +1,5 @@
 using UnityEngine;
+using FishMMO.Shared.Weather;
 
 namespace FishMMO.Shared
 {
@@ -130,6 +131,7 @@ namespace FishMMO.Shared
 			bodyRenderer.sharedMaterial = species.Material;
 			bodyRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
 			BaseCharacter.ApplyVisualLayer(body);
+			CarriedSnow.Dress(bodyRenderer);
 			block = new MaterialPropertyBlock();
 		}
 

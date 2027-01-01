@@ -26,6 +26,9 @@ namespace FishMMO.Database.Data
 		/// <summary>Currency attached to the mail.</summary>
 		public readonly int CurrencyAmount;
 
+		/// <summary>The colour the attached item is dyed, packed; 0 for its own colours.</summary>
+		public readonly int ItemDye;
+
 		/// <summary>
 		/// Initializes a claimed attachment.
 		/// </summary>
@@ -33,12 +36,14 @@ namespace FishMMO.Database.Data
 		/// <param name="itemSeed">Generation seed of the attached item.</param>
 		/// <param name="itemAmount">Stack size of the attached item.</param>
 		/// <param name="currencyAmount">Currency attached to the mail.</param>
-		public CharacterMailAttachmentData(int itemTemplateID, int itemSeed, uint itemAmount, int currencyAmount)
+		/// <param name="itemDye">Packed dye of the attached item, or 0.</param>
+		public CharacterMailAttachmentData(int itemTemplateID, int itemSeed, uint itemAmount, int currencyAmount, int itemDye)
 		{
 			ItemTemplateID = itemTemplateID;
 			ItemSeed = itemSeed;
 			ItemAmount = itemAmount;
 			CurrencyAmount = currencyAmount;
+			ItemDye = itemDye;
 		}
 
 		/// <summary>True when this attachment carries an item or any currency.</summary>

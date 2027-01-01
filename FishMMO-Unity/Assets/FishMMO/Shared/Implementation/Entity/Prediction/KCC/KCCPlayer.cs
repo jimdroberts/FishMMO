@@ -689,36 +689,37 @@ namespace FishMMO.Shared
 		/// </remarks>
 		private void CarryOnBlankTick(uint tick)
 		{
-			if (!base.IsServerStarted || Motor == null || base.NetworkLoopManager is null || !Motor.GroundingStatus.IsStableOnGround)
-			{
-				return;
-			}
-			// Read once: the server's clock, already checked above (each read is a chain of network property calls).
-			double tickDelta = base.NetworkLoopManager.TickDelta();
-			float deltaTime = (float)tickDelta;
-			Vector3 velocity;
-			float turn = 0f;
-			if (RidesPlatform)
-			{
-				velocity = currentPlatform.LastCompletedTickVelocity;
-			}
-			else
-			{
-				uint waterTick = ResolveWaterTick(true, tick);
-				if (!FloatingBoats.TryGetCarry(gameObject.scene, waterTick, tickDelta, transform.position, deltaTime,
-						out velocity, out turn, out _) &&
-					!Lift.TryGetCarry(gameObject.scene, waterTick, tickDelta, transform.position, deltaTime, out velocity))
-				{
-					return;
-				}
-			}
-			if (velocity.sqrMagnitude < 1e-10f && turn == 0f)
+			if (!base.IsServerStarted || Motor == null || base.NetworkLoopManager is null)
 			{
 				return;
 			}
 			// Once per server tick, shared with the step's own carry (see the ship branch of OnReplicate).
 			uint carryTick = ResolveWaterTick(true, tick);
 			if (hasLastServerCarryTick && lastServerCarryTick == carryTick)
+			{
+				return;
+			}
+			// Read once: the server's clock, already checked above (each read is a chain of network property calls).
+			double tickDelta = base.NetworkLoopManager.TickDelta();
+			float deltaTime = (float)tickDelta;
+			Vector3 velocity = Vector3.zero, push = Vector3.zero;
+			float turn = 0f;
+			bool stands = Motor.GroundingStatus.IsStableOnGround;
+			if (RidesPlatform)
+			{
+				velocity = stands ? currentPlatform.LastCompletedTickVelocity : Vector3.zero;
+			}
+			else
+			{
+				Vector3 feet = transform.position;
+				if (stands && !FloatingBoats.TryGetCarry(gameObject.scene, carryTick, tickDelta, feet, deltaTime, out velocity, out turn, out _))
+				{
+					Lift.TryGetCarry(gameObject.scene, carryTick, tickDelta, feet, deltaTime, out velocity);
+				}
+				// A lift that comes up under the body, or against it, takes it along whatever it stands on.
+				Lift.TryPush(gameObject.scene, carryTick, tickDelta, Motor, feet, out push);
+			}
+			if (velocity.sqrMagnitude < 1e-10f && turn == 0f && push == Vector3.zero)
 			{
 				return;
 			}
@@ -730,7 +731,8 @@ namespace FishMMO.Shared
 			{
 				rotation = Quaternion.AngleAxis(turn, Vector3.up) * rotation;
 			}
-			Motor.SetPositionAndRotation(Motor.TransientPosition + ClearCarry(velocity * deltaTime), rotation);
+			Vector3 from = Motor.TransientPosition + push;
+			Motor.SetPositionAndRotation(from + ClearCarry(from, velocity * deltaTime), rotation);
 			// Moved without a step: the published pose follows, marked as a carry (the velocity is the last step's).
 			PublishMotorState(tick, FishMMO.Core.MotorStateFlags.Carried);
 		}
@@ -738,7 +740,7 @@ namespace FishMMO.Shared
 		/// <summary>
 		/// The synced tick the water (and the weather) is read at for an input tick: the one conversion
 		/// <see cref="FishMMO.Shared.Weather.WeatherExposureTick"/> makes, from the server's own tick on the server and from the
-		/// controller's reconcile pairing (<see cref="CharacterPredictionController.ClientStateTick"/>,
+		/// controller's tick pairing (<see cref="CharacterPredictionController.ClientStateTick"/>,
 		/// <see cref="CharacterPredictionController.ServerStateTick"/>) on a client, correct live and on a replay.
 		/// </summary>
 		/// <param name="isServer">True on the server, which owns the clock.</param>
@@ -772,7 +774,7 @@ namespace FishMMO.Shared
 		/// possibly on the far side. The deck itself (everything under the root of the collider the body stands on) moves
 		/// with the rider and is not in the way.
 		/// </remarks>
-		private Vector3 ClearCarry(Vector3 displacement)
+		private Vector3 ClearCarry(Vector3 from, Vector3 displacement)
 		{
 			float distance = displacement.magnitude;
 			CapsuleCollider capsule = Motor.Capsule;
@@ -788,7 +790,7 @@ namespace FishMMO.Shared
 			float half = Mathf.Max(0f, capsule.height * Mathf.Abs(scale.y) * 0.5f - radius);
 			Vector3 up = Motor.CharacterUp;
 			// Lifted by the skin so the floor it stands on is not met at once.
-			Vector3 centre = Motor.TransientPosition + Motor.TransientRotation * capsule.center + up * Skin;
+			Vector3 centre = from + Motor.TransientRotation * capsule.center + up * Skin;
 			Vector3 bottom = centre - up * half;
 			Vector3 top = centre + up * half;
 
@@ -1111,13 +1113,19 @@ namespace FishMMO.Shared
 					}
 					/* Once per tick on the server, whose water tick is its own clock: a second input run in the same tick (a
 					 * queue being drained) reads the same pose change, and the rider was carried twice by one tick of the deck. */
+					bool carriedAlready = isServer && hasLastServerCarryTick && lastServerCarryTick == CharacterController.WaterTick;
+					if (carriedAlready)
+					{
+						platformVelocity = Vector3.zero;
+						platformTurn = 0f;
+					}
+					// What a lift's deck and sides do to the body comes before the step: it starts from where they took it.
+					else if (Lift.TryPush(stepScene, CharacterController.WaterTick, tickDelta, Motor, feet, out Vector3 push))
+					{
+						Motor.ShiftStepPose(push);
+					}
 					if (isServer)
 					{
-						if (hasLastServerCarryTick && lastServerCarryTick == CharacterController.WaterTick)
-						{
-							platformVelocity = Vector3.zero;
-							platformTurn = 0f;
-						}
 						lastServerCarryTick = CharacterController.WaterTick;
 						hasLastServerCarryTick = true;
 					}

@@ -87,6 +87,18 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 89e91ed8ccbfb8ee39238298077042b6
+    m_Address: Dungeons/Kit/Volcanic Cave - Cave
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 92976c2dc0e19752d97c3858192b67f8
+    m_Address: Dungeons/Kit/Volcanic Temple - Built
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: a20df65e863379489a42fe9037db9ad9
     m_Address: Dungeons/Kit/Forest - Open
     m_ReadOnly: 0
@@ -95,6 +107,12 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: b1afdedc28110eeb288a32863d855859
     m_Address: Dungeons/Kit/Grassland - Cave
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: b546c2319228f29ca8cc92b24e718e7b
+    m_Address: Dungeons/Kit/Volcanic - Built
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

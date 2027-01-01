@@ -946,10 +946,11 @@ namespace FishMMO.UnitTests
 		// ── Changed by hand ───────────────────────────────────────────
 
 		[Test]
-		public void WhatWasChangedByHand_IsNotBuiltAway_WithoutAsking()
+		public void WhatABuildWouldLose_IsNotLost_WithoutAsking()
 		{
 			int built = 0, asked = 0;
-			bool answer = false, byHand = true;
+			bool answer = false;
+			string loses = "Its rooms are not laid out as when you changed it by hand.";
 			services.Build = (d, p) =>
 			{
 				built++;
@@ -958,10 +959,10 @@ namespace FishMMO.UnitTests
 			services.Ask = (title, words, yes) =>
 			{
 				asked++;
-				StringAssert.Contains("You changed this dungeon by hand. Building it again loses that.", words);
+				Assert.AreEqual(loses, words);
 				return answer;
 			};
-			services.Tools = new DungeonKitTools { IsByHand = d => byHand };
+			services.Tools = new DungeonKitTools { IsByHand = d => true, Loses = d => loses };
 			DungeonsPage page = Page();
 			page.TakePlace(new DungeonPlace { HostScene = "Somewhere", SiteId = "5", Name = "Door", Body = body });
 			page.Refresh();
@@ -970,9 +971,9 @@ namespace FishMMO.UnitTests
 			answer = true;
 			page.Build();
 			Assert.AreEqual((2, 1), (asked, built));
-			byHand = false;
+			loses = null;
 			page.Build();
-			Assert.AreEqual((2, 2), (asked, built), "one nobody changed is built without a question");
+			Assert.AreEqual((2, 2), (asked, built), "one that keeps all its changes is built without a question");
 		}
 
 		[Test]

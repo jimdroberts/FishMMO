@@ -132,6 +132,12 @@ namespace FishMMO.UnitTests
 			LogAssert.AreEqual("Mercenary", MercenaryRules.CleanName("  "));
 			LogAssert.AreEqual("Brannoc", MercenaryRules.CleanName(" Brannoc "));
 			LogAssert.AreEqual(MercenaryRules.MaxNameLength, MercenaryRules.CleanName(new string('x', 80)).Length);
+			LogAssert.AreEqual("Arvid Stonehelm the Keeper", MercenaryRules.CleanName("Arvid Stonehelm the Keeper of the Gate"), "between words, not on a joining word");
+			LogAssert.AreEqual("Brannoc Ashford", MercenaryRules.CleanName("Brannoc Ashford, the Unforgettable Wanderer"), "nor on a comma");
+			string whole = "Arvid Stonehelm the Good Keepers";
+			LogAssert.AreEqual(MercenaryRules.MaxNameLength, whole.Length);
+			LogAssert.AreEqual(whole, MercenaryRules.CleanName(whole + " Son"), "a word ending on the last letter is kept");
+			LogAssert.AreEqual(MercenaryRules.CleanName(whole + " Son"), MercenaryRules.CleanName(MercenaryRules.CleanName(whole + " Son")), "cut twice is cut once");
 		}
 
 		[Test]

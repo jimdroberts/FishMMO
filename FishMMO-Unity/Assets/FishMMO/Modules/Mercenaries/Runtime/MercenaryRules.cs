@@ -137,7 +137,16 @@ namespace FishMMO.Shared
 			return item != null && item.Template != null && gearSlot >= 0 && gearSlot < GearSlotCount && GearSlotFor(item.Template) == gearSlot;
 		}
 
-		/// <summary>A name cut to <see cref="MaxNameLength"/>; "Mercenary" for none.</summary>
+		/// <summary>What every mercenary works as, for hire or hired: titles are drawn from it, so both must give the same.</summary>
+		public const string Profession = "Mercenary";
+
+		/// <summary>Words a cut name does not end on.</summary>
+		private static readonly string[] joiningWords = { "the", "of", "and", "a", "an", "from", "in", "to", "who", "with", "by", "for", "on" };
+
+		/// <summary>
+		/// A mercenary's name as it is shown and kept everywhere: at most <see cref="MaxNameLength"/> letters, cut between
+		/// words ("Arvid Stonehelm the Keeper of the Gate" is "Arvid Stonehelm the Keeper"); "Mercenary" for none.
+		/// </summary>
 		public static string CleanName(string name)
 		{
 			if (string.IsNullOrWhiteSpace(name))
@@ -145,7 +154,22 @@ namespace FishMMO.Shared
 				return "Mercenary";
 			}
 			name = name.Trim();
-			return name.Length > MaxNameLength ? name.Substring(0, MaxNameLength) : name;
+			if (name.Length <= MaxNameLength)
+			{
+				return name;
+			}
+			// The space just past the limit counts: a word that ends on the last letter allowed is kept whole.
+			int end = name.LastIndexOf(' ', MaxNameLength);
+			if (end <= 0)
+			{
+				return name.Substring(0, MaxNameLength);
+			}
+			string cut = name.Substring(0, end).TrimEnd(' ', ',');
+			for (int last = cut.LastIndexOf(' '); last > 0 && Array.Exists(joiningWords, w => string.Equals(w, cut.Substring(last + 1), StringComparison.OrdinalIgnoreCase)); last = cut.LastIndexOf(' '))
+			{
+				cut = cut.Substring(0, last).TrimEnd(' ', ',');
+			}
+			return cut;
 		}
 
 		/// <summary>What the player is told. <paramref name="name"/> is the mercenary's (or the kit's) name.</summary>

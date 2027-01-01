@@ -31,6 +31,10 @@ namespace FishMMO.Shared
 		InventorySplit = 7,
 		/// <summary>Split part of a stack into a bank slot. Slot is the source, SecondarySlot the bank destination.</summary>
 		BankSplit = 8,
+		/// <summary>Wear a bag item for its looks. Slot is the bag slot.</summary>
+		AppearanceSet = 9,
+		/// <summary>Take an appearance item back into the bags. Slot is the appearance slot.</summary>
+		AppearanceClear = 10,
 	}
 
 	/// <summary>

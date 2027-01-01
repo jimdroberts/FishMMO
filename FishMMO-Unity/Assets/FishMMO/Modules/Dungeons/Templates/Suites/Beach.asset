@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Buried Battery
     Form: 0
     Weight: 0.75
-    Share: 0.58
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Beach - Cave
     Name: Beachrock Overhang
     Form: 1
     Weight: 0.75
-    Share: 0.41
+    Share: 0.36
     Where: 0
   - Kit: Dungeons/Kit/Beach - Open
     Name: Wreck Strand
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Beach - Open
@@ -109,12 +113,16 @@ MonoBehaviour:
       Style: 7
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Beach - Open
@@ -164,12 +172,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Beach - Cave
@@ -217,22 +229,30 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Beach - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Beach - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Coral Reef - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -250,9 +270,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Wrecks, beachrock and brick batteries that the dunes have half forgotten.
   - Entry: kits/Dungeons/Kit/Beach - Built
-    Print: "Dungeons/Kit/Beach - Built\xB7Buried Battery\xB7Built\xB70.75\xB70.58\xB7Anywhere"
+    Print: "Dungeons/Kit/Beach - Built\xB7Buried Battery\xB7Built\xB70.75\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Beach - Cave
-    Print: "Dungeons/Kit/Beach - Cave\xB7Beachrock Overhang\xB7Cave\xB70.75\xB70.41\xB7Anywhere"
+    Print: "Dungeons/Kit/Beach - Cave\xB7Beachrock Overhang\xB7Cave\xB70.75\xB70.36\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Beach - Open
     Print: "Dungeons/Kit/Beach - Open\xB7Wreck Strand\xB7Open\xB70.5\xB70.5\xB7Anywhere"
   - Entry: presets/Amber Pits
@@ -260,6 +280,6 @@ MonoBehaviour:
   - Entry: presets/Battery Forty
     Print: "Battery Forty\xB7The guns are gone. The shells are not.\xB7Normal\xB71\xB7clockwork soldier\xB7crabfolk,human\xB7Armoury,Barracks,Store\xB79\xB75\xB74\xB7Wander\xB72\xB76\xB75\xB70\xB71\xB71\xB74\xB70.7\xB70.8\xB70\xB70.3\xB70\xB70\xB70\xB71|style Fortress|Dungeons/Kit/Beach - Open\xB70.2\xB7Start\xB7Open|Dungeons/Kit/Beach - Built\xB70.8\xB7Anywhere\xB7Built"
   - Entry: presets/Below the Wreck Line
-    Print: "Below the Wreck Line\xB7The tide goes out further than the sea does.\xB7Normal\xB71\xB7sea giant\xB7drowned one,giant crab\xB7Chapel,Store,Den\xB79\xB710\xB78\xB7Down\xB70\xB73\xB74\xB73\xB72\xB72\xB71\xB70.3\xB71\xB70.2\xB70.7\xB70\xB70\xB75.4\xB73|style Shaft|areas 1\xB7|Dungeons/Kit/Beach - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Beach - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "Below the Wreck Line\xB7The tide goes out further than the sea does.\xB7Normal\xB71\xB7sea giant\xB7drowned one,giant crab\xB7Chapel,Store,Den\xB79\xB710\xB78\xB7Down\xB70\xB73\xB74\xB73\xB72\xB72\xB71\xB70.3\xB71\xB70.2\xB70.7\xB70\xB70\xB75.4\xB73|style Shaft|areas 2\xB7|Dungeons/Kit/Beach - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Beach - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Coral Reef - Built\xB70.4\xB7End\xB7Built"
   - Entry: presets/Nine Wrecks
     Print: "Nine Wrecks\xB7Hull to hull along the tide line before it turns.\xB7Normal\xB71\xB7sea giant\xB7drowned one,giant crab\xB7\xB712\xB73\xB73\xB7Wander\xB71\xB73\xB74\xB71\xB70\xB74\xB73\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB75.4\xB71|style Drowned|Dungeons/Kit/Beach - Open\xB70.8\xB7Anywhere\xB7Open|Dungeons/Kit/Beach - Cave\xB70.2\xB7End\xB7Cave"

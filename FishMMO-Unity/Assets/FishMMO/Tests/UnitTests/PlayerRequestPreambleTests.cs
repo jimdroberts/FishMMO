@@ -95,6 +95,7 @@ namespace FishMMO.UnitTests
 
 				// Handlers that answer each refusal with its own reason.
 				{ "Modules/AbilityCrafting/Server/AbilityCraftingSystem.Craft.cs", 1 },
+				{ "Modules/Dyeing/Server/DyeingSystem.cs", 1 },
 				{ "Modules/WorldInteractables/Server/WorldInteractableSystem.Container.cs", 1 },
 				{ "Modules/Commerce/Server/CommerceSystem.Mail.cs", 3 },
 				{ "Modules/Commerce/Server/CommerceSystem.Merchant.cs", 2 },
@@ -103,6 +104,7 @@ namespace FishMMO.UnitTests
 
 				// Resolved after the guard, inside a try/finally that reports the failure reason.
 				{ "Modules/Items/Server/CharacterInventorySystem.cs", 5 },
+				{ "Modules/Items/Server/CharacterInventorySystem.Appearance.cs", 1 },
 
 				// Not the state gate at all: these require IsLoaded, to close a name-enumeration oracle.
 				{ "Implementation/World/SceneServer/Naming/NamingSystem.cs", 2 },

@@ -51,7 +51,7 @@ namespace FishMMO.Shared
 	/// leaving) gives them back their wearer and nothing else.
 	/// </para>
 	/// </remarks>
-	public class Mercenary : NPC, IAICompanion, IWearsGear
+	public class Mercenary : NPC, IAICompanion, IWearsGear, IGeneratedNameBearer
 	{
 		/// <summary>Live mercenaries on this peer, by their owner's character ID.</summary>
 		private static readonly Dictionary<long, Mercenary> byOwner = new Dictionary<long, Mercenary>();
@@ -145,7 +145,14 @@ namespace FishMMO.Shared
 		public PetMovementOrder MovementOrder => PetMovementOrder.Follow;
 
 		/// <summary>Shown under its name.</summary>
-		public override string Title => IsFlagged(CharacterFlags.IsDead) ? base.Title : "Mercenary";
+		public override string Title => IsFlagged(CharacterFlags.IsDead) ? base.Title : MercenaryRules.Profession;
+
+		/// <inheritdoc />
+		/// <remarks>The same as the one for hire gives (<see cref="MercenaryRecruiter"/>), so the one hired keeps their name.</remarks>
+		string IGeneratedNameBearer.NameProfession => MercenaryRules.Profession;
+
+		/// <inheritdoc />
+		string IGeneratedNameBearer.FitName(string generated) => MercenaryRules.CleanName(generated);
 
 		/// <summary>Goldenrod, as the Mercenary who was hired.</summary>
 		public override Color TitleColor => IsFlagged(CharacterFlags.IsDead) ? base.TitleColor : TinyColor.ToUnityColor(TinyColor.goldenrod);
@@ -293,6 +300,9 @@ namespace FishMMO.Shared
 		public event Action<Item, ItemSlot> OnGearTakenOff;
 
 		/// <inheritdoc />
+		public event Action<Item, ItemSlot> OnGearDyed;
+
+		/// <inheritdoc />
 		public bool TryGetSeenGear(ItemSlot slot, out Item item)
 		{
 			item = (int)slot < seenGear.Length ? seenGear[(int)slot] : null;
@@ -300,11 +310,15 @@ namespace FishMMO.Shared
 		}
 
 		/// <summary>Client: a slot as the server has it (template 0 for empty). The same item again changes nothing.</summary>
-		internal void See(ItemSlot slot, int templateID, int seed)
+		internal void See(ItemSlot slot, int templateID, int seed, int dye = ItemDye.None)
 		{
 			Item seen = seenGear[(int)slot];
 			if (seen == null ? templateID == 0 : seen.Template.ID == templateID && (seen.IsGenerated ? seen.Generator.Seed : 0) == seed)
 			{
+				if (seen != null && seen.SetDye(dye))
+				{
+					OnGearDyed?.Invoke(seen, slot);
+				}
 				return;
 			}
 			if (seen != null)
@@ -317,7 +331,7 @@ namespace FishMMO.Shared
 			{
 				return;
 			}
-			seen = new Item(0, seed, template, 1);
+			seen = new Item(0, seed, template, 1, dye);
 			seenGear[(int)slot] = seen;
 			OnGearWorn?.Invoke(seen, slot);
 		}

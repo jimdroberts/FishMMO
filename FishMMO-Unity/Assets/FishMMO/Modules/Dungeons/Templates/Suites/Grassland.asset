@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Limewashed Cellars
     Form: 0
     Weight: 1
-    Share: 0.5
+    Share: 0.46
     Where: 0
   - Kit: Dungeons/Kit/Grassland - Cave
     Name: Loess Dugouts
     Form: 1
     Weight: 0.75
-    Share: 0.46
+    Share: 0.38
     Where: 0
   - Kit: Dungeons/Kit/Grassland - Open
     Name: Sod Rampart
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Grassland - Cave
@@ -112,12 +116,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Grassland - Built
@@ -167,12 +175,16 @@ MonoBehaviour:
       Style: 7
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Grassland - Open
@@ -216,22 +228,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Grassland - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Grassland - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Wasteland - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -249,9 +269,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: 'Brick, limewash and loess: cellars, kurgans and dugouts under a flat green sea.'
   - Entry: kits/Dungeons/Kit/Grassland - Built
-    Print: "Dungeons/Kit/Grassland - Built\xB7Limewashed Cellars\xB7Built\xB71\xB70.5\xB7Anywhere"
+    Print: "Dungeons/Kit/Grassland - Built\xB7Limewashed Cellars\xB7Built\xB71\xB70.46\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Grassland - Cave
-    Print: "Dungeons/Kit/Grassland - Cave\xB7Loess Dugouts\xB7Cave\xB70.75\xB70.46\xB7Anywhere"
+    Print: "Dungeons/Kit/Grassland - Cave\xB7Loess Dugouts\xB7Cave\xB70.75\xB70.38\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Grassland - Open
     Print: "Dungeons/Kit/Grassland - Open\xB7Sod Rampart\xB7Open\xB70.25\xB70.6\xB7Start"
   - Entry: presets/Kurgan of the Rider
@@ -261,4 +281,4 @@ MonoBehaviour:
   - Entry: presets/Smugglers' Vaults
     Print: "Smugglers' Vaults\xB7Every inn on the plain has the same cellar. It is one cellar.\xB7Large\xB71\xB7doppelganger\xB7human,ratfolk\xB7Store,Store,Study\xB713\xB711\xB74\xB7Wander\xB72\xB74\xB75\xB74\xB71\xB73\xB70\xB70.25\xB71.05\xB70\xB70.45\xB70\xB70\xB70\xB72|style Undercroft|lifts 3|Dungeons/Kit/Grassland - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Grassland - Cave\xB70.2\xB7Secret\xB7Cave"
   - Entry: presets/The Great Kurgan's Kurgan
-    Print: "The Great Kurgan's Kurgan\xB7Under the barrow was a barrow, and that one had been built for someone tall.\xB7Normal\xB71\xB7harpy\xB7hareling,centaur\xB7Chapel,Store,Den\xB711\xB76\xB79\xB7Wander\xB72\xB75\xB73\xB74\xB72\xB73\xB74\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 2|areas 1\xB7|Dungeons/Kit/Grassland - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Grassland - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Great Kurgan's Kurgan\xB7Under the barrow was a barrow, and that one had been built for someone tall.\xB7Normal\xB71\xB7harpy\xB7hareling,centaur\xB7Chapel,Store,Den\xB711\xB76\xB79\xB7Wander\xB72\xB75\xB73\xB74\xB72\xB73\xB74\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 2|areas 2\xB7|Dungeons/Kit/Grassland - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Grassland - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Wasteland - Cave\xB70.4\xB7End\xB7Cave"

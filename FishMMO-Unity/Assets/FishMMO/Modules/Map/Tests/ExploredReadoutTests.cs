@@ -180,6 +180,54 @@ namespace FishMMO.UnitTests
 				$"and that must move the readout by at least a tenth, but it is {fraction * 100.0f:F3}%");
 		}
 
+		/// <summary>The server's fog for a scene, with the chunk under a point in it.</summary>
+		private static byte[] FogFromServer(Vector3 explored)
+		{
+			var fog = new FogChunkSet();
+			fog.AddAround(explored, 200.0f);
+			return FogCodec.Encode(fog);
+		}
+
+		[Test]
+		public void WhatTheServerSentBeforeTheCharacterWasThere_IsOnItsMap()
+		{
+			Rect world = WorldRect();
+			Vector3 centre = new Vector3(world.center.x, 0.0f, world.center.y);
+			ClientMapSystem.SetCharacter(null);
+			ClientMapSystem.ApplyServerScenes(new System.Collections.Generic.List<string> { SceneName }, new[] { 7 });
+			ClientMapSystem.ApplyServerFog(SceneName, FogFromServer(centre));
+
+			ArmCharacter(centre);
+			LogAssert.IsTrue(ClientMapSystem.Fog.ExploredChunkCount > 0, "the map the server sent first is shown, not thrown away");
+			LogAssert.IsTrue(ClientMapSystem.VisitedScenes.Count > 0, "and so is the list of scenes");
+
+			ClientMapSystem.SetCharacter(null);
+			LogAssert.IsTrue(ClientMapSystem.VisitedScenes.Count == 0, "it goes with the character it belongs to");
+		}
+
+		[Test]
+		public void AMapTheServerSentNothingFor_IsAskedFor_AndFilledWhenItComes()
+		{
+			Rect world = WorldRect();
+			Vector3 centre = new Vector3(world.center.x, 0.0f, world.center.y);
+			ClientMapSystem.SetCharacter(null);
+			var asked = new System.Collections.Generic.List<string>();
+			System.Action<string> before = ClientMapSystem.RequestFog;
+			ClientMapSystem.RequestFog = asked.Add;
+			try
+			{
+				ArmCharacter(centre);
+				LogAssert.IsTrue(asked.Count == 1 && asked[0] == SceneName, "asked once, for the scene it stands in");
+				LogAssert.IsTrue(ClientMapSystem.Fog.ExploredChunkCount == 0, "nothing is known until the answer comes");
+				ClientMapSystem.ApplyServerFog(SceneName, FogFromServer(centre));
+				LogAssert.IsTrue(ClientMapSystem.Fog.ExploredChunkCount > 0, "the answer fills the map");
+			}
+			finally
+			{
+				ClientMapSystem.RequestFog = before;
+			}
+		}
+
 		[Test]
 		public void ACharacterWithNoTransform_ExploresNothing_AndSaysSo()
 		{

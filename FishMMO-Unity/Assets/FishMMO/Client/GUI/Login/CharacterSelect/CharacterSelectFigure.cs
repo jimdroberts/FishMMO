@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.Rendering;
 using UnityEngine.ResourceManagement.AsyncOperations;
+using FishMMO.Shared.Weather;
 
 namespace FishMMO.Client
 {
@@ -93,6 +94,7 @@ namespace FishMMO.Client
 			ahead.localPosition = Vector3.forward * TrampleAhead;
 			TrailBodies.Add(Root, TrampleRadius);
 			TrailBodies.Add(ahead, TrampleAheadRadius);
+			CarriedSnow.Begin(Root);
 			Load();
 		}
 
@@ -147,7 +149,7 @@ namespace FishMMO.Client
 			}
 			for (int i = 0; i < count; i++)
 			{
-				if (a[i].Slot != b[i].Slot || a[i].TemplateID != b[i].TemplateID)
+				if (a[i].Slot != b[i].Slot || a[i].TemplateID != b[i].TemplateID || a[i].Dye != b[i].Dye)
 				{
 					return false;
 				}
@@ -285,12 +287,13 @@ namespace FishMMO.Client
 					continue;
 				}
 				ItemSlot slot = entry.Slot;
+				int dye = entry.Dye;
 				equipmentLoading++;
-				Addressables.LoadAssetAsync<GameObject>(mesh.RuntimeKey).Completed += handle => Wear(template, slot, handle);
+				Addressables.LoadAssetAsync<GameObject>(mesh.RuntimeKey).Completed += handle => Wear(template, slot, dye, handle);
 			}
 		}
 
-		private void Wear(EquippableItemTemplate template, ItemSlot slot, AsyncOperationHandle<GameObject> handle)
+		private void Wear(EquippableItemTemplate template, ItemSlot slot, int dye, AsyncOperationHandle<GameObject> handle)
 		{
 			equipmentLoading--;
 			if (disposed || model == null)
@@ -312,6 +315,7 @@ namespace FishMMO.Client
 				}
 				if (held != null)
 				{
+					DyedGear.Show(held.GetComponent<MeshRenderer>(), dye);
 					owned.Add(held);
 					pieces.Add((slot, template, held));
 				}
@@ -324,6 +328,7 @@ namespace FishMMO.Client
 				BaseCharacter.ApplyVisualLayer(worn);
 				if (EquipmentVisualAttach.AttachArmor(handle.Result, renderer, skeletonRoot))
 				{
+					DyedGear.Show(renderer, dye);
 					pieces.Add((slot, template, worn));
 				}
 				else

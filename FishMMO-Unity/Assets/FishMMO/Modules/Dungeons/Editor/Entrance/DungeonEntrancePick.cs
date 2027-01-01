@@ -274,6 +274,59 @@ namespace FishMMO.Shared.Dungeons
 			return found;
 		}
 
+		/// <summary>
+		/// Another ready-made dungeon of the choice's biome for the same door, where the one drawn is behind another entrance
+		/// already: no two entrances of one land lead to the same halls while the land has others left. The door stays as it is,
+		/// so the new dungeon starts in the kit the door wears, which is added to it where it has none.
+		/// </summary>
+		/// <param name="taken">The names of the ready-made dungeons that other entrances have.</param>
+		/// <param name="near">Biomes next door, by asset name; null looks them up on the scene's map.</param>
+		/// <returns>Whether the choice changed: not when it was free, nor when every one of the biome is taken.</returns>
+		public static bool Another(Choice choice, ICollection<string> taken, string hostScene, string siteId, IReadOnlyList<string> near = null)
+		{
+			if (choice?.Preset == null || taken == null || !taken.Contains(choice.Preset.Name))
+			{
+				return false;
+			}
+			var free = new List<SuitePreset>();
+			foreach (SuitePreset preset in PresetsOf(choice.Biome) ?? new List<SuitePreset>())
+			{
+				if (preset != null && preset.Settings?.Mix != null && !taken.Contains(preset.Name))
+				{
+					free.Add(preset);
+				}
+			}
+			// The door has the size its first dungeon was built at: one of that size is better behind it.
+			List<SuitePreset> alike = free.FindAll(preset => Mathf.Approximately(DungeonScale.Of(preset.Settings), choice.Scale));
+			SuitePreset picked = DungeonSuite.Pick(alike.Count > 0 ? alike : free, DungeonRandom.Mix(choice.Seed, PresetSalt));
+			if (picked == null)
+			{
+				return false;
+			}
+			choice.Preset = picked.Clone();
+			choice.Neighbour = string.Empty;
+			DungeonMix mix = choice.Preset.Settings.Mix;
+			if (!string.IsNullOrEmpty(choice.StartKit) && !mix.Kits.Exists(kit => kit.Kit == choice.StartKit))
+			{
+				float whole = 0f;
+				foreach (DungeonMixKit own in mix.Kits)
+				{
+					whole += own.Share;
+				}
+				if (mix.Kits.Count >= DungeonMix.MostKits)
+				{
+					mix.Kits.RemoveAt(mix.Kits.Count - 1);
+				}
+				KitRecipe recipe = RecipeOf(choice.StartKit);
+				mix.Kits.Add(recipe != null
+					? new DungeonMixKit(choice.StartKit, whole * 0.15f, MixPlace.Start, recipe.Form)
+					: new DungeonMixKit(choice.StartKit, whole * 0.15f, MixPlace.Start));
+				mix.Changes = Math.Min(DungeonMix.MostChanges, mix.Changes + 1);
+			}
+			Blend(choice, near ?? NextTo(choice.Biome, hostScene, siteId));
+			return true;
+		}
+
 		/// <summary>Near a border a stretch of what the land next door is made of follows deeper in; never at the door, which is the site's own.</summary>
 		private static void Blend(Choice choice, IReadOnlyList<string> near)
 		{

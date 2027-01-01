@@ -87,6 +87,8 @@ namespace FishMMO.Shared.Dungeons
 		public DungeonTemplate Template;
 		public WorldAtlasScene Entry;
 		public string ScenePath;
+		/// <summary>What somebody changed by hand in its built dungeon. Every build makes the same changes again.</summary>
+		[HideInInspector] public DungeonHandBook Hand = new DungeonHandBook();
 
 		/// <summary>The plan this design describes.</summary>
 		public DungeonPlan Generate()

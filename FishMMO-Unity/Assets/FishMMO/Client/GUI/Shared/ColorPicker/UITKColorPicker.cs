@@ -797,13 +797,14 @@ namespace FishMMO.Client
 		/// </summary>
 		/// <param name="initial">Colour to start from.</param>
 		/// <param name="onChanged">Invoked with the selected colour as it changes.</param>
+		/// <param name="picksAlpha">False hides the alpha channel, for a colour that has none.</param>
 		/// <remarks>
 		/// The picker is a single shared panel, so <see cref="OnColorChanged"/> is a field that
 		/// every caller writes to in turn. Assigning it directly means whoever opened the picker
 		/// last silently keeps receiving colours after they are done with it — this replaces the
 		/// subscriber outright on each open, so exactly one caller is ever listening.
 		/// </remarks>
-		public void Open(Color initial, Action<Color> onChanged)
+		public void Open(Color initial, Action<Color> onChanged, bool picksAlpha = true)
 		{
 			OnColorChanged = onChanged;
 			InitialColor = initial;
@@ -815,6 +816,12 @@ namespace FishMMO.Client
 			current = initial;
 
 			Show();
+
+			VisualElement alphaChannel = Root?.Q("a-channel");
+			if (alphaChannel != null)
+			{
+				alphaChannel.style.display = picksAlpha ? DisplayStyle.Flex : DisplayStyle.None;
+			}
 
 			// Already visible: Show is a no-op, so seed the live tree directly.
 			ApplyColor(initial, notify: false);

@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Coiled Temple
     Form: 0
     Weight: 1
-    Share: 0.46
+    Share: 0.42
     Where: 0
   - Kit: Dungeons/Kit/Swamp Temple - Cave
     Name: Hatchery
     Form: 1
     Weight: 0.5
-    Share: 0.7
+    Share: 0.57
     Where: 0
   - Kit: Dungeons/Kit/Swamp Temple - Open
     Name: Lily Court
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 10
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp Temple - Built
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp Temple - Cave
@@ -162,12 +170,16 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp Temple - Open
@@ -215,22 +227,30 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
+      Moving: 0.5
+      Areas: 3
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp Temple - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Swamp Temple - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Jungle Ruins - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -248,9 +268,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: A temple to something that likes the damp.
   - Entry: kits/Dungeons/Kit/Swamp Temple - Built
-    Print: "Dungeons/Kit/Swamp Temple - Built\xB7Coiled Temple\xB7Built\xB71\xB70.46\xB7Anywhere"
+    Print: "Dungeons/Kit/Swamp Temple - Built\xB7Coiled Temple\xB7Built\xB71\xB70.42\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Swamp Temple - Cave
-    Print: "Dungeons/Kit/Swamp Temple - Cave\xB7Hatchery\xB7Cave\xB70.5\xB70.7\xB7Anywhere"
+    Print: "Dungeons/Kit/Swamp Temple - Cave\xB7Hatchery\xB7Cave\xB70.5\xB70.57\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Swamp Temple - Open
     Print: "Dungeons/Kit/Swamp Temple - Open\xB7Lily Court\xB7Open\xB70.5\xB70.37\xB7Anywhere"
   - Entry: presets/Chin-Deep Gods
@@ -260,4 +280,4 @@ MonoBehaviour:
   - Entry: presets/The Coil
     Print: "The Coil\xB7The way in winds left, always left, always down.\xB7Normal\xB71\xB7basilisk\xB7lizardfolk,naga\xB7Chapel,Library\xB711\xB79\xB77\xB7Down\xB72\xB74\xB70\xB71\xB71\xB73\xB72\xB70.55\xB71.45\xB70\xB70.1\xB70\xB70\xB70\xB71|style Vault|lifts 2|Dungeons/Kit/Swamp Temple - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Swamp Temple - Open\xB70.2\xB7Start\xB7Open"
   - Entry: presets/What Likes the Damp
-    Print: "What Likes the Damp\xB7The temple above is its front door.\xB7Normal\xB71\xB7hydra\xB7lizardfolk,giant serpent\xB7Chapel,Store,Den\xB78\xB74\xB78\xB7Down\xB71\xB72\xB75\xB73\xB73\xB73\xB75\xB70.3\xB71\xB70.6\xB70.7\xB70\xB70\xB73.5\xB73|style Shaft|lifts 1|areas 1\xB7|Dungeons/Kit/Swamp Temple - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Swamp Temple - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "What Likes the Damp\xB7The temple above is its front door.\xB7Normal\xB71\xB7hydra\xB7lizardfolk,giant serpent\xB7Chapel,Store,Den\xB78\xB74\xB78\xB7Down\xB71\xB72\xB75\xB73\xB73\xB73\xB75\xB70.3\xB71\xB70.6\xB70.7\xB70\xB70\xB73.5\xB73|style Shaft|lifts 1|areas 3\xB7|Dungeons/Kit/Swamp Temple - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Swamp Temple - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Jungle Ruins - Cave\xB70.4\xB7End\xB7Cave"

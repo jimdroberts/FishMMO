@@ -214,12 +214,19 @@ namespace FishMMO.Shared.Dungeons
 					if (tile.Path != null && !stamps.TryGetValue(tile.Path, out stamp))
 					{
 						var file = new FileInfo(tile.Path);
-						stamps.Add(tile.Path, stamp = KitPaintStore.Is(tile.Path) ? KitPaintStore.GivenPrint(tile.Path) ?? "gone" : file.Exists ? $"{file.Length}" : "gone");
+						stamps.Add(tile.Path, stamp = KitPaintStore.Is(tile.Path) ? $"{KitPaintStore.GivenPrint(tile.Path) ?? "gone"}{PaintStamp(tile.Path)}" : file.Exists ? $"{file.Length}" : "gone");
 					}
 					text.Append('\n').Append(tile).Append(' ').Append(stamp);
 				}
 			}
 			return Hash128.Compute(text.ToString()).ToString();
+		}
+
+		/// <summary>Nothing for a surface painted as it was when the version was last raised: its sets are as they were.</summary>
+		private static string PaintStamp(string path)
+		{
+			string version = KitPaintStore.VersionOf(path);
+			return version == KitPaintStore.Version.ToString() ? string.Empty : " " + version;
 		}
 
 		private static void Write(List<Order> orders, ProceduralArtLookArrays.Kind kind, string folder, List<string> problems)

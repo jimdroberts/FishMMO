@@ -1,0 +1,29 @@
+{
+    "name": "FishMMO.Dyeing.Server",
+    "rootNamespace": "FishMMO.Server",
+    "references": [
+        "FishMMO.Core",
+        "FishMMO.Shared",
+        "Nucleus.Integrations.Unity",
+        "FishMMO.Server",
+        "FishMMO.Dyeing",
+        "Unity.Addressables",
+        "Unity.ResourceManager",
+        "KinematicCharacterController"
+    ],
+    "includePlatforms": [
+        "Editor",
+        "LinuxStandalone64Server",
+        "CloudRendering",
+        "WindowsStandalone32Server",
+        "WindowsStandalone64Server"
+    ],
+    "excludePlatforms": [],
+    "defineConstraints": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "versionDefines": [],
+    "noEngineReferences": false
+}

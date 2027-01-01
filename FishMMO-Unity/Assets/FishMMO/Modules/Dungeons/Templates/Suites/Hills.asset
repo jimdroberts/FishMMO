@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Hollow Hill
     Form: 0
     Weight: 1
-    Share: 0.43
+    Share: 0.4
     Where: 0
   - Kit: Dungeons/Kit/Hills - Cave
     Name: Garnet Drift
     Form: 1
     Weight: 0.5
-    Share: 0.72
+    Share: 0.59
     Where: 0
   - Kit: Dungeons/Kit/Hills - Open
     Name: Terrace Field
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Hills - Built
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Hills - Cave
@@ -166,12 +174,16 @@ MonoBehaviour:
       Style: 7
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Hills - Open
@@ -215,22 +227,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Hills - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Hills - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Forest Ruins - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -248,9 +268,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Stone farms, garnet drifts and the hollow hills themselves.
   - Entry: kits/Dungeons/Kit/Hills - Built
-    Print: "Dungeons/Kit/Hills - Built\xB7Hollow Hill\xB7Built\xB71\xB70.43\xB7Anywhere"
+    Print: "Dungeons/Kit/Hills - Built\xB7Hollow Hill\xB7Built\xB71\xB70.4\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Hills - Cave
-    Print: "Dungeons/Kit/Hills - Cave\xB7Garnet Drift\xB7Cave\xB70.5\xB70.72\xB7Anywhere"
+    Print: "Dungeons/Kit/Hills - Cave\xB7Garnet Drift\xB7Cave\xB70.5\xB70.59\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Hills - Open
     Print: "Dungeons/Kit/Hills - Open\xB7Terrace Field\xB7Open\xB70.5\xB70.4\xB7Anywhere"
   - Entry: presets/Red Drift
@@ -258,6 +278,6 @@ MonoBehaviour:
   - Entry: presets/Seven Walls Up
     Print: "Seven Walls Up\xB7Field over field over field, and the hill's owner at the top.\xB7Normal\xB71\xB7hill giant\xB7hillfolk,giant beetle\xB7\xB710\xB74\xB76\xB7Up\xB72\xB71\xB71\xB73\xB70\xB72\xB78\xB70.3\xB70.95\xB70\xB70.4\xB70\xB70\xB75\xB74|style Fortress|lifts 4|Dungeons/Kit/Hills - Open\xB70.7\xB7Anywhere\xB7Open|Dungeons/Kit/Hills - Built\xB70.3\xB7End\xB7Built"
   - Entry: presets/The Hill's Own House
-    Print: "The Hill's Own House\xB7It is larger inside, and it is somebody's.\xB7Normal\xB71\xB7ogre\xB7goblin,hill goblin\xB7Chapel,Store,Den\xB78\xB78\xB77\xB7Down\xB71\xB72\xB74\xB72\xB73\xB71\xB74\xB70.2\xB71\xB70.3\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 1|areas 1\xB7|Dungeons/Kit/Hills - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Hills - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Hill's Own House\xB7It is larger inside, and it is somebody's.\xB7Normal\xB71\xB7ogre\xB7goblin,hill goblin\xB7Chapel,Store,Den\xB78\xB78\xB77\xB7Down\xB71\xB72\xB74\xB72\xB73\xB71\xB74\xB70.2\xB71\xB70.3\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 1|areas 2\xB7|Dungeons/Kit/Hills - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Hills - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Forest Ruins - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/Under the Green Door
     Print: "Under the Green Door\xB7The music is always one room further in.\xB7Normal\xB71\xB7duskherald\xB7fae,sprite\xB7Chapel,Den\xB78\xB77\xB74\xB7Down\xB72\xB74\xB73\xB71\xB70\xB72\xB72\xB70.25\xB71.45\xB70\xB70.1\xB70\xB70\xB70\xB71|style Undercroft|lifts 2|Dungeons/Kit/Hills - Built\xB70.9\xB7Anywhere\xB7Built|Dungeons/Kit/Hills - Open\xB70.1\xB7Start\xB7Open"

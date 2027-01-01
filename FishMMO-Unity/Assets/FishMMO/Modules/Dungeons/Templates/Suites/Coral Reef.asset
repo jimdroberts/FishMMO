@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Grown Palace
     Form: 0
     Weight: 0.75
-    Share: 0.5
+    Share: 0.45
     Where: 0
   - Kit: Dungeons/Kit/Coral Reef - Cave
     Name: Reef Hollows
     Form: 1
     Weight: 0.75
-    Share: 0.61
+    Share: 0.53
     Where: 0
   - Kit: Dungeons/Kit/Coral Reef - Open
     Name: Lagoon Floor
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 8
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Coral Reef - Built
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Coral Reef - Open
@@ -162,12 +170,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Coral Reef - Built
@@ -215,22 +227,30 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
-      AreaKinds: 
+      Moving: 0.5
+      Areas: 3
+      AreaKinds: 5a000000i
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Coral Reef - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Coral Reef - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Subsurface Ocean Vent - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -248,9 +268,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: 'Bright, busy and sharp: a city grown rather than built.'
   - Entry: kits/Dungeons/Kit/Coral Reef - Built
-    Print: "Dungeons/Kit/Coral Reef - Built\xB7Grown Palace\xB7Built\xB70.75\xB70.5\xB7Anywhere"
+    Print: "Dungeons/Kit/Coral Reef - Built\xB7Grown Palace\xB7Built\xB70.75\xB70.45\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Coral Reef - Cave
-    Print: "Dungeons/Kit/Coral Reef - Cave\xB7Reef Hollows\xB7Cave\xB70.75\xB70.61\xB7Anywhere"
+    Print: "Dungeons/Kit/Coral Reef - Cave\xB7Reef Hollows\xB7Cave\xB70.75\xB70.53\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Coral Reef - Open
     Print: "Dungeons/Kit/Coral Reef - Open\xB7Lagoon Floor\xB7Open\xB70.5\xB70.32\xB7Start"
   - Entry: presets/Court of a Thousand Colours
@@ -260,4 +280,4 @@ MonoBehaviour:
   - Entry: presets/The Bleached Wing
     Print: "The Bleached Wing\xB7Nobody goes there now. It has gone white, and it is very quiet.\xB7Normal\xB71\xB7sea serpent\xB7wraith,reefborn\xB7Study,Den\xB710\xB76\xB76\xB7Down\xB71\xB73\xB75\xB71\xB73\xB72\xB70\xB70.15\xB71.15\xB70\xB70.75\xB70\xB70\xB73.3\xB73|style Drowned|lifts 1|Dungeons/Kit/Coral Reef - Built\xB70.55\xB7Anywhere\xB7Built|Dungeons/Kit/Coral Reef - Cave\xB70.45\xB7Deep\xB7Cave"
   - Entry: presets/The Blue Room
-    Print: "The Blue Room\xB7What the reef has been growing round all this time.\xB7Normal\xB71\xB7giant eel\xB7crabfolk,eelfolk\xB7Chapel,Store,Den\xB78\xB77\xB78\xB7Down\xB71\xB72\xB75\xB73\xB73\xB73\xB72\xB70.3\xB71\xB70.6\xB70.7\xB70\xB70\xB70\xB73|style Shaft|lifts 1|areas 1\xB7|Dungeons/Kit/Coral Reef - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Coral Reef - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Blue Room\xB7What the reef has been growing round all this time.\xB7Normal\xB71\xB7giant eel\xB7crabfolk,eelfolk\xB7Chapel,Store,Den\xB78\xB77\xB78\xB7Down\xB71\xB72\xB75\xB73\xB73\xB73\xB72\xB70.3\xB71\xB70.6\xB70.7\xB70\xB70\xB70\xB73|style Shaft|lifts 1|areas 3\xB790|Dungeons/Kit/Coral Reef - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Coral Reef - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Subsurface Ocean Vent - Cave\xB70.4\xB7End\xB7Cave"

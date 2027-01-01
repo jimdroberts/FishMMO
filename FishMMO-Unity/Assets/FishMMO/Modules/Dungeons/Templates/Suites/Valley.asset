@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Mill Vaults
     Form: 0
     Weight: 0.75
-    Share: 0.56
+    Share: 0.52
     Where: 0
   - Kit: Dungeons/Kit/Valley - Cave
     Name: Pudding Caves
     Form: 1
     Weight: 0.75
-    Share: 0.6
+    Share: 0.51
     Where: 0
   - Kit: Dungeons/Kit/Valley - Open
     Name: Water Meadow
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Valley - Built
@@ -111,12 +115,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Valley - Open
@@ -164,12 +172,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Valley - Cave
@@ -213,22 +225,30 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
-      AreaKinds: 
+      Moving: 0.5
+      Areas: 3
+      AreaKinds: 510000005200000053000000540000005500000056000000i
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Valley - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Valley - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/River - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -246,13 +266,13 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Mills, vaults and river terraces between two walls of conglomerate.
   - Entry: kits/Dungeons/Kit/Valley - Built
-    Print: "Dungeons/Kit/Valley - Built\xB7Mill Vaults\xB7Built\xB70.75\xB70.56\xB7Anywhere"
+    Print: "Dungeons/Kit/Valley - Built\xB7Mill Vaults\xB7Built\xB70.75\xB70.52\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Valley - Cave
-    Print: "Dungeons/Kit/Valley - Cave\xB7Pudding Caves\xB7Cave\xB70.75\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Valley - Cave\xB7Pudding Caves\xB7Cave\xB70.75\xB70.51\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Valley - Open
     Print: "Dungeons/Kit/Valley - Open\xB7Water Meadow\xB7Open\xB70.5\xB70.25\xB7Start"
   - Entry: presets/Between the Two Walls
-    Print: "Between the Two Walls\xB7The mills had more wheels below ground than above.\xB7Normal\xB71\xB7undine\xB7otterfolk,foxfolk\xB7Chapel,Store,Den\xB79\xB710\xB76\xB7Down\xB71\xB73\xB76\xB71\xB70\xB72\xB75\xB70.1\xB71\xB70.6\xB70.7\xB70\xB70\xB70\xB73|style Cavern|lifts 1|areas 1\xB7|Dungeons/Kit/Valley - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Valley - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "Between the Two Walls\xB7The mills had more wheels below ground than above.\xB7Normal\xB71\xB7undine\xB7otterfolk,foxfolk\xB7Chapel,Store,Den\xB79\xB710\xB76\xB7Down\xB71\xB73\xB76\xB71\xB70\xB72\xB75\xB70.1\xB71\xB70.6\xB70.7\xB70\xB70\xB70\xB73|style Cavern|lifts 1|areas 3\xB781,82,83,84,85,86|Dungeons/Kit/Valley - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Valley - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/River - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/Between the Weirs
     Print: "Between the Weirs\xB7Meadow, millrace, cave behind the fall.\xB7Normal\xB71\xB7undine\xB7otterfolk,foxfolk\xB7\xB79\xB79\xB74\xB7Wander\xB72\xB72\xB74\xB72\xB71\xB71\xB73\xB70.15\xB71.1\xB70\xB70.3\xB70\xB70\xB70\xB74|style Rift|Dungeons/Kit/Valley - Open\xB70.4\xB7Start\xB7Open|Dungeons/Kit/Valley - Built\xB70.35\xB7Middle\xB7Built|Dungeons/Kit/Valley - Cave\xB70.25\xB7End\xB7Cave"
   - Entry: presets/Plumstone Deep

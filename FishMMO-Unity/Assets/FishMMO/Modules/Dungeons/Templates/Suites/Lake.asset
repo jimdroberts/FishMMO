@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Pile Village Cellars
     Form: 0
     Weight: 0.75
-    Share: 0.53
+    Share: 0.48
     Where: 0
   - Kit: Dungeons/Kit/Lake - Cave
     Name: Honeycomb Shore
     Form: 1
     Weight: 0.75
-    Share: 0.6
+    Share: 0.51
     Where: 0
   - Kit: Dungeons/Kit/Lake - Open
     Name: Shingle Bay
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Lake - Built
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Lake - Built
@@ -166,12 +174,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Lake - Cave
@@ -215,22 +227,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
-      AreaKinds: 
+      Moving: 0.5
+      Areas: 2
+      AreaKinds: 590000005a000000i
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Lake - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Lake - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Underwater Canyon - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -248,15 +268,15 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Stilt villages, limestone cellars and bells below the water line.
   - Entry: kits/Dungeons/Kit/Lake - Built
-    Print: "Dungeons/Kit/Lake - Built\xB7Pile Village Cellars\xB7Built\xB70.75\xB70.53\xB7Anywhere"
+    Print: "Dungeons/Kit/Lake - Built\xB7Pile Village Cellars\xB7Built\xB70.75\xB70.48\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Lake - Cave
-    Print: "Dungeons/Kit/Lake - Cave\xB7Honeycomb Shore\xB7Cave\xB70.75\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Lake - Cave\xB7Honeycomb Shore\xB7Cave\xB70.75\xB70.51\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Lake - Open
     Print: "Dungeons/Kit/Lake - Open\xB7Shingle Bay\xB7Open\xB70.5\xB70.3\xB7Anywhere"
   - Entry: presets/House on Legs
     Print: "House on Legs\xB7Hut to hut along the boards, over a lake that is watching.\xB7Normal\xB71\xB7giant toad\xB7reedfolk,frogfolk\xB7Den,Store\xB78\xB77\xB73\xB7Wander\xB72\xB76\xB76\xB70\xB71\xB71\xB79\xB70.25\xB70.8\xB70\xB70.3\xB70\xB70\xB70\xB76|style Works|Dungeons/Kit/Lake - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Lake - Open\xB70.4\xB7Anywhere\xB7Open"
   - Entry: presets/The Lake's Other Floor
-    Print: "The Lake's Other Floor\xB7The first one gave way under a bell.\xB7Normal\xB71\xB7giant toad\xB7reedfolk,frogfolk\xB7Chapel,Store,Den\xB710\xB76\xB77\xB7Down\xB71\xB74\xB76\xB72\xB72\xB71\xB76\xB70.2\xB71\xB70.3\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 1|areas 1\xB7|Dungeons/Kit/Lake - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Lake - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Lake's Other Floor\xB7The first one gave way under a bell.\xB7Normal\xB71\xB7giant toad\xB7reedfolk,frogfolk\xB7Chapel,Store,Den\xB710\xB76\xB77\xB7Down\xB71\xB74\xB76\xB72\xB72\xB71\xB76\xB70.2\xB71\xB70.3\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 1|areas 2\xB789,90|Dungeons/Kit/Lake - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Lake - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Underwater Canyon - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/The Sunken Bell
     Print: "The Sunken Bell\xB7It rings for the drowned parish, and the parish comes.\xB7Normal\xB71\xB7sea hag\xB7drowned one,siren\xB7Chapel,Store\xB711\xB75\xB77\xB7Down\xB72\xB73\xB70\xB71\xB73\xB70\xB70\xB70.4\xB70.85\xB70\xB70.6\xB70\xB70\xB70\xB72|style Drowned|Dungeons/Kit/Lake - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Lake - Cave\xB70.35\xB7Start\xB7Cave"
   - Entry: presets/Window Rock

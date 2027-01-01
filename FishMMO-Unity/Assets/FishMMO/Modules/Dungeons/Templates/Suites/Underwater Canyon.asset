@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Canyon Wall Cells
     Form: 0
     Weight: 0.75
-    Share: 0.48
+    Share: 0.4
     Where: 0
   - Kit: Dungeons/Kit/Underwater Canyon - Cave
     Name: Scour Holes
     Form: 1
     Weight: 1
-    Share: 0.5
+    Share: 0.46
     Where: 0
   - Kit: Dungeons/Kit/Underwater Canyon - Open
     Name: Canyon Bed
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Underwater Canyon - Open
@@ -109,12 +113,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Underwater Canyon - Built
@@ -164,12 +172,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Underwater Canyon - Cave
@@ -213,22 +225,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Underwater Canyon - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Underwater Canyon - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Subsurface Ocean Vent - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -246,9 +266,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: 'A river''s bed with no river in it: the sea keeps the shape.'
   - Entry: kits/Dungeons/Kit/Underwater Canyon - Built
-    Print: "Dungeons/Kit/Underwater Canyon - Built\xB7Canyon Wall Cells\xB7Built\xB70.75\xB70.48\xB7Anywhere"
+    Print: "Dungeons/Kit/Underwater Canyon - Built\xB7Canyon Wall Cells\xB7Built\xB70.75\xB70.4\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Underwater Canyon - Cave
-    Print: "Dungeons/Kit/Underwater Canyon - Cave\xB7Scour Holes\xB7Cave\xB71\xB70.5\xB7Anywhere"
+    Print: "Dungeons/Kit/Underwater Canyon - Cave\xB7Scour Holes\xB7Cave\xB71\xB70.46\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Underwater Canyon - Open
     Print: "Dungeons/Kit/Underwater Canyon - Open\xB7Canyon Bed\xB7Open\xB70.25\xB70.55\xB7Anywhere"
   - Entry: presets/Doors in the Wall
@@ -258,4 +278,4 @@ MonoBehaviour:
   - Entry: presets/The Mud River
     Print: "The Mud River\xB7It comes down once an age, all at once. It is late.\xB7Normal\xB71\xB7sea serpent\xB7eelfolk,sharkfolk\xB7\xB716\xB73\xB79\xB7Down\xB72\xB70\xB71\xB72\xB76\xB73\xB70\xB70.1\xB71.25\xB70\xB70.75\xB70\xB70\xB73.3\xB78|style Rift|Dungeons/Kit/Underwater Canyon - Open\xB70.55\xB7Anywhere\xB7Open|Dungeons/Kit/Underwater Canyon - Cave\xB70.45\xB7Anywhere\xB7Cave"
   - Entry: presets/The River's Mouth
-    Print: "The River's Mouth\xB7It has teeth of a sort.\xB7Normal\xB71\xB7sea serpent\xB7eelfolk,sharkfolk\xB7Chapel,Store,Den\xB78\xB79\xB79\xB7Down\xB70\xB72\xB76\xB74\xB70\xB71\xB75\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB73.3\xB73|style Monument|areas 1\xB7|Dungeons/Kit/Underwater Canyon - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Underwater Canyon - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The River's Mouth\xB7It has teeth of a sort.\xB7Normal\xB71\xB7sea serpent\xB7eelfolk,sharkfolk\xB7Chapel,Store,Den\xB78\xB79\xB79\xB7Down\xB70\xB72\xB76\xB74\xB70\xB71\xB75\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB73.3\xB73|style Monument|areas 2\xB7|Dungeons/Kit/Underwater Canyon - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Underwater Canyon - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Subsurface Ocean Vent - Built\xB70.4\xB7End\xB7Built"

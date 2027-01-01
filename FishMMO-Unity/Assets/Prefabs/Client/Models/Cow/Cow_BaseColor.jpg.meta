@@ -1,5 +1,10 @@
 fileFormatVersion: 2
 guid: 29c696e96f9225f1e919842043c32060
+importerOverride:
+  nativeImporterType: 2089858483
+  scriptedImporterType:
+    serializedVersion: 2
+    Hash: d111728592b412c10c9fb27459ab97df
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}

@@ -111,6 +111,12 @@ MonoBehaviour:
     - Server_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 1e07c9eee7a17b9af88361313e646a63
+    m_Address: Assets/Scenes/WorldScene/Orvar/Cinderhold Terrain/Cinderhold NavMesh.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 1ec9aade06f340c61a16e89ec1d0c327
     m_Address: Assets/Scenes/WorldScene/Tutorial/Harrow's End Terrain/Harrow's End NavMesh.asset
     m_ReadOnly: 0
@@ -705,6 +711,14 @@ MonoBehaviour:
     - Server_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: b4903ab2123b3d1bdb9d323714f038c7
+    m_Address: DyeingSystem
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - SceneServer_Systems
+    - Server_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: b4bee0c12e3b92c48b285850bd5d47c1
     m_Address: Basic Wander State
     m_ReadOnly: 0
@@ -980,6 +994,13 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - SceneServer_Systems
+    - Server_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f0993053eb581d18fb5b9515ab435d27
+    m_Address: Assets/Prefabs/Server/SceneServer/SpawnTables/Cinderhold.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
     - Server_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 

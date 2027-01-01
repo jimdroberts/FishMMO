@@ -37,15 +37,17 @@ namespace FishMMO.Database.Data
 		/// here only, so an amount above int.MaxValue read back negative in the mail list (issue #267).
 		/// </remarks>
 		public readonly uint ItemAttachmentAmount;
+		/// <summary>Attached item's packed dye, or 0 for its own colours.</summary>
+		public readonly int ItemAttachmentDye;
 
 		long IVersioned<CharacterMailData>.Version => Version;
 
-		public CharacterMailData(long id, long characterID, long senderID, string senderName, string subject, string body, DateTime timeSent, bool read, int currencyAttachment, int itemAttachmentTemplateID, int itemAttachmentSeed, uint itemAttachmentAmount)
-			: this(id, version: 0, characterID, senderID, senderName, subject, body, timeSent, read, currencyAttachment, itemAttachmentTemplateID, itemAttachmentSeed, itemAttachmentAmount)
+		public CharacterMailData(long id, long characterID, long senderID, string senderName, string subject, string body, DateTime timeSent, bool read, int currencyAttachment, int itemAttachmentTemplateID, int itemAttachmentSeed, uint itemAttachmentAmount, int itemAttachmentDye)
+			: this(id, version: 0, characterID, senderID, senderName, subject, body, timeSent, read, currencyAttachment, itemAttachmentTemplateID, itemAttachmentSeed, itemAttachmentAmount, itemAttachmentDye)
 		{
 		}
 
-		public CharacterMailData(long id, long version, long characterID, long senderID, string senderName, string subject, string body, DateTime timeSent, bool read, int currencyAttachment, int itemAttachmentTemplateID, int itemAttachmentSeed, uint itemAttachmentAmount)
+		public CharacterMailData(long id, long version, long characterID, long senderID, string senderName, string subject, string body, DateTime timeSent, bool read, int currencyAttachment, int itemAttachmentTemplateID, int itemAttachmentSeed, uint itemAttachmentAmount, int itemAttachmentDye)
 		{
 			ID = id;
 			Version = version;
@@ -60,11 +62,12 @@ namespace FishMMO.Database.Data
 			ItemAttachmentTemplateID = itemAttachmentTemplateID;
 			ItemAttachmentSeed = itemAttachmentSeed;
 			ItemAttachmentAmount = itemAttachmentAmount;
+			ItemAttachmentDye = itemAttachmentDye;
 		}
 
 		public CharacterMailData WithVersion(long newVersion)
 		{
-			return new CharacterMailData(ID, newVersion, CharacterID, SenderID, SenderName, Subject, Body, TimeSent, Read, CurrencyAttachment, ItemAttachmentTemplateID, ItemAttachmentSeed, ItemAttachmentAmount);
+			return new CharacterMailData(ID, newVersion, CharacterID, SenderID, SenderName, Subject, Body, TimeSent, Read, CurrencyAttachment, ItemAttachmentTemplateID, ItemAttachmentSeed, ItemAttachmentAmount, ItemAttachmentDye);
 		}
 	}
 }

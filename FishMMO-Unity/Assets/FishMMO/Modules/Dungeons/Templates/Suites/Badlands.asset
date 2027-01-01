@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Underground City
     Form: 0
     Weight: 0.75
-    Share: 0.63
+    Share: 0.58
     Where: 0
   - Kit: Dungeons/Kit/Badlands - Cave
     Name: Rain Gullies
     Form: 1
     Weight: 0.75
-    Share: 0.51
+    Share: 0.43
     Where: 0
   - Kit: Dungeons/Kit/Badlands - Open
     Name: Fairy Chimneys
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Badlands - Built
@@ -117,12 +121,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Badlands - Open
@@ -170,12 +178,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Badlands - Cave
@@ -219,22 +231,30 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
-      AreaKinds: 
+      Moving: 0.5
+      Areas: 3
+      AreaKinds: 510000005200000053000000540000005500000056000000i
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Badlands - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Badlands - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Desert - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -252,9 +272,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: 'Tuff country: cities dug downward, chimneys with doors in them.'
   - Entry: kits/Dungeons/Kit/Badlands - Built
-    Print: "Dungeons/Kit/Badlands - Built\xB7Underground City\xB7Built\xB70.75\xB70.63\xB7Anywhere"
+    Print: "Dungeons/Kit/Badlands - Built\xB7Underground City\xB7Built\xB70.75\xB70.58\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Badlands - Cave
-    Print: "Dungeons/Kit/Badlands - Cave\xB7Rain Gullies\xB7Cave\xB70.75\xB70.51\xB7Anywhere"
+    Print: "Dungeons/Kit/Badlands - Cave\xB7Rain Gullies\xB7Cave\xB70.75\xB70.43\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Badlands - Open
     Print: "Dungeons/Kit/Badlands - Open\xB7Fairy Chimneys\xB7Open\xB70.5\xB70.27\xB7Start"
   - Entry: presets/Eight Floors Down
@@ -264,4 +284,4 @@ MonoBehaviour:
   - Entry: presets/The Dovecote
     Print: "The Dovecote\xB7Chimney by chimney, window by window, up.\xB7Normal\xB71\xB7cockatrice\xB7harpy,birdfolk\xB7Den,Chapel\xB713\xB76\xB79\xB7Up\xB72\xB71\xB71\xB73\xB75\xB72\xB712\xB70.2\xB70.75\xB70\xB70.4\xB70\xB70\xB70\xB73|style Shaft|lifts 4|Dungeons/Kit/Badlands - Open\xB70.3\xB7Start\xB7Open|Dungeons/Kit/Badlands - Built\xB70.7\xB7Anywhere\xB7Built"
   - Entry: presets/The Ninth Floor Down
-    Print: "The Ninth Floor Down\xB7The people of the eight floors knew about it. They built the round doors to face inward.\xB7Normal\xB71\xB7cockatrice\xB7harpy,birdfolk\xB7Chapel,Store,Den\xB712\xB78\xB76\xB7Down\xB71\xB76\xB73\xB71\xB71\xB72\xB71\xB70.1\xB71\xB70.6\xB70.7\xB70\xB70\xB70\xB73|style Cavern|lifts 1|areas 1\xB7|Dungeons/Kit/Badlands - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Badlands - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Ninth Floor Down\xB7The people of the eight floors knew about it. They built the round doors to face inward.\xB7Normal\xB71\xB7cockatrice\xB7harpy,birdfolk\xB7Chapel,Store,Den\xB712\xB78\xB76\xB7Down\xB71\xB76\xB73\xB71\xB71\xB72\xB71\xB70.1\xB71\xB70.6\xB70.7\xB70\xB70\xB70\xB73|style Cavern|lifts 1|areas 3\xB781,82,83,84,85,86|Dungeons/Kit/Badlands - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Badlands - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Desert - Cave\xB70.4\xB7End\xB7Cave"

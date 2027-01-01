@@ -10,14 +10,15 @@ namespace FishMMO.Shared
 	/// <summary>
 	/// Imports a character's picture (<c>&lt;Name&gt;_BaseColor.jpg</c>) together with the mask beside it that says where it shows
 	/// skin (<c>&lt;Name&gt;_SkinMask.png</c>, white for skin), as one texture with the mask in its alpha: a material's colour then
-	/// tints the skin and leaves painted eyes, teeth and cloth alone (<c>_FishSkin</c>, FishWeatherLit).
+	/// tints the skin and leaves painted eyes, teeth and cloth alone (<c>_FishSkin</c>, FishWeatherLit). A picture that shows
+	/// metal and no skin has where the metal is there instead (<see cref="UseMetal"/>).
 	/// </summary>
 	/// <remarks>
 	/// Two files because the pair is a tenth of the size of a picture that can hold both, one texture because the web client's
 	/// shaders have no slot left for another. Chosen for each picture (<see cref="Use"/>), which costs no other a new import,
-	/// as an AssetPostprocessor would. Without a mask the whole picture is skin.
+	/// as an AssetPostprocessor would. Without a mask or a surface file the whole picture is skin.
 	/// </remarks>
-	[ScriptedImporter(1, new string[0], new[] { "jpg" })]
+	[ScriptedImporter(2, new string[0], new[] { "jpg", "png" })]
 	internal sealed class SkinPictureImporter : ScriptedImporter
 	{
 		private const string PictureEnd = "_BaseColor.jpg", MaskEnd = "_SkinMask.png";
@@ -35,37 +36,46 @@ namespace FishMMO.Shared
 			return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
 		}
 
+		/// <summary>
+		/// Imports the picture at <paramref name="path"/> with its metal in the alpha, as its surface file says
+		/// (<see cref="ModelSurfaceImporter"/>), and gives the texture.
+		/// </summary>
+		public static Texture2D UseMetal(string path)
+		{
+			if (!(AssetImporter.GetAtPath(path) is SkinPictureImporter))
+			{
+				AssetDatabase.SetImporterOverride<SkinPictureImporter>(path);
+			}
+			return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+		}
+
 		public override void OnImportAsset(AssetImportContext ctx)
 		{
-			string maskPath = MaskPath(ctx.assetPath);
-			Texture2D picture = Read(ctx.assetPath), mask = null;
+			Color32[] colours = ModelSurface.Read(ctx.assetPath, int.MaxValue, out int width, out int height);
+			string maskPath = MaskPath(ctx.assetPath), surfacePath = ModelSurface.PathOf(ctx.assetPath);
 			if (maskPath != null)
 			{
 				ctx.DependsOnSourceAsset(maskPath);
-				mask = File.Exists(maskPath) ? Read(maskPath) : null;
 			}
-			int width = picture.width, height = picture.height;
-			Color32[] colours = picture.GetPixels32();
-			if (mask != null)
+			if (maskPath != null && File.Exists(maskPath))
 			{
-				Color32[] skin = mask.GetPixels32();
-				int across = mask.width, up = mask.height;
-				for (int y = 0; y < height; y++)
+				Color32[] skin = ModelSurface.ReadAs(maskPath, width, height);
+				for (int i = 0; i < colours.Length; i++)
 				{
-					float v = Mathf.Clamp((y + 0.5f) * up / height - 0.5f, 0f, up - 1);
-					int y0 = (int)v, y1 = Mathf.Min(y0 + 1, up - 1);
-					for (int x = 0; x < width; x++)
-					{
-						float u = Mathf.Clamp((x + 0.5f) * across / width - 0.5f, 0f, across - 1);
-						int x0 = (int)u, x1 = Mathf.Min(x0 + 1, across - 1);
-						float low = Mathf.Lerp(skin[y0 * across + x0].r, skin[y0 * across + x1].r, u - x0);
-						float high = Mathf.Lerp(skin[y1 * across + x0].r, skin[y1 * across + x1].r, u - x0);
-						colours[y * width + x].a = (byte)Mathf.RoundToInt(Mathf.Lerp(low, high, v - y0));
-					}
+					colours[i].a = skin[i].r;
 				}
 			}
-			DestroyImmediate(picture);
-			DestroyImmediate(mask);
+			else if (surfacePath != null && File.Exists(surfacePath))
+			{
+				ctx.DependsOnArtifact(surfacePath);
+				float[] metal = AssetImporter.GetAtPath(surfacePath) is ModelSurfaceImporter surface
+					? ModelSurfaceMaker.Metal(colours, null, width, height, surface.Recipe(ctx, surfacePath, width, height))
+					: null;
+				for (int i = 0; i < colours.Length; i++)
+				{
+					colours[i].a = metal != null ? (byte)Mathf.RoundToInt(metal[i] * 255f) : (byte)0;
+				}
+			}
 
 			var settings = new TextureGenerationSettings(TextureImporterType.Default)
 			{
@@ -85,6 +95,10 @@ namespace FishMMO.Shared
 			settings.textureImporterSettings.sRGBTexture = true;
 			settings.textureImporterSettings.mipmapEnabled = true;
 			settings.textureImporterSettings.readable = false;
+			// As any picture is drawn: these settings begin with hard texels.
+			settings.textureImporterSettings.filterMode = FilterMode.Bilinear;
+			settings.textureImporterSettings.wrapMode = TextureWrapMode.Repeat;
+			settings.textureImporterSettings.aniso = 1;
 			using var buffer = new NativeArray<Color32>(colours, Allocator.Temp);
 			TextureGenerationOutput made = TextureGenerator.GenerateTexture(settings, buffer);
 			if (made.texture == null)
@@ -95,13 +109,6 @@ namespace FishMMO.Shared
 			made.texture.name = Path.GetFileNameWithoutExtension(ctx.assetPath);
 			ctx.AddObjectToAsset("Picture", made.texture, made.thumbNail);
 			ctx.SetMainObject(made.texture);
-		}
-
-		private static Texture2D Read(string path)
-		{
-			var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-			texture.LoadImage(File.ReadAllBytes(path));
-			return texture;
 		}
 	}
 }

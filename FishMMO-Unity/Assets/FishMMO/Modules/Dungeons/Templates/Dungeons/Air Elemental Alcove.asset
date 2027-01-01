@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: FishMMO.Shared::FishMMO.Shared.DungeonTemplate
   DisplayName: Air Elemental Alcove
   DungeonSceneName: Air Elemental Alcove
-  Description: Through the hold, down into the ice below it and out onto the sheet.
+  Description: What the drill broke into, on the last day of the last season.
   IconReference:
     m_AssetGUID: 
     m_SubObjectName: 

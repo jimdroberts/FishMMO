@@ -94,5 +94,15 @@
 		/// Never reveals <c>/gm invis</c>, which is observer culling, not this flag. Appended.
 		/// </summary>
 		SeesInvisible,
+		/// <summary>
+		/// A game master hid this character with <c>/gm invis</c>. What hides it is <see cref="GameMasterInvisibility"/>; this
+		/// is saved with the character, so that it is still hidden in the next scene, on whichever server that runs. Appended.
+		/// </summary>
+		IsStaffHidden,
+		/// <summary>
+		/// A game master flies with this character (<c>/gm fly</c>). What flies is <see cref="KCCController.IsFlying"/>; this is
+		/// saved with the character, so that it still flies in the next scene. Appended.
+		/// </summary>
+		IsStaffFlying,
 	}
 }

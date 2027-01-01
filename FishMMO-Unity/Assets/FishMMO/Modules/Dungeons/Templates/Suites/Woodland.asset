@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Flint and Oak
     Form: 0
     Weight: 0.75
-    Share: 0.5
+    Share: 0.45
     Where: 0
   - Kit: Dungeons/Kit/Woodland - Cave
     Name: Flint Mine
     Form: 1
     Weight: 1
-    Share: 0.48
+    Share: 0.42
     Where: 0
   - Kit: Dungeons/Kit/Woodland - Open
     Name: Bluebell Ride
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Woodland - Built
@@ -114,12 +118,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Woodland - Cave
@@ -165,12 +173,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Woodland - Open
@@ -218,22 +230,30 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
-      AreaKinds: 
+      Moving: 0.5
+      Areas: 3
+      AreaKinds: 570000005b0000005e0000005f000000i
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Woodland - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Woodland - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Forest Ruins - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -251,9 +271,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: 'Chalk under bluebells: flint mines, hollow ways and barrows with good doors.'
   - Entry: kits/Dungeons/Kit/Woodland - Built
-    Print: "Dungeons/Kit/Woodland - Built\xB7Flint and Oak\xB7Built\xB70.75\xB70.5\xB7Anywhere"
+    Print: "Dungeons/Kit/Woodland - Built\xB7Flint and Oak\xB7Built\xB70.75\xB70.45\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Woodland - Cave
-    Print: "Dungeons/Kit/Woodland - Cave\xB7Flint Mine\xB7Cave\xB71\xB70.48\xB7Anywhere"
+    Print: "Dungeons/Kit/Woodland - Cave\xB7Flint Mine\xB7Cave\xB71\xB70.42\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Woodland - Open
     Print: "Dungeons/Kit/Woodland - Open\xB7Bluebell Ride\xB7Open\xB70.5\xB70.27\xB7Start"
   - Entry: presets/Barrow of the Good Door
@@ -261,6 +281,6 @@ MonoBehaviour:
   - Entry: presets/The Hollow Way
     Print: "The Hollow Way\xB7Down the lane, through the gatehouse, under the hill.\xB7Normal\xB71\xB7headless rider\xB7thistlekin,brownie\xB7\xB713\xB73\xB77\xB7Wander\xB72\xB72\xB71\xB72\xB73\xB71\xB73\xB70.25\xB71.1\xB70\xB70.3\xB70\xB70\xB70\xB72|style Rift|Dungeons/Kit/Woodland - Open\xB70.35\xB7Start\xB7Open|Dungeons/Kit/Woodland - Built\xB70.4\xB7Middle\xB7Built|Dungeons/Kit/Woodland - Cave\xB70.25\xB7End\xB7Cave"
   - Entry: presets/The Way under the Way
-    Print: "The Way under the Way\xB7So deep the trees close over it, and then the ground does.\xB7Normal\xB71\xB7earth elemental\xB7foxfolk,kobold\xB7Chapel,Store,Den\xB710\xB79\xB78\xB7Down\xB71\xB74\xB73\xB73\xB72\xB73\xB76\xB70.3\xB71\xB70.6\xB70.7\xB70\xB70\xB73.1\xB73|style Shaft|lifts 1|areas 1\xB7|Dungeons/Kit/Woodland - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Woodland - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Way under the Way\xB7So deep the trees close over it, and then the ground does.\xB7Normal\xB71\xB7earth elemental\xB7foxfolk,kobold\xB7Chapel,Store,Den\xB710\xB79\xB78\xB7Down\xB71\xB74\xB73\xB73\xB72\xB73\xB76\xB70.3\xB71\xB70.6\xB70.7\xB70\xB70\xB73.1\xB73|style Shaft|lifts 1|areas 3\xB787,91,94,95|Dungeons/Kit/Woodland - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Woodland - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Forest Ruins - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/White Galleries
     Print: "White Galleries\xB7A mine as wide as a parish and never more than one floor from the grass.\xB7Normal\xB71\xB7earth elemental\xB7foxfolk,kobold\xB7Mine\xB712\xB78\xB72\xB7Wander\xB72\xB76\xB78\xB70\xB71\xB71\xB72\xB70.3\xB70.8\xB70\xB70.3\xB70\xB70\xB73.1\xB72|style Works|Dungeons/Kit/Woodland - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Woodland - Open\xB70.2\xB7End\xB7Open"

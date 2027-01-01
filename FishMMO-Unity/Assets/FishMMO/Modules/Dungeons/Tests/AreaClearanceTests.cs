@@ -21,6 +21,31 @@ namespace FishMMO.Shared.Dungeons.Tests
 
 		private static IEnumerable<int> Kinds() => Enumerable.Range(1, 10);
 
+		/// <summary>What stands in the corners of the walks keeps clear of what stands there already: no boulder lies on a bowl of fire.</summary>
+		[Test]
+		public void WhatStandsInACorner_StandsThereAlone([Values(6, 12, 85, 92)] int design)
+		{
+			string[] corners = { nameof(WorkKind.Boulders), nameof(WorkKind.Bowls), nameof(WorkKind.Slabs), nameof(WorkKind.Weapons), nameof(WorkKind.Statues), nameof(WorkKind.Candles) };
+			var settings = new DungeonSettings { MainRooms = 5, SideRooms = 1, Floors = 5, Areas = 1, AreaKinds = new System.Collections.Generic.List<int> { design }, RoomScale = 0.7f };
+			AreaWorks works = AreaWorks.Of(AreaSurface.Furnished(DungeonGenerator.Generate(settings, 7ul))[0]);
+			var standing = new System.Collections.Generic.List<(string Name, Vector3 At)>();
+			for (int i = 0; i < works.Count; i++)
+			{
+				if (System.Array.IndexOf(corners, works.NameOf(i)) >= 0)
+				{
+					standing.Add((works.NameOf(i), works.PlaceOf(i)));
+				}
+			}
+			Assert.Greater(standing.Count, 20);
+			for (int i = 0; i < standing.Count; i++)
+			{
+				for (int k = 0; k < i; k++)
+				{
+					Assert.Greater((standing[i].At - standing[k].At).magnitude, 1.5f, $"{standing[i].Name} and {standing[k].Name} at {standing[i].At}");
+				}
+			}
+		}
+
 		[Test, Timeout(600000)]
 		public void NoLinkingHall_IsCutInTwoByWhatStandsInIt()
 		{

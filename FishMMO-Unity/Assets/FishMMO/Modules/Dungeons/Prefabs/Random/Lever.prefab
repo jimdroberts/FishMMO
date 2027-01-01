@@ -64,7 +64,7 @@ MonoBehaviour:
   _globalEnabled: 0
   _excludeWorldConditionsEnabled: 1
   _spawnPayloadTypeName: 
-  _spawnPayloadAutomaticTransformEnabled: 0
+  _spawnPayloadAutomaticTransformEnabled: 1
 --- !u!114 &721783465778986874
 MonoBehaviour:
   m_ObjectHideFlags: 0

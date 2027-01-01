@@ -129,8 +129,8 @@ namespace FishMMO.UnitTests
 		[Test]
 		public void OnlyChestLegsAndShield_GiveArmor_OnePointEach()
 		{
-			var armored = new[] { "Chest/Ripped Cloth Tunic", "Legs/Ripped Cloth Pants", "Secondary/Worn Shield" };
-			var plain = new[] { "Feet/Ripped Cloth Shoes", "Hands/Ripped Cloth Gloves", "Head/Ripped Cloth Hood", "Shoulders/Ripped Cloth Mantle" };
+			var armored = new[] { "Chest/Ripped Cloth Tunic", "Chest/Ripped Cloth Robe", "Legs/Ripped Cloth Pants", "Secondary/Worn Shield" };
+			var plain = new[] { "Feet/Ripped Cloth Shoes", "Hands/Ripped Cloth Gloves", "Head/Ripped Cloth Hood", "Shoulders/Ripped Cloth Mantle", "Shoulders/Ripped Cloth Cloak", "Shoulders/Ripped Cloth Cape" };
 			foreach (string name in armored)
 			{
 				ItemAttributeTemplate bonus = Item<ArmorTemplate>(name).ArmorBonus;

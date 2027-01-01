@@ -176,6 +176,8 @@ namespace FishMMO.Client
 					return Character.TryGet(out IBankController bankController) ? bankController : null;
 				case ReferenceButtonType.Equipment:
 					return Character.TryGet(out IEquipmentController equipmentController) ? equipmentController : null;
+				case ReferenceButtonType.Appearance:
+					return Character.TryGet(out IAppearanceController appearanceController) ? appearanceController : null;
 				default:
 					return null;
 			}

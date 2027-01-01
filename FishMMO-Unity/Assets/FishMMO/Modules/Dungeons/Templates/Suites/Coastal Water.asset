@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Lost Parish
     Form: 0
     Weight: 0.75
-    Share: 0.48
-    Where: 0
+    Share: 0.4
+    Where: 1
   - Kit: Dungeons/Kit/Coastal Water - Cave
     Name: Undersea Lode
     Form: 1
     Weight: 0.75
-    Share: 0.48
+    Share: 0.43
     Where: 0
   - Kit: Dungeons/Kit/Coastal Water - Open
     Name: Kelp Glade
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Coastal Water - Built
@@ -115,12 +119,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Coastal Water - Cave
@@ -168,12 +176,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Coastal Water - Open
@@ -217,22 +229,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Coastal Water - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Coastal Water - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Abyss - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -250,9 +270,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: A drowned forest, kelp cellars and tin under the bay.
   - Entry: kits/Dungeons/Kit/Coastal Water - Built
-    Print: "Dungeons/Kit/Coastal Water - Built\xB7Lost Parish\xB7Built\xB70.75\xB70.48\xB7Anywhere"
+    Print: "Dungeons/Kit/Coastal Water - Built\xB7Lost Parish\xB7Built\xB70.75\xB70.4\xB7Start"
   - Entry: kits/Dungeons/Kit/Coastal Water - Cave
-    Print: "Dungeons/Kit/Coastal Water - Cave\xB7Undersea Lode\xB7Cave\xB70.75\xB70.48\xB7Anywhere"
+    Print: "Dungeons/Kit/Coastal Water - Cave\xB7Undersea Lode\xB7Cave\xB70.75\xB70.43\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Coastal Water - Open
     Print: "Dungeons/Kit/Coastal Water - Open\xB7Kelp Glade\xB7Open\xB70.5\xB70.55\xB7Anywhere"
   - Entry: presets/Amber Forest
@@ -260,6 +280,6 @@ MonoBehaviour:
   - Entry: presets/Bells of the Lost Parish
     Print: "Bells of the Lost Parish\xB7Church, green, smithy: all as it was, with the tide for a sky.\xB7Normal\xB71\xB7sea hag\xB7drowned one,siren\xB7Chapel,Den,Store\xB78\xB78\xB74\xB7Down\xB71\xB74\xB72\xB72\xB71\xB71\xB70\xB70.1\xB71.1\xB70\xB70.65\xB70\xB70\xB70\xB72|style Drowned|Dungeons/Kit/Coastal Water - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/Coastal Water - Open\xB70.3\xB7Start\xB7Open"
   - Entry: presets/The Bay below the Bay
-    Print: "The Bay below the Bay\xB7There are bubbles, and they come up warm.\xB7Normal\xB71\xB7sea hag\xB7drowned one,siren\xB7Chapel,Store,Den\xB712\xB76\xB77\xB7Down\xB70\xB76\xB74\xB72\xB73\xB73\xB72\xB70.2\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Rift|areas 1\xB7|Dungeons/Kit/Coastal Water - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Coastal Water - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Bay below the Bay\xB7There are bubbles, and they come up warm.\xB7Normal\xB71\xB7sea hag\xB7drowned one,siren\xB7Chapel,Store,Den\xB712\xB76\xB77\xB7Down\xB70\xB76\xB74\xB72\xB73\xB73\xB72\xB70.2\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Rift|areas 2\xB7|Dungeons/Kit/Coastal Water - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Coastal Water - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Abyss - Built\xB70.4\xB7End\xB7Built"
   - Entry: presets/The Wet Lode
     Print: "The Wet Lode\xB7Drip. Drip. Then a good deal more than drip.\xB7Normal\xB71\xB7sea troll\xB7crabfolk,kobold\xB7Mine,Store\xB713\xB77\xB77\xB7Down\xB72\xB72\xB71\xB73\xB75\xB72\xB70\xB70.5\xB70.8\xB70\xB70.5\xB70\xB70\xB72.9\xB71|style Works|lifts 3|Dungeons/Kit/Coastal Water - Cave\xB70.85\xB7Anywhere\xB7Cave|Dungeons/Kit/Coastal Water - Built\xB70.15\xB7Start\xB7Built"

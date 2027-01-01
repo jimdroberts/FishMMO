@@ -896,8 +896,8 @@ namespace FishMMO.Shared.Dungeons
 				RefreshBar();
 				return;
 			}
-			if (services.Tools.IsByHand != null && services.Tools.IsByHand(design)
-				&& !services.Ask("Build it again?", "You changed this dungeon by hand. Building it again loses that.", "Build again"))
+			string loses = services.Tools.Loses?.Invoke(design);
+			if (loses != null && !services.Ask("Build it again?", loses, "Build again"))
 			{
 				return;
 			}

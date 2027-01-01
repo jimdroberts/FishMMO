@@ -25,7 +25,7 @@ namespace FishMMO.Shared
 	/// </para>
 	/// </remarks>
 	[RequireComponent(typeof(SceneObjectNamer))]
-	public class MercenaryRecruiter : Interactable, IMercenaryRecruiter
+	public class MercenaryRecruiter : Interactable, IMercenaryRecruiter, IGeneratedNameBearer
 	{
 		[Tooltip("The kit hired from this Mercenary.")]
 		[SerializeField]
@@ -35,7 +35,13 @@ namespace FishMMO.Shared
 		public MercenaryKitTemplate Kit => kit;
 
 		/// <summary>The display title under the Mercenary's name.</summary>
-		public override string Title { get { return "Mercenary"; } }
+		public override string Title { get { return MercenaryRules.Profession; } }
+
+		/// <inheritdoc />
+		string IGeneratedNameBearer.NameProfession => MercenaryRules.Profession;
+
+		/// <inheritdoc />
+		string IGeneratedNameBearer.FitName(string generated) => MercenaryRules.CleanName(generated);
 
 		/// <summary>Goldenrod, like the other services (banker, auctioneer).</summary>
 		public override Color TitleColor { get { return TinyColor.ToUnityColor(TinyColor.goldenrod); } }

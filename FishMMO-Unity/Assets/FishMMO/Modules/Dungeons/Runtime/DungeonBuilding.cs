@@ -20,6 +20,9 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>Whether its pieces stand in the scene as separate prefabs, to be changed by hand.</summary>
 		public bool Unpacked => transform.Find(HandName) != null;
 
+		/// <summary>One stands in play, with its design; and one is being taken down.</summary>
+		public static event System.Action<DungeonBuilding> Stood, Fell;
+
 		private DungeonFlood flood;
 		private List<DungeonLake> lakes = new List<DungeonLake>();
 		private List<DungeonPit> pits = new List<DungeonPit>();
@@ -41,6 +44,10 @@ namespace FishMMO.Shared.Dungeons
 				base.OnEnable();
 			}
 			Fill();
+			if (Application.isPlaying)
+			{
+				Stood?.Invoke(this);
+			}
 		}
 
 		/// <summary>Lets its water in and stands up its lifts, when its plan has any: on the server and the client alike, from the same plan.</summary>
@@ -245,6 +252,7 @@ namespace FishMMO.Shared.Dungeons
 
 		protected override void OnDisable()
 		{
+			Fell?.Invoke(this);
 #if !UNITY_SERVER || UNITY_EDITOR
 			PutOut();
 #endif

@@ -222,6 +222,8 @@ namespace FishMMO.Shared.Dungeons
 			copy.Template = null;
 			copy.Entry = null;
 			copy.ScenePath = string.Empty;
+			// Another number, other rooms: nothing changed by hand in this one is in that one.
+			copy.Hand = new DungeonHandBook();
 			copy.HostScene = string.Empty;
 			copy.HostSite = string.Empty;
 			copy.EntranceFace = string.Empty;
@@ -231,7 +233,7 @@ namespace FishMMO.Shared.Dungeons
 			return Save(copy, NewName + " like " + Title(from), string.IsNullOrEmpty(folder) ? Folder : folder);
 		}
 
-		private static DungeonDesign Save(DungeonDesign design, string name, string folder)
+		internal static DungeonDesign Save(DungeonDesign design, string name, string folder)
 		{
 			EnsureFolder(folder);
 			string path = AssetDatabase.GenerateUniqueAssetPath($"{folder}/{FileName(name)}.asset");

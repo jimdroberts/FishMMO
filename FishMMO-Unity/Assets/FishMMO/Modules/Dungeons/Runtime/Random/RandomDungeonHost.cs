@@ -10,7 +10,7 @@ namespace FishMMO.Shared.Dungeons
 	/// empty but for a small floor, where a character stands for the moment between two places.
 	/// </summary>
 	[DisallowMultipleComponent]
-	public sealed class RandomDungeonHost : MonoBehaviour
+	public sealed class RandomDungeonHost : MonoBehaviour, ISteppedGround
 	{
 		public RandomDungeonDesign Design;
 
@@ -78,12 +78,14 @@ namespace FishMMO.Shared.Dungeons
 			if (Application.isPlaying)
 			{
 				open.Add(this);
+				SteppedGround.Add(this);
 				Opened?.Invoke(this);
 			}
 		}
 
 		private void OnDestroy()
 		{
+			SteppedGround.Remove(this);
 			if (open.Remove(this))
 			{
 				Closed?.Invoke(this);
@@ -176,6 +178,19 @@ namespace FishMMO.Shared.Dungeons
 			{
 				DestroyImmediate(made);
 			}
+		}
+
+		/// <summary>The step of a flight drawn at a point of the slope it is walked as (<see cref="DungeonTreads"/>).</summary>
+		public bool TryTread(Vector3 point, Vector3 normal, out float tread, out float nose)
+		{
+			tread = nose = point.y;
+			if (!Holds(point) || !DungeonTreads.TryAt(Dungeon.Plan, Grid(point), normal, Scale, out float onStep, out float overEdges))
+			{
+				return false;
+			}
+			tread = Origin.y + onStep * Scale;
+			nose = Origin.y + overEdges * Scale;
+			return true;
 		}
 
 		/// <summary>True for a position inside the dungeon, with a little room round it.</summary>

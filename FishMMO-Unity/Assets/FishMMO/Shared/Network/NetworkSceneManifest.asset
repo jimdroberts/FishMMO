@@ -158,3 +158,23 @@ MonoBehaviour:
     ScenePath: Assets/Scenes/WorldScene/Moron/Antenna Tumulus of the Empty Bone.unity
     RequiredBundleId: 0
     DeliveryMode: 1
+  - SceneId: 30
+    SceneGuid: d8e63779eb9723de482745a5db8ccedd
+    ScenePath: Assets/Scenes/WorldScene/Tutorial/Harrow's End.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 31
+    SceneGuid: 83c8dbffde52faf85819b0d95b97f8ea
+    ScenePath: Assets/Scenes/WorldScene/Orvar/Cinderhold.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 32
+    SceneGuid: c773c8f64cc9bb10aa10084260277e2c
+    ScenePath: Assets/Scenes/WorldScene/Tutorial/The Lantern Boughs.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1
+  - SceneId: 33
+    SceneGuid: da043bd5466e15c309c2f2b136bdef8e
+    ScenePath: Assets/Scenes/WorldScene/Tutorial/The Black Quarry.unity
+    RequiredBundleId: 0
+    DeliveryMode: 1

@@ -1,0 +1,19 @@
+{
+    "name": "FishMMO.Cloth.Editor",
+    "rootNamespace": "FishMMO.Client",
+    "references": [
+        "FishMMO.Shared",
+        "FishMMO.Shared.Tools.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

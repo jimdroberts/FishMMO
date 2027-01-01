@@ -17,8 +17,9 @@ namespace FishMMO.Shared.Dungeons
 	/// list the game loads, if everything on them can be said by it and the dungeon can still be walked.
 	/// </summary>
 	/// <remarks>
-	/// Doors, seals, levers, traps and spawners are in the scene as it is and are not touched. Building the dungeon anew takes
-	/// changes made by hand away.
+	/// What was changed is written down in the design (<see cref="DungeonHandBook"/>), and every later build makes the same changes again.
+	/// Doors, seals, levers, traps and spawners are in the scene as they are, to be changed there at any time: a build finds
+	/// those that somebody changed and keeps them (<see cref="DungeonHandThings"/>).
 	/// </remarks>
 	public static class DungeonHandwork
 	{
@@ -54,14 +55,28 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>Opens a design's scene, packs its dungeon and lays its walkable ground again. Returns why it could not, or null.</summary>
-		public static string Pack(DungeonDesign design, List<string> notes)
+		public static string Pack(DungeonDesign design, List<string> notes) => Pack(design, notes, true);
+
+		/// <summary>The same, and without <paramref name="walkable"/> the walkable ground is left as it was: for a scene that is built anew right after.</summary>
+		internal static string Pack(DungeonDesign design, List<string> notes, bool walkable)
 		{
-			string problem = Open(design, out DungeonBuilding building) ?? Pack(building, notes);
+			string designPath = AssetDatabase.GetAssetPath(design);
+			string problem = Open(design, out DungeonBuilding building);
+			// Opening a scene may have unloaded it.
+			design = design != null ? design : AssetDatabase.LoadAssetAtPath<DungeonDesign>(designPath);
+			problem ??= Pack(building, notes, design);
 			if (problem != null)
 			{
 				return problem;
 			}
+			EditorUtility.SetDirty(design);
+			AssetDatabase.SaveAssetIfDirty(design);
 			Scene scene = building.gameObject.scene;
+			if (!walkable)
+			{
+				EditorSceneManager.SaveScene(scene);
+				return null;
+			}
 			var outlook = new DungeonOutlook(DungeonPlanCodec.Read(building.Layout.PlanBytes), building.transform.position, building.transform.localScale.x);
 			LayWalkable(scene, outlook, notes);
 			EditorSceneManager.MarkSceneDirty(scene);
@@ -114,6 +129,67 @@ namespace FishMMO.Shared.Dungeons
 			return "Its scene holds a dungeon of the old kind, or none: build it again first.";
 		}
 
+		// ── What a build would lose ──────────────────────────────────
+
+		/// <summary>The layout a design's scene was built with, or null. Asked without opening the scene.</summary>
+		internal static DungeonLayout LayoutOf(DungeonDesign design)
+		{
+			if (design == null || string.IsNullOrEmpty(design.ScenePath))
+			{
+				return null;
+			}
+			// Under the name it was built by, whatever the design is called now.
+			string folder = System.IO.Path.GetDirectoryName(design.ScenePath).Replace('\\', '/'), name = WorldEditorAssets.Sanitize(System.IO.Path.GetFileNameWithoutExtension(design.ScenePath));
+			return AssetDatabase.LoadAssetAtPath<DungeonLayout>($"{folder}/{name} Terrain/{DungeonAssembler.LayoutName}.asset");
+		}
+
+		/// <summary>
+		/// What of the changes made by hand another build would lose, in a sentence, or null when it keeps them all. They are lost only
+		/// where the dungeon is laid out differently now, or when they were made before designs kept them.
+		/// </summary>
+		public static string Loses(DungeonDesign design)
+		{
+			DungeonLayout layout = LayoutOf(design);
+			if (layout == null || !System.IO.File.Exists(design.ScenePath))
+			{
+				return null;
+			}
+			if (layout.ByHand && design.Hand.Pieces.Count == 0)
+			{
+				return "You changed this dungeon by hand before such changes were kept with its design. Building it again loses that.";
+			}
+			bool touched = layout.Unpacked || design.Hand.Any || !string.IsNullOrEmpty(design.Hand.SceneFile) && design.Hand.SceneFile != DungeonHandThings.FileMark(design.ScenePath);
+			if (!touched)
+			{
+				return null;
+			}
+			// As a build plans it.
+			DungeonPlan plan = DungeonPlaces.Plan(design);
+			DungeonWayIn.Open(design, plan, null);
+			if (DungeonPlanCodec.Hash(DungeonPlanCodec.Write(plan)) == DungeonPlanCodec.Hash(layout.PlanBytes))
+			{
+				return null;
+			}
+			return $"Its rooms are not laid out as when you changed it by hand{(design.Hand.Words != null ? $" ({design.Hand.Words})" : string.Empty)}. What no longer fits is left out, and doors, traps and spawners you changed at such places are lost.";
+		}
+
+		/// <summary>
+		/// Lets go of everything changed by hand: the next build makes the dungeon as the generator lays it. What is under
+		/// <see cref="DungeonLand.YoursName"/> stays.
+		/// </summary>
+		public static void Forget(DungeonDesign design)
+		{
+			design.Hand = new DungeonHandBook();
+			EditorUtility.SetDirty(design);
+			AssetDatabase.SaveAssetIfDirty(design);
+			DungeonLayout layout = LayoutOf(design);
+			if (layout != null)
+			{
+				layout.ByHand = false;
+				Flag(layout, false);
+			}
+		}
+
 		// ── Taking apart ─────────────────────────────────────────────
 
 		/// <summary>Stands every piece of a building as a prefab of its own. Returns why it could not, or null.</summary>
@@ -133,8 +209,10 @@ namespace FishMMO.Shared.Dungeons
 			var hand = new GameObject(DungeonBuilding.HandName) { tag = "EditorOnly" };
 			hand.transform.SetParent(building.transform, false);
 			var holders = new Dictionary<int, Transform>();
+			int number = 0;
 			foreach (ModularPiece piece in layout.Unpack())
 			{
+				number++;
 				GameObject prefab = layout.PrefabOf(piece);
 				if (prefab == null)
 				{
@@ -160,6 +238,7 @@ namespace FishMMO.Shared.Dungeons
 				mark.Kit = piece.Kit;
 				mark.Slot = piece.Slot;
 				mark.Space = piece.Group;
+				mark.Made = number;
 			}
 			Flag(layout, true);
 			EditorSceneManager.MarkSceneDirty(building.gameObject.scene);
@@ -172,7 +251,8 @@ namespace FishMMO.Shared.Dungeons
 		/// Reads the pieces back and takes them out of the scene. Returns why it could not, or null; then nothing was changed and
 		/// everything still stands there to be put right.
 		/// </summary>
-		public static string Pack(DungeonBuilding building, List<string> notes)
+		/// <param name="design">Keeps what was changed, so that later builds do the same; null when nobody asks for that.</param>
+		public static string Pack(DungeonBuilding building, List<string> notes, DungeonDesign design = null)
 		{
 			DungeonLayout layout = building != null ? building.Layout : null;
 			Transform hand = building != null ? building.transform.Find(DungeonBuilding.HandName) : null;
@@ -184,6 +264,10 @@ namespace FishMMO.Shared.Dungeons
 			Dictionary<GameObject, List<ModularPiece>> places = Places(layout.DungeonKits);
 			var problems = new List<string>();
 			var pieces = new List<ModularPiece>();
+			List<ModularPiece> before = layout.Unpack();
+			// For each piece there was, those that say they are it: the piece itself and its copies.
+			var stands = new List<ModularPiece>[before.Count];
+			var added = new List<ModularPiece>();
 			var used = new Dictionary<(GameObject prefab, int slot, int kit), string>();
 			foreach (Transform child in hand)
 			{
@@ -208,9 +292,18 @@ namespace FishMMO.Shared.Dungeons
 					}
 				}
 			}
+			ModularPiece?[] now = Sort(before, stands, added);
+			foreach (ModularPiece? one in now)
+			{
+				if (one.HasValue)
+				{
+					pieces.Add(one.Value);
+				}
+			}
+			pieces.AddRange(added);
 			if (problems.Count == 0)
 			{
-				string stuck = Walk(plan, pieces, layout);
+				string stuck = Walk(plan, pieces, layout.DungeonKits);
 				if (stuck != null)
 				{
 					problems.Add("Nobody could get through it any more: " + stuck);
@@ -221,14 +314,14 @@ namespace FishMMO.Shared.Dungeons
 				string more = problems.Count > MostSaid ? $"\nand {problems.Count - MostSaid} more." : string.Empty;
 				return "Nothing was packed.\n" + string.Join("\n", problems.GetRange(0, Mathf.Min(MostSaid, problems.Count))) + more;
 			}
-			int before = layout.Unpack().Count;
+			design?.Hand.Note(before, now, added, layout.DungeonKits);
 			layout.Pack(pieces);
-			layout.ByHand = true;
+			layout.ByHand = design == null || design.Hand.Pieces.Count > 0;
 			Flag(layout, false);
 			Object.DestroyImmediate(hand.gameObject);
 			building.Refresh();
 			EditorSceneManager.MarkSceneDirty(building.gameObject.scene);
-			notes?.Add($"{pieces.Count} pieces (there were {before}) in {layout.PackedSize / 1024f:0.0} kB.");
+			notes?.Add($"{pieces.Count} pieces (there were {before.Count}) in {layout.PackedSize / 1024f:0.0} kB.");
 			return null;
 
 			void Read(Transform stood, DungeonHandPiece holder)
@@ -273,12 +366,52 @@ namespace FishMMO.Shared.Dungeons
 				}
 				ModularPiece found = Best(slots, mark, plan[cell].Space >= 0 ? plan.KitAt(cell) : plan.Spaces[space].Kit);
 				float yaw = Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg;
-				pieces.Add(new ModularPiece(found.Slot, found.Variant, place, yaw < 0f ? yaw + 360f : yaw, space, found.Kit) { Scale = new Vector3(right.magnitude, up.magnitude, ahead.magnitude) });
+				var piece = new ModularPiece(found.Slot, found.Variant, place, yaw < 0f ? yaw + 360f : yaw, space, found.Kit) { Scale = new Vector3(right.magnitude, up.magnitude, ahead.magnitude) };
+				int made = mark != null ? mark.Made - 1 : -1;
+				if (made >= 0 && made < before.Count)
+				{
+					if (layout.PrefabOf(before[made]) == prefab && piece.Group == before[made].Group && new DungeonHandPlace(before[made], layout.DungeonKits).IsPlaceOf(piece, layout.DungeonKits))
+					{
+						// Nobody touched it: as it was, to the last digit.
+						piece = before[made];
+					}
+					(stands[made] ??= new List<ModularPiece>()).Add(piece);
+				}
+				else
+				{
+					added.Add(piece);
+				}
 				if (!used.ContainsKey((prefab, found.Slot, found.Kit)))
 				{
 					used.Add((prefab, found.Slot, found.Kit), name);
 				}
 			}
+		}
+
+		/// <summary>
+		/// What became of each piece there was: of those that say they are it the nearest to where it stood. The others are copies
+		/// somebody made, and go with what was added.
+		/// </summary>
+		private static ModularPiece?[] Sort(List<ModularPiece> before, List<ModularPiece>[] stands, List<ModularPiece> added)
+		{
+			var now = new ModularPiece?[before.Count];
+			for (int i = 0; i < before.Count; i++)
+			{
+				if (stands[i] == null)
+				{
+					continue;
+				}
+				Vector3 stood = before[i].Position;
+				int nearest = 0;
+				for (int k = 1; k < stands[i].Count; k++)
+				{
+					nearest = (stands[i][k].Position - stood).sqrMagnitude < (stands[i][nearest].Position - stood).sqrMagnitude ? k : nearest;
+				}
+				now[i] = stands[i][nearest];
+				stands[i].RemoveAt(nearest);
+				added.AddRange(stands[i]);
+			}
+			return now;
 		}
 
 		/// <summary>Every place in the kits' slots a prefab can be named by.</summary>
@@ -322,12 +455,12 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>Walks a body everywhere a player has to go, among the pieces as they stand now. Null when it gets there.</summary>
-		private static string Walk(DungeonPlan plan, List<ModularPiece> pieces, DungeonLayout layout)
+		internal static string Walk(DungeonPlan plan, List<ModularPiece> pieces, IReadOnlyList<DungeonKit> kits)
 		{
 			var build = new DungeonBuild { Plan = plan };
 			build.Pieces.AddRange(pieces);
 			List<Cell> way = new DungeonWalk(plan).Visit(false, out _);
-			return way == null ? "its plan has no way to the boss and back." : new DungeonFooting(DungeonAssembler.Plain(build, layout.DungeonKits)).Walk(plan, DungeonFooting.WithFlights(plan, way));
+			return way == null ? "its plan has no way to the boss and back." : new DungeonFooting(DungeonAssembler.Plain(build, kits)).Walk(plan, DungeonFooting.WithFlights(plan, way));
 		}
 
 		private static void Flag(DungeonLayout layout, bool unpacked)

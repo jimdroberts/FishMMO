@@ -297,6 +297,59 @@ namespace FishMMO.UnitTests.PointsOfInterest
 			Assert.IsNotEmpty(context.Notes);
 		}
 
+		[TestCase(POIType.DungeonEntrance)]
+		[TestCase(POIType.Crypt)]
+		[TestCase(POIType.Barrow)]
+		public void ADungeonsDoorstep_IsQuiet_AndItsFightersCampTogether(POIType kind)
+		{
+			PointOfInterestSiteContext context = Site(kind, sizeClass: 2);
+			// A steep hill rises to one side.
+			context.GroundAt = (x, z) => Mathf.Max(0.0f, z - 30.0f);
+			new NpcSpawnerFeature { Role = PointOfInterestNpcRole.MonsterPack }.Build(context);
+			new NpcSpawnerFeature { Role = PointOfInterestNpcRole.Elite }.Build(context);
+			// A crypt gets its door last, after its fighters.
+			new DungeonEntranceFeature().Build(context);
+			Assert.AreEqual(2, DungeonDoorstep.Clear(context));
+			ObjectSpawner[] spawners = context.Root.GetComponentsInChildren<ObjectSpawner>(true);
+			Assert.AreEqual(2, spawners.Length);
+			Assert.IsTrue(DungeonDoorstep.TryDoor(context.Root, context.Record, out Vector3 door));
+			foreach (ObjectSpawner spawner in spawners)
+			{
+				Vector3 at = spawner.transform.position;
+				Assert.GreaterOrEqual(Vector2.Distance(new Vector2(at.x, at.z), new Vector2(door.x, door.z)), DungeonDoorstep.ClearMetres - 0.01f, spawner.name);
+				Assert.AreEqual(context.GroundAt(at.x, at.z), at.y, 0.01f, "on the ground");
+				Assert.Less(Mathf.Abs(context.GroundAt(at.x, at.z + spawner.BoundingBoxSize.z * 0.5f) - at.y), 4.0f, "its box finds the ground");
+			}
+			Assert.Less(Vector3.Distance(spawners[0].transform.position, spawners[1].transform.position), 40.0f, "one camp");
+
+			Assert.AreEqual(0, DungeonDoorstep.Clear(context), "a second pass changes nothing");
+
+			// Any other camp stays at its site.
+			PointOfInterestSiteContext camp = Site(POIType.BanditCamp, seed: 77);
+			new NpcSpawnerFeature { Role = PointOfInterestNpcRole.MonsterPack }.Build(camp);
+			Assert.AreEqual(0, DungeonDoorstep.Clear(camp));
+			Vector3 own = camp.Root.GetComponentInChildren<ObjectSpawner>(true).transform.position;
+			Assert.Less(Vector2.Distance(new Vector2(own.x, own.z), new Vector2(camp.Record.Position.x, camp.Record.Position.z)), camp.Record.Radius);
+		}
+
+		[Test]
+		public void ADungeonsFighters_CampNarrowerWhereTheCountryIsTight_AndNowhereWhenThereIsNoGround()
+		{
+			float half = 8.0f;
+			// A dry strip 8 m wide runs east from the door.
+			Assert.IsTrue(DungeonDoorstep.TryFind(Vector3.zero, 5, ref half, (x, z) => 0.0f, (x, z) => x < 0.0f || Mathf.Abs(z) > 4.0f, out Vector3 camp));
+			Assert.LessOrEqual(half, 4.0f);
+			Assert.AreEqual(DungeonDoorstep.ClearMetres, camp.x, 0.01f);
+			half = 8.0f;
+			Assert.IsFalse(DungeonDoorstep.TryFind(Vector3.zero, 5, ref half, (x, z) => 0.0f, (x, z) => true, out camp));
+			Assert.AreEqual((8.0f, Vector3.zero), (half, camp), "left as it was");
+			Assert.IsFalse(DungeonDoorstep.TryFind(Vector3.zero, -5, ref half, (x, z) => float.PositiveInfinity, (x, z) => false, out camp), "no ground");
+			var other = new PointOfInterestRecord { Id = 9, Position = new Vector3(70.0f, 0.0f, 0.0f), Radius = 20.0f };
+			var own = new PointOfInterestRecord { Id = 5, Radius = 200.0f };
+			Assert.IsTrue(DungeonDoorstep.OnAnotherSite(new[] { own, other }, own, 60.0f, 0.0f));
+			Assert.IsFalse(DungeonDoorstep.OnAnotherSite(new[] { own, other }, own, 40.0f, 0.0f), "its own ground");
+		}
+
 		[Test]
 		public void Spawners_AreEditorOnly_AndPacksTakeTheSiteRace()
 		{
@@ -590,9 +643,13 @@ namespace FishMMO.UnitTests.PointsOfInterest
 			SceneManager.MoveGameObjectToScene(door, scene);
 			context.Laid.Add(new PointOfInterestSiteContext.PlacedProp { Prefab = door, Position = context.Record.Position, Rotation = Quaternion.identity, Scale = Vector3.one });
 
+			new NpcSpawnerFeature { Role = PointOfInterestNpcRole.MonsterPack }.Build(context);
+
 			PointOfInterestEntrances.Mark(context);
 
 			Assert.IsNotNull(context.Root.GetComponentInChildren<DungeonEntrance>(true), "its door is an entrance");
+			Vector3 pack = context.Root.GetComponentInChildren<ObjectSpawner>(true).transform.position - context.Record.Position;
+			Assert.Greater(new Vector2(pack.x, pack.z).magnitude, DungeonDoorstep.ClearMetres * 0.8f, "its fighters keep off the doorstep");
 			Assert.IsTrue(point.HoldsDungeon);
 			MapPointOfInterestDetails entry = point.ToDetails();
 			Assert.AreEqual(MapMarkerType.DungeonEntrance, entry.Type, "drawn as a dungeon entrance, on the map and under its filter");

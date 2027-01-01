@@ -1,0 +1,54 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="/Assets/FishMMO/Client/GUI/FishMMO-Theme.uss" />
+    <Style src="UIDyeMerchant.uss" />
+    <ui:VisualElement name="dye-root" class="fish-panel dye-panel">
+        <ui:VisualElement name="panel-header" class="fish-panel__header dye-header">
+            <ui:VisualElement class="fish-panel__icon dye-header__icon" />
+            <ui:VisualElement class="dye-header__titles">
+                <ui:Label text="DYE MERCHANT" class="fish-panel__title" />
+                <ui:Label text="Any piece of equipment, any color." class="fish-panel__subtitle" />
+            </ui:VisualElement>
+            <ui:Button name="close-button" text="×" class="fish-close-btn" />
+        </ui:VisualElement>
+
+        <!-- The item: a reference to where it is, so nothing leaves the player's bags. -->
+        <ui:VisualElement name="dye-item" class="dye-item">
+            <ui:VisualElement name="dye-slot" class="fish-slot dye-slot">
+                <ui:VisualElement name="dye-slot-icon" class="fish-slot__icon dye-slot__icon" />
+                <ui:Label name="dye-slot-label" text="Place Item" class="fish-slot__label dye-slot__label" />
+            </ui:VisualElement>
+            <ui:VisualElement class="dye-item__text">
+                <ui:Label name="dye-item-name" text="No item placed" class="fish-label fish-label--title dye-item__name" />
+                <ui:Label name="dye-item-meta" text="Drag equipment here from your bags or your character sheet." class="fish-label fish-label--secondary dye-item__meta" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- What it is now, and what it would be. The new color opens the color picker. -->
+        <ui:VisualElement name="dye-colors" class="fish-well dye-colors">
+            <ui:VisualElement class="dye-color">
+                <ui:Label text="CURRENT" class="fish-col-head dye-color__head" />
+                <ui:VisualElement name="dye-current-swatch" class="dye-swatch" />
+                <ui:Label name="dye-current-value" text="-" class="fish-label fish-label--secondary dye-color__value" />
+            </ui:VisualElement>
+            <ui:Label text="&gt;" class="dye-colors__arrow" />
+            <ui:VisualElement class="dye-color">
+                <ui:Label text="NEW" class="fish-col-head dye-color__head" />
+                <ui:Button name="dye-new-swatch" class="dye-swatch dye-swatch--pick" />
+                <ui:Label name="dye-new-value" text="-" class="fish-label dye-color__value" />
+            </ui:VisualElement>
+            <ui:Button name="dye-pick-btn" text="Pick Color" class="fish-button dye-pick" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="panel-footer" class="fish-panel__footer dye-footer">
+            <ui:VisualElement class="dye-cost-row">
+                <ui:Label name="dye-cost" text="Cost: -" class="fish-label dye-cost" />
+                <ui:Label name="dye-balance" text="" class="fish-label fish-label--secondary dye-balance" />
+            </ui:VisualElement>
+            <ui:Label name="dye-status" text="" class="fish-hint dye-status" />
+            <ui:VisualElement class="dye-actions">
+                <ui:Button name="dye-reset-btn" text="Reset Color" class="fish-button fish-button--ghost dye-action" />
+                <ui:Button name="dye-confirm-btn" text="Dye Now" class="fish-button fish-button--primary dye-action dye-action--last" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

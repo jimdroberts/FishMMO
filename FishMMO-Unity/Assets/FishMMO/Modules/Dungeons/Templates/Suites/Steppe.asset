@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Horde Tomb
     Form: 0
     Weight: 1
-    Share: 0.46
+    Share: 0.4
     Where: 0
   - Kit: Dungeons/Kit/Steppe - Cave
     Name: Log Chambers
     Form: 1
     Weight: 0.75
-    Share: 0.51
+    Share: 0.46
     Where: 0
   - Kit: Dungeons/Kit/Steppe - Open
     Name: Stone Riders
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Steppe - Built
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 10
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Steppe - Open
@@ -162,12 +170,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Steppe - Cave
@@ -215,22 +227,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Steppe - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Steppe - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Rocky Terrain - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -248,15 +268,15 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Kurgans and tile-fronted tombs in an ocean of feather grass.
   - Entry: kits/Dungeons/Kit/Steppe - Built
-    Print: "Dungeons/Kit/Steppe - Built\xB7Horde Tomb\xB7Built\xB71\xB70.46\xB7Anywhere"
+    Print: "Dungeons/Kit/Steppe - Built\xB7Horde Tomb\xB7Built\xB71\xB70.4\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Steppe - Cave
-    Print: "Dungeons/Kit/Steppe - Cave\xB7Log Chambers\xB7Cave\xB70.75\xB70.51\xB7Anywhere"
+    Print: "Dungeons/Kit/Steppe - Cave\xB7Log Chambers\xB7Cave\xB70.75\xB70.46\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Steppe - Open
     Print: "Dungeons/Kit/Steppe - Open\xB7Stone Riders\xB7Open\xB70.25\xB70.6\xB7Anywhere"
   - Entry: presets/Four Winds
     Print: "Four Winds\xB7A tomb in the middle, a rider at each side, and one has to ask them all.\xB7Normal\xB71\xB7headless rider\xB7centaur,wight\xB7\xB710\xB76\xB74\xB7Wander\xB74\xB71\xB75\xB71\xB70\xB72\xB76\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB75|style Vault|Dungeons/Kit/Steppe - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Steppe - Built\xB70.4\xB7End\xB7Built"
   - Entry: presets/The Khan's Pasture
-    Print: "The Khan's Pasture\xB7He was buried with ten thousand horses, and room to ride them.\xB7Normal\xB71\xB7death knight\xB7skeleton,ghost knight\xB7Chapel,Store,Den\xB711\xB74\xB79\xB7Down\xB70\xB75\xB73\xB74\xB71\xB71\xB74\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Monument|areas 1\xB7|Dungeons/Kit/Steppe - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Steppe - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Khan's Pasture\xB7He was buried with ten thousand horses, and room to ride them.\xB7Normal\xB71\xB7death knight\xB7skeleton,ghost knight\xB7Chapel,Store,Den\xB711\xB74\xB79\xB7Down\xB70\xB75\xB73\xB74\xB71\xB71\xB74\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Monument|areas 2\xB7|Dungeons/Kit/Steppe - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Steppe - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Rocky Terrain - Built\xB70.4\xB7End\xB7Built"
   - Entry: presets/The Khan's Sleep
     Print: "The Khan's Sleep\xB7He went down with forty guards. They were not told how long.\xB7Normal\xB71\xB7death knight\xB7skeleton,ghost knight\xB7Tomb,Armoury\xB713\xB75\xB79\xB7Down\xB74\xB74\xB71\xB72\xB70\xB74\xB70\xB70.6\xB71.05\xB70\xB70.15\xB70\xB70\xB70\xB72|style Monument|lifts 1|Dungeons/Kit/Steppe - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Steppe - Cave\xB70.35\xB7End\xB7Cave"
   - Entry: presets/Wolf Kurgan

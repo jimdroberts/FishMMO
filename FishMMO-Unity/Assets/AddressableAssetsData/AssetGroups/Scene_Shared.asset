@@ -113,6 +113,13 @@ MonoBehaviour:
     - Scene_Shared
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 83c8dbffde52faf85819b0d95b97f8ea
+    m_Address: Cinderhold
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Scene_Shared
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: a62283ffe50a807b8a46c72e7873dd64
     m_Address: Ithaewyn 1
     m_ReadOnly: 0

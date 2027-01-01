@@ -44,7 +44,7 @@ namespace FishMMO.Shared.Dungeons
 			{
 				Lands = new[] { "Volcanic", "Volcanic Cave", "Volcanic Temple", "Lava Tube", "Molten Surface", "Geyser Basin", "Sulphur Flats", "Runaway Greenhouse Plain", "Sulphuric Cloud Deck", "Impact Basin", "Mountain Slope" },
 				Hollow = AreaHollow.Cavern, Plan = AreaPlan.Keyhole, Walk = AreaWalk.Labyrinth, Below = AreaBelow.Ground, Ways = Stood, Places = 1, PlaceMost = 1, Middle = -1, Wild = 30, Loops = 3,
-				Mark = AreaMark.Anvil, Glow = new Color(1f, 0.36f, 0.08f), Stone = new Color(0.34f, 0.30f, 0.32f), Cover = new Color(0.055f, 0.05f, 0.05f), Covered = 0.4f, Cloth = new Color(0.30f, 0.06f, 0.03f),
+				Mark = AreaMark.Anvil, Fall = FallKind.Lava, Glow = new Color(1f, 0.36f, 0.08f), Stone = new Color(0.34f, 0.30f, 0.32f), Cover = new Color(0.055f, 0.05f, 0.05f), Covered = 0.4f, Cloth = new Color(0.30f, 0.06f, 0.03f),
 				Works = new[] { Of(WorkKind.Falls, 2.2f, 1.2f), Of(WorkKind.Bowls, 2.2f, 1.1f), Of(WorkKind.Columns, 1.2f, 1.1f), Of(WorkKind.Chains, 1.2f, 1.2f), Of(WorkKind.Weapons, 1f), Of(WorkKind.Beams, 0.9f, 1.2f), Of(WorkKind.Teeth, 1f), Of(WorkKind.Boulders, 1f), Of(WorkKind.Slabs, 0.8f), Of(WorkKind.Lamps, 0.6f), Of(WorkKind.Crystals, 0.6f) },
 				Air = new AreaAir { Under = new Color(0.62f, 0.20f, 0.05f), Over = new Color(0.46f, 0.34f, 0.32f), Ambient = new Color(0.18f, 0.13f, 0.14f), Haze = new Color(0.14f, 0.075f, 0.065f), See = 230f, Mist = new Color(0.40f, 0.14f, 0.05f), Thick = 0.12f, High = 4f, Heat = 0.6f, Motes = AreaMotes.Embers | AreaMotes.Ash },
 			});

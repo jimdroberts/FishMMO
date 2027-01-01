@@ -34,7 +34,7 @@ namespace FishMMO.Client
 	/// world map reads the same state and works whether or not the minimap is open, but a build
 	/// that removes the minimap panel entirely has to drive this from somewhere else.</para>
 	/// </remarks>
-	public static class ClientMapSystem
+	public static partial class ClientMapSystem
 	{
 		/// <summary>How often the fog is revealed around the character, in seconds (the server's own rate).</summary>
 		private const double RevealInterval = 0.25;
@@ -74,7 +74,7 @@ namespace FishMMO.Client
 
 		/// <summary>The scene's player-facing name.</summary>
 		public static string SceneDisplayName =>
-			Definition != null ? Definition.ResolvedDisplayName : SceneName;
+			Floors?.Name ?? (Definition != null ? Definition.ResolvedDisplayName : SceneName);
 
 		/// <summary>Raised when the loaded scene changes, so panels can rebuild everything derived from it.</summary>
 		public static event Action OnSceneMapChanged;
@@ -128,7 +128,7 @@ namespace FishMMO.Client
 			public bool IsCurrent;
 
 			/// <summary>The scene's player-facing name.</summary>
-			public string DisplayName => Definition != null ? Definition.ResolvedDisplayName : SceneName;
+			public string DisplayName => IsCurrent && Floors?.Name != null ? Floors.Name : Definition != null ? Definition.ResolvedDisplayName : SceneName;
 		}
 
 		/// <summary>The scene the world map shows now.</summary>
@@ -148,6 +148,7 @@ namespace FishMMO.Client
 				currentView.MapImage = MapImage;
 				currentView.Notes = Notes;
 				currentView.IsCurrent = true;
+				ShowFloor(currentView);
 				return currentView;
 			}
 		}
@@ -204,15 +205,21 @@ namespace FishMMO.Client
 				return;
 			}
 
+			bool wasShowing = Character != null;
 			Character = character;
 			Filter.Reset();
 			MapRelationshipTracker.Track(character);
 			// The guide is this character's choice, and its live target may be a marker from the last world.
 			MapGuide.Clear();
 
-			// The server's fog and scene list belong to the account of the character that was showing.
-			serverFog.Clear();
-			visitedScenes.Clear();
+			/* The server's fog and scene list belong to the account of the character that was showing, and go with it. What
+			 * came while nobody was showing is the arriving character's own: the server sends it as the character spawns,
+			 * and that message can be here before the panels are given the character. */
+			if (wasShowing)
+			{
+				serverFog.Clear();
+				visitedScenes.Clear();
+			}
 			OnVisitedScenesChanged?.Invoke();
 
 			if (character == null)
@@ -237,7 +244,7 @@ namespace FishMMO.Client
 
 			// A scene change arrives as a field on the character rather than as an event.
 			string currentScene = Character.CurrentSceneName();
-			if (!string.Equals(currentScene, SceneName, StringComparison.Ordinal))
+			if (!string.Equals(currentScene, SceneName, StringComparison.Ordinal) || FloorsChanged())
 			{
 				LoadScene(currentScene);
 				MapGuide.OnSceneChanged(currentScene);
@@ -245,7 +252,16 @@ namespace FishMMO.Client
 
 			double now = Time.unscaledTimeAsDouble;
 
-			if (Fog != null && now >= nextRevealTime)
+			if (Floors != null)
+			{
+				bool explore = now >= nextRevealTime;
+				if (explore)
+				{
+					nextRevealTime = now + RevealInterval;
+				}
+				TickFloors(explore);
+			}
+			else if (Fog != null && now >= nextRevealTime)
 			{
 				nextRevealTime = now + RevealInterval;
 
@@ -322,7 +338,7 @@ namespace FishMMO.Client
 			serverFog[sceneName] = set;
 
 			// The grid redraws its own texture when chunks change; no scene event (that would reset the world map's view).
-			if (Fog != null && string.Equals(sceneName, SceneName, StringComparison.Ordinal))
+			if (Fog != null && Floors == null && string.Equals(sceneName, SceneName, StringComparison.Ordinal))
 			{
 				Fog.ApplyChunkSet(set);
 			}
@@ -508,6 +524,13 @@ namespace FishMMO.Client
 				return;
 			}
 
+			if (LoadFloors())
+			{
+				NoteVisited(sceneName, 0);
+				OnSceneMapChanged?.Invoke();
+				return;
+			}
+
 			WorldSceneDetails details = null;
 			if (DetailsCache != null && DetailsCache.Scenes != null)
 			{
@@ -543,6 +566,7 @@ namespace FishMMO.Client
 			bool hadOtherView = otherView != null;
 			ReleaseOtherView();
 
+			ReleaseFloors();
 			Fog?.ReleaseTexture();
 			Fog = null;
 			Definition = null;
@@ -568,6 +592,11 @@ namespace FishMMO.Client
 			if (serverFog.TryGetValue(SceneName, out FogChunkSet known))
 			{
 				Fog.ApplyChunkSet(known);
+			}
+			else
+			{
+				// Not here yet, or never sent: asked for, so a map does not stay dark because one message was missed.
+				RequestFog?.Invoke(SceneName);
 			}
 		}
 
@@ -655,6 +684,12 @@ namespace FishMMO.Client
 		{
 			if (Fog == null)
 			{
+				return;
+			}
+
+			if (Floors != null)
+			{
+				ExploreFloors();
 				return;
 			}
 
@@ -790,7 +825,8 @@ namespace FishMMO.Client
 		/// </remarks>
 		private static void SaveNotes()
 		{
-			if (Character != null && !string.IsNullOrEmpty(SceneName))
+			// What is pinned in a place that is another one next time goes with it.
+			if (Character != null && !string.IsNullOrEmpty(SceneName) && (Floors == null || Floors.Lasting))
 			{
 				MapNoteStore.Save(Character.ID, SceneName, Notes);
 			}
@@ -893,7 +929,6 @@ namespace FishMMO.Client
 			Character = null;
 			serverFog.Clear();
 			visitedScenes.Clear();
-			RequestFog = null;
 			Filter.Reset();
 			MapGuide.Clear();
 			MapRelationshipTracker.Untrack();

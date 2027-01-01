@@ -175,6 +175,9 @@ namespace FishMMO.Tutorials
 			Texture2D skin = Skin("Blighted Boar", false);
 			hide.SetTexture("_BaseMap", skin);
 			hide.SetTexture("_MainTex", skin);
+			// The boar's own surface came with its material; this hide has another.
+			hide.SetTexture(ModelSurface.Property, null);
+			hide.DisableKeyword(ModelSurface.Keyword);
 			hide.SetTexture("_BumpMap", Skin("Blighted Boar Normal", true));
 			hide.EnableKeyword("_NORMALMAP");
 			hide.SetFloat("_Smoothness", 0.16f);

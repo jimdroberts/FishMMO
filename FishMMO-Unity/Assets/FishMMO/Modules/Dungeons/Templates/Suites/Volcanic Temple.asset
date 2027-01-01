@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Fire Sanctuary
     Form: 0
     Weight: 1
-    Share: 0.48
+    Share: 0.45
     Where: 0
   - Kit: Dungeons/Kit/Volcanic Temple - Cave
     Name: The Offering Shaft
     Form: 1
     Weight: 0.5
-    Share: 0.65
+    Share: 0.52
     Where: 0
   - Kit: Dungeons/Kit/Volcanic Temple - Open
     Name: Smoke Court
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic Temple - Open
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic Temple - Cave
@@ -166,12 +174,16 @@ MonoBehaviour:
       Style: 8
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic Temple - Open
@@ -221,22 +233,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic Temple - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Volcanic Temple - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Molten Surface - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -254,9 +274,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Stairs, altars and channels built to lead the fire somewhere.
   - Entry: kits/Dungeons/Kit/Volcanic Temple - Built
-    Print: "Dungeons/Kit/Volcanic Temple - Built\xB7Fire Sanctuary\xB7Built\xB71\xB70.48\xB7Anywhere"
+    Print: "Dungeons/Kit/Volcanic Temple - Built\xB7Fire Sanctuary\xB7Built\xB71\xB70.45\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Volcanic Temple - Cave
-    Print: "Dungeons/Kit/Volcanic Temple - Cave\xB7The Offering Shaft\xB7Cave\xB70.5\xB70.65\xB7Anywhere"
+    Print: "Dungeons/Kit/Volcanic Temple - Cave\xB7The Offering Shaft\xB7Cave\xB70.5\xB70.52\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Volcanic Temple - Open
     Print: "Dungeons/Kit/Volcanic Temple - Open\xB7Smoke Court\xB7Open\xB70.5\xB70.37\xB7Anywhere"
   - Entry: presets/Day of Ash
@@ -266,4 +286,4 @@ MonoBehaviour:
   - Entry: presets/The Ninth Altar
     Print: "The Ninth Altar\xB7Eight are for show.\xB7Normal\xB71\xB7devil\xB7hellborn,imp\xB7Chapel,Library\xB713\xB77\xB79\xB7Up\xB74\xB74\xB70\xB71\xB70\xB74\xB72\xB70.5\xB71.45\xB70\xB70.1\xB70\xB70\xB70\xB72|style Monument|lifts 2|Dungeons/Kit/Volcanic Temple - Open\xB70.25\xB7Start\xB7Open|Dungeons/Kit/Volcanic Temple - Built\xB70.75\xB7Anywhere\xB7Built"
   - Entry: presets/Where the Channels Lead
-    Print: "Where the Channels Lead\xB7All that fire went somewhere, for all those years.\xB7Normal\xB71\xB7pitborn\xB7ashen dead,salamander\xB7Chapel,Store,Den\xB712\xB76\xB79\xB7Down\xB71\xB76\xB76\xB74\xB71\xB72\xB76\xB70.4\xB71\xB70.3\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 1|areas 1\xB7|Dungeons/Kit/Volcanic Temple - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Volcanic Temple - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "Where the Channels Lead\xB7All that fire went somewhere, for all those years.\xB7Normal\xB71\xB7pitborn\xB7ashen dead,salamander\xB7Chapel,Store,Den\xB712\xB76\xB79\xB7Down\xB71\xB76\xB76\xB74\xB71\xB72\xB76\xB70.4\xB71\xB70.3\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 1|areas 2\xB7|Dungeons/Kit/Volcanic Temple - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Volcanic Temple - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Molten Surface - Cave\xB70.4\xB7End\xB7Cave"

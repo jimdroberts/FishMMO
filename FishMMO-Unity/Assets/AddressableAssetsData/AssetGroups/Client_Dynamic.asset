@@ -87,6 +87,13 @@ MonoBehaviour:
     - Client_Dynamic
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 07152e1e416a6dff556fb7d041949f72
+    m_Address: UIDyeMerchant
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ClientWorldGUI_Panels
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 07204019ed4e5c70bdb01636781c931e
     m_Address: World Sound/Rain On Grass Light
     m_ReadOnly: 0
@@ -750,6 +757,13 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 4dc1c5fff7f74c85b74e9a6acb084a34
+    m_Address: Cape_T1_Shoulders.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 4dd7bc9a6c68414eb34da9db8207ae97
     m_Address: UIAuctionHouse
     m_ReadOnly: 0
@@ -1027,6 +1041,13 @@ MonoBehaviour:
     - Client_Dynamic
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 6e0fc8f2d58e80181bf20c80ced6cee9
+    m_Address: Cloak_T1.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 6e2b3a63bbde435996b3ac74eab39434
     m_Address: UIGathering
     m_ReadOnly: 0
@@ -1128,6 +1149,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 7720587117c97304b92d2fcccda99e57
     m_Address: Mesmerize Bolt
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 78dd7795d707ec838a0b0b5eb4a45f92
+    m_Address: Robe_T1_Chest.prefab
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Dynamic
@@ -1345,6 +1373,13 @@ MonoBehaviour:
     m_Address: World Sound/Rain On Snow Light
     m_ReadOnly: 0
     m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 91a72722f3d9de842941cd27382f7f6f
+    m_Address: Robe_T1.mat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: 91f2120783e5985ac9d2c33e75e3b707
@@ -1750,11 +1785,23 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: c467f3c943c138ac94da3149b43b3ba3
+    m_Address: UIDyeMerchant
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: c4acd928d2fbcc2bcb0f09c9cd9b1044
     m_Address: Armor Nova
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c631f5fdd789076a94579d4a412f1a0d
+    m_Address: UIDyeMerchant
+    m_ReadOnly: 0
+    m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
   - m_GUID: c646bd991e7db6e6987de4f4ffecf2d3
@@ -2016,6 +2063,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: e33689119c14afb7abd82ccc2222c4ad
     m_Address: Horse.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Dynamic
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: e3fd52323864d8bfd9383291ce94bd5e
+    m_Address: Cloak_T1_Shoulders.prefab
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Dynamic

@@ -1595,7 +1595,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 				foreach (CharacterItemData row in itemData)
 				{
-					Item item = new Item(row.ID, row.Seed, row.TemplateID, row.Amount);
+					Item item = new Item(row.ID, row.Seed, row.TemplateID, row.Amount, row.Dye);
 					item.Version = row.Version;
 
 					switch (row.Container)

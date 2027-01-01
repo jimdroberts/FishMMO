@@ -13,6 +13,7 @@ namespace FishMMO.Shared
 		public static readonly MountModelSpec Spec = new MountModelSpec
 		{
 			Name = "Dragon",
+			Surface = ModelMatter.Scales,
 			Gaits = MountModelSpec.Flies,
 			SaddleHeight = 1.71f,
 			WalkSpeed = 2.1f, TrotSpeed = 5.6f, GallopSpeed = 8.4f,

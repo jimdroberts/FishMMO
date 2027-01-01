@@ -41,6 +41,10 @@ namespace FishMMO.Shared.Dungeons
 		private readonly DungeonPlan plan;
 		private readonly AreaSites sites;
 		private readonly List<Thing> things = new List<Thing>();
+
+		/// <summary>The corners of the walks something stands in already: a boulder never lies on a bowl of fire.</summary>
+		private readonly List<Vector3> cornered = new List<Vector3>();
+		private const float CornerApart = 1.6f;
 		private readonly int salt;
 
 		/// <summary>The works of a great area; none of them made yet.</summary>
@@ -259,7 +263,9 @@ namespace FishMMO.Shared.Dungeons
 			Vector3 side = new Vector3(-way.z, 0f, way.x);
 			for (int k = -1; k <= 1; k += 2)
 			{
-				things.Add(new Thing { Kind = WorkKind.Bowls, At = at + way * (deep * 0.5f - 0.9f) + side * (k * (across * 0.5f - 1f)), Way = way, High = 1.3f, Wide = 1.3f, Seed = random.Range(0, 99999) });
+				Vector3 bowl = at + way * (deep * 0.5f - 0.9f) + side * (k * (across * 0.5f - 1f));
+				cornered.Add(bowl);
+				things.Add(new Thing { Kind = WorkKind.Bowls, At = bowl, Way = way, High = 1.3f, Wide = 1.3f, Seed = random.Range(0, 99999) });
 			}
 		}
 
@@ -555,11 +561,16 @@ namespace FishMMO.Shared.Dungeons
 					{
 						close |= (other - at).sqrMagnitude < apart;
 					}
+					foreach (Vector3 other in cornered)
+					{
+						close |= (other - at).sqrMagnitude < CornerApart * CornerApart;
+					}
 					if (close)
 					{
 						continue;
 					}
 					last.Add(at);
+					cornered.Add(at);
 					things.Add(new Thing { Kind = work.Kind, At = at, Way = out_, High = work.Size, Wide = work.Size, Seed = random.Range(0, 99999) });
 				}
 			}
@@ -788,6 +799,14 @@ namespace FishMMO.Shared.Dungeons
 							Down(thing.At + Vector3.up * thing.High, thing.High, pours * 1.5f);
 						}
 					}
+					else if (thing.Mark == AreaMark.Anvil)
+					{
+						// The iron on it is white hot: it lights the smith's side of the hall and the roof over it.
+						float size = AnvilSize(thing.High, thing.Wide);
+						Vector3 iron = thing.At + Vector3.up * (size * 1.75f);
+						Add(iron + thing.Way * (size * 0.6f), HotIron, 34f);
+						Add(iron - thing.Way * (size * 0.6f), HotIron, 28f);
+					}
 					else if (Shines(thing.Mark))
 					{
 						Add(thing.At + Vector3.up * (thing.High * 0.5f), own * 1.5f, 30f);
@@ -894,7 +913,10 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
-		private static readonly Color LampLight = new Color(1f, 0.62f, 0.28f);
+		private static readonly Color LampLight = new Color(1f, 0.62f, 0.28f), HotIron = new Color(1.9f, 0.78f, 0.2f);
+
+		/// <summary>How large the anvil of a forge stands in the room it has.</summary>
+		private static float AnvilSize(float high, float wide) => Mathf.Min(wide * 0.8f, high * 0.3f);
 
 		private static bool Shines(AreaMark mark) => mark == AreaMark.Crystal || mark == AreaMark.Orb || mark == AreaMark.Column || mark == AreaMark.Portal || mark == AreaMark.Hourglass || mark == AreaMark.Tree;
 

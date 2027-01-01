@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Turf Bathhouse
     Form: 0
     Weight: 0.5
-    Share: 0.62
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Geyser Basin - Cave
     Name: Boiling Pipes
     Form: 1
     Weight: 0.75
-    Share: 0.66
+    Share: 0.61
     Where: 0
   - Kit: Dungeons/Kit/Geyser Basin - Open
     Name: Painted Terraces
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Geyser Basin - Open
@@ -109,12 +113,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Geyser Basin - Built
@@ -162,12 +170,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Geyser Basin - Cave
@@ -207,22 +219,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Geyser Basin - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Geyser Basin - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Volcanic - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -240,9 +260,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Turf houses on painted ground, and boiling water under the floor.
   - Entry: kits/Dungeons/Kit/Geyser Basin - Built
-    Print: "Dungeons/Kit/Geyser Basin - Built\xB7Turf Bathhouse\xB7Built\xB70.5\xB70.62\xB7Anywhere"
+    Print: "Dungeons/Kit/Geyser Basin - Built\xB7Turf Bathhouse\xB7Built\xB70.5\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Geyser Basin - Cave
-    Print: "Dungeons/Kit/Geyser Basin - Cave\xB7Boiling Pipes\xB7Cave\xB70.75\xB70.66\xB7Anywhere"
+    Print: "Dungeons/Kit/Geyser Basin - Cave\xB7Boiling Pipes\xB7Cave\xB70.75\xB70.61\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Geyser Basin - Open
     Print: "Dungeons/Kit/Geyser Basin - Open\xB7Painted Terraces\xB7Open\xB70.5\xB70.37\xB7Start"
   - Entry: presets/Every Eleven Minutes
@@ -250,6 +270,6 @@ MonoBehaviour:
   - Entry: presets/Sinter Stair
     Print: "Sinter Stair\xB7White steps grown, not cut, going down in clouds.\xB7Large\xB71\xB7giant eel\xB7frogfolk,steam elemental\xB7\xB714\xB78\xB710\xB7Down\xB70\xB74\xB75\xB71\xB73\xB71\xB70\xB70.05\xB71.1\xB70\xB70.7\xB70\xB70\xB70\xB70|style Cavern|Dungeons/Kit/Geyser Basin - Cave\xB71\xB7Anywhere\xB7Cave"
   - Entry: presets/The Kettle
-    Print: "The Kettle\xB7One may walk in it between two boilings. There is a timetable, scratched on the wall.\xB7Normal\xB71\xB7water elemental\xB7steam elemental,giant toad\xB7Chapel,Store,Den\xB79\xB74\xB77\xB7Down\xB70\xB73\xB73\xB72\xB72\xB73\xB74\xB70.2\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Rift|areas 1\xB7|Dungeons/Kit/Geyser Basin - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Geyser Basin - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Kettle\xB7One may walk in it between two boilings. There is a timetable, scratched on the wall.\xB7Normal\xB71\xB7water elemental\xB7steam elemental,giant toad\xB7Chapel,Store,Den\xB79\xB74\xB77\xB7Down\xB70\xB73\xB73\xB72\xB72\xB73\xB74\xB70.2\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Rift|areas 2\xB7|Dungeons/Kit/Geyser Basin - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Geyser Basin - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Volcanic - Built\xB70.4\xB7End\xB7Built"
   - Entry: presets/The Troll's Bath
     Print: "The Troll's Bath\xB7The water is just right. It is occupied.\xB7Normal\xB71\xB7snow troll\xB7troll,frogfolk\xB7Barracks,Store\xB78\xB76\xB74\xB7Up\xB72\xB72\xB72\xB72\xB71\xB72\xB73\xB70.1\xB71.35\xB70\xB70.3\xB70\xB70\xB73\xB73|style Drowned|Dungeons/Kit/Geyser Basin - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Geyser Basin - Open\xB70.35\xB7Middle\xB7Open"

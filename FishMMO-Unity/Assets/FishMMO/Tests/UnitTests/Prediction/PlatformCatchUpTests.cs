@@ -193,6 +193,23 @@ namespace FishMMO.UnitTests
 				"KCCPlatform.Awake must hand its rider volume's contacts to the platform, or riders are never carried.");
 		}
 
+		/// <summary>
+		/// SOURCE: a player's lifts stand at the tick the server says it runs that input at, live and in a replay, and push it
+		/// before its step on both peers (what that gives is measured in the dungeon module's LiftRideTests).
+		/// </summary>
+		[Test]
+		public void Rider_MeetsALift_WhereTheServerHasIt()
+		{
+			string controller = ReadSource("Assets/FishMMO/Shared/Implementation/Entity/Prediction/CharacterPredictionController.cs");
+			LogAssert.IsTrue(controller.Contains("Component1.TellServerLead(unchecked((uint)-controllerTickOffset));"),
+				"The server must tell the player how far its clock is ahead of the input it runs.");
+			LogAssert.IsTrue(controller.Contains("if (isOwner && Component1.TryGetServerTick(stepDelta.Tick, out uint runAt))"),
+				"The player must take the server's tick from it, live and in a replay, before a replayed step's own remote tick.");
+			string player = ReadSource("Assets/FishMMO/Shared/Implementation/Entity/Prediction/KCC/KCCPlayer.cs");
+			LogAssert.IsTrue(player.Contains("Motor.ShiftStepPose(push);"),
+				"A lift must take the body along before the step, on both peers.");
+		}
+
 		// ── Helpers ──────────────────────────────────────────────────────────────────
 
 		/// <summary>

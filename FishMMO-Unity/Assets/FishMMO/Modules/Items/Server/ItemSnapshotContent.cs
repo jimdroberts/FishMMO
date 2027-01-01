@@ -88,7 +88,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					a.Slot != b.Slot ||
 					a.TemplateID != b.TemplateID ||
 					a.Seed != b.Seed ||
-					a.Amount != b.Amount)
+					a.Amount != b.Amount ||
+					a.Dye != b.Dye)
 				{
 					return false;
 				}
@@ -142,7 +143,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 						templateID: row.TemplateID,
 						slot: row.Slot,
 						seed: row.Seed,
-						amount: row.Amount);
+						amount: row.Amount,
+						dye: row.Dye);
 				}
 				rows.Add(row);
 			}

@@ -55,6 +55,27 @@ Change those and press the button again. A piece on the wrong skeleton or at the
 
 NPCs of a race use the same bodies, so they get the head too.
 
+## How a surface takes the light
+
+A picture says what colour a model is. How rough each part is, where it is metal, and its fine relief (pores, weave, creases) are
+worked out from that picture when the model is imported, so a new model needs nothing more. They end up in one texture beside
+the picture, `<Name>.surface`. The file is only a line of text. Select it to see its settings in the Inspector:
+
+- **Kind**: what most of the model is made of: skin, fur, scales, cloth, leather, wood, metal. The importer guesses it from the
+  folder and the name.
+- **Find Metal**, **Find Leather**: bare grey in the picture is metal, dark brown is leather.
+- **Areas**: parts made of something else, by where they are in the picture, by their colour, or by where they are on the model
+  (an eye).
+- **Relief**, **Grain**, **Smoother**: how strong the relief from the picture is, how strong the material's own grain is, and how
+  shiny all of it is.
+
+Press Apply to see the change. To use a map made by hand, put it beside the picture under one of these names. It replaces that part and
+leaves the rest: `<Name>_Normal.png` (OpenGL, green up), `<Name>_Roughness.png` or `<Name>_Smoothness.png`, `<Name>_Metallic.png`,
+`<Name>_Occlusion.png`.
+
+The importers do this for each model they import. **Refresh Model Surfaces** does it for every model at once, without importing
+them again. Paint no light or shadow into a picture: only its fine detail becomes relief, but painted light stays in the colour.
+
 ## What a new character wears
 
 The **Starting Equipment** list on the race's template. Character creation and the character list show it.

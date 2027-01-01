@@ -249,7 +249,7 @@ namespace FishMMO.Shared
 
 			if (Transform.GetComponent<ICharacter>() == null)
 			{
-				overheadNameplate.SetLine(NameplateSlot.Name, Name);
+				overheadNameplate.SetLine(NameplateSlot.Name, TeleporterKey.Shown(Name));
 			}
 
 			if (!string.IsNullOrWhiteSpace(Title))

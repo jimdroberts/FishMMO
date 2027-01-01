@@ -17,6 +17,7 @@
 // The entry names are what the shaders' `#pragma fragment` lines (and SurfaceShaderTests) expect. The shadow caster also
 // wraps its vertex (FishShadowPassVertex): in the GPU-driven copy it culls per cascade first (FishCasterCulling.hlsl), as
 // the vegetation's caster does; in FishMMO/Weather Lit it is URP's vertex, unchanged.
+// The other passes' vertices are wrapped as well (Fish...Vertex): URP's own, then the depth of _FishLayerPull (FishWeatherLitInput.hlsl).
 
 #include "Assets/FishMMO/Shaders/FishLodFade.hlsl"
 
@@ -54,6 +55,13 @@ half4 FishShadowPassFragment(Varyings input) : SV_TARGET
 #endif
 
 #if defined(FISH_LIT_WRAP_GBUFFER)
+Varyings FishLitGBufferPassVertex(Attributes input)
+{
+    Varyings output = LitGBufferPassVertex(input);
+    output.positionCS = FishLayerPulled(output.positionCS, input.positionOS.xyz, input.normalOS);
+    return output;
+}
+
 GBufferFragOutput FishLitGBufferPassFragment(Varyings input)
 {
     UNITY_SETUP_INSTANCE_ID(input);
@@ -63,6 +71,20 @@ GBufferFragOutput FishLitGBufferPassFragment(Varyings input)
 #endif
 
 #if defined(FISH_LIT_WRAP_DEPTH)
+// URP's depth pass reads the normal for parallax only.
+#if defined(REQUIRES_TANGENT_SPACE_VIEW_DIR_INTERPOLATOR)
+Varyings FishDepthOnlyVertex(Attributes input)
+{
+    float3 normalOS = input.normalOS;
+#else
+Varyings FishDepthOnlyVertex(Attributes input, float3 normalOS : NORMAL)
+{
+#endif
+    Varyings output = DepthOnlyVertex(input);
+    output.positionCS = FishLayerPulled(output.positionCS, input.position.xyz, normalOS);
+    return output;
+}
+
 half4 FishDepthOnlyFragment(Varyings input) : SV_TARGET
 {
     UNITY_SETUP_INSTANCE_ID(input);
@@ -73,6 +95,13 @@ half4 FishDepthOnlyFragment(Varyings input) : SV_TARGET
 #endif
 
 #if defined(FISH_LIT_WRAP_DEPTHNORMALS)
+Varyings FishDepthNormalsVertex(Attributes input)
+{
+    Varyings output = DepthNormalsVertex(input);
+    output.positionCS = FishLayerPulled(output.positionCS, input.positionOS.xyz, input.normal);
+    return output;
+}
+
 void FishDepthNormalsFragment(
     Varyings input
     , out half4 outNormalWS : SV_Target0
@@ -92,6 +121,13 @@ void FishDepthNormalsFragment(
 #endif
 
 #if defined(FISH_LIT_WRAP_MOTIONVECTORS)
+Varyings FishMotionVectorsVertex(Attributes input, float3 normalOS : NORMAL)
+{
+    Varyings output = vert(input);
+    output.positionCS = FishLayerPulled(output.positionCS, input.position.xyz, normalOS);
+    return output;
+}
+
 float4 FishMotionVectorsFragment(Varyings input) : SV_Target
 {
     UNITY_SETUP_INSTANCE_ID(input);

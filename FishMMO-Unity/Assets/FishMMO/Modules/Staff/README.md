@@ -64,7 +64,7 @@ the scene server until its next restart (the configuration's `PerBoneHits` key s
 | `ClientWorldGUI_Panels` label | `UIStaffConsole` and `UIReportPlayer` prefabs are placed into the world GUI. |
 | `OperatorCommandProvider` | Hosts every provider's commands, its own and other modules'. |
 | `ChatSystem.OnSendSystemMessage` | The support commands answer through it. |
-| `CharacterSystem.OnDespawnCharacter` | A game master's presence state is dropped when the character despawns. |
+| `CharacterSystem` load, spawn and despawn events | `/gm invis` and `/gm fly` are kept in the character's flags (`IsStaffHidden`, `IsStaffFlying`) and taken up again in the next scene; the pooled object is cleaned when the character despawns. |
 | `CharacterMenuEntries` | "Report" on character menus. |
 | `[assembly: GameModule]` | `StaffModule` ("staff"). |
 

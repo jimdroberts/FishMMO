@@ -224,7 +224,7 @@ namespace FishMMO.Shared
 			// otherwise the two halves could never be re-stacked.
 			int seed = item.IsGenerated ? item.Generator.Seed : 0;
 
-			Item split = new Item(0, seed, item.Template, amount);
+			Item split = new Item(0, seed, item.Template, amount, item.Dye);
 			if (split.Stackable == null)
 			{
 				// The template is not stackable, so there is nothing to split. Report failure rather

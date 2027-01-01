@@ -17,8 +17,9 @@ namespace FishMMO.Shared.Dungeons
 	internal static class DungeonAirDrawer
 	{
 		/// <summary>The quads of the mesh and how many of them each submesh has: a thin air costs less than a snowfall.</summary>
-		private static readonly int[] Counts = { 128, 384, 1024, 2048 };
-		private const int MostPuffs = 256, Fires = 16, PerFire = 8;
+		private static readonly int[] Counts = { 128, 384, 1024, 2048, DungeonLightField.MaxLights };
+		/// <summary>The most motes of a kind; past them the mesh is for the halos of a dungeon with very many fires.</summary>
+		private const int MostMotes = 2048, MostPuffs = 256, Fires = 16, PerFire = 8;
 		/// <summary>The shapes the shader draws besides <see cref="DungeonMoteShape"/>'s.</summary>
 		private const float FlameShape = 10f, HaloShape = 11f;
 		/// <summary>How far off a flame is drawn, in the dungeon's own metres.</summary>
@@ -105,7 +106,7 @@ namespace FishMMO.Shared.Dungeons
 			var way = new Vector3(Mathf.Cos(turn) * motes.Drift, -motes.Fall, Mathf.Sin(turn) * motes.Drift);
 			drift.Moved += new Vector3(way.x, low ? way.y * scale : way.y, way.z) * passed;
 			drift.Moved = new Vector3(Mathf.Repeat(drift.Moved.x, box.x), Mathf.Repeat(drift.Moved.y, box.y), Mathf.Repeat(drift.Moved.z, box.z));
-			float count = Mathf.Min(1f, motes.Density) * (puffs ? MostPuffs : Counts[Counts.Length - 1]);
+			float count = Mathf.Min(1f, motes.Density) * (puffs ? MostPuffs : MostMotes);
 			Color colour = motes.Colour.linear;
 			drift.Block.SetVector(ColourId, new Vector4(colour.r, colour.g, colour.b, puffs ? Mathf.Lerp(0.12f, 0.5f, motes.Density) : 1f));
 			drift.Block.SetVector(KindId, new Vector4((float)motes.Shape, (float)motes.Where, motes.Size, motes.Swirl));

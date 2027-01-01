@@ -62,12 +62,13 @@ namespace FishMMO.Shared
 
 		/// <summary>
 		/// The material at <paramref name="path"/> drawing <paramref name="picture"/>, made when missing as a copy of the
-		/// bodies' own so all draw with one set of pipelines. One that exists keeps what was set on it by hand.
+		/// bodies' own so all draw with one set of pipelines, with the surface that picture shows (<see cref="ModelSurface"/>).
+		/// One that exists keeps what else was set on it by hand.
 		/// </summary>
 		/// <param name="open">A shell seen from inside too, as a hood or a skirt is: without its back faces drawn, the
 		/// world behind shows through it.</param>
 		/// <param name="skin">A body or a head, whose colour is its skin's alone (<see cref="SkinPictureImporter"/>).</param>
-		public static Material Material(string path, Texture2D picture, float smoothness, bool open = false, bool skin = false)
+		public static Material Material(string path, Texture2D picture, bool open = false, bool skin = false)
 		{
 			Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
 			if (material == null)
@@ -78,7 +79,6 @@ namespace FishMMO.Shared
 					return null;
 				}
 				material = new Material(like);
-				material.SetFloat("_Smoothness", smoothness);
 				if (open)
 				{
 					material.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
@@ -95,6 +95,10 @@ namespace FishMMO.Shared
 			{
 				material.SetTexture("_BaseMap", picture);
 				EditorUtility.SetDirty(material);
+			}
+			if (!ModelSurface.Dress(material, AssetDatabase.GetAssetPath(picture)))
+			{
+				Debug.LogError($"{path} has no surface: is its picture named <Name>_BaseColor.jpg?");
 			}
 			return material;
 		}

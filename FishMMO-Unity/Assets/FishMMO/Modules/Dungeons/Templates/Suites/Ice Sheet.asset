@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Frozen Halls
     Form: 0
     Weight: 0.75
-    Share: 0.6
-    Where: 0
+    Share: 0.52
+    Where: 1
   - Kit: Dungeons/Kit/Ice Sheet - Cave
     Name: Blue Veins
     Form: 1
     Weight: 1
-    Share: 0.5
+    Share: 0.46
     Where: 0
   - Kit: Dungeons/Kit/Ice Sheet - Open
     Name: Whiteout
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 10
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Sheet - Built
@@ -112,12 +116,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Sheet - Cave
@@ -157,12 +165,16 @@ MonoBehaviour:
       Style: 7
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Sheet - Built
@@ -212,22 +224,30 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Sheet - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Ice Sheet - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Wasteland - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -244,13 +264,13 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Halls cut into a kilometre of ice, and what stood here before the ice came.
   - Entry: kits/Dungeons/Kit/Ice Sheet - Built
-    Print: "Dungeons/Kit/Ice Sheet - Built\xB7Frozen Halls\xB7Built\xB70.75\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Ice Sheet - Built\xB7Frozen Halls\xB7Built\xB70.75\xB70.52\xB7Start"
   - Entry: kits/Dungeons/Kit/Ice Sheet - Cave
-    Print: "Dungeons/Kit/Ice Sheet - Cave\xB7Blue Veins\xB7Cave\xB71\xB70.5\xB7Anywhere"
+    Print: "Dungeons/Kit/Ice Sheet - Cave\xB7Blue Veins\xB7Cave\xB71\xB70.46\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ice Sheet - Open
     Print: "Dungeons/Kit/Ice Sheet - Open\xB7Whiteout\xB7Open\xB70.25\xB70.2\xB7End"
   - Entry: presets/A Kilometre of Night
-    Print: "A Kilometre of Night\xB7What the drill broke into, on the last day of the last season.\xB7Normal\xB71\xB7frost giant\xB7frostkin\xB7Chapel,Store,Den\xB78\xB76\xB78\xB7Down\xB70\xB72\xB75\xB73\xB70\xB72\xB75\xB70.3\xB71\xB70.2\xB70.7\xB70\xB70\xB75.7\xB73|style Shaft|areas 1\xB7|Dungeons/Kit/Ice Sheet - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Sheet - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "A Kilometre of Night\xB7What the drill broke into, on the last day of the last season.\xB7Normal\xB71\xB7frost giant\xB7frostkin\xB7Chapel,Store,Den\xB78\xB76\xB78\xB7Down\xB70\xB72\xB75\xB73\xB70\xB72\xB75\xB70.3\xB71\xB70.2\xB70.7\xB70\xB70\xB75.7\xB73|style Shaft|areas 2\xB7|Dungeons/Kit/Ice Sheet - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Ice Sheet - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Wasteland - Built\xB70.4\xB7End\xB7Built"
   - Entry: presets/Buried Keep
     Print: "Buried Keep\xB7A keep the ice closed over: walk in at the battlements, find the gate at the bottom.\xB7Large\xB71\xB7death knight\xB7frozen dead,ice wraith\xB7Barracks,Armoury,Tomb\xB714\xB78\xB79\xB7Down\xB73\xB74\xB71\xB73\xB76\xB72\xB70\xB70.3\xB70.95\xB70\xB70.5\xB70\xB70\xB70\xB74|style Fortress|lifts 3|Dungeons/Kit/Ice Sheet - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Sheet - Cave\xB70.3\xB7End\xB7Cave"
   - Entry: presets/Frozen Halls

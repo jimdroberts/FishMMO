@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Drifting Cloister
     Form: 0
     Weight: 1
-    Share: 0.52
+    Share: 0.46
     Where: 0
   - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Cave
     Name: Float-Stone Heart
     Form: 1
     Weight: 0.5
-    Share: 0.55
+    Share: 0.47
     Where: 0
   - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Open
     Name: Cloud Terrace
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Open
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Built
@@ -168,12 +176,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Built
@@ -221,22 +233,30 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Sulphuric Cloud Deck - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Runaway Greenhouse Plain - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -254,9 +274,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Floating ruins between a yellow sea of cloud and a white one.
   - Entry: kits/Dungeons/Kit/Sulphuric Cloud Deck - Built
-    Print: "Dungeons/Kit/Sulphuric Cloud Deck - Built\xB7Drifting Cloister\xB7Built\xB71\xB70.52\xB7Anywhere"
+    Print: "Dungeons/Kit/Sulphuric Cloud Deck - Built\xB7Drifting Cloister\xB7Built\xB71\xB70.46\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Sulphuric Cloud Deck - Cave
-    Print: "Dungeons/Kit/Sulphuric Cloud Deck - Cave\xB7Float-Stone Heart\xB7Cave\xB70.5\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Sulphuric Cloud Deck - Cave\xB7Float-Stone Heart\xB7Cave\xB70.5\xB70.47\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Sulphuric Cloud Deck - Open
     Print: "Dungeons/Kit/Sulphuric Cloud Deck - Open\xB7Cloud Terrace\xB7Open\xB70.5\xB70.4\xB7Anywhere"
   - Entry: presets/Ballast
@@ -266,4 +286,4 @@ MonoBehaviour:
   - Entry: presets/The Abbot's Ascent
     Print: "The Abbot's Ascent\xB7The abbot went up through the white cloud. The shoes came down.\xB7Normal\xB71\xB7cloud giant\xB7sylph,celestial\xB7Chapel,Study,Library\xB714\xB73\xB710\xB7Up\xB71\xB74\xB70\xB71\xB70\xB74\xB79\xB70.2\xB71.45\xB70\xB70.1\xB70\xB70\xB75.9\xB72|style Monument|lifts 2|Dungeons/Kit/Sulphuric Cloud Deck - Built\xB70.8\xB7Anywhere\xB7Built|Dungeons/Kit/Sulphuric Cloud Deck - Open\xB70.2\xB7End\xB7Open"
   - Entry: presets/The Ruin's Long Anchor
-    Print: "The Ruin's Long Anchor\xB7Something has to hold it up. Something large, with rooms in it.\xB7Normal\xB71\xB7storm drake\xB7skyfolk,harpy\xB7Chapel,Store,Den\xB79\xB77\xB78\xB7Down\xB70\xB73\xB74\xB73\xB72\xB72\xB74\xB70.3\xB71\xB70.2\xB70.7\xB70\xB70\xB70\xB73|style Shaft|areas 1\xB7|Dungeons/Kit/Sulphuric Cloud Deck - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Sulphuric Cloud Deck - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Ruin's Long Anchor\xB7Something has to hold it up. Something large, with rooms in it.\xB7Normal\xB71\xB7storm drake\xB7skyfolk,harpy\xB7Chapel,Store,Den\xB79\xB77\xB78\xB7Down\xB70\xB73\xB74\xB73\xB72\xB72\xB74\xB70.3\xB71\xB70.2\xB70.7\xB70\xB70\xB70\xB73|style Shaft|areas 2\xB7|Dungeons/Kit/Sulphuric Cloud Deck - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Sulphuric Cloud Deck - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Runaway Greenhouse Plain - Built\xB70.4\xB7End\xB7Built"

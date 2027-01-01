@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Cairn Vaults
     Form: 0
     Weight: 0.75
-    Share: 0.41
+    Share: 0.37
     Where: 3
   - Kit: Dungeons/Kit/Scree - Cave
     Name: Talus Gaps
     Form: 1
     Weight: 0.75
-    Share: 0.65
+    Share: 0.56
     Where: 0
   - Kit: Dungeons/Kit/Scree - Open
     Name: Running Ground
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Scree - Cave
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Scree - Cave
@@ -166,12 +174,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Scree - Open
@@ -217,22 +229,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Scree - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Scree - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Cave - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -250,9 +270,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Cairn vaults and breathing holes under a mountain that is still coming down.
   - Entry: kits/Dungeons/Kit/Scree - Built
-    Print: "Dungeons/Kit/Scree - Built\xB7Cairn Vaults\xB7Built\xB70.75\xB70.41\xB7End"
+    Print: "Dungeons/Kit/Scree - Built\xB7Cairn Vaults\xB7Built\xB70.75\xB70.37\xB7End"
   - Entry: kits/Dungeons/Kit/Scree - Cave
-    Print: "Dungeons/Kit/Scree - Cave\xB7Talus Gaps\xB7Cave\xB70.75\xB70.65\xB7Anywhere"
+    Print: "Dungeons/Kit/Scree - Cave\xB7Talus Gaps\xB7Cave\xB70.75\xB70.56\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Scree - Open
     Print: "Dungeons/Kit/Scree - Open\xB7Running Ground\xB7Open\xB70.5\xB70.4\xB7Start"
   - Entry: presets/Goblin Quarry
@@ -262,4 +282,4 @@ MonoBehaviour:
   - Entry: presets/The Breathing Hole
     Print: "The Breathing Hole\xB7Cold air comes out. That is reason enough to go in.\xB7Normal\xB71\xB7cave drake\xB7duergar,blindkin\xB7Mine,Tomb\xB713\xB73\xB79\xB7Down\xB73\xB72\xB74\xB73\xB76\xB72\xB71\xB70.3\xB70.8\xB70\xB70.5\xB70\xB70\xB70\xB72|style Undercroft|lifts 3|Dungeons/Kit/Scree - Cave\xB70.6\xB7Anywhere\xB7Cave|Dungeons/Kit/Scree - Built\xB70.4\xB7End\xB7Built"
   - Entry: presets/The Mountain's Pocket
-    Print: "The Mountain's Pocket\xB7Stones go in at the top all day long, and none comes out below.\xB7Normal\xB71\xB7mountain giant\xB7wight,cragborn\xB7Chapel,Store,Den\xB712\xB77\xB79\xB7Wander\xB72\xB76\xB76\xB74\xB74\xB73\xB73\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB75.4\xB73|style Monument|lifts 2|areas 1\xB7|Dungeons/Kit/Scree - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Scree - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Mountain's Pocket\xB7Stones go in at the top all day long, and none comes out below.\xB7Normal\xB71\xB7mountain giant\xB7wight,cragborn\xB7Chapel,Store,Den\xB712\xB77\xB79\xB7Wander\xB72\xB76\xB76\xB74\xB74\xB73\xB73\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB75.4\xB73|style Monument|lifts 2|areas 2\xB7|Dungeons/Kit/Scree - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Scree - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Cave - Cave\xB70.4\xB7End\xB7Cave"

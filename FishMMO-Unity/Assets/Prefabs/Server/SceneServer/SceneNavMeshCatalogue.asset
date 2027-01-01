@@ -22,6 +22,15 @@ MonoBehaviour:
       m_EditorAssetChanged: 1
     Position: {x: 0, y: 0, z: 0}
     Rotation: {x: 0, y: 0, z: 0, w: 1}
+  - SceneName: Cinderhold
+    DataReference:
+      m_AssetGUID: 1e07c9eee7a17b9af88361313e646a63
+      m_SubObjectName: ' NavMesh'
+      m_SubObjectType: UnityEngine.AI.NavMeshData, UnityEngine.AIModule, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+      m_SubObjectGUID: 
+      m_EditorAssetChanged: 1
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 1}
   - SceneName: Galris 1
     DataReference:
       m_AssetGUID: 37b79cefd7bee57f3b0ad533ca570851

@@ -25,7 +25,7 @@ Shader "FishMMO/Weather Lit"
 
         _Cutoff("Alpha Cutoff", Range(0.0, 1.0)) = 0.5
 
-        _Smoothness("Smoothness", Range(0.0, 1.0)) = 0.5
+        _Smoothness("Smoothness", Range(0.0, 1.0)) = 0.15
         _SmoothnessTextureChannel("Smoothness texture channel", Float) = 0
 
         _Metallic("Metallic", Range(0.0, 1.0)) = 0.0
@@ -52,6 +52,12 @@ Shader "FishMMO/Weather Lit"
         // FishMMO edit: 1 on a character's skin: the colour tints only what the picture's alpha marks as skin, so eyes and
         // cloth painted on the same picture keep theirs.
         [HideInInspector] _FishSkin("Colour tints only the skin (the picture's alpha)", Float) = 0.0
+        [HideInInspector] _FishLayerPull("Depth drawn nearer to the camera by (metres), for what is worn over something else", Range(0.0, 0.2)) = 0.0
+        // FishMMO edit: the colour an item is dyed (a its strength, 0 not dyed). Set from code, per worn piece (DyedGear).
+        [HideInInspector] _FishDye("Dye (a strength)", Color) = (1, 1, 1, 0)
+        // FishMMO edit: a model's surface (_FISH_SURFACE_MAP; ModelSurfaceImporter makes it from the model's picture): normal x and
+        // y, smoothness, occlusion. Where there is metal is the picture's own alpha, times _Metallic (none on skin).
+        [HideInInspector][NoScaleOffset] _FishSurfaceMap("Surface (normal, smoothness, occlusion)", 2D) = "linearGrey" {}
         // FishMMO edit: cave rock (keyword _FISH_CAVE_ROCK, FishCaveRock.hlsl): the habitat's floor grounds and wall looks.
         // Set by the cave shaper (CaveRockMaterials) on its clones of the shell rock's material; unused elsewhere.
         [HideInInspector] _FishCaveSiltMap("Cave silt", 2D) = "grey" {}
@@ -179,6 +185,8 @@ Shader "FishMMO/Weather Lit"
             // -------------------------------------
             // Material Keywords
             #pragma shader_feature_local _NORMALMAP
+            // FishMMO edit: a model's surface map, set on the material by its importer.
+            #pragma shader_feature_local _FISH_SURFACE_MAP
             #pragma shader_feature_local _PARALLAXMAP
             #pragma shader_feature_local _RECEIVE_SHADOWS_OFF
             #pragma shader_feature_local _ _DETAIL_MULX2 _DETAIL_SCALED
@@ -328,12 +336,13 @@ Shader "FishMMO/Weather Lit"
 
             // -------------------------------------
             // Shader Stages
-            #pragma vertex LitGBufferPassVertex
+            #pragma vertex FishLitGBufferPassVertex
             #pragma fragment FishLitGBufferPassFragment
 
             // -------------------------------------
             // Material Keywords
             #pragma shader_feature_local _NORMALMAP
+            #pragma shader_feature_local _FISH_SURFACE_MAP
             #pragma shader_feature_local_fragment _ALPHATEST_ON
             //#pragma shader_feature_local_fragment _ALPHAPREMULTIPLY_ON
             #pragma shader_feature_local_fragment _EMISSION
@@ -417,7 +426,7 @@ Shader "FishMMO/Weather Lit"
 
             // -------------------------------------
             // Shader Stages
-            #pragma vertex DepthOnlyVertex
+            #pragma vertex FishDepthOnlyVertex
             #pragma fragment FishDepthOnlyFragment
 
             // -------------------------------------
@@ -464,12 +473,13 @@ Shader "FishMMO/Weather Lit"
 
             // -------------------------------------
             // Shader Stages
-            #pragma vertex DepthNormalsVertex
+            #pragma vertex FishDepthNormalsVertex
             #pragma fragment FishDepthNormalsFragment
 
             // -------------------------------------
             // Material Keywords
             #pragma shader_feature_local _NORMALMAP
+            #pragma shader_feature_local _FISH_SURFACE_MAP
             #pragma shader_feature_local _PARALLAXMAP
             #pragma shader_feature_local _ _DETAIL_MULX2 _DETAIL_SCALED
             #pragma shader_feature_local _ALPHATEST_ON
@@ -596,7 +606,7 @@ Shader "FishMMO/Weather Lit"
             // included plainly (Unity ignores the pragma lines of a plain include) and its pragmas
             // are repeated here with the fragment swapped for the LOD-fade wrapper below.
             #pragma target 3.5
-            #pragma vertex vert
+            #pragma vertex FishMotionVectorsVertex
             #pragma fragment FishMotionVectorsFragment
             #pragma multi_compile_instancing
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
@@ -636,7 +646,7 @@ Shader "FishMMO/Weather Lit"
             // included plainly (Unity ignores the pragma lines of a plain include) and its pragmas
             // are repeated here with the fragment swapped for the LOD-fade wrapper below.
             #pragma target 3.5
-            #pragma vertex vert
+            #pragma vertex FishMotionVectorsVertex
             #pragma fragment FishMotionVectorsFragment
             #pragma multi_compile_instancing
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"

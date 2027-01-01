@@ -58,7 +58,7 @@ namespace FishMMO.Shared
 		/// <summary>True when the model has the bones a rider is posed by.</summary>
 		public bool Valid { get; }
 
-		private readonly struct Limb
+		internal readonly struct Limb
 		{
 			public readonly Transform Upper, Lower, End, Tip;
 
@@ -262,7 +262,7 @@ namespace FishMMO.Shared
 			arm.End.rotation = held;
 		}
 
-		private static void Reach(in Limb limb, Vector3 target, Vector3 hint, float weight)
+		internal static void Reach(in Limb limb, Vector3 target, Vector3 hint, float weight)
 		{
 			Vector3 root = limb.Upper.position, middle = limb.Lower.position, end = limb.End.position;
 			Vector3 bend = Bend(root, Vector3.Lerp(end, target, weight), hint, Vector3.Distance(root, middle), Vector3.Distance(middle, end), out Vector3 reached);

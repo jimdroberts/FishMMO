@@ -119,8 +119,8 @@ namespace FishMMO.Shared.Dungeons
 			{
 				yield return 0;
 			}
-			lightTexels = new float[field.LightWidth * DungeonLightField.LightHeight * 4];
-			LightTable = Made("Dungeon Lights", field.LightWidth, DungeonLightField.LightHeight, TextureFormat.RGBAFloat, FilterMode.Point);
+			lightTexels = new float[DungeonLightField.LightWidth * field.LightHeight * 4];
+			LightTable = Made("Dungeon Lights", DungeonLightField.LightWidth, field.LightHeight, TextureFormat.RGBAFloat, FilterMode.Point);
 			yield return 0;
 			Upload();
 			yield return 0;

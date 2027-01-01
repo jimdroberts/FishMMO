@@ -13,6 +13,7 @@ namespace FishMMO.Shared
 		public static readonly MountModelSpec Spec = new MountModelSpec
 		{
 			Name = "Giant Frog",
+			Surface = ModelMatter.WetSkin,
 			Gaits = MountModelSpec.Leaps,
 			SaddleHeight = 1.123f,
 			WalkSpeed = 1.7f, TrotSpeed = 4.6f, GallopSpeed = 7.2f,

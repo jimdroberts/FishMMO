@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5556db1f536c0c48868c7772b79872d, type: 3}
+  m_Name: Ripped Cloth Cloak
+  m_EditorClassIdentifier: FishMMO.Shared::FishMMO.Shared.ArmorTemplate
+  IsIdentifiable: 0
+  Generate: 1
+  MaxStackSize: 1
+  Price: 0
+  IconPools: 
+  icon:
+    m_AssetGUID: ca0e9365ea09b3083016faeba2a9eb81
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  MeshReference:
+    m_AssetGUID: 
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  Attributes: []
+  Slot: 2
+  MaxItemAttributes: 0
+  RandomAttributeDatabases: []
+  ModelSeed: 0
+  ModelPools: 
+  EquipmentMeshes:
+  - m_AssetGUID: e3fd52323864d8bfd9383291ce94bd5e
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  HiddenRegions: 
+  BlendShapes:
+    Entries: []
+  WornShapes:
+    Entries: []
+  ArmorBonus: {fileID: 0}

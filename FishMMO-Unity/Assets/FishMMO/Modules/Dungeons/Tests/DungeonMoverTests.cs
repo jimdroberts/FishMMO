@@ -81,17 +81,30 @@ namespace FishMMO.UnitTests
 			CollectionAssert.AreEqual(DungeonPlanCodec.Write(other), DungeonPlanCodec.Write(one));
 		}
 
-		private void Floor(DungeonPlan plan, Cell cell)
+		private static void Floor(DungeonPlan plan, Cell cell, Transform under)
 		{
 			Vector3 at = plan.Stand(cell);
 			var host = new GameObject("Floor");
-			made.Add(host);
+			host.transform.SetParent(under, false);
 			host.transform.position = at + Vector3.down * 0.25f;
 			host.AddComponent<BoxCollider>().size = new Vector3(Size, 0.5f, Size);
 		}
 
 		/// <summary>Two floors with nothing but air between them, and one of a kind to get across.</summary>
 		private (DungeonPlan plan, DungeonMover mover, GameObject stood) Gap(MoverKinds kind, int length, int storeys)
+		{
+			(DungeonPlan plan, DungeonMover mover) = Over(kind, length, storeys);
+			GameObject root = Stand(plan, mover, SceneManager.GetActiveScene());
+			made.Add(root);
+			foreach (MonoBehaviour moving in Moving(root))
+			{
+				Send(moving, "OnEnable");
+			}
+			Physics.SyncTransforms();
+			return (plan, mover, root);
+		}
+
+		internal static (DungeonPlan plan, DungeonMover mover) Over(MoverKinds kind, int length, int storeys)
 		{
 			bool rises = DungeonMovers.Rises(kind);
 			var plan = new DungeonPlan(length + 5, storeys + 7, 5) { Settings = new DungeonSettings() };
@@ -119,22 +132,24 @@ namespace FishMMO.UnitTests
 				{
 					plan.At(floor)[side] = EdgeKind.Ledge;
 				}
-				Floor(plan, floor);
 			}
 			plan.Movers.Add(mover);
 			Assert.IsTrue(DungeonMovers.Works(plan, mover, out string why), why);
 			Assert.AreEqual(to, DungeonMovers.End(plan, mover));
+			return (plan, mover);
+		}
+
+		/// <summary>The two floors and what moves between them, in a scene.</summary>
+		internal static GameObject Stand(DungeonPlan plan, DungeonMover mover, Scene scene)
+		{
 			var root = new GameObject("Dungeon");
-			made.Add(root);
+			SceneManager.MoveGameObjectToScene(root, scene);
+			Floor(plan, mover.From, root.transform);
+			Floor(plan, DungeonMovers.End(plan, mover), root.transform);
 			var layout = ScriptableObject.CreateInstance<DungeonLayout>();
-			GameObject stood = DungeonPlatforms.Stand(plan, layout, root.transform, 0);
+			DungeonPlatforms.Stand(plan, layout, root.transform, 0);
 			Object.DestroyImmediate(layout);
-			foreach (MonoBehaviour moving in Moving(stood))
-			{
-				Send(moving, "OnEnable");
-			}
-			Physics.SyncTransforms();
-			return (plan, mover, stood);
+			return root;
 		}
 
 		[Test]

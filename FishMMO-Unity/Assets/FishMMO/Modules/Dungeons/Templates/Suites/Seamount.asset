@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Tide Observatory
     Form: 0
     Weight: 0.75
-    Share: 0.55
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Seamount - Cave
     Name: Pillow Caves
     Form: 1
     Weight: 0.75
-    Share: 0.48
+    Share: 0.39
     Where: 0
   - Kit: Dungeons/Kit/Seamount - Open
     Name: Current Shoulder
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Seamount - Cave
@@ -117,12 +121,16 @@ MonoBehaviour:
       Style: 10
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Seamount - Built
@@ -168,12 +176,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Seamount - Open
@@ -217,22 +229,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Seamount - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Seamount - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Volcanic - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -250,9 +270,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: A mountain that never reached the air, with observatories for a sky it cannot see.
   - Entry: kits/Dungeons/Kit/Seamount - Built
-    Print: "Dungeons/Kit/Seamount - Built\xB7Tide Observatory\xB7Built\xB70.75\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Seamount - Built\xB7Tide Observatory\xB7Built\xB70.75\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Seamount - Cave
-    Print: "Dungeons/Kit/Seamount - Cave\xB7Pillow Caves\xB7Cave\xB70.75\xB70.48\xB7Anywhere"
+    Print: "Dungeons/Kit/Seamount - Cave\xB7Pillow Caves\xB7Cave\xB70.75\xB70.39\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Seamount - Open
     Print: "Dungeons/Kit/Seamount - Open\xB7Current Shoulder\xB7Open\xB70.5\xB70.45\xB7Anywhere"
   - Entry: presets/Climb to the Unseen Moon
@@ -260,6 +280,6 @@ MonoBehaviour:
   - Entry: presets/The Brass Tide
     Print: "The Brass Tide\xB7The rings turn. The doors turn with them.\xB7Normal\xB71\xB7bronze golem\xB7clockwork soldier,tidewalker\xB7Study,Library,Chapel\xB710\xB77\xB76\xB7Up\xB72\xB75\xB72\xB72\xB70\xB71\xB70\xB70.7\xB71.1\xB70\xB70.15\xB70\xB70\xB73.1\xB70|style Vault|lifts 1|Dungeons/Kit/Seamount - Built\xB71\xB7Anywhere\xB7Built"
   - Entry: presets/The Sky below the Mountain
-    Print: "The Sky below the Mountain\xB7The observatory points down.\xB7Normal\xB71\xB7bronze golem\xB7clockwork soldier,tidewalker\xB7Chapel,Store,Den\xB79\xB79\xB77\xB7Down\xB71\xB73\xB73\xB72\xB70\xB71\xB73\xB70.2\xB71\xB70.3\xB70.7\xB70\xB70\xB73.1\xB73|style Rift|lifts 1|areas 1\xB7|Dungeons/Kit/Seamount - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Seamount - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Sky below the Mountain\xB7The observatory points down.\xB7Normal\xB71\xB7bronze golem\xB7clockwork soldier,tidewalker\xB7Chapel,Store,Den\xB79\xB79\xB77\xB7Down\xB71\xB73\xB73\xB72\xB70\xB71\xB73\xB70.2\xB71\xB70.3\xB70.7\xB70\xB70\xB73.1\xB73|style Rift|lifts 1|areas 2\xB7|Dungeons/Kit/Seamount - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Seamount - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Volcanic - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/Where Sharks Turn
     Print: "Where Sharks Turn\xB7They circle the summit. One goes across the middle.\xB7Normal\xB71\xB7sharkfolk\xB7sharkfolk,merfolk\xB7\xB79\xB73\xB74\xB7Wander\xB70\xB71\xB76\xB71\xB74\xB74\xB70\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB75|style Drowned|Dungeons/Kit/Seamount - Open\xB70.6\xB7Anywhere\xB7Open|Dungeons/Kit/Seamount - Cave\xB70.4\xB7Anywhere\xB7Cave"

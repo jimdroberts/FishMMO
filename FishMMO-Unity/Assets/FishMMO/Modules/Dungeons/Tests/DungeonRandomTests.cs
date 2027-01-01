@@ -480,6 +480,47 @@ namespace FishMMO.UnitTests
 			Assert.IsEmpty(wrong, string.Join("\n", wrong));
 		}
 
+		[Test, Timeout(1200000)]
+		public void TwoEntrancesOfALand_GetDifferentDungeons_AndEachStillStartsInItsDoorsKit()
+		{
+			var wrong = new System.Collections.Concurrent.ConcurrentBag<string>();
+			var all = new List<(string Name, string Start, DungeonSettings Settings, int Seed)>();
+			foreach (BiomeSuite suite in BiomeSuites.All)
+			{
+				DungeonEntrancePick.Choice choice = DungeonEntrancePick.For(suite.Biome, "A Test Scene", "0");
+				string drawn = choice.Preset.Name, face = choice.Face, start = choice.StartKit;
+				Assert.IsFalse(DungeonEntrancePick.Another(choice, new HashSet<string>(), "A Test Scene", "0"), "nobody has it");
+				Assert.AreEqual(drawn, choice.Preset.Name);
+				var taken = new HashSet<string>();
+				while (true)
+				{
+					taken.Add(choice.Preset.Name);
+					if (!DungeonEntrancePick.Another(choice, taken, "A Test Scene", "0"))
+					{
+						break;
+					}
+					Assert.IsFalse(taken.Contains(choice.Preset.Name), $"{suite.Biome}: {choice.Preset.Name} twice");
+					Assert.AreEqual((face, start), (choice.Face, choice.StartKit), "the door stands already");
+					Assert.LessOrEqual(choice.Preset.Settings.Mix.Kits.Count, DungeonMix.MostKits);
+					RandomDungeonVariant variant = RandomDungeonSuites.For(choice);
+					for (int i = 0; i < 6; i++)
+					{
+						all.Add(($"{suite.Biome}, {choice.Preset.Name}", start, variant.Settings, i));
+					}
+				}
+				Assert.AreEqual(suite.Presets.Count, taken.Count, $"{suite.Biome}: every one of the land's is used before one comes twice");
+			}
+			Parallel.ForEach(all, new ParallelOptions { MaxDegreeOfParallelism = 6 }, one =>
+			{
+				string start = DungeonEntrancePick.StartKit(DungeonGenerator.Generate(one.Settings, SeedOf(one.Seed)));
+				if (start != one.Start)
+				{
+					wrong.Add($"{one.Name}, seed {SeedOf(one.Seed)}: starts in {start} behind an entrance of {one.Start}");
+				}
+			});
+			Assert.IsEmpty(wrong, string.Join("\n", wrong));
+		}
+
 		[Test]
 		public void TheSpawners_StandAtTheMarks_AndOnlyTheBossEndsTheRun()
 		{

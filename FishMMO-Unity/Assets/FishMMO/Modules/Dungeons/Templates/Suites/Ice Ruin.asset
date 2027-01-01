@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Rimebound Rooms
     Form: 0
     Weight: 1
-    Share: 0.52
+    Share: 0.49
     Where: 0
   - Kit: Dungeons/Kit/Ice Ruin - Cave
     Name: Heaved Cellars
     Form: 1
     Weight: 0.5
-    Share: 0.6
+    Share: 0.47
     Where: 0
   - Kit: Dungeons/Kit/Ice Ruin - Open
     Name: Drifted Square
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 8
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Ruin - Built
@@ -114,12 +118,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Ruin - Built
@@ -167,12 +175,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Ruin - Built
@@ -220,22 +232,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Ruin - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Ice Ruin - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Ice Cave - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -253,15 +273,15 @@ MonoBehaviour:
   - Entry: texts/about
     Print: A town the cold took in one night. Doors stand open; tables are set.
   - Entry: kits/Dungeons/Kit/Ice Ruin - Built
-    Print: "Dungeons/Kit/Ice Ruin - Built\xB7Rimebound Rooms\xB7Built\xB71\xB70.52\xB7Anywhere"
+    Print: "Dungeons/Kit/Ice Ruin - Built\xB7Rimebound Rooms\xB7Built\xB71\xB70.49\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ice Ruin - Cave
-    Print: "Dungeons/Kit/Ice Ruin - Cave\xB7Heaved Cellars\xB7Cave\xB70.5\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Ice Ruin - Cave\xB7Heaved Cellars\xB7Cave\xB70.5\xB70.47\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ice Ruin - Open
     Print: "Dungeons/Kit/Ice Ruin - Open\xB7Drifted Square\xB7Open\xB70.5\xB70.35\xB7Start"
   - Entry: presets/Bell under Snow
     Print: "Bell under Snow\xB7It still rings. Somebody climbs up to ring it.\xB7Normal\xB71\xB7hollow priest\xB7ice wraith,specter\xB7Chapel,Library\xB711\xB73\xB77\xB7Up\xB72\xB71\xB71\xB73\xB72\xB72\xB76\xB70.2\xB70.95\xB70\xB70.95\xB70\xB70\xB70\xB72|style Shaft|lifts 4|Dungeons/Kit/Ice Ruin - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Ruin - Open\xB70.25\xB7Start\xB7Open"
   - Entry: presets/The Lower Town
-    Print: "The Lower Town\xB7It froze from the bottom up. They had time to climb, and some did.\xB7Normal\xB71\xB7hollow priest\xB7ice wraith,specter\xB7Chapel,Store,Den\xB712\xB75\xB77\xB7Wander\xB72\xB76\xB74\xB72\xB74\xB72\xB75\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 2|areas 1\xB7|Dungeons/Kit/Ice Ruin - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Ice Ruin - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Lower Town\xB7It froze from the bottom up. They had time to climb, and some did.\xB7Normal\xB71\xB7hollow priest\xB7ice wraith,specter\xB7Chapel,Store,Den\xB712\xB75\xB77\xB7Wander\xB72\xB76\xB74\xB72\xB74\xB72\xB75\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 2|areas 2\xB7|Dungeons/Kit/Ice Ruin - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Ice Ruin - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Ice Cave - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/The Night It Came
     Print: "The Night It Came\xB7House to house across the drifts, the way they fled.\xB7Normal\xB71\xB7ice wraith\xB7frozen dead\xB7Store,Study,Den\xB711\xB77\xB74\xB7Wander\xB71\xB72\xB75\xB71\xB75\xB71\xB712\xB70.15\xB71.15\xB70\xB70.9\xB70\xB70\xB70\xB75|style Court|lifts 1|Dungeons/Kit/Ice Ruin - Built\xB70.55\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Ruin - Open\xB70.45\xB7Middle\xB7Open"
   - Entry: presets/The Warm Room

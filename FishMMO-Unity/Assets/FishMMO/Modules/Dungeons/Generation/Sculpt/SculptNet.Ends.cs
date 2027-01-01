@@ -307,6 +307,38 @@ namespace FishMMO.Shared.Dungeons
 			{
 				Sill(rim);
 			}
+			if (rim.Mouth.Kind == SculptField.MouthKind.Arch || rim.Mouth.Kind == SculptField.MouthKind.Door)
+			{
+				Jambs(rim);
+			}
+		}
+
+		/// <summary>The sides and the top of ways through a wall, as deep as its half: four corners each, seen from the way.</summary>
+		private readonly List<Vector3> jambs = new List<Vector3>();
+
+		/// <summary>
+		/// What stops a body in the thickness of the wall. What is seen there is a piece of the kit, which stops nobody: between two
+		/// skins the wall is hollow, and as wide as a player, who would walk into its end and out of the dungeon.
+		/// </summary>
+		private void Jambs(Rim rim)
+		{
+			// A little into the other half, which may be another skin's or a built wall.
+			Vector3 deep = Sides.Out(rim.Mouth.Side) * (W + 0.02f);
+			int m = rim.Line.Length;
+			for (int i = 0; i < m; i++)
+			{
+				Vector3 a = rim.Line[i], b = rim.Line[(i + 1) % m];
+				if (Mathf.Max(a.y, b.y) < rim.Mouth.At.y + 0.01f)
+				{
+					// The floor of it is its sill.
+					continue;
+				}
+				bool turned = Vector3.Dot(Vector3.Cross(b - a, deep), rim.Middle - a) < 0f;
+				jambs.Add(turned ? b : a);
+				jambs.Add(turned ? a : b);
+				jambs.Add((turned ? a : b) + deep);
+				jambs.Add((turned ? b : a) + deep);
+			}
 		}
 
 		/// <summary>Which way round a line of points goes: the direction it is seen from as going round like a clock's hands, as long as the area is large.</summary>

@@ -270,6 +270,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 			public int ItemTemplateID;
 			/// <summary>Generation seed of the escrowed item.</summary>
 			public int ItemSeed;
+			/// <summary>The colour the escrowed item is dyed.</summary>
+			public int ItemDye;
 			/// <summary>Stack size escrowed.</summary>
 			public uint ItemAmount;
 			/// <summary>Currency escrowed.</summary>
@@ -388,6 +390,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 
 				attachment.ItemTemplateID = item.Template.ID;
 				attachment.ItemSeed = item.IsGenerated ? item.Generator.Seed : 0;
+				attachment.ItemDye = item.Dye;
 				attachment.ItemAmount = (uint)quantity;
 				attachment.SourceSlot = msg.AttachmentSlot;
 
@@ -465,7 +468,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				{
 					// The seed rides along: a generated item refunded from a template alone would
 					// reroll its attributes.
-					Item restored = new Item(0, attachment.ItemSeed, itemTemplate, attachment.ItemAmount);
+					Item restored = new Item(0, attachment.ItemSeed, itemTemplate, attachment.ItemAmount, attachment.ItemDye);
 					if (!SendNewItemBroadcast(conn, character, inventoryController, restored))
 					{
 						Log.Error("CommerceSystem", $"Mail refund: could not return attachment to CharID={character.ID}; the item was lost.");
@@ -555,6 +558,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 					attachment.ItemTemplateID,
 					attachment.ItemSeed,
 					attachment.ItemAmount,
+					attachment.ItemDye,
 					attachment.Currency,
 					1  // version
 				);
@@ -904,7 +908,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				return false;
 			}
 
-			return inventoryController.CanAddItem(new Item(0, mail.ItemAttachmentSeed, itemTemplate, (uint)mail.ItemAttachmentAmount));
+			return inventoryController.CanAddItem(new Item(0, mail.ItemAttachmentSeed, itemTemplate, (uint)mail.ItemAttachmentAmount, mail.ItemAttachmentDye));
 		}
 
 		/// <summary>
@@ -952,7 +956,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Interactable
 				{
 					// Rebuilt with the seed the sender's item had, so a mailed generated item keeps
 					// its attributes instead of rerolling them on arrival.
-					Item item = new Item(0, attachment.ItemSeed, itemTemplate, attachment.ItemAmount);
+					Item item = new Item(0, attachment.ItemSeed, itemTemplate, attachment.ItemAmount, attachment.ItemDye);
 					if (SendNewItemBroadcast(conn, character, inventoryController, item))
 					{
 						granted = true;

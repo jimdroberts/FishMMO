@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Great Enclosure
     Form: 0
     Weight: 0.75
-    Share: 0.55
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Savanna - Cave
     Name: Balancing Rocks
     Form: 1
     Weight: 0.75
-    Share: 0.58
+    Share: 0.49
     Where: 0
   - Kit: Dungeons/Kit/Savanna - Open
     Name: Kill Site
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Savanna - Built
@@ -111,12 +115,16 @@ MonoBehaviour:
       Style: 8
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Savanna - Open
@@ -160,12 +168,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Savanna - Cave
@@ -213,22 +225,30 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
-      AreaKinds: 
+      Moving: 0.5
+      Areas: 3
+      AreaKinds: 510000005200000053000000540000005500000056000000i
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Savanna - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Savanna - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Oasis - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -246,9 +266,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Stone enclosures on granite whalebacks, and the pans they watch over.
   - Entry: kits/Dungeons/Kit/Savanna - Built
-    Print: "Dungeons/Kit/Savanna - Built\xB7Great Enclosure\xB7Built\xB70.75\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Savanna - Built\xB7Great Enclosure\xB7Built\xB70.75\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Savanna - Cave
-    Print: "Dungeons/Kit/Savanna - Cave\xB7Balancing Rocks\xB7Cave\xB70.75\xB70.58\xB7Anywhere"
+    Print: "Dungeons/Kit/Savanna - Cave\xB7Balancing Rocks\xB7Cave\xB70.75\xB70.49\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Savanna - Open
     Print: "Dungeons/Kit/Savanna - Open\xB7Kill Site\xB7Open\xB70.25\xB70.6\xB7Anywhere"
   - Entry: presets/Hyena Court
@@ -256,6 +276,6 @@ MonoBehaviour:
   - Entry: presets/Reef of Gold
     Print: "Reef of Gold\xB7Old workings, thin and steep, that follow one yellow line.\xB7Normal\xB71\xB7earth elemental\xB7kobold,giant spider\xB7Mine,Forge\xB713\xB72\xB79\xB7Down\xB73\xB72\xB71\xB72\xB78\xB72\xB71\xB70.55\xB70.95\xB70\xB70.5\xB70\xB70\xB73.1\xB71|style Works|lifts 3|Dungeons/Kit/Savanna - Cave\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Savanna - Built\xB70.3\xB7Start\xB7Built"
   - Entry: presets/The Pan's Other Lid
-    Print: "The Pan's Other Lid\xB7The elephants walk round it. They have always walked round it.\xB7Normal\xB71\xB7manticore\xB7hyenafolk,gnoll\xB7Chapel,Store,Den\xB711\xB76\xB78\xB7Down\xB71\xB75\xB76\xB73\xB74\xB73\xB73\xB70.3\xB71\xB70.6\xB70.7\xB70\xB70\xB70\xB73|style Shaft|lifts 1|areas 1\xB7|Dungeons/Kit/Savanna - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Savanna - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Pan's Other Lid\xB7The elephants walk round it. They have always walked round it.\xB7Normal\xB71\xB7manticore\xB7hyenafolk,gnoll\xB7Chapel,Store,Den\xB711\xB76\xB78\xB7Down\xB71\xB75\xB76\xB73\xB74\xB73\xB73\xB70.3\xB71\xB70.6\xB70.7\xB70\xB70\xB70\xB73|style Shaft|lifts 1|areas 3\xB781,82,83,84,85,86|Dungeons/Kit/Savanna - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Savanna - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Oasis - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/The Walls without Corners
     Print: "The Walls without Corners\xB7Passage within passage, winding in to a tower with no door.\xB7Normal\xB71\xB7rune guardian\xB7lionfolk,catfolk\xB7Chapel,Forge,Store\xB77\xB75\xB73\xB7Wander\xB72\xB76\xB73\xB70\xB71\xB71\xB75\xB70.3\xB71.2\xB70\xB70.3\xB70\xB70\xB73.3\xB70|style Undercroft|Dungeons/Kit/Savanna - Built\xB71\xB7Anywhere\xB7Built"

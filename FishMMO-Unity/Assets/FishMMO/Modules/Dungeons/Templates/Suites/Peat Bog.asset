@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Bog-Oak House
     Form: 0
     Weight: 0.5
-    Share: 0.37
-    Where: 0
+    Share: 0.3
+    Where: 1
   - Kit: Dungeons/Kit/Peat Bog - Cave
     Name: Peat Cuttings
     Form: 1
     Weight: 1
-    Share: 0.57
+    Share: 0.51
     Where: 0
   - Kit: Dungeons/Kit/Peat Bog - Open
     Name: Quaking Moss
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Peat Bog - Cave
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Peat Bog - Open
@@ -162,12 +170,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Peat Bog - Cave
@@ -211,22 +223,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Peat Bog - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Peat Bog - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Wasteland - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -244,15 +264,15 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Black trenches, bog oak and the very well preserved.
   - Entry: kits/Dungeons/Kit/Peat Bog - Built
-    Print: "Dungeons/Kit/Peat Bog - Built\xB7Bog-Oak House\xB7Built\xB70.5\xB70.37\xB7Anywhere"
+    Print: "Dungeons/Kit/Peat Bog - Built\xB7Bog-Oak House\xB7Built\xB70.5\xB70.3\xB7Start"
   - Entry: kits/Dungeons/Kit/Peat Bog - Cave
-    Print: "Dungeons/Kit/Peat Bog - Cave\xB7Peat Cuttings\xB7Cave\xB71\xB70.57\xB7Anywhere"
+    Print: "Dungeons/Kit/Peat Bog - Cave\xB7Peat Cuttings\xB7Cave\xB71\xB70.51\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Peat Bog - Open
     Print: "Dungeons/Kit/Peat Bog - Open\xB7Quaking Moss\xB7Open\xB70.5\xB70.47\xB7Anywhere"
   - Entry: presets/Follow the Wisp
     Print: "Follow the Wisp\xB7It waits when one falls behind. That should be a warning.\xB7Small\xB71\xB7willow witch\xB7wisp,boggart\xB7\xB710\xB71\xB74\xB7Wander\xB71\xB70\xB77\xB71\xB75\xB71\xB74\xB70.1\xB71.35\xB70\xB70.6\xB70\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Peat Bog - Open\xB70.85\xB7Anywhere\xB7Open|Dungeons/Kit/Peat Bog - Cave\xB70.15\xB7End\xB7Cave"
   - Entry: presets/The Bog's Stomach
-    Print: "The Bog's Stomach\xB7It keeps everything, and it has kept it in order.\xB7Normal\xB71\xB7bog giant\xB7zombie,marsh leech\xB7Chapel,Store,Den\xB710\xB79\xB79\xB7Wander\xB72\xB74\xB74\xB74\xB70\xB73\xB71\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB75\xB73|style Monument|lifts 2|areas 1\xB7|Dungeons/Kit/Peat Bog - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Peat Bog - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Bog's Stomach\xB7It keeps everything, and it has kept it in order.\xB7Normal\xB71\xB7bog giant\xB7zombie,marsh leech\xB7Chapel,Store,Den\xB710\xB79\xB79\xB7Wander\xB72\xB74\xB74\xB74\xB70\xB73\xB71\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB75\xB73|style Monument|lifts 2|areas 2\xB7|Dungeons/Kit/Peat Bog - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Peat Bog - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Wasteland - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/The Tanned King
     Print: "The Tanned King\xB7He was given three deaths, and holds a grudge for each.\xB7Normal\xB71\xB7bog mummy\xB7bog mummy,bog goblin\xB7Tomb,Chapel\xB710\xB74\xB76\xB7Down\xB73\xB73\xB70\xB71\xB71\xB73\xB70\xB70.6\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Peat Bog - Cave\xB70.6\xB7Start\xB7Cave|Dungeons/Kit/Peat Bog - Built\xB70.4\xB7End\xB7Built"
   - Entry: presets/Turf-Cutters' Ladder

@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Coral-Stone House
     Form: 0
     Weight: 0.5
-    Share: 0.67
+    Share: 0.55
     Where: 0
   - Kit: Dungeons/Kit/Mangrove - Cave
     Name: Among the Stilts
     Form: 1
     Weight: 1
-    Share: 0.55
+    Share: 0.51
     Where: 0
   - Kit: Dungeons/Kit/Mangrove - Open
     Name: Low Tide
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Mangrove - Open
@@ -109,12 +113,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Mangrove - Built
@@ -164,12 +172,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Mangrove - Cave
@@ -209,22 +221,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Mangrove - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Mangrove - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Swamp Temple - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -242,9 +262,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Coral-stone towns between tide and root.
   - Entry: kits/Dungeons/Kit/Mangrove - Built
-    Print: "Dungeons/Kit/Mangrove - Built\xB7Coral-Stone House\xB7Built\xB70.5\xB70.67\xB7Anywhere"
+    Print: "Dungeons/Kit/Mangrove - Built\xB7Coral-Stone House\xB7Built\xB70.5\xB70.55\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Mangrove - Cave
-    Print: "Dungeons/Kit/Mangrove - Cave\xB7Among the Stilts\xB7Cave\xB71\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Mangrove - Cave\xB7Among the Stilts\xB7Cave\xB71\xB70.51\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Mangrove - Open
     Print: "Dungeons/Kit/Mangrove - Open\xB7Low Tide\xB7Open\xB70.25\xB70.45\xB7Anywhere"
   - Entry: presets/Before the Water Comes Back
@@ -254,4 +274,4 @@ MonoBehaviour:
   - Entry: presets/The Brood Channels
     Print: "The Brood Channels\xB7The roots get closer together. So do the eggs.\xB7Normal\xB71\xB7hydra\xB7giant crab,lizardfolk\xB7\xB712\xB74\xB74\xB7Wander\xB70\xB70\xB77\xB71\xB71\xB74\xB70\xB70.1\xB70.75\xB70\xB70.5\xB70\xB70\xB73.5\xB70|style Cavern|Dungeons/Kit/Mangrove - Cave\xB71\xB7Anywhere\xB7Cave"
   - Entry: presets/The Root Sea
-    Print: "The Root Sea\xB7The tide comes in from below here.\xB7Normal\xB71\xB7sea troll\xB7crabfolk,giant crab\xB7Chapel,Store,Den\xB712\xB78\xB79\xB7Down\xB70\xB76\xB76\xB74\xB73\xB71\xB76\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB72.9\xB73|style Monument|areas 1\xB7|Dungeons/Kit/Mangrove - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Mangrove - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Root Sea\xB7The tide comes in from below here.\xB7Normal\xB71\xB7sea troll\xB7crabfolk,giant crab\xB7Chapel,Store,Den\xB712\xB78\xB79\xB7Down\xB70\xB76\xB76\xB74\xB73\xB71\xB76\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB72.9\xB73|style Monument|areas 2\xB7|Dungeons/Kit/Mangrove - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Mangrove - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Swamp Temple - Built\xB70.4\xB7End\xB7Built"

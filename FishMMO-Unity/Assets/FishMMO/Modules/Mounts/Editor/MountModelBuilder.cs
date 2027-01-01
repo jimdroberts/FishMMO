@@ -27,6 +27,8 @@ namespace FishMMO.Shared
 		/// coarse texels, crawls over a large animal's back as it moves.
 		/// </summary>
 		public float ShadowLift;
+		/// <summary>What most of it is made of, which its surface goes by when it is first made (<see cref="ModelSurface"/>).</summary>
+		public ModelMatter Surface = ModelMatter.Fur;
 		/// <summary>How tall each level of detail is drawn on screen at least, as a share of its height.</summary>
 		public float[] LodHeights = { 0.3f, 0.1f, 0.008f };
 		/// <summary>The bone the rider's hips sit on.</summary>
@@ -155,6 +157,9 @@ namespace FishMMO.Shared
 			material.SetTexture("_BaseMap", texture);
 			material.SetTexture("_MainTex", texture);
 			material.SetFloat("_FishShadowLift", spec.ShadowLift);
+			// The bodies' colour is their skin's alone; a mount's is all of it.
+			material.SetFloat("_FishSkin", 0f);
+			ModelSurface.Dress(material, spec.TexturePath, spec.Surface);
 			EditorUtility.SetDirty(material);
 
 			var clips = new Dictionary<string, AnimationClip>();

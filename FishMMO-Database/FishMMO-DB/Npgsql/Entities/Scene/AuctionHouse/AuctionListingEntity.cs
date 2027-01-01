@@ -42,6 +42,9 @@ namespace FishMMO.Database.Npgsql.Entities
 		/// <summary>The item's generation seed (0 for an item that does not generate).</summary>
 		public int ItemSeed { get; set; }
 
+		/// <summary>The colour the item is dyed, packed; 0 for its own colours.</summary>
+		public int ItemDye { get; set; }
+
 		/// <summary>The template's name when it was posted, lower-cased, for the name search.</summary>
 		/// <remarks>Kept on the row because the database knows nothing about item templates.</remarks>
 		public string ItemName { get; set; } = string.Empty;

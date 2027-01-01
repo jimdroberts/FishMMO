@@ -1,0 +1,97 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a0fad4e1f398fa17b62fd2be4057f67, type: 3}
+  m_Name: Cinderhold Random
+  m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.RandomDungeonDesign
+  SceneName: Cinderhold Random
+  DisplayName: Cinderhold Random
+  Description: A castle of the fire giants, standing in the hollow of its own mountain. Its forges are fed from below, and what feeds them is still molten.
+  Variants:
+  - Name: Cinderhold
+    Weight: 1
+    Settings:
+      MainRooms: 7
+      SideRooms: 3
+      Floors: 5
+      Direction: 0
+      LockedDoors: 1
+      SecretRooms: 1
+      Loops: 1
+      Shortcuts: 1
+      Holes: 0
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.3
+      RoomScale: 0.7
+      Ruin: 0.25
+      Fits: 0
+      FitsWide: 0
+      BossFits: 5.7
+      ShortWays: 0
+      Style: 0
+      Presets: 1
+      Passages: 0.15
+      Links: 0.7
+      LinkKinds: 
+      OwnRooms: []
+      Flood: 0
+      FloodBreathable: 1
+      Lifts: 0
+      Moving: 0.5
+      Areas: 3
+      AreaKinds: 5c0000005500000001000000i
+      Cavern: 0
+      Mix:
+        Kits:
+        - Kit: Dungeons/Kit/Volcanic - Built
+          Share: 0.6
+          Where: 0
+          Forms: 00y
+        - Kit: Dungeons/Kit/Volcanic Cave - Cave
+          Share: 0.3
+          Where: 4
+          Forms: 01y
+        - Kit: Dungeons/Kit/Volcanic Temple - Built
+          Share: 0.15
+          Where: 3
+          Forms: 00y
+        Changes: 4
+      Uses: []
+    Kits:
+    - {fileID: 11400000, guid: b546c2319228f29ca8cc92b24e718e7b, type: 2}
+    - {fileID: 11400000, guid: 89e91ed8ccbfb8ee39238298077042b6, type: 2}
+    - {fileID: 11400000, guid: 92976c2dc0e19752d97c3858192b67f8, type: 2}
+    Creatures: []
+    Champions: []
+    Bosses: []
+    Races:
+    - {fileID: 11400000, guid: a85d1368011a475b94ed5eba33ff393f, type: 2}
+    - {fileID: 11400000, guid: 8462d128604d4cf293e3f82032707cdb, type: 2}
+    - {fileID: 11400000, guid: b10a8ce705734ffdbebd7716d6266e93, type: 2}
+    BossRace: {fileID: 11400000, guid: b02527722e904ffb82da9a3a893d55d8, type: 2}
+    Dwellers:
+      Creatures: []
+      Champions: []
+      Bosses: []
+  SuiteBiome: Volcanic
+  HostScene: 
+  HostSite: 
+  Changes: 0
+  Seed: 527291
+  Creatures: []
+  Champions: []
+  Bosses: []
+  Races: []
+  BossRace: {fileID: 0}
+  Chest: {fileID: 0}
+  Fixtures: {fileID: 0}
+  Completed: {fileID: 0}

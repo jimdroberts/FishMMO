@@ -48,6 +48,8 @@ namespace FishMMO.Shared
 			public bool InLeftHand;
 			/// <summary>The shapes the item worn here gives the body, taken off again with it.</summary>
 			public BlendShapeProfile WornShapes;
+			/// <summary>The item drawn, or being loaded, here; null for none.</summary>
+			public Item Item;
 			/// <summary>Incrementing generation counter to reject stale async load completions.</summary>
 			public int EquipGeneration;
 		}
@@ -55,6 +57,8 @@ namespace FishMMO.Shared
 		private SlotRenderer[] slotRenderers;
 		private Transform equipmentRoot;
 		private IEquipmentController equipmentController;
+		/// <summary>The items the character is seen in instead of its equipment; null where it has none (an NPC).</summary>
+		private IAppearanceController appearanceItems;
 		/// <summary>Where the gear of a character without an equipment controller comes from (an NPC that wears some).</summary>
 		private IWearsGear wearer;
 		private IBodyVisibilityManager bodyVisibilityManager;
@@ -78,6 +82,7 @@ namespace FishMMO.Shared
 			if (Character == null) return;
 
 			Character.TryGet(out equipmentController);
+			Character.TryGet(out appearanceItems);
 			Character.TryGet(out bodyVisibilityManager);
 			Character.TryGet(out ICharacterAppearanceManager ami);
 			appearanceManager = ami;
@@ -113,12 +118,18 @@ namespace FishMMO.Shared
 				equipmentController.OnItemEquipped += OnItemEquipped;
 				equipmentController.OnItemUnequipped += OnItemUnequipped;
 				equipmentController.OnLightChanged += OnLightChanged;
+				equipmentController.OnItemDyed += OnItemDyed;
 			}
 			else if (Character is IWearsGear gear)
 			{
 				wearer = gear;
 				wearer.OnGearWorn += OnItemEquipped;
 				wearer.OnGearTakenOff += OnItemUnequipped;
+				wearer.OnGearDyed += OnItemDyed;
+			}
+			if (appearanceItems != null)
+			{
+				appearanceItems.OnSlotUpdated += OnAppearanceChanged;
 			}
 
 			TryGetComponent(out animationController);
@@ -199,7 +210,7 @@ namespace FishMMO.Shared
 			if (!modelReady) return;
 			for (int i = 0; i < slotCount; i++)
 			{
-				if (TryGetWorn((ItemSlot)i, out Item item) && item != null)
+				if (TryGetDrawn((ItemSlot)i, out Item item))
 					EquipItemVisual(item, (ItemSlot)i);
 			}
 #endif
@@ -212,6 +223,27 @@ namespace FishMMO.Shared
 		{
 			item = null;
 			return equipmentController != null ? equipmentController.TryGetItem((int)slot, out item) : wearer != null && wearer.TryGetSeenGear(slot, out item);
+		}
+
+		/// <summary>The appearance item in a slot, seen in place of whatever is equipped there.</summary>
+		private bool TryGetAppearance(ItemSlot slot, out Item item)
+		{
+			item = null;
+			return appearanceItems != null && appearanceItems.TryGetItem((int)slot, out item) && item != null;
+		}
+
+		/// <summary>
+		/// What is seen in a slot: its appearance item, or else what is worn there. A light is seen only while a real one is
+		/// worn, whatever it is made to look like.
+		/// </summary>
+		private bool TryGetDrawn(ItemSlot slot, out Item item)
+		{
+			if (slot == ItemSlot.LightSource && (!TryGetWorn(slot, out Item real) || real == null))
+			{
+				item = null;
+				return false;
+			}
+			return TryGetAppearance(slot, out item) || (TryGetWorn(slot, out item) && item != null);
 		}
 
 		private bool TryRefreshModelState()
@@ -253,14 +285,71 @@ namespace FishMMO.Shared
 			slotRenderers[index] = r;
 		}
 
-		private void OnItemEquipped(Item item, ItemSlot slot) => EquipItemVisual(item, slot);
-		private void OnItemUnequipped(Item item, ItemSlot slot) => UnequipItemVisual(slot);
+		private void OnItemEquipped(Item item, ItemSlot slot)
+		{
+			if (!TryGetAppearance(slot, out Item seen))
+			{
+				EquipItemVisual(item, slot);
+			}
+			else if (slot == ItemSlot.LightSource)
+			{
+				EquipItemVisual(seen, slot);
+			}
+		}
+
+		private void OnItemUnequipped(Item item, ItemSlot slot)
+		{
+			// Under an appearance item nothing changes to look at, but a light goes with the real one.
+			if (slot == ItemSlot.LightSource || !TryGetAppearance(slot, out _))
+			{
+				UnequipItemVisual(slot);
+			}
+		}
+
+		/// <summary>An item changed colour where it is.</summary>
+		private void OnItemDyed(Item item, ItemSlot slot)
+		{
+			int i = (int)slot;
+			if (slotRenderers != null && i >= 0 && i < slotRenderers.Length && slotRenderers[i] != null && slotRenderers[i].IsActive && slotRenderers[i].Item == item)
+			{
+				ShowDye(slotRenderers[i]);
+			}
+		}
+
+		/// <summary>An appearance slot was filled, emptied, or its item dyed.</summary>
+		private void OnAppearanceChanged(IItemContainer container, Item item, int index)
+		{
+			if (slotRenderers == null || index < 0 || index >= slotRenderers.Length)
+			{
+				return;
+			}
+			ItemSlot slot = (ItemSlot)index;
+			if (!TryGetDrawn(slot, out Item drawn))
+			{
+				UnequipItemVisual(slot);
+			}
+			else if (slotRenderers[index].IsActive && slotRenderers[index].Item == drawn)
+			{
+				ShowDye(slotRenderers[index]);
+			}
+			else
+			{
+				UnequipItemVisual(slot);
+				EquipItemVisual(drawn, slot);
+			}
+		}
+
+		/// <summary>Draws a slot in its item's dye, or in its own colours.</summary>
+		private static void ShowDye(SlotRenderer renderer)
+		{
+			DyedGear.Show(renderer.WeaponInstance != null ? renderer.MeshRenderer : (Renderer)renderer.SkinnedRenderer, renderer.Item != null ? renderer.Item.Dye : ItemDye.None);
+		}
 
 		/// <summary>The light was lit, put away, or changed hands: put it where it is now.</summary>
 		private void OnLightChanged()
 		{
 			UnequipItemVisual(ItemSlot.LightSource);
-			if (equipmentController != null && equipmentController.TryGetItem((int)ItemSlot.LightSource, out Item item) && item != null)
+			if (TryGetDrawn(ItemSlot.LightSource, out Item item))
 			{
 				EquipItemVisual(item, ItemSlot.LightSource);
 			}
@@ -346,6 +435,7 @@ namespace FishMMO.Shared
 			bodyVisibilityManager?.ShowRegionsForSlot(slot);
 			ReleaseSlotRenderer(renderer);
 			int equipGen = ++renderer.EquipGeneration;
+			renderer.Item = item;
 
 			BodyRegion[] hiddenRegions = template.HiddenRegions;
 			bool isHeld = EquipmentVisualAttach.IsHeld(template);
@@ -383,6 +473,7 @@ namespace FishMMO.Shared
 					AttachArmorVisual(prefab, template, renderer);
 
 				renderer.PrefabHandle = handle;
+				ShowDye(renderer);
 
 				if (hiddenRegions != null && hiddenRegions.Length > 0)
 					bodyVisibilityManager?.HideRegions(hiddenRegions, slot);
@@ -436,7 +527,8 @@ namespace FishMMO.Shared
 
 		private void AttachHeldVisual(GameObject prefab, EquippableItemTemplate template, SlotRenderer renderer)
 		{
-			LightSourceTemplate light = renderer.Slot == ItemSlot.LightSource ? template as LightSourceTemplate : null;
+			// The light given is the real one's, whatever it is made to look like.
+			LightSourceTemplate light = renderer.Slot == ItemSlot.LightSource && TryGetWorn(ItemSlot.LightSource, out Item real) ? real?.Template as LightSourceTemplate : null;
 			renderer.InLeftHand = light != null ? equipmentController != null && equipmentController.Light == LightHand.Left : EquipmentVisualAttach.InLeftHand(template);
 			GameObject weapon = EquipmentVisualAttach.AttachHeld(prefab, template, skeletonRoot, renderer.InLeftHand, out Mesh baked);
 			// Owned by the slot so ReleaseSlotRenderer can destroy it; nothing else frees a runtime Mesh.
@@ -450,7 +542,7 @@ namespace FishMMO.Shared
 			{
 				heldLightLeft = renderer.InLeftHand;
 				Transform meshRoot = Character.MeshRoot;
-				HeldLight.Attach(weapon, light, animationController, meshRoot != null && meshRoot.parent != null ? meshRoot.parent : Character.Transform, base.IsOwner);
+				HeldLight.Attach(weapon, light, animationController, meshRoot != null && meshRoot.parent != null ? meshRoot.parent : Character.Transform, base.IsOwner, template as LightSourceTemplate);
 			}
 		}
 
@@ -483,11 +575,18 @@ namespace FishMMO.Shared
 				equipmentController.OnItemEquipped -= OnItemEquipped;
 				equipmentController.OnItemUnequipped -= OnItemUnequipped;
 				equipmentController.OnLightChanged -= OnLightChanged;
+				equipmentController.OnItemDyed -= OnItemDyed;
+			}
+			if (appearanceItems != null)
+			{
+				appearanceItems.OnSlotUpdated -= OnAppearanceChanged;
+				appearanceItems = null;
 			}
 			if (wearer != null)
 			{
 				wearer.OnGearWorn -= OnItemEquipped;
 				wearer.OnGearTakenOff -= OnItemUnequipped;
+				wearer.OnGearDyed -= OnItemDyed;
 				wearer = null;
 			}
 			if (slotRenderers != null)
@@ -536,6 +635,7 @@ namespace FishMMO.Shared
 			if (renderer == null) return;
 			SetWornShapes(renderer.WornShapes, false);
 			renderer.WornShapes = null;
+			renderer.Item = null;
 			if (renderer.SkinnedRenderer != null)
 			{
 				renderer.SkinnedRenderer.sharedMesh = null;

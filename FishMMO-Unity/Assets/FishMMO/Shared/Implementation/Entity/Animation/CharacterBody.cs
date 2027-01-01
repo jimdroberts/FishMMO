@@ -140,6 +140,7 @@ namespace FishMMO.Shared
 		// The footfalls (CharacterFootfalls): what each foot was seen over this frame, and what the frame's motion raised.
 		private readonly FootfallTracker footfalls = new FootfallTracker();
 		private readonly float[] footGap = new float[2];
+		private readonly float[] footSole = new float[2];
 		private readonly RaycastHit[] footHit = new RaycastHit[2];
 		private readonly bool[] footHitValid = new bool[2];
 		private bool pendingLand;
@@ -175,6 +176,9 @@ namespace FishMMO.Shared
 		// What the hands hold (SetHolding), over whatever the animation does with the arms.
 		private HandHold leftHold, rightHold;
 		private HoldingPose holding;
+
+		/// <summary>Each foot on the ground under it, over whatever the clip does with the legs.</summary>
+		private readonly FeetPose legs;
 
 		private float rollTime = -1f;
 		private bool dead;
@@ -259,6 +263,7 @@ namespace FishMMO.Shared
 			foreach (Renderer renderer in renderers)
 			{
 				renderer.lightProbeUsage = usage;
+				CarriedSnow.Dress(renderer);
 			}
 			int solid = LayerMask.GetMask("Default", "Ground");
 			groundMask = (solid != 0 ? solid : Physics.DefaultRaycastLayers) & ~(1 << shown.gameObject.layer);
@@ -276,6 +281,8 @@ namespace FishMMO.Shared
 			toes[0] = Bone(HumanBodyBones.LeftToes);
 			toes[1] = Bone(HumanBodyBones.RightToes);
 			head = Bone(HumanBodyBones.Head);
+			var pose = new FeetPose(animator, shown);
+			legs = pose.Valid ? pose : null;
 			for (int i = 0; i < bones.Length; i++)
 			{
 				bones[i] = Bone((HumanBodyBones)i);
@@ -840,6 +847,7 @@ namespace FishMMO.Shared
 			pendingLand = pendingRung = false;
 			pendingSwim = null;
 			lift = 0f;
+			legs?.Settle();
 			offSaddle = false;
 			pitch = 0f;
 			armsTime = -1f;
@@ -1151,8 +1159,9 @@ namespace FishMMO.Shared
 		/// <para>
 		/// <b>On land,</b> placing the model by its bind pose is not enough: a humanoid clip keeps the hip height of the body
 		/// it was captured on, the capsule hovers its skin width above what it stands on, and on a slope the capsule's lowest
-		/// point is above the ground under its middle. So the lower of the two soles is found against the ground beneath it
-		/// and the body eased up or down to meet it, while the figure is on screen. Sat on the ground the soles are on it too,
+		/// point is above the ground under its middle. So the lower of the two soles is found against that ground and the body
+		/// eased up or down to meet it, while the figure is on screen, and each leg is then bent to the ground under its own
+		/// foot (<see cref="FeetPose"/>). Sat on the ground the soles are on it too,
 		/// and the same search seats it; on a seat it is raised or lowered by the seat's height against the one the clip was
 		/// keyed for. In the air it holds where it was, and until a landing is drawn (<see cref="SeatsFeet"/>), so a landing
 		/// does not pop.
@@ -1171,6 +1180,7 @@ namespace FishMMO.Shared
 				return;
 			}
 			holding?.Restore();
+			legs?.Restore();
 			bool feetSeen = false;
 			float ease = 1f - Mathf.Exp(-GroundRate * deltaTime);
 			Transform parent = shown.parent;
@@ -1204,30 +1214,8 @@ namespace FishMMO.Shared
 			}
 			else if (SeatsFeet && feet[0] != null && feet[1] != null && Visible())
 			{
-				PhysicsScene physics = shown.gameObject.scene.GetPhysicsScene();
-				float gap = float.MaxValue;
-				for (int i = 0; i < 2; i++)
-				{
-					Vector3 foot = feet[i].position;
-					float sole = foot.y - ankleRest[i];
-					if (toes[i] != null)
-					{
-						sole = Mathf.Min(sole, toes[i].position.y - toeRest[i]);
-					}
-					footHitValid[i] = physics.Raycast(new Vector3(foot.x, sole + GroundReach, foot.z), Vector3.down, out RaycastHit hit, GroundReach * 2f, groundMask, QueryTriggerInteraction.Ignore);
-					footHit[i] = hit;
-					// Kept for the footfalls: a foot over nothing the ray reaches is a foot in the air.
-					footGap[i] = footHitValid[i] ? sole - hit.point.y : float.MaxValue;
-					if (footHitValid[i])
-					{
-						gap = Mathf.Min(gap, sole - hit.point.y);
-					}
-				}
+				SeatOnGround(deltaTime);
 				feetSeen = true;
-				if (gap < float.MaxValue)
-				{
-					lift = SeatFeet(lift, gap, deltaTime);
-				}
 			}
 
 			Vector3 pivot = Vector3.up * SwimPose.PivotMetres;
@@ -1296,6 +1284,8 @@ namespace FishMMO.Shared
 				rider ??= new RiderPose(animator, shown, restHeight);
 				rider.Apply(in seat, parent != null ? parent : shown, weights[Ride]);
 			}
+			// Sat, rolling or lying, the clip has the legs to itself.
+			legs?.Apply(shown, parent != null ? parent : shown, feetSeen ? Mathf.Clamp01(1f - weights[SitGround] - weights[SitSeat] - weights[Rolling] - weights[Dying] - weights[Ride]) : 0f, deltaTime);
 			if (holding != null || leftHold != HandHold.Free || rightHold != HandHold.Free)
 			{
 				if (Visible())
@@ -1307,6 +1297,65 @@ namespace FishMMO.Shared
 			}
 			TrackFootfalls(deltaTime, feetSeen);
 		}
+
+		/// <summary>The most the ground under the figure's middle may lie over and under its capsule's feet and still be what it stands on, metres.</summary>
+		private const float GroundOver = 0.15f, GroundUnder = 0.35f;
+
+		/// <summary>
+		/// Eases the figure to the ground under its middle, and finds what is under each foot (<see cref="FeetPose.Seat"/>).
+		/// </summary>
+		private void SeatOnGround(float deltaTime)
+		{
+			PhysicsScene physics = shown.gameObject.scene.GetPhysicsScene();
+			Vector3 at = Feet;
+			// Past a ledge the capsule still rests on its edge, and the ground under its middle is not what it stands on.
+			float ground = GroundAt(physics, at, at.y, out RaycastHit middle) && middle.point.y > at.y - GroundUnder && middle.point.y < at.y + GroundOver
+				? middle.point.y
+				: at.y;
+			float drop = legs != null ? legs.Drop : 0f, low = float.MaxValue;
+			for (int i = 0; i < 2; i++)
+			{
+				Vector3 foot = feet[i].position;
+				float sole = foot.y - ankleRest[i];
+				if (toes[i] != null)
+				{
+					sole = Mathf.Min(sole, toes[i].position.y - toeRest[i]);
+				}
+				// As the clip has it, over level ground: without what the hips came down by last frame.
+				footSole[i] = sole + drop;
+				low = Mathf.Min(low, footSole[i]);
+			}
+			lift = SeatFeet(lift, low - ground, deltaTime);
+			for (int i = 0; i < 2; i++)
+			{
+				footHitValid[i] = GroundAt(physics, feet[i].position, ground, out footHit[i]);
+				// Kept for the footfalls: a foot over nothing the ray reaches is a foot in the air.
+				footGap[i] = footHitValid[i] ? footSole[i] - ground : float.MaxValue;
+				if (legs == null)
+				{
+					continue;
+				}
+				float planted = FeetPose.PlantedAt(footSole[i] - low), offset = 0f;
+				Vector3 normal = Vector3.up;
+				if (footHitValid[i] && Mathf.Abs(footHit[i].point.y - ground) < FeetPose.MostOffset)
+				{
+					float under = footHit[i].point.y;
+					normal = footHit[i].normal;
+					if (SteppedGround.TryTread(footHit[i].point, normal, out float tread, out float nose))
+					{
+						// Carried over the edges of the steps, and set down on one.
+						under = Mathf.Lerp(nose, tread, planted);
+						normal = Vector3.up;
+					}
+					offset = under - ground;
+				}
+				legs.Seat(i, offset, normal, planted, deltaTime);
+			}
+		}
+
+		/// <summary>The ground above or below a height, under a point.</summary>
+		private bool GroundAt(PhysicsScene physics, Vector3 at, float height, out RaycastHit hit) =>
+			physics.Raycast(new Vector3(at.x, height + GroundReach, at.z), Vector3.down, out hit, GroundReach * 2f, groundMask, QueryTriggerInteraction.Ignore);
 
 		/// <summary>How far round its feet the ground a corpse lies on is felt for, metres: about a body's length across.</summary>
 		private const float LieReach = 0.8f;
@@ -1433,8 +1482,15 @@ namespace FishMMO.Shared
 			});
 		}
 
+		/// <summary>For a test, which has no camera to see it.</summary>
+		internal bool SeenAnyway;
+
 		private bool Visible()
 		{
+			if (SeenAnyway)
+			{
+				return true;
+			}
 			for (int i = 0; i < renderers.Length; i++)
 			{
 				if (renderers[i] != null && renderers[i].isVisible)

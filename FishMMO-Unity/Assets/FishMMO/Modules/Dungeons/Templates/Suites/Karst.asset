@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Hermit Cells
     Form: 0
     Weight: 0.75
-    Share: 0.51
+    Share: 0.43
     Where: 0
   - Kit: Dungeons/Kit/Karst - Cave
     Name: Dripstone Halls
     Form: 1
     Weight: 1
-    Share: 0.5
+    Share: 0.46
     Where: 0
   - Kit: Dungeons/Kit/Karst - Open
     Name: Doline
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Karst - Cave
@@ -111,12 +115,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Karst - Open
@@ -160,12 +168,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Karst - Built
@@ -215,22 +227,30 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Karst - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Karst - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Lake - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -248,9 +268,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Limestone with more inside than outside.
   - Entry: kits/Dungeons/Kit/Karst - Built
-    Print: "Dungeons/Kit/Karst - Built\xB7Hermit Cells\xB7Built\xB70.75\xB70.51\xB7Anywhere"
+    Print: "Dungeons/Kit/Karst - Built\xB7Hermit Cells\xB7Built\xB70.75\xB70.43\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Karst - Cave
-    Print: "Dungeons/Kit/Karst - Cave\xB7Dripstone Halls\xB7Cave\xB71\xB70.5\xB7Anywhere"
+    Print: "Dungeons/Kit/Karst - Cave\xB7Dripstone Halls\xB7Cave\xB71\xB70.46\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Karst - Open
     Print: "Dungeons/Kit/Karst - Open\xB7Doline\xB7Open\xB70.25\xB70.45\xB7Anywhere"
   - Entry: presets/Cathedral Under the Hill
@@ -260,4 +280,4 @@ MonoBehaviour:
   - Entry: presets/The Anchorites
     Print: "The Anchorites\xB7Each cell has one door, walled up from inside.\xB7Normal\xB71\xB7lich\xB7specter,skeleton\xB7Study,Chapel,Tomb\xB711\xB78\xB76\xB7Down\xB71\xB78\xB70\xB72\xB71\xB70\xB70\xB70.2\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB73|style Undercroft|Dungeons/Kit/Karst - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/Karst - Cave\xB70.3\xB7Deep\xB7Cave"
   - Entry: presets/The Ponor
-    Print: "The Ponor\xB7The river goes in singing.\xB7Normal\xB71\xB7cave drake\xB7blindkin,batfolk\xB7Chapel,Store,Den\xB79\xB75\xB76\xB7Down\xB70\xB73\xB76\xB71\xB72\xB71\xB76\xB70.1\xB71\xB70.2\xB70.7\xB70\xB70\xB70\xB73|style Cavern|areas 1\xB7|Dungeons/Kit/Karst - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Karst - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Ponor\xB7The river goes in singing.\xB7Normal\xB71\xB7cave drake\xB7blindkin,batfolk\xB7Chapel,Store,Den\xB79\xB75\xB76\xB7Down\xB70\xB73\xB76\xB71\xB72\xB71\xB76\xB70.1\xB71\xB70.2\xB70.7\xB70\xB70\xB70\xB73|style Cavern|areas 2\xB7|Dungeons/Kit/Karst - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Karst - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Lake - Built\xB70.4\xB7End\xB7Built"

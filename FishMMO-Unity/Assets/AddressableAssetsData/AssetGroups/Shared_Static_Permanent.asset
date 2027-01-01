@@ -2815,6 +2815,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 239c896d7f99286c0a8594aab1dae85e
+    m_Address: Ripped Cloth Cloak
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 23a60c2a3f6d3c5618322205d7560b2f
     m_Address: Madder Root
     m_ReadOnly: 0
@@ -6091,6 +6098,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 507d0b3e20f4ed178ad1296622029c17
+    m_Address: Cinderhold
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 50a26ebef542c44ae95aa53dd67e3dd6
     m_Address: Raven-flint Node
     m_ReadOnly: 0
@@ -6742,6 +6756,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 5956069b37b1271cbaadce7c57e0324f
+    m_Address: a duergar raider
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 597113bb235557b70b9b512b67dd5fd4
     m_Address: Red Ochre Node
     m_ReadOnly: 0
@@ -6751,6 +6772,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 597b67c00263bb325b89f54a81163195
     m_Address: Brine Pearl
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5987698a935a754a5b2e117c61ca2632
+    m_Address: a fire giant warlord
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -8807,6 +8835,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 76f8dfd003314eea68ded21d075c4ce5
+    m_Address: Cinderhold
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 7703fa3a9f5544d7b7e44f39c2d6c081
     m_Address: Bog Goblin
     m_ReadOnly: 0
@@ -10837,6 +10872,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 911a9020b9f68c5aba7ba48ed994c9d0
+    m_Address: a dire boar warlord
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 9131b538631f0ebe5ba4ae74dc80c9d2
     m_Address: Belron 1
     m_ReadOnly: 0
@@ -11931,6 +11973,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 9faf6da8716246708775f4a7474d2c6d
     m_Address: Naga
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 9fc9c1c08f89b5b8f8a79be26bec205c
+    m_Address: Ripped Cloth Robe
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -14301,6 +14350,13 @@ MonoBehaviour:
     - Shared_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: c1703c953dfc4b4cb8e6c36f482f98d1
+    m_Address: a cinderling raider
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: c17ce5287a5cd454a8bbbc575618a1b9
     m_Address: Wind Resistance
     m_ReadOnly: 0
@@ -14380,6 +14436,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: c1ec3176021c5da0a88a8046f7d8fc2f
     m_Address: Faction/Carrion Bloat
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: c1f9c7466ad545a2948ca74d6dcce1b0
+    m_Address: Ripped Cloth Cape
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -14996,6 +15059,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: cc74cf39abc0f1dcfaf9be5c4a8995d5
     m_Address: Morel Cluster Node
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: cca7d3c76d0dbc92eb06fd36eebe7702
+    m_Address: a salamander raider
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent
@@ -19062,6 +19132,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: ffd50c78f3b1713348e86cff83e0cb79
     m_Address: Faction/Storm Giant
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Shared_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: fff0721d90408dc9c830ce3852b39ec7
+    m_Address: HumanDyeMerchant
     m_ReadOnly: 0
     m_SerializedLabels:
     - Shared_Static_Permanent

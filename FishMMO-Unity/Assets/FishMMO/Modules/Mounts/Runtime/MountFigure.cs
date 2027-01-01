@@ -210,6 +210,7 @@ namespace FishMMO.Shared
 {
 	using UnityEngine.Animations;
 	using UnityEngine.Playables;
+	using FishMMO.Shared.Weather;
 
 	/// <summary>
 	/// A modelled mount drawn under its rider: plays its <see cref="MountModel"/>'s clips by what is seen of its motion
@@ -311,6 +312,7 @@ namespace FishMMO.Shared
 			foreach (Renderer renderer in renderers)
 			{
 				renderer.lightProbeUsage = usage;
+				CarriedSnow.Dress(renderer);
 			}
 
 			Animator animator = model.GetComponent<Animator>();

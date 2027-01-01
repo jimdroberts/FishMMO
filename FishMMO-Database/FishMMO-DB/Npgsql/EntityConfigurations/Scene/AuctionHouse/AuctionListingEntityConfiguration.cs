@@ -21,6 +21,7 @@ namespace FishMMO.Database.Npgsql.Entities
 			builder.Property(e => e.SellerName).IsRequired().HasMaxLength(64);
 			builder.Property(e => e.ItemTemplateID).IsRequired();
 			builder.Property(e => e.ItemSeed).IsRequired().HasDefaultValue(0);
+			builder.Property(e => e.ItemDye).IsRequired().HasDefaultValue(0);
 			builder.Property(e => e.ItemName).IsRequired().HasMaxLength(128);
 			builder.Property(e => e.Category).IsRequired().HasDefaultValue((short)0);
 			builder.Property(e => e.Quantity).IsRequired();

@@ -14,30 +14,30 @@ MonoBehaviour:
   m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.RandomDungeonDesign
   SceneName: Air Elemental Alcove
   DisplayName: Air Elemental Alcove
-  Description: Through the hold, down into the ice below it and out onto the sheet.
+  Description: What the drill broke into, on the last day of the last season.
   Variants:
-  - Name: Frozen Halls
+  - Name: A Kilometre of Night
     Weight: 1
     Settings:
-      MainRooms: 12
+      MainRooms: 8
       SideRooms: 6
-      Floors: 6
+      Floors: 8
       Direction: 0
-      LockedDoors: 2
+      LockedDoors: 0
       SecretRooms: 2
-      Loops: 2
-      Shortcuts: 2
-      Holes: 1
-      MiniBosses: 1
-      Vistas: 2
-      Traps: 0.25
-      RoomScale: 1.1
-      Ruin: 0.3
+      Loops: 5
+      Shortcuts: 3
+      Holes: 0
+      MiniBosses: 2
+      Vistas: 5
+      Traps: 0.3
+      RoomScale: 1
+      Ruin: 0.7
       Fits: 0
       FitsWide: 0
       BossFits: 5.7
-      ShortWays: 0
-      Style: 10
+      ShortWays: 0.2
+      Style: 3
       Presets: 1
       Passages: 0.4
       Links: 0.7
@@ -47,29 +47,27 @@ MonoBehaviour:
       FloodBreathable: 1
       Lifts: 0
       Moving: 0.5
-      Areas: 0
+      Areas: 1
       AreaKinds: 
       Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Sheet - Built
-          Share: 0.5
+          Share: 0.6
           Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Ice Sheet - Cave
-          Share: 0.3
-          Where: 2
+          Share: 0.4
+          Where: 0
           Forms: 01y
-        - Kit: Dungeons/Kit/Ice Sheet - Open
-          Share: 0.2
-          Where: 3
-          Forms: 02y
         Changes: 3
-      Uses: []
+      Uses:
+      - Chapel
+      - Store
+      - Den
     Kits:
     - {fileID: 11400000, guid: 5ee2c79203aed7d9c8032cf375cc7b0e, type: 2}
     - {fileID: 11400000, guid: 2bfb826d8fbd891a99fc291c550b5cfe, type: 2}
-    - {fileID: 11400000, guid: ecc9dfca93717fccf8544ee9e42fcc2e, type: 2}
     Creatures: []
     Champions: []
     Bosses: []

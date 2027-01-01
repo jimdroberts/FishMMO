@@ -60,7 +60,7 @@ namespace FishMMO.UnitTests
 		private static readonly Vector3 BehindTheCharacter = Origin + new Vector3(0f, 0f, -3f);
 
 		/// <summary>The sphere the camera casts, matching <c>OcclusionRadius</c>.</summary>
-		private const float CastRadius = 0.2f;
+		private const float CastRadius = 0.28f;
 
 		private GameObject cameraObject;
 		private GameObject followPoint;
@@ -228,6 +228,76 @@ namespace FishMMO.UnitTests
 			float distance = Vector3.Distance(camera.transform.position, Origin);
 			LogAssert.IsTrue(distance > DefaultDistance - 0.01f,
 				$"only OcclusionLayers may obstruct the camera (got {distance})");
+		}
+
+		[Test]
+		public void NothingIsCutOpen_ByTheNearPlane_OfACameraThatOnlyTouchesAWall()
+		{
+			foreach (float aspect in new[] { 4f / 3f, 16f / 9f, 21f / 9f, 32f / 9f })
+			{
+				foreach (float field in new[] { 40f, 60f, 90f })
+				{
+					float near = KCCCamera.NearPlaneWithin(0.3f, CastRadius, field, aspect);
+					float up = near * Mathf.Tan(field * 0.5f * Mathf.Deg2Rad), corner = new Vector3(up * aspect, up, near).magnitude;
+					LogAssert.IsTrue(corner < CastRadius, $"{field} degrees at {aspect:0.00}: its corners lie {corner:0.000} m out, past the {CastRadius} m kept clear");
+					LogAssert.IsTrue(near >= 0.03f, $"{field} degrees at {aspect:0.00}: {near:0.000} m is too near to sort far things by");
+				}
+			}
+			LogAssert.IsTrue(KCCCamera.NearPlaneWithin(0.05f, CastRadius, 60f, 1.6f) <= 0.05f, "one authored nearer than that stays");
+		}
+
+		[Test]
+		public void TheClearanceBeforeAWall_NeverPutsTheViewInTheWallOrBehindTheCharacter()
+		{
+			float last = -1f;
+			for (float met = 0f; met < 6f; met += 0.05f)
+			{
+				float at = KCCCamera.ShortOf(met, 0.15f);
+				LogAssert.IsTrue(at >= 0f && at <= met && at > last, $"met at {met:0.00} m, it stops at {at:0.00}");
+				last = at;
+			}
+			LogAssert.IsTrue(Mathf.Abs(KCCCamera.ShortOf(4f, 0.15f) - 3.85f) < 1e-4f, "with room it is all there");
+			LogAssert.IsTrue(float.IsPositiveInfinity(KCCCamera.ShortOf(float.PositiveInfinity, 0.15f)), "nothing in the way");
+		}
+
+		[Test]
+		public void AtTheEye_TheAuthoredNearPlaneIsBack()
+		{
+			cameraObject = new GameObject("CameraObstructionTestLens");
+			Camera lens = cameraObject.AddComponent<Camera>();
+			lens.enabled = false;
+			lens.nearClipPlane = 0.3f;
+			KCCCamera camera = cameraObject.AddComponent<KCCCamera>();
+			Awaken(camera);
+			camera.OcclusionRadius = CastRadius;
+			camera.OcclusionLayers = BlockerMask;
+			camera.SetAnchor(BindFollowPoint().transform);
+			Drive(camera);
+			LogAssert.IsTrue(lens.nearClipPlane < 0.2f, $"behind the character it is drawn from closer ({lens.nearClipPlane})");
+			camera.SetStyle(KCCCameraStyle.FirstPerson);
+			Drive(camera);
+			LogAssert.IsTrue(Mathf.Abs(lens.nearClipPlane - 0.3f) < 1e-3f, $"at the eye as authored, or one looks into the head ({lens.nearClipPlane})");
+		}
+
+		[Test]
+		public void ARoofJustOverTheHead_StillStopsTheCamera()
+		{
+			KCCCamera camera = CreateCamera(BindFollowPoint().transform);
+			// Closer over the pivot than the sphere is wide, and coming down to it behind the character.
+			var roof = new GameObject("CameraObstructionTestRoof") { layer = BlockerLayer };
+			roof.transform.SetPositionAndRotation(Origin + new Vector3(0f, 0.15f, 0f), Quaternion.Euler(-10f, 0f, 0f));
+			BoxCollider box = roof.AddComponent<BoxCollider>();
+			box.center = new Vector3(0f, 0.5f, 0f);
+			box.size = new Vector3(12f, 1f, 30f);
+			blockers.Add(roof);
+			Physics.SyncTransforms();
+			LogAssert.IsTrue(Physics.CheckSphere(Origin, CastRadius, BlockerMask), "control: the full sphere begins inside the roof");
+			LogAssert.IsFalse(Physics.CheckSphere(Origin, CastRadius * 0.2f, BlockerMask), "control: the pivot itself does not");
+			Drive(camera);
+			float distance = Vector3.Distance(camera.transform.position, Origin);
+			bool met = Physics.Raycast(Origin, -camera.transform.forward, out RaycastHit hit, DefaultDistance, BlockerMask);
+			LogAssert.IsTrue(met, "control: the roof is in the way of the view");
+			LogAssert.IsTrue(distance <= hit.distance, $"the camera is {distance:0.00} m back, through the roof met at {hit.distance:0.00} m");
 		}
 
 		// --- Helpers ---------------------------------------------------------------------------

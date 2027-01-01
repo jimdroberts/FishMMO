@@ -35,5 +35,11 @@ namespace FishMMO.Database.Data
 		/// as for <see cref="Equipment"/>. The items stay the character's whether a mercenary is hired or not.
 		/// </summary>
 		MercenaryEquipment = 3,
+
+		/// <summary>
+		/// The items a character is seen in instead of what it has equipped. Slot is an <c>ItemSlot</c> socket, as for
+		/// <see cref="Equipment"/>. They change how the character looks and nothing else.
+		/// </summary>
+		Appearance = 4,
 	}
 }

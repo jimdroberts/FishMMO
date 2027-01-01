@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Monolith Vaults
     Form: 0
     Weight: 0.75
-    Share: 0.51
+    Share: 0.43
     Where: 3
   - Kit: Dungeons/Kit/Permanent Ice - Cave
     Name: Dirty Ice
     Form: 1
     Weight: 0.75
-    Share: 0.66
+    Share: 0.61
     Where: 0
   - Kit: Dungeons/Kit/Permanent Ice - Open
     Name: The Bare Glaze
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Permanent Ice - Cave
@@ -109,12 +113,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Permanent Ice - Cave
@@ -154,12 +162,16 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Permanent Ice - Open
@@ -207,22 +219,30 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Permanent Ice - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Permanent Ice - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Ice Palace - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -240,9 +260,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Ice that has not melted since before there were names, with old things in it.
   - Entry: kits/Dungeons/Kit/Permanent Ice - Built
-    Print: "Dungeons/Kit/Permanent Ice - Built\xB7Monolith Vaults\xB7Built\xB70.75\xB70.51\xB7End"
+    Print: "Dungeons/Kit/Permanent Ice - Built\xB7Monolith Vaults\xB7Built\xB70.75\xB70.43\xB7End"
   - Entry: kits/Dungeons/Kit/Permanent Ice - Cave
-    Print: "Dungeons/Kit/Permanent Ice - Cave\xB7Dirty Ice\xB7Cave\xB70.75\xB70.66\xB7Anywhere"
+    Print: "Dungeons/Kit/Permanent Ice - Cave\xB7Dirty Ice\xB7Cave\xB70.75\xB70.61\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Permanent Ice - Open
     Print: "Dungeons/Kit/Permanent Ice - Open\xB7The Bare Glaze\xB7Open\xB70.25\xB70.45\xB7Start"
   - Entry: presets/Bone Layer
@@ -252,4 +272,4 @@ MonoBehaviour:
   - Entry: presets/The First Winter
     Print: "The First Winter\xB7Down through years of ice to the year it began.\xB7Normal\xB71\xB7elder wyrm\xB7ice elemental,frozen dead\xB7\xB716\xB74\xB710\xB7Down\xB74\xB72\xB71\xB73\xB74\xB72\xB71\xB70.3\xB70.95\xB70\xB70.5\xB72.9\xB70\xB712\xB74|style Shaft|lifts 3|Dungeons/Kit/Permanent Ice - Cave\xB70.6\xB7Anywhere\xB7Cave|Dungeons/Kit/Permanent Ice - Built\xB70.4\xB7End\xB7Built"
   - Entry: presets/The Oldest Room
-    Print: "The Oldest Room\xB7It was old when the ice came, and it did not mind the ice.\xB7Normal\xB71\xB7elder wyrm\xB7ice elemental,frozen dead\xB7Chapel,Store,Den\xB711\xB710\xB76\xB7Down\xB70\xB75\xB74\xB71\xB71\xB71\xB71\xB70.1\xB71\xB70.2\xB70.7\xB72.9\xB70\xB712\xB73|style Cavern|areas 1\xB7|Dungeons/Kit/Permanent Ice - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Permanent Ice - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Oldest Room\xB7It was old when the ice came, and it did not mind the ice.\xB7Normal\xB71\xB7elder wyrm\xB7ice elemental,frozen dead\xB7Chapel,Store,Den\xB711\xB710\xB76\xB7Down\xB70\xB75\xB74\xB71\xB71\xB71\xB71\xB70.1\xB71\xB70.2\xB70.7\xB72.9\xB70\xB712\xB73|style Cavern|areas 2\xB7|Dungeons/Kit/Permanent Ice - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Permanent Ice - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Ice Palace - Built\xB70.4\xB7End\xB7Built"

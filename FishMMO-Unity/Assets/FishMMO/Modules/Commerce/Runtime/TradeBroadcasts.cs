@@ -175,6 +175,9 @@ namespace FishMMO.Shared
 		/// <summary>Generation seed, so a generated item's tooltip rolls the same stats on both clients.</summary>
 		public int Seed;
 
+		/// <summary>The colour the item is dyed; 0 for its own colours.</summary>
+		public int Dye;
+
 		/// <summary>Quantity offered out of the stack. 1 for a non-stackable item.</summary>
 		public uint Amount;
 	}

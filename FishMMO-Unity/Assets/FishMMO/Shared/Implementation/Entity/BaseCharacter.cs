@@ -12,6 +12,7 @@ using Nucleus.Managers.Interest;
 using Nucleus.Managers.NetworkLoop;
 using Nucleus.Managers.Server;
 using Nucleus.Systems;
+using FishMMO.Shared.Weather;
 using EntityLink = FishMMO.Core.EntityLink;
 using SimulationSide = FishMMO.Core.SimulationSide;
 using Archetypes = FishMMO.Core.Archetypes;
@@ -509,6 +510,8 @@ namespace FishMMO.Shared
 				{
 					ShapeModel(shown);
 				}
+				// All of it, whatever the model is made of: what moves carries no snow of the ground's.
+				CarriedSnow.DressAll(MeshRoot);
 				NotifyModelReady();
 
 				Log.Debug("BaseCharacter", $"Setting Child model to identity. {modelInstance.transform.position}");
@@ -1047,6 +1050,8 @@ namespace FishMMO.Shared
 					ownerPropFocus = true;
 				}
 			}
+			// Ahead of the parts, which draw what it wears, rides and is.
+			CarriedSnow.Begin(MeshRoot != null ? MeshRoot : transform);
 			CharacterParts.Forward(this, part => part.OnStartClient());
 		}
 

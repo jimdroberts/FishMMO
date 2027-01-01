@@ -346,7 +346,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					item.ID,
 					item.Template.ID,
 					item.IsGenerated ? item.Generator.Seed : 0,
-					amount);
+					amount,
+					item.Dye);
 
 				TradeOfferRefusal refusal = session.TryAddOffer(character.ID, offer);
 				if (refusal != TradeOfferRefusal.None)

@@ -1315,6 +1315,12 @@ namespace FishMMO.Client
 				MistPotential = 0f;
 				MistBestPotential = 0f;
 				Shader.SetGlobalVector(MistId, Vector4.zero);
+				// The fine ground and the caves round the camera are kept with the weather (PublishMist), so here they would stay the
+				// last scene's: under the hills of the sign-in screen every lit surface was deep underground, black without sun or fog.
+				mistGround?.Dispose();
+				mistGround = null;
+				caveEnclosure?.Release();
+				caveEnclosure = null;
 				Vector2 alone = PublishFogShell();
 				bool fogAlone = alone.y > alone.x;
 				CloudShellBottom = fogAlone ? alone.x : 0f;

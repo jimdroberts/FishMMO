@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Impact Vaults
     Form: 0
     Weight: 1
-    Share: 0.36
-    Where: 0
+    Share: 0.32
+    Where: 1
   - Kit: Dungeons/Kit/Crater - Cave
     Name: Shattered Ground
     Form: 1
     Weight: 0.75
-    Share: 0.58
+    Share: 0.49
     Where: 0
   - Kit: Dungeons/Kit/Crater - Open
     Name: Crater Bowl
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Crater - Open
@@ -117,12 +121,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Crater - Cave
@@ -166,12 +174,16 @@ MonoBehaviour:
       Style: 7
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Crater - Built
@@ -221,22 +233,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Crater - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Crater - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Volcanic Cave - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -254,9 +274,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: A ring of broken hills round something that arrived.
   - Entry: kits/Dungeons/Kit/Crater - Built
-    Print: "Dungeons/Kit/Crater - Built\xB7Impact Vaults\xB7Built\xB71\xB70.36\xB7Anywhere"
+    Print: "Dungeons/Kit/Crater - Built\xB7Impact Vaults\xB7Built\xB71\xB70.32\xB7Start"
   - Entry: kits/Dungeons/Kit/Crater - Cave
-    Print: "Dungeons/Kit/Crater - Cave\xB7Shattered Ground\xB7Cave\xB70.75\xB70.58\xB7Anywhere"
+    Print: "Dungeons/Kit/Crater - Cave\xB7Shattered Ground\xB7Cave\xB70.75\xB70.49\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Crater - Open
     Print: "Dungeons/Kit/Crater - Open\xB7Crater Bowl\xB7Open\xB70.5\xB70.4\xB7Start"
   - Entry: presets/Shock Lines
@@ -264,6 +284,6 @@ MonoBehaviour:
   - Entry: presets/The Rim Watch
     Print: "The Rim Watch\xB7They built a wall facing inward.\xB7Normal\xB71\xB7rune guardian\xB7human,animated armor\xB7Barracks,Store,Study\xB78\xB78\xB74\xB7Up\xB71\xB71\xB72\xB73\xB72\xB73\xB714\xB70.2\xB70.95\xB70\xB70.4\xB70\xB70\xB73.3\xB74|style Fortress|lifts 4|Dungeons/Kit/Crater - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Crater - Open\xB70.4\xB7Middle\xB7Open"
   - Entry: presets/What Arrived
-    Print: "What Arrived\xB7It went on falling long after it had landed.\xB7Normal\xB71\xB7rune guardian\xB7human,animated armor\xB7Chapel,Store,Den\xB79\xB78\xB79\xB7Wander\xB72\xB73\xB75\xB74\xB73\xB73\xB72\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB73.3\xB73|style Monument|lifts 2|areas 1\xB7|Dungeons/Kit/Crater - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Crater - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "What Arrived\xB7It went on falling long after it had landed.\xB7Normal\xB71\xB7rune guardian\xB7human,animated armor\xB7Chapel,Store,Den\xB79\xB78\xB79\xB7Wander\xB72\xB73\xB75\xB74\xB73\xB73\xB72\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB73.3\xB73|style Monument|lifts 2|areas 2\xB7|Dungeons/Kit/Crater - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Crater - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Volcanic Cave - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/What Fell
     Print: "What Fell\xB7Rim, slope, dig, and the hole it made on the way in.\xB7Normal\xB71\xB7void spawn\xB7riftspawn,human\xB7Study,Mine\xB712\xB75\xB76\xB7Down\xB73\xB72\xB71\xB73\xB72\xB73\xB76\xB70.2\xB70.95\xB70\xB70.5\xB70\xB70\xB70\xB73|style Shaft|lifts 3|Dungeons/Kit/Crater - Open\xB70.4\xB7Start\xB7Open|Dungeons/Kit/Crater - Built\xB70.35\xB7Middle\xB7Built|Dungeons/Kit/Crater - Cave\xB70.25\xB7End\xB7Cave"

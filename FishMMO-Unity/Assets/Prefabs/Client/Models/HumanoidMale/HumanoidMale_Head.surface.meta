@@ -1,0 +1,20 @@
+fileFormatVersion: 2
+guid: 1c3bbb960c0513e3695be06df0d107e8
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: 312c568651385bd9a9f1a3acc564168a, type: 3}
+  Kind: 0
+  NotSkin: 1
+  FindMetal: 0
+  FindLeather: 0
+  Areas: []
+  Relief: 1
+  Grain: 1
+  Smoother: 0
+  MaxSize: 1024
+  Mesh: BodyHead

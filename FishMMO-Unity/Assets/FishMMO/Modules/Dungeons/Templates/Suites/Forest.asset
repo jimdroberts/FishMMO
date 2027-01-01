@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Rootbound Halls
     Form: 0
     Weight: 0.75
-    Share: 0.5
+    Share: 0.42
     Where: 0
   - Kit: Dungeons/Kit/Forest - Cave
     Name: Badger Deeps
     Form: 1
     Weight: 0.75
-    Share: 0.5
+    Share: 0.44
     Where: 0
   - Kit: Dungeons/Kit/Forest - Open
     Name: Beech Hollow
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Forest - Built
@@ -119,12 +123,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Forest - Cave
@@ -168,12 +176,16 @@ MonoBehaviour:
       Style: 8
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Forest - Open
@@ -217,22 +229,30 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Forest - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Forest - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Karst - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -250,9 +270,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: 'Old sandstone under beech roots: halls the wood has let itself into.'
   - Entry: kits/Dungeons/Kit/Forest - Built
-    Print: "Dungeons/Kit/Forest - Built\xB7Rootbound Halls\xB7Built\xB70.75\xB70.5\xB7Anywhere"
+    Print: "Dungeons/Kit/Forest - Built\xB7Rootbound Halls\xB7Built\xB70.75\xB70.42\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Forest - Cave
-    Print: "Dungeons/Kit/Forest - Cave\xB7Badger Deeps\xB7Cave\xB70.75\xB70.5\xB7Anywhere"
+    Print: "Dungeons/Kit/Forest - Cave\xB7Badger Deeps\xB7Cave\xB70.75\xB70.44\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Forest - Open
     Print: "Dungeons/Kit/Forest - Open\xB7Beech Hollow\xB7Open\xB70.75\xB70.33\xB7Anywhere"
   - Entry: presets/Badger Sett
@@ -262,4 +282,4 @@ MonoBehaviour:
   - Entry: presets/The Rootbound Hall
     Print: "The Rootbound Hall\xB7Chapel, hall and crypt, with a tree standing in all three.\xB7Normal\xB71\xB7treefolk\xB7mosskin,skeleton\xB7Chapel,Tomb,Library\xB710\xB76\xB76\xB7Down\xB72\xB72\xB72\xB72\xB71\xB71\xB74\xB70.25\xB71.1\xB70\xB70.3\xB70\xB70\xB74.4\xB73|style Undercroft|Dungeons/Kit/Forest - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Forest - Cave\xB70.25\xB7End\xB7Cave|Dungeons/Kit/Forest - Open\xB70.15\xB7Start\xB7Open"
   - Entry: presets/The Wood's Cellar
-    Print: "The Wood's Cellar\xB7The roots go down to it, and round it, and none of them goes in.\xB7Normal\xB71\xB7treefolk\xB7mosskin,skeleton\xB7Chapel,Store,Den\xB711\xB78\xB78\xB7Down\xB70\xB75\xB76\xB73\xB71\xB72\xB73\xB70.3\xB71\xB70.2\xB70.7\xB70\xB70\xB74.4\xB73|style Shaft|areas 1\xB7|Dungeons/Kit/Forest - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Forest - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Wood's Cellar\xB7The roots go down to it, and round it, and none of them goes in.\xB7Normal\xB71\xB7treefolk\xB7mosskin,skeleton\xB7Chapel,Store,Den\xB711\xB78\xB78\xB7Down\xB70\xB75\xB76\xB73\xB71\xB72\xB73\xB70.3\xB71\xB70.2\xB70.7\xB70\xB70\xB74.4\xB73|style Shaft|areas 2\xB7|Dungeons/Kit/Forest - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Forest - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Karst - Built\xB70.4\xB7End\xB7Built"

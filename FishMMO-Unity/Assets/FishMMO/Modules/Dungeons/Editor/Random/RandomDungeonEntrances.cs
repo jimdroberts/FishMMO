@@ -151,10 +151,6 @@ namespace FishMMO.Shared.Dungeons
 			{
 				return problem;
 			}
-			if (string.IsNullOrWhiteSpace(design.Description))
-			{
-				design.Description = DungeonEntrancePick.For(biome, place.HostScene, place.SiteId)?.Preset.About;
-			}
 			// Whoever lives there has room, whatever size its people were thought to be.
 			design.Variants.ForEach(variant => RandomDungeonWho.Fit(design, variant));
 			EditorUtility.SetDirty(design);

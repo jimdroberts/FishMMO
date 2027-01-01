@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Bitumen Ziggurat
     Form: 0
     Weight: 0.75
-    Share: 0.58
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Wetlands - Cave
     Name: Alabaster Seeps
     Form: 1
     Weight: 0.75
-    Share: 0.38
+    Share: 0.33
     Where: 0
   - Kit: Dungeons/Kit/Wetlands - Open
     Name: Reed Maze
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Wetlands - Built
@@ -115,12 +119,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Wetlands - Open
@@ -164,12 +172,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Wetlands - Cave
@@ -213,22 +225,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Wetlands - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Wetlands - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Lake - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -246,9 +266,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Reed halls and ziggurat stumps in the marsh between two rivers.
   - Entry: kits/Dungeons/Kit/Wetlands - Built
-    Print: "Dungeons/Kit/Wetlands - Built\xB7Bitumen Ziggurat\xB7Built\xB70.75\xB70.58\xB7Anywhere"
+    Print: "Dungeons/Kit/Wetlands - Built\xB7Bitumen Ziggurat\xB7Built\xB70.75\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Wetlands - Cave
-    Print: "Dungeons/Kit/Wetlands - Cave\xB7Alabaster Seeps\xB7Cave\xB70.75\xB70.38\xB7Anywhere"
+    Print: "Dungeons/Kit/Wetlands - Cave\xB7Alabaster Seeps\xB7Cave\xB70.75\xB70.33\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Wetlands - Open
     Print: "Dungeons/Kit/Wetlands - Open\xB7Reed Maze\xB7Open\xB70.5\xB70.55\xB7Anywhere"
   - Entry: presets/House of Tablets
@@ -258,4 +278,4 @@ MonoBehaviour:
   - Entry: presets/The White Drink
     Print: "The White Drink\xB7A cave that is a little larger every time it rains.\xB7Normal\xB71\xB7crystal golem\xB7lizardfolk,undine\xB7\xB711\xB77\xB77\xB7Down\xB71\xB73\xB75\xB72\xB76\xB71\xB72\xB70.05\xB71.4\xB70\xB70.7\xB70\xB70\xB73.1\xB73|style Cavern|Dungeons/Kit/Wetlands - Cave\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Wetlands - Open\xB70.3\xB7Start\xB7Open"
   - Entry: presets/The Ziggurat's Other Half
-    Print: "The Ziggurat's Other Half\xB7The stump above is a third of it.\xB7Normal\xB71\xB7clay golem\xB7mummy,clay golem\xB7Chapel,Store,Den\xB79\xB78\xB77\xB7Down\xB70\xB73\xB73\xB72\xB72\xB73\xB76\xB70.2\xB71\xB70.5\xB70.7\xB72.9\xB70\xB70\xB73|style Rift|areas 1\xB7|Dungeons/Kit/Wetlands - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Wetlands - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Ziggurat's Other Half\xB7The stump above is a third of it.\xB7Normal\xB71\xB7clay golem\xB7mummy,clay golem\xB7Chapel,Store,Den\xB79\xB78\xB77\xB7Down\xB70\xB73\xB73\xB72\xB72\xB73\xB76\xB70.2\xB71\xB70.5\xB70.7\xB72.9\xB70\xB70\xB73|style Rift|areas 2\xB7|Dungeons/Kit/Wetlands - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Wetlands - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Lake - Built\xB70.4\xB7End\xB7Built"

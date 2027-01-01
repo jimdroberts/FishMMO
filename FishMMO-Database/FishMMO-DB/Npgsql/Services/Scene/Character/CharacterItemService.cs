@@ -123,8 +123,8 @@ namespace FishMMO.Database.Npgsql.Services
 				var sql = $@"
 					WITH upserted AS (
 						INSERT INTO {TableName}
-							(id, character_id, container, slot, version, template_id, seed, amount, time_created, deleted, time_deleted)
-						VALUES ({IdentityExpression("{0}")}, {{1}}, {{2}}, {{3}}, {{4}}, {{5}}, {{6}}, {{7}}, {{8}}, FALSE, NULL)
+							(id, character_id, container, slot, version, template_id, seed, amount, dye, time_created, deleted, time_deleted)
+						VALUES ({IdentityExpression("{0}")}, {{1}}, {{2}}, {{3}}, {{4}}, {{5}}, {{6}}, {{7}}, {{9}}, {{8}}, FALSE, NULL)
 						ON CONFLICT (id)
 						DO UPDATE SET
 							character_id = EXCLUDED.character_id,
@@ -133,6 +133,7 @@ namespace FishMMO.Database.Npgsql.Services
 							template_id = EXCLUDED.template_id,
 							seed = EXCLUDED.seed,
 							amount = EXCLUDED.amount,
+							dye = EXCLUDED.dye,
 							deleted = FALSE,
 							time_deleted = NULL,
 							version = EXCLUDED.version
@@ -161,6 +162,7 @@ namespace FishMMO.Database.Npgsql.Services
 						item.Seed,
 						(long)item.Amount,
 						now,
+						item.Dye,
 					},
 					cancellationToken).ConfigureAwait(false);
 
@@ -325,6 +327,7 @@ namespace FishMMO.Database.Npgsql.Services
 				// above int.MaxValue.
 				rows.Select(i => (long)i.Amount).ToArray(),
 				now,
+				rows.Select(i => i.Dye).ToArray(),
 			};
 		}
 
@@ -364,7 +367,7 @@ namespace FishMMO.Database.Npgsql.Services
 		{
 			return $@"
 				INSERT INTO {TableName}
-					(id, character_id, container, slot, version, template_id, seed, amount, time_created, deleted, time_deleted)
+					(id, character_id, container, slot, version, template_id, seed, amount, dye, time_created, deleted, time_deleted)
 				SELECT
 					{IdentityExpression("u.id")},
 					u.character_id,
@@ -374,6 +377,7 @@ namespace FishMMO.Database.Npgsql.Services
 					u.template_id,
 					u.seed,
 					u.amount,
+					u.dye,
 					{{8}},
 					FALSE,
 					NULL
@@ -385,8 +389,9 @@ namespace FishMMO.Database.Npgsql.Services
 					{{4}}::bigint[],
 					{{5}}::integer[],
 					{{6}}::integer[],
-					{{7}}::bigint[]
-				) AS u(id, character_id, container, slot, version, template_id, seed, amount)
+					{{7}}::bigint[],
+					{{9}}::integer[]
+				) AS u(id, character_id, container, slot, version, template_id, seed, amount, dye)
 				ON CONFLICT (id)
 				DO UPDATE SET
 					character_id = EXCLUDED.character_id,
@@ -395,6 +400,7 @@ namespace FishMMO.Database.Npgsql.Services
 					template_id = EXCLUDED.template_id,
 					seed = EXCLUDED.seed,
 					amount = EXCLUDED.amount,
+					dye = EXCLUDED.dye,
 					deleted = FALSE,
 					time_deleted = NULL,
 					version = EXCLUDED.version
@@ -644,7 +650,7 @@ namespace FishMMO.Database.Npgsql.Services
 				 * no version comparison and no expected-row-count assertion to make. */
 				var insertSql = $@"
 					INSERT INTO {TableName}
-						(id, character_id, container, slot, version, template_id, seed, amount, time_created, deleted, time_deleted)
+						(id, character_id, container, slot, version, template_id, seed, amount, dye, time_created, deleted, time_deleted)
 					SELECT
 						{IdentityExpression("u.id")},
 						u.character_id,
@@ -654,6 +660,7 @@ namespace FishMMO.Database.Npgsql.Services
 						u.template_id,
 						u.seed,
 						u.amount,
+						u.dye,
 						u.time_created,
 						FALSE,
 						NULL
@@ -666,8 +673,9 @@ namespace FishMMO.Database.Npgsql.Services
 						{{5}}::integer[],
 						{{6}}::integer[],
 						{{7}}::bigint[],
-						{{8}}::timestamp[]
-					) AS u(id, character_id, container, slot, version, template_id, seed, amount, time_created)
+						{{8}}::timestamp[],
+						{{9}}::integer[]
+					) AS u(id, character_id, container, slot, version, template_id, seed, amount, time_created, dye)
 					RETURNING id, container, slot, template_id";
 
 				var written = await ExecuteReturningManyAsync(
@@ -710,7 +718,8 @@ namespace FishMMO.Database.Npgsql.Services
 					templateID: i.TemplateID,
 					slot: i.Slot,
 					seed: i.Seed,
-					amount: i.Amount
+					amount: i.Amount,
+					dye: i.Dye
 				)).ToList();
 
 				return (IReadOnlyList<CharacterItemData>)items;

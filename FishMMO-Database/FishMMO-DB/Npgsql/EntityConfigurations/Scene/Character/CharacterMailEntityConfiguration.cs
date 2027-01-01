@@ -58,6 +58,10 @@ namespace FishMMO.Database.Npgsql.Entities
 				.IsRequired()
 				.HasDefaultValue(0);
 
+			builder.Property(e => e.ItemAttachmentDye)
+				.IsRequired()
+				.HasDefaultValue(0);
+
 			/* No bare (character_id) index here.
 			 *
 			 * The composite above already begins with character_id, so it serves a lookup on

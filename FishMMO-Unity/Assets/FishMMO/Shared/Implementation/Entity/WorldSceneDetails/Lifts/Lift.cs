@@ -82,6 +82,14 @@ namespace FishMMO.Shared
 
 		private Vector3 nearEnd;
 		private float length;
+
+		/// <summary>What is solid of it, and the box round that in its own space.</summary>
+		private Collider[] solids = Array.Empty<Collider>();
+		private Bounds solid;
+		/// <summary>Where it stood in the world at a tick and at the one before: every body near it asks for the same one.</summary>
+		private Vector3 now, was;
+		private uint placedTick;
+		private bool placed;
 		private bool ready;
 		private bool drawnMoved;
 
@@ -137,6 +145,71 @@ namespace FishMMO.Shared
 			ready = true;
 			nearEnd = transform.localPosition;
 			length = way.magnitude;
+			placed = false;
+			solids = GetComponentsInChildren<Collider>(true);
+			solid = deck;
+			foreach (Collider one in solids)
+			{
+				if (!one.isTrigger && TryLocalBox(one, out Vector3 middle, out Vector3 half))
+				{
+					for (int corner = 0; corner < 8; corner++)
+					{
+						solid.Encapsulate(transform.InverseTransformPoint(one.transform.TransformPoint(middle + new Vector3(
+							(corner & 1) == 0 ? half.x : -half.x, (corner & 2) == 0 ? half.y : -half.y, (corner & 4) == 0 ? half.z : -half.z))));
+					}
+				}
+			}
+		}
+
+		private static bool TryLocalBox(Collider collider, out Vector3 middle, out Vector3 half)
+		{
+			middle = half = Vector3.zero;
+			switch (collider)
+			{
+				case BoxCollider box:
+					middle = box.center;
+					half = box.size * 0.5f;
+					return true;
+				case SphereCollider sphere:
+					middle = sphere.center;
+					half = Vector3.one * sphere.radius;
+					return true;
+				case CapsuleCollider capsule:
+					middle = capsule.center;
+					half = Vector3.one * capsule.radius;
+					half[capsule.direction] = Mathf.Max(capsule.radius, capsule.height * 0.5f);
+					return true;
+				case MeshCollider mesh when mesh.sharedMesh != null:
+					middle = mesh.sharedMesh.bounds.center;
+					half = mesh.sharedMesh.bounds.extents;
+					return true;
+				default:
+					return false;
+			}
+		}
+
+		/// <summary>Whether a collider is part of the lift.</summary>
+		internal bool Owns(Collider collider) => collider is not null && Array.IndexOf(solids, collider) >= 0;
+
+		/// <summary>The box round all that is solid of it, where it stands: its middle in the world and its half size along its own axes.</summary>
+		internal void Solid(out Vector3 middle, out Vector3 half)
+		{
+			middle = transform.TransformPoint(solid.center);
+			half = solid.extents * Mathf.Max(0.001f, transform.lossyScale.y);
+		}
+
+		/// <summary>Works out where it stands at a tick and at the one before, once for everybody who asks.</summary>
+		private void Place(uint tick, double tickDelta)
+		{
+			if (placed && placedTick == tick)
+			{
+				return;
+			}
+			Prepare();
+			now = WorldAt(tick, tickDelta);
+			was = WorldAt(tick - 1.0, tickDelta);
+			placedTick = tick;
+			placed = true;
 		}
 
 		private void Awake() => Prepare();
@@ -145,6 +218,7 @@ namespace FishMMO.Shared
 		{
 			Prepare();
 			Aboard.Add(this);
+			placed = false;
 			TickPoser.Add(this);
 		}
 
@@ -239,6 +313,7 @@ namespace FishMMO.Shared
 
 		private void Wake()
 		{
+			placed = false;
 			if (isActiveAndEnabled)
 			{
 				TickPoser.Add(this);
@@ -385,6 +460,43 @@ namespace FishMMO.Shared
 			return false;
 		}
 
+		/// <summary>Metres round a body's feet that reach over all of the largest rider.</summary>
+		private const float BodyReach = 4f;
+
+		/// <summary>
+		/// How the lifts of <paramref name="scene"/> take a body along that is in their way over the tick up to
+		/// <paramref name="tick"/> (<see cref="LiftPush"/>): lifted by a deck under its feet, pushed by one that comes from the side
+		/// or from above. The lifts stand at that tick, and the body is where the last tick left it.
+		/// </summary>
+		public static bool TryPush(Scene scene, uint tick, double tickDelta, KinematicCharacterController.KinematicCharacterMotor motor, Vector3 feet, out Vector3 push)
+		{
+			push = Vector3.zero;
+			List<Lift> lifts = Aboard.In(scene);
+			if (lifts == null)
+			{
+				return false;
+			}
+			for (int i = 0; i < lifts.Count; i++)
+			{
+				if (lifts[i].IsMovingNear(tick, tickDelta, feet))
+				{
+					push += LiftPush.Of(lifts[i], lifts[i].now - lifts[i].was, motor, feet + push);
+				}
+			}
+			return push != Vector3.zero;
+		}
+
+		private bool IsMovingNear(uint tick, double tickDelta, Vector3 feet)
+		{
+			Place(tick, tickDelta);
+			Vector3 off = feet - now;
+			float reach = SolidReach + BodyReach;
+			return off.sqrMagnitude < reach * reach && (now - was).sqrMagnitude > 1e-10f;
+		}
+
+		/// <summary>From its origin to the farthest corner of what is solid of it, metres of the world.</summary>
+		private float SolidReach => (solid.center.magnitude + solid.extents.magnitude) * Mathf.Max(0.001f, transform.lossyScale.y);
+
 		/// <summary>Where it stands in the world at a (fractional) server tick.</summary>
 		internal Vector3 PlaceAt(double tick, double tickDelta) => WorldAt(tick, tickDelta);
 
@@ -430,25 +542,16 @@ namespace FishMMO.Shared
 		private bool TryCarry(uint tick, double tickDelta, Vector3 rider, float delta, out Vector3 velocity)
 		{
 			velocity = Vector3.zero;
-			Prepare();
-			// Near neither the platform now nor anywhere it can be: the whole way's height and reach.
-			// Both stand larger in a place built for giants; a rider's feet are measured in the world's metres.
-			float scale = Mathf.Max(0.001f, transform.lossyScale.y);
-			Vector3 now = WorldAt(tick, tickDelta);
-			float reach = (length + deck.extents.magnitude + deck.center.magnitude) * scale + 1f;
-			if ((now - rider).sqrMagnitude > reach * reach)
-			{
-				return false;
-			}
-			Vector3 was = WorldAt(tick - 1.0, tickDelta);
-			if (!Holds(rider, was))
+			Place(tick, tickDelta);
+			float reach = SolidReach + 1f;
+			if ((was - rider).sqrMagnitude > reach * reach || !Holds(rider, was))
 			{
 				return false;
 			}
 			velocity = (now - was) / delta;
-			// Up and down the deck does it itself: it stands at this tick's place already when the step looks for ground, which
-			// sets the feet on it. Carried up as well, a rider would stand a tick's climb over it all the way; pressed down
-			// into it, a rider would be slowed on the way across.
+			// Up, the deck takes a rider along itself (TryPush), and down the step finds it again as it looks for ground. Carried
+			// up as well, a rider would stand a tick's climb over it all the way; pressed down into it, a rider would be slowed on
+			// the way across.
 			velocity.y = 0f;
 			return true;
 		}

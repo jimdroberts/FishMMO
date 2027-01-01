@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: The Old Garrison
     Form: 0
     Weight: 1
-    Share: 0.66
+    Share: 0.62
     Where: 0
   - Kit: Dungeons/Kit/Castle - Cave
     Name: Siege Mines
     Form: 1
     Weight: 0.5
-    Share: 0.55
+    Share: 0.42
     Where: 0
   - Kit: Dungeons/Kit/Castle - Open
     Name: Bailey
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 7
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Castle - Open
@@ -117,12 +121,16 @@ MonoBehaviour:
       Style: 10
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Castle - Built
@@ -168,12 +176,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Castle - Cave
@@ -221,22 +233,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Castle - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Castle - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Cave - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -254,9 +274,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Curtain walls, undercrofts and the parts of a siege nobody dug out.
   - Entry: kits/Dungeons/Kit/Castle - Built
-    Print: "Dungeons/Kit/Castle - Built\xB7The Old Garrison\xB7Built\xB71\xB70.66\xB7Anywhere"
+    Print: "Dungeons/Kit/Castle - Built\xB7The Old Garrison\xB7Built\xB71\xB70.62\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Castle - Cave
-    Print: "Dungeons/Kit/Castle - Cave\xB7Siege Mines\xB7Cave\xB70.5\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Castle - Cave\xB7Siege Mines\xB7Cave\xB70.5\xB70.42\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Castle - Open
     Print: "Dungeons/Kit/Castle - Open\xB7Bailey\xB7Open\xB70.25\xB70.25\xB7Start"
   - Entry: presets/Keep and Bailey
@@ -266,4 +286,4 @@ MonoBehaviour:
   - Entry: presets/The Oubliette
     Print: "The Oubliette\xB7Three floors of doors that only shut.\xB7Normal\xB71\xB7specter\xB7skeleton,ghoul\xB7Tomb,Store,Ossuary\xB711\xB79\xB77\xB7Down\xB74\xB75\xB71\xB72\xB70\xB71\xB70\xB70.5\xB70.9\xB70\xB70.4\xB70\xB70\xB70\xB70|style Vault|lifts 1|Dungeons/Kit/Castle - Built\xB71\xB7Anywhere\xB7Built"
   - Entry: presets/The Siege's Other Side
-    Print: "The Siege's Other Side\xB7They dug under the walls for a year, and then they stopped digging and left.\xB7Normal\xB71\xB7specter\xB7skeleton,ghoul\xB7Chapel,Store,Den\xB710\xB74\xB79\xB7Down\xB71\xB74\xB74\xB74\xB72\xB72\xB72\xB70.4\xB71\xB70.3\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 1|areas 1\xB7|Dungeons/Kit/Castle - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Castle - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Siege's Other Side\xB7They dug under the walls for a year, and then they stopped digging and left.\xB7Normal\xB71\xB7specter\xB7skeleton,ghoul\xB7Chapel,Store,Den\xB710\xB74\xB79\xB7Down\xB71\xB74\xB74\xB74\xB72\xB72\xB72\xB70.4\xB71\xB70.3\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 1|areas 2\xB7|Dungeons/Kit/Castle - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Castle - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Cave - Cave\xB70.4\xB7End\xB7Cave"

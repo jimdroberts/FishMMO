@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: FishMMO.Shared::FishMMO.Shared.HitboxTrackSet
   Format: 2
   ModelKey: HumanoidMaleAvatar
-  DefaultHumanoid: 1
+  DefaultHumanoid: 0
   SampleRate: 30
   RestHeight: 1.6000001
   WalkSpeed: 1.4232647

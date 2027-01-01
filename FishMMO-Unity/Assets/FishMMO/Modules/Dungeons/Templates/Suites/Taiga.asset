@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Log Fort
     Form: 0
     Weight: 0.5
-    Share: 0.55
+    Share: 0.48
     Where: 0
   - Kit: Dungeons/Kit/Taiga - Cave
     Name: Under the Spruces
     Form: 1
     Weight: 0.75
-    Share: 0.58
+    Share: 0.49
     Where: 0
   - Kit: Dungeons/Kit/Taiga - Open
     Name: Needle Floor
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 7
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Taiga - Built
@@ -115,12 +119,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Taiga - Cave
@@ -164,12 +172,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Taiga - Open
@@ -213,22 +225,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Taiga - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Taiga - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Ice Ruin - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -246,9 +266,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Spruce, moss and log forts that the forest has begun to eat.
   - Entry: kits/Dungeons/Kit/Taiga - Built
-    Print: "Dungeons/Kit/Taiga - Built\xB7Log Fort\xB7Built\xB70.5\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Taiga - Built\xB7Log Fort\xB7Built\xB70.5\xB70.48\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Taiga - Cave
-    Print: "Dungeons/Kit/Taiga - Cave\xB7Under the Spruces\xB7Cave\xB70.75\xB70.58\xB7Anywhere"
+    Print: "Dungeons/Kit/Taiga - Cave\xB7Under the Spruces\xB7Cave\xB70.75\xB70.49\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Taiga - Open
     Print: "Dungeons/Kit/Taiga - Open\xB7Needle Floor\xB7Open\xB70.75\xB70.38\xB7Start"
   - Entry: presets/Palisade Nine
@@ -256,6 +276,6 @@ MonoBehaviour:
   - Entry: presets/Roots Below
     Print: "Roots Below\xB7The trees lean together here because of what is holding them.\xB7Normal\xB71\xB7bramble beast\xB7rootwalker,mosskin\xB7\xB711\xB75\xB77\xB7Wander\xB70\xB75\xB77\xB71\xB73\xB71\xB70\xB70.1\xB70.75\xB70\xB70.5\xB70\xB70\xB70\xB71|style Undercroft|Dungeons/Kit/Taiga - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Taiga - Open\xB70.2\xB7Start\xB7Open"
   - Entry: presets/The Fort's Dry Moat
-    Print: "The Fort's Dry Moat\xB7They dug it to keep something in.\xB7Normal\xB71\xB7briarwitch\xB7werewolf,thistlekin\xB7Chapel,Store,Den\xB79\xB75\xB79\xB7Wander\xB72\xB73\xB75\xB74\xB73\xB73\xB75\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 2|areas 1\xB7|Dungeons/Kit/Taiga - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Taiga - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Fort's Dry Moat\xB7They dug it to keep something in.\xB7Normal\xB71\xB7briarwitch\xB7werewolf,thistlekin\xB7Chapel,Store,Den\xB79\xB75\xB79\xB7Wander\xB72\xB73\xB75\xB74\xB73\xB73\xB75\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 2|areas 2\xB7|Dungeons/Kit/Taiga - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Taiga - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Ice Ruin - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/The Moving Mile
     Print: "The Moving Mile\xB7One path through the wood. It moves.\xB7Normal\xB71\xB7briarwitch\xB7werewolf,thistlekin\xB7\xB710\xB76\xB73\xB7Wander\xB72\xB72\xB77\xB70\xB71\xB71\xB70\xB70.5\xB71.1\xB70\xB70.3\xB70\xB70\xB70\xB75|style Rift|Dungeons/Kit/Taiga - Open\xB70.7\xB7Middle\xB7Open|Dungeons/Kit/Taiga - Cave\xB70.3\xB7Anywhere\xB7Cave"

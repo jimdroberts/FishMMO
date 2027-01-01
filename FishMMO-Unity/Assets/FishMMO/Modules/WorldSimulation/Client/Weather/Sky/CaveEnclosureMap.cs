@@ -118,6 +118,8 @@ namespace FishMMO.Client
 				texture = null;
 			}
 			built = false;
+			// Nor is any column in the shaders' window any more.
+			Shader.SetGlobalVector(RectId, Vector4.zero);
 		}
 	}
 }

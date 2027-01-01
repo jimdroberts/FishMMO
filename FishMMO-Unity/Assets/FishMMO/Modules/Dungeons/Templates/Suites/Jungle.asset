@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Earth Palace
     Form: 0
     Weight: 0.5
-    Share: 0.62
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Jungle - Cave
     Name: Buttress Roots
     Form: 1
     Weight: 0.75
-    Share: 0.56
+    Share: 0.51
     Where: 0
   - Kit: Dungeons/Kit/Jungle - Open
     Name: River Ravine
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 8
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle - Built
@@ -115,12 +119,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle - Cave
@@ -164,12 +172,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle - Open
@@ -213,22 +225,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Jungle - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Jungle Temple - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -246,9 +266,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Red earth, red walls and green over all of it.
   - Entry: kits/Dungeons/Kit/Jungle - Built
-    Print: "Dungeons/Kit/Jungle - Built\xB7Earth Palace\xB7Built\xB70.5\xB70.62\xB7Anywhere"
+    Print: "Dungeons/Kit/Jungle - Built\xB7Earth Palace\xB7Built\xB70.5\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Jungle - Cave
-    Print: "Dungeons/Kit/Jungle - Cave\xB7Buttress Roots\xB7Cave\xB70.75\xB70.56\xB7Anywhere"
+    Print: "Dungeons/Kit/Jungle - Cave\xB7Buttress Roots\xB7Cave\xB70.75\xB70.51\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Jungle - Open
     Print: "Dungeons/Kit/Jungle - Open\xB7River Ravine\xB7Open\xB70.75\xB70.35\xB7Anywhere"
   - Entry: presets/Gorge Path
@@ -258,4 +278,4 @@ MonoBehaviour:
   - Entry: presets/Leopard King's House
     Print: "Leopard King's House\xB7Courts within courts; the leopards are not decoration.\xB7Large\xB71\xB7catfolk\xB7catfolk,serpentfolk\xB7Chapel,Chapel,Armoury\xB714\xB78\xB74\xB7Down\xB72\xB72\xB75\xB72\xB71\xB73\xB73\xB70.35\xB71.1\xB70\xB70.3\xB70\xB70\xB70\xB75|style Court|Dungeons/Kit/Jungle - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Jungle - Open\xB70.35\xB7Middle\xB7Open"
   - Entry: presets/The Green Throat
-    Print: "The Green Throat\xB7Rain falls in it for an hour after the rain has stopped.\xB7Normal\xB71\xB7catfolk\xB7catfolk,serpentfolk\xB7Chapel,Store,Den\xB711\xB79\xB77\xB7Down\xB70\xB75\xB75\xB72\xB71\xB73\xB75\xB70.2\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Rift|areas 1\xB7|Dungeons/Kit/Jungle - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Jungle - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Green Throat\xB7Rain falls in it for an hour after the rain has stopped.\xB7Normal\xB71\xB7catfolk\xB7catfolk,serpentfolk\xB7Chapel,Store,Den\xB711\xB79\xB77\xB7Down\xB70\xB75\xB75\xB72\xB71\xB73\xB75\xB70.2\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Rift|areas 2\xB7|Dungeons/Kit/Jungle - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Jungle - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Jungle Temple - Built\xB70.4\xB7End\xB7Built"

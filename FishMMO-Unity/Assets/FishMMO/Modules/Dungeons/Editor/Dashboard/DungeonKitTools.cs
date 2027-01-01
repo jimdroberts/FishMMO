@@ -39,8 +39,14 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>Whether a design's dungeon stands unpacked in its scene.</summary>
 		public Func<DungeonDesign, bool> IsUnpacked;
 
-		/// <summary>Whether a design's dungeon was changed by hand since it was built, or stands unpacked to be: building it again loses that.</summary>
+		/// <summary>Whether a design's dungeon was changed by hand, or stands unpacked to be.</summary>
 		public Func<DungeonDesign, bool> IsByHand;
+
+		/// <summary>What of the changes made by hand another build would lose, in a sentence; null when it keeps them all.</summary>
+		public Func<DungeonDesign, string> Loses;
+
+		/// <summary>Lets go of everything changed by hand in a design's dungeon.</summary>
+		public Action<DungeonDesign> Forget;
 
 		/// <summary>The kits whose pieces were never made on this machine, by name; empty when all are there.</summary>
 		public Func<List<string>> Missing;
@@ -64,16 +70,6 @@ namespace FishMMO.Shared.Dungeons
 			return IsMade != null ? !IsMade(prefab) : !AssetDatabase.GetAssetPath(prefab).StartsWith("Assets/FishMMO/Modules/Dungeons/", StringComparison.Ordinal);
 		}
 
-		private static bool ChangedByHand(DungeonDesign design)
-		{
-			if (design == null || design.Body == null || string.IsNullOrEmpty(design.SceneName))
-			{
-				return false;
-			}
-			var layout = AssetDatabase.LoadAssetAtPath<DungeonLayout>($"{SceneGenerator.TerrainFolder(design.Body, design.SceneName)}/{DungeonAssembler.LayoutName}.asset");
-			return layout != null && (layout.ByHand || layout.Unpacked);
-		}
-
 		/// <summary>The tools of this project.</summary>
 		public static DungeonKitTools Project() => new DungeonKitTools
 		{
@@ -84,7 +80,9 @@ namespace FishMMO.Shared.Dungeons
 			Unpack = DungeonHandwork.Unpack,
 			Pack = DungeonHandwork.Pack,
 			IsUnpacked = DungeonHandwork.IsUnpacked,
-			IsByHand = ChangedByHand,
+			IsByHand = DungeonSceneBaker.HasHandwork,
+			Loses = DungeonHandwork.Loses,
+			Forget = DungeonHandwork.Forget,
 			Faces = DungeonEntrancePick.Faces,
 			Face = (kit, seed) => DungeonEntrancePick.FaceFor(kit, seed),
 			StandEntrance = DungeonEntranceBuilder.Stand,

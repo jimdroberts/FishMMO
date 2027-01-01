@@ -243,7 +243,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.AI
 			{
 				return null;
 			}
-			string name = string.IsNullOrWhiteSpace(bossName) ? "The boss" : bossName.Trim();
+			// A server's NPC keeps the "(Clone)" of the prefab it was made from: only the client takes it off.
+			string name = string.IsNullOrWhiteSpace(bossName) ? "The boss" : bossName.Replace("(Clone)", string.Empty).Trim();
 			string said = text.Replace("{boss}", name).Trim();
 			return said.Length > 0 ? char.ToUpperInvariant(said[0]) + said.Substring(1) : null;
 		}

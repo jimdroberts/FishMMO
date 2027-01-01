@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Toll House
     Form: 0
     Weight: 0.75
-    Share: 0.63
+    Share: 0.58
     Where: 0
   - Kit: Dungeons/Kit/River - Cave
     Name: Undercut
     Form: 1
     Weight: 0.75
-    Share: 0.51
+    Share: 0.43
     Where: 0
   - Kit: Dungeons/Kit/River - Open
     Name: Gravel Bar
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 7
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/River - Built
@@ -115,12 +119,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/River - Open
@@ -164,12 +172,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/River - Built
@@ -219,22 +231,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/River - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/River - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Karst - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -252,15 +272,15 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Greywacke narrows, basalt quays and customs houses with their feet wet.
   - Entry: kits/Dungeons/Kit/River - Built
-    Print: "Dungeons/Kit/River - Built\xB7Toll House\xB7Built\xB70.75\xB70.63\xB7Anywhere"
+    Print: "Dungeons/Kit/River - Built\xB7Toll House\xB7Built\xB70.75\xB70.58\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/River - Cave
-    Print: "Dungeons/Kit/River - Cave\xB7Undercut\xB7Cave\xB70.75\xB70.51\xB7Anywhere"
+    Print: "Dungeons/Kit/River - Cave\xB7Undercut\xB7Cave\xB70.75\xB70.43\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/River - Open
     Print: "Dungeons/Kit/River - Open\xB7Gravel Bar\xB7Open\xB70.5\xB70.27\xB7Start"
   - Entry: presets/Robbers' Toll
     Print: "Robbers' Toll\xB7A chain across the river, a tower at each end of it.\xB7Normal\xB71\xB7troll\xB7human,hobgoblin\xB7Barracks,Store,Armoury\xB710\xB75\xB76\xB7Up\xB73\xB71\xB70\xB72\xB72\xB73\xB77\xB70.75\xB70.95\xB70\xB70.35\xB70\xB70\xB70\xB72|style Fortress|Dungeons/Kit/River - Built\xB70.75\xB7Anywhere\xB7Built|Dungeons/Kit/River - Open\xB70.25\xB7Middle\xB7Open"
   - Entry: presets/The Customs House Downstairs
-    Print: "The Customs House Downstairs\xB7What was not declared.\xB7Normal\xB71\xB7kelp lurker\xB7drowned one,otterfolk\xB7Chapel,Store,Den\xB711\xB78\xB77\xB7Wander\xB72\xB75\xB75\xB72\xB72\xB72\xB72\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 2|areas 1\xB7|Dungeons/Kit/River - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/River - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Customs House Downstairs\xB7What was not declared.\xB7Normal\xB71\xB7kelp lurker\xB7drowned one,otterfolk\xB7Chapel,Store,Den\xB711\xB78\xB77\xB7Wander\xB72\xB75\xB75\xB72\xB72\xB72\xB72\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 2|areas 2\xB7|Dungeons/Kit/River - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/River - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Karst - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/The Drowned Ledger
     Print: "The Drowned Ledger\xB7The customs house has eleven floors on paper and three above water.\xB7Normal\xB71\xB7kelp lurker\xB7drowned one,otterfolk\xB7Study,Library,Store\xB712\xB77\xB77\xB7Down\xB74\xB75\xB71\xB72\xB73\xB71\xB70\xB70.35\xB71\xB70\xB70.15\xB70\xB70\xB70\xB72|style Drowned|lifts 1|Dungeons/Kit/River - Built\xB70.8\xB7Start\xB7Built|Dungeons/Kit/River - Cave\xB70.2\xB7End\xB7Cave"
   - Entry: presets/Where the Gold Went

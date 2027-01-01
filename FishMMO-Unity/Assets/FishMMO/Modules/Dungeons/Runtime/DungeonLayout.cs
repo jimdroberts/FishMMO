@@ -80,7 +80,7 @@ namespace FishMMO.Shared.Dungeons
 		/// </summary>
 		public int Repeats { get => Mathf.Max(1, repeats); set => repeats = value; }
 
-		/// <summary>Somebody changed its pieces by hand after it was built: building it again takes that away.</summary>
+		/// <summary>Some of its pieces are as somebody changed them by hand. What was changed is kept with its design.</summary>
 		public bool ByHand { get => byHand; set => byHand = value; }
 
 		/// <summary>It stands in its scene as separate prefabs just now, to be changed by hand.</summary>

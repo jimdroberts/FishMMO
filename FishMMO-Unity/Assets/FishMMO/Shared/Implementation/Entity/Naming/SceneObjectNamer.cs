@@ -363,8 +363,10 @@ namespace FishMMO.Shared
 				return;
 			}
 			// A merchant is titled as a merchant unless the settings say otherwise.
+			IGeneratedNameBearer bearer = GetComponent<IGeneratedNameBearer>();
 			Interactable interactable = GetComponent<Interactable>();
-			string autoProfession = interactable == null || string.IsNullOrWhiteSpace(interactable.Title) ? null : interactable.Title;
+			string autoProfession = bearer != null ? bearer.NameProfession
+				: interactable == null || string.IsNullOrWhiteSpace(interactable.Title) ? null : interactable.Title;
 			if (!source.TryBuild(settings, GetComponent<NPC>()?.RaceTemplate, nameSeed, selectedGender, autoProfession,
 				settings.UsesBiome ? biomeID : 0, variantIndex, gameObject.scene, out string name, out string error))
 			{
@@ -372,6 +374,10 @@ namespace FishMMO.Shared
 				return;
 			}
 
+			if (bearer != null)
+			{
+				name = bearer.FitName(name);
+			}
 			generatedName = name;
 			gameObject.name = name;
 

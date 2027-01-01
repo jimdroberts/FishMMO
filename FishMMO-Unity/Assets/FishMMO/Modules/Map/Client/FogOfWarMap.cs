@@ -89,7 +89,11 @@ namespace FishMMO.Client
 		public int ExploredChunkCount { get; private set; }
 
 		/// <summary>Total number of chunks in the scene.</summary>
-		public int ChunkCount => Chunks.Length;
+		/// <remarks>Of a map that says which chunks count, only those.</remarks>
+		public int ChunkCount { get; }
+
+		/// <summary>Which chunks have anything to explore, or null when all do.</summary>
+		private readonly bool[] counted;
 
 		/// <summary>True when the map has changed since it was last written to disk.</summary>
 		public bool IsDirty { get; private set; }
@@ -130,6 +134,29 @@ namespace FishMMO.Client
 
 			// Unexplored is zero, which is what a new array already holds.
 			Chunks = new byte[ChunksX * ChunksZ];
+			ChunkCount = Chunks.Length;
+		}
+
+		/// <summary>
+		/// Builds an unexplored map whose grid is the rectangle's own, not the world's: so many square chunks cover it exactly.
+		/// </summary>
+		/// <param name="worldRect">The world rectangle to cover, on the XZ plane.</param>
+		/// <param name="chunksX">Chunks along x.</param>
+		/// <param name="chunksZ">Chunks along z.</param>
+		/// <param name="counted">Which of them have anything to explore; the others count neither as explored nor as chunks.</param>
+		public FogOfWarMap(Rect worldRect, int chunksX, int chunksZ, bool[] counted)
+		{
+			WorldRect = worldRect;
+			GridRect = worldRect;
+			ChunkSize = worldRect.width / chunksX;
+			ChunksX = chunksX;
+			ChunksZ = chunksZ;
+			Chunks = new byte[chunksX * chunksZ];
+			this.counted = counted;
+			foreach (bool counts in counted)
+			{
+				ChunkCount += counts ? 1 : 0;
+			}
 		}
 
 		/// <summary>
@@ -157,7 +184,7 @@ namespace FishMMO.Client
 			}
 
 			Chunks[index] = Explored;
-			++ExploredChunkCount;
+			ExploredChunkCount += counted == null || counted[index] ? 1 : 0;
 			IsDirty = true;
 			textureDirty = true;
 			return true;
@@ -191,7 +218,7 @@ namespace FishMMO.Client
 			}
 
 			Chunks[index] = Explored;
-			++ExploredChunkCount;
+			ExploredChunkCount += counted == null || counted[index] ? 1 : 0;
 			IsDirty = true;
 			textureDirty = true;
 			return true;
@@ -335,7 +362,7 @@ namespace FishMMO.Client
 				Chunks[i] = Explored;
 			}
 
-			ExploredChunkCount = Chunks.Length;
+			ExploredChunkCount = ChunkCount;
 			IsDirty = true;
 			textureDirty = true;
 		}

@@ -222,7 +222,7 @@ half3 DungeonPattern(DungeonLaid laid, float3 slices, half bumps, out half4 mask
 
 // ── Depth in the pattern itself ──
 
-// Metres of relief full red stands for, and what is over half red is metal, in other art than the painter's (KitPaint.MaskMap).
+// Metres of relief full red stands for. What is over half red is metal and has no depth (KitPaint.MaskMap; the structure art's metallic).
 #define FISH_DUNGEON_DEEPEST 0.5
 // Steps down into the relief, at a glance and seen straight on.
 #define FISH_DUNGEON_STEPS 14.0
@@ -440,6 +440,8 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
     {
         emission *= SAMPLE_TEXTURE2D_ARRAY_GRAD(_FishLookColour, sampler_FishLookColour, laid.uv, _FishLookEmissionSlice, laid.across, laid.down).rgb;
     }
+    // What is over half red is metal: it has no colour but in what it mirrors. What lies on it hides it.
+    half metal = saturate((mask.r - 0.52h) * 4.2h) * (1.0h - matted);
     half occlusion = lerp(1.0h, mask.g, _OcclusionStrength);
     half smoothness = mask.a * gloss * (1.0h - 0.8h * matted) * (1.0h + 0.5h * stained);
     float3 toEye = GetWorldSpaceViewDir(input.positionWS);
@@ -476,6 +478,7 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
             albedo = lerp(albedo, (grey * 0.55h + 0.035h) * half3(1.12h, 0.98h, 0.8h), dirt * 0.65h);
             smoothness = lerp(smoothness + 0.1h * damp, 0.08h, dirt * 0.8h);
             n = normalize(lerp(n, plain, dirt * 0.45h));
+            metal *= 1.0h - dirt * 0.8h;
         }
     }
 
@@ -494,13 +497,17 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
         n = normalize(lerp(n, plain, lies * 0.35h));
         smoothness = lerp(smoothness, 0.3h, lies);
         occlusion = lerp(occlusion, 1.0h, lies * 0.25h);
+        metal *= 1.0h - lies;
     }
 
     half perceptual = 1.0h - smoothness;
     face.normal = (half3)FishDungeonTurned(n);
     face.eye = (half3)FishDungeonTurned(eye);
     face.rough = max(perceptual * perceptual, 0.03h);
-    face.gloss = smoothness > 0.05h ? 0.04h : 0.0h;
+    face.gloss = smoothness > 0.05h ? lerp(0.04h, 0.6h, metal) : 0.0h;
+    half3 mirrored = lerp(half3(1.0h, 1.0h, 1.0h), albedo, metal);
+    half3 bareMetal = albedo * metal;
+    albedo *= 1.0h - metal;
 
     // ── The fires, and what the walls throw back of them. ──
     half3 lit = 0.0h;
@@ -517,12 +524,14 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
     around *= fires;
     shine *= fires;
     // A flame right at a corner reaches into it; what comes from all round does not.
-    half madeOut = FishDungeonMadeOut(albedo);
+    half madeOut = FishDungeonMadeOut(albedo + bareMetal);
     half3 colour = albedo * ((lit + carried) * lerp(0.8h, 1.0h, occlusion) + around * (occlusion * madeOut));
     // A glossy face mirrors the lit room round it, most at a glance.
     half facingEye = saturate(dot(n, eye));
     half glance = (1.0h - facingEye) * (1.0h - facingEye);
-    colour += shine * occlusion + around * (occlusion * smoothness * smoothness * (0.04h + 0.5h * glance * glance));
+    colour += shine * mirrored * occlusion + around * (occlusion * smoothness * smoothness * (0.04h + 0.5h * glance * glance));
+    // Metal mirrors the whole of the lit room, a rough one as a blur of it.
+    colour += bareMetal * ((lit + carried) * 0.35h + around * madeOut) * occlusion;
 
     // ── The sky and the sun: through broken walls, and where there is no roof. ──
     if (open > 0.002h)
@@ -549,7 +558,7 @@ half4 DungeonForwardFragment(DungeonVaryings input) : SV_Target
         upright.plain = plain;
         upright.eye = eye;
         FishDungeonShine(upright, sun.direction, beam * reach, sunLit, sunShine);
-        colour += (albedo * (sky * (occlusion * madeOut) + sunLit) + sunShine) * _DungeonSky;
+        colour += (albedo * (sky * (occlusion * madeOut) + sunLit) + bareMetal * (sky * occlusion + sunLit * 0.35h) + sunShine * mirrored) * _DungeonSky;
     }
 
     colour = FishDungeonHeldUnderWhite(colour);

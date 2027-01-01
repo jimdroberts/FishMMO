@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Buried Galleries
     Form: 0
     Weight: 1
-    Share: 0.41
+    Share: 0.37
     Where: 0
   - Kit: Dungeons/Kit/Impact Basin - Cave
     Name: Melt Sheet
     Form: 1
     Weight: 0.5
-    Share: 0.6
+    Share: 0.47
     Where: 0
   - Kit: Dungeons/Kit/Impact Basin - Open
     Name: Basin Floor
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Impact Basin - Open
@@ -117,12 +121,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Impact Basin - Open
@@ -166,12 +174,16 @@ MonoBehaviour:
       Style: 10
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Impact Basin - Built
@@ -221,22 +233,30 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Impact Basin - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Impact Basin - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Molten Surface - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -254,9 +274,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: A sea of old lava as wide as a country, with a buried floor.
   - Entry: kits/Dungeons/Kit/Impact Basin - Built
-    Print: "Dungeons/Kit/Impact Basin - Built\xB7Buried Galleries\xB7Built\xB71\xB70.41\xB7Anywhere"
+    Print: "Dungeons/Kit/Impact Basin - Built\xB7Buried Galleries\xB7Built\xB71\xB70.37\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Impact Basin - Cave
-    Print: "Dungeons/Kit/Impact Basin - Cave\xB7Melt Sheet\xB7Cave\xB70.5\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Impact Basin - Cave\xB7Melt Sheet\xB7Cave\xB70.5\xB70.47\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Impact Basin - Open
     Print: "Dungeons/Kit/Impact Basin - Open\xB7Basin Floor\xB7Open\xB70.75\xB70.38\xB7Anywhere"
   - Entry: presets/Long Shadow
@@ -266,4 +286,4 @@ MonoBehaviour:
   - Entry: presets/The Second Floor of the World
     Print: "The Second Floor of the World\xB7Below the dust the lid; below the lid the hole; and in the hole a light.\xB7Large\xB71\xB7elder giant\xB7stone golem,void spawn\xB7Mine,Study\xB717\xB76\xB710\xB7Down\xB73\xB72\xB71\xB73\xB75\xB72\xB70\xB70.3\xB71.2\xB70\xB70.5\xB73.1\xB70\xB76.5\xB74|style Shaft|lifts 3|Dungeons/Kit/Impact Basin - Open\xB70.2\xB7Start\xB7Open|Dungeons/Kit/Impact Basin - Built\xB70.25\xB7Anywhere\xB7Built|Dungeons/Kit/Impact Basin - Cave\xB70.55\xB7Deep\xB7Cave"
   - Entry: presets/The Unfilled Sea
-    Print: "The Unfilled Sea\xB7The lava never found this part.\xB7Normal\xB71\xB7iron golem\xB7clockwork soldier,gremlin\xB7Chapel,Store,Den\xB710\xB78\xB76\xB7Down\xB72\xB74\xB75\xB71\xB70\xB73\xB75\xB70.1\xB71\xB70.4\xB70.7\xB70\xB70\xB73.1\xB73|style Cavern|lifts 2|areas 1\xB7|Dungeons/Kit/Impact Basin - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Impact Basin - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Unfilled Sea\xB7The lava never found this part.\xB7Normal\xB71\xB7iron golem\xB7clockwork soldier,gremlin\xB7Chapel,Store,Den\xB710\xB78\xB76\xB7Down\xB72\xB74\xB75\xB71\xB70\xB73\xB75\xB70.1\xB71\xB70.4\xB70.7\xB70\xB70\xB73.1\xB73|style Cavern|lifts 2|areas 2\xB7|Dungeons/Kit/Impact Basin - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Impact Basin - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Molten Surface - Cave\xB70.4\xB7End\xB7Cave"

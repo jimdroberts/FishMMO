@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Sunken Hall
     Form: 0
     Weight: 0.75
-    Share: 0.46
+    Share: 0.42
     Where: 0
   - Kit: Dungeons/Kit/Ocean - Cave
     Name: Air Pockets
     Form: 1
     Weight: 0.75
-    Share: 0.53
+    Share: 0.44
     Where: 0
   - Kit: Dungeons/Kit/Ocean - Open
     Name: Held-Back Sea
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ocean - Built
@@ -119,12 +123,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ocean - Open
@@ -172,12 +180,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ocean - Cave
@@ -221,22 +233,30 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
-      Areas: 1
-      AreaKinds: 
+      Moving: 0.5
+      Areas: 3
+      AreaKinds: 5a000000i
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ocean - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Ocean - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Seamount - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -254,9 +274,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: 'The shelf: trawled mud, wreck cargo and the sunk halls of an old sea people.'
   - Entry: kits/Dungeons/Kit/Ocean - Built
-    Print: "Dungeons/Kit/Ocean - Built\xB7Sunken Hall\xB7Built\xB70.75\xB70.46\xB7Anywhere"
+    Print: "Dungeons/Kit/Ocean - Built\xB7Sunken Hall\xB7Built\xB70.75\xB70.42\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ocean - Cave
-    Print: "Dungeons/Kit/Ocean - Cave\xB7Air Pockets\xB7Cave\xB70.75\xB70.53\xB7Anywhere"
+    Print: "Dungeons/Kit/Ocean - Cave\xB7Air Pockets\xB7Cave\xB70.75\xB70.44\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ocean - Open
     Print: "Dungeons/Kit/Ocean - Open\xB7Held-Back Sea\xB7Open\xB70.75\xB70.33\xB7Anywhere"
   - Entry: presets/Hall of the Shelf Kings
@@ -266,4 +286,4 @@ MonoBehaviour:
   - Entry: presets/One Breath
     Print: "One Breath\xB7From pocket to pocket. Do not count on there being a next one.\xB7Normal\xB71\xB7giant eel\xB7sharkfolk,eelfolk\xB7\xB711\xB71\xB77\xB7Down\xB71\xB70\xB70\xB72\xB75\xB71\xB70\xB70.25\xB70.9\xB70\xB70.75\xB70\xB70\xB70\xB73|style Rift|Dungeons/Kit/Ocean - Cave\xB70.8\xB7Anywhere\xB7Cave|Dungeons/Kit/Ocean - Open\xB70.2\xB7Middle\xB7Open"
   - Entry: presets/The Hall of the Shelf Kings
-    Print: "The Hall of the Shelf Kings\xB7The old sea people had a taste for ceilings.\xB7Normal\xB71\xB7kraken\xB7drowned one,fishfolk\xB7Chapel,Store,Den\xB79\xB78\xB78\xB7Down\xB71\xB73\xB74\xB73\xB70\xB73\xB71\xB70.3\xB71\xB70.6\xB70.7\xB70\xB70\xB78.7\xB73|style Shaft|lifts 1|areas 1\xB7|Dungeons/Kit/Ocean - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Ocean - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Hall of the Shelf Kings\xB7The old sea people had a taste for ceilings.\xB7Normal\xB71\xB7kraken\xB7drowned one,fishfolk\xB7Chapel,Store,Den\xB79\xB78\xB78\xB7Down\xB71\xB73\xB74\xB73\xB70\xB73\xB71\xB70.3\xB71\xB70.6\xB70.7\xB70\xB70\xB78.7\xB73|style Shaft|lifts 1|areas 3\xB790|Dungeons/Kit/Ocean - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Ocean - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Seamount - Cave\xB70.4\xB7End\xB7Cave"

@@ -244,7 +244,7 @@ namespace FishMMO.UnitTests
 				LogAssert.IsTrue(applyObserved != null, "EquipmentController must expose ApplyObservedSlot.");
 				// Template id 0 clears the slot; an unknown id is refused before any equip. Either
 				// way the observer path must leave the attribute sheet exactly as broadcast.
-				applyObserved.Invoke(equipment, new object[] { 0, 0, 0 });
+				applyObserved.Invoke(equipment, new object[] { 0, 0, 0, ItemDye.None });
 
 				LogAssert.AreEqual(40, armor.ExternalModifier,
 					"An observed equipment change must not recompute another character's attributes locally.");

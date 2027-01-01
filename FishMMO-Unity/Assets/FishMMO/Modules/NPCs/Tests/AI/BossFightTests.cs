@@ -82,6 +82,7 @@ namespace FishMMO.UnitTests.AI
 		public void ALine_NamesTheBoss_FromACapital()
 		{
 			Assert.AreEqual("A treefolk warlord has fallen.", BossScriptState.FormatAnnouncement("{boss} has fallen.", "a treefolk warlord"));
+			Assert.AreEqual("A treefolk warlord shouts.", BossScriptState.FormatAnnouncement("{boss} shouts.", "a treefolk warlord(Clone)"));
 			Assert.AreEqual("Kneel!", BossScriptState.FormatAnnouncement("kneel!", "a warlord"));
 			Assert.AreEqual("The boss roars.", BossScriptState.FormatAnnouncement("{boss} roars.", null));
 			Assert.IsNull(BossScriptState.FormatAnnouncement("  ", "a warlord"), "no line, nothing said");

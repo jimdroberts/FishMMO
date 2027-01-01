@@ -160,7 +160,7 @@ namespace FishMMO.Server.Implementation.LoginServer
 		}
 
 		/// <summary>
-		/// What <paramref name="characterID"/> is wearing, one entry per occupied equipment slot, for the
+		/// What <paramref name="characterID"/> is seen wearing (an appearance item in place of the equipped one), one entry per occupied equipment slot, for the
 		/// character select preview. Null when it could not be read (no item service, or the fetch failed),
 		/// which the client tells apart from an empty list: "not sent" rather than "wearing nothing".
 		/// </summary>
@@ -180,15 +180,34 @@ namespace FishMMO.Server.Implementation.LoginServer
 				await Log.Warning("CharacterSelectSystem", $"Could not read character {characterID}'s equipment for the select preview: [{items.ErrorCode}] {items.ErrorMessage}");
 				return null;
 			}
-			var equipped = new List<EquippedItemEntry>();
-			foreach (CharacterItemData item in items.Data)
+			return SeenItems(items.Data);
+		}
+
+		/// <summary>One entry per slot a character is seen with something in: its appearance item, or else its equipped one.</summary>
+		internal static List<EquippedItemEntry> SeenItems(IReadOnlyList<CharacterItemData> items)
+		{
+			var seen = new SortedDictionary<int, CharacterItemData>();
+			foreach (CharacterItemData item in items)
 			{
-				if (item.Container == ItemContainerType.Equipment && item.TemplateID != 0)
+				if (item.TemplateID == 0)
 				{
-					equipped.Add(new EquippedItemEntry { Slot = (ItemSlot)item.Slot, TemplateID = item.TemplateID });
+					continue;
+				}
+				if (item.Container == ItemContainerType.Appearance)
+				{
+					seen[item.Slot] = item;
+				}
+				else if (item.Container == ItemContainerType.Equipment)
+				{
+					seen.TryAdd(item.Slot, item);
 				}
 			}
-			return equipped;
+			var entries = new List<EquippedItemEntry>(seen.Count);
+			foreach (CharacterItemData item in seen.Values)
+			{
+				entries.Add(new EquippedItemEntry { Slot = (ItemSlot)item.Slot, TemplateID = item.TemplateID, Dye = item.Dye });
+			}
+			return entries;
 		}
 
 		/// <summary>

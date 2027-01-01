@@ -109,7 +109,7 @@ namespace FishMMO.Shared.Dungeons
 				.Preset("Over the Cinders", "Two steps up, one step back, to the lip of the crater.", "climb 11 3 4, rift, champions 4, vistas 7, holes 3, scale 1.2", "open 80, built 20 middle; 3", "magma hound, kobold > phoenix");
 
 			Add(to, "Volcanic Cave", "Magma's own plumbing, not wholly cold.", "fire elemental, salamander, magma hound")
-				.Land("r:Scoria", "r:Basalt", "g:Basalt", "g:Pahoehoe", "g:PathGrit")
+				.Land("r:Basalt*F0E2DA", "r:Basalt", "g:Basalt", "g:Pahoehoe", "g:PathGrit")
 				.Masonry("Stone#4E4C4A+Charred", "Stone#2E2E30", "c:Magma_Banked", "Timber#1E1A14+Charred")
 				.Built("Fire-Keepers' Cells", "Little black rooms round the vents, warm as bread.", KitShape.Basalt, SuiteAir.Embers(0.15f), 0.5f, "AshHeap, Bones", "Forge, Den, Chapel", "Charred", "FF8840").Face(DungeonSurface.Trim, "Stone#2E2E30")
 				.Cave("Drained Chamber", "A bubble in the mountain, hung with stone that froze while it dripped.", KitShape.LavaTube, SuiteAir.Embers(0.35f), 0.4f, "AshHeap, Stones", "Den", "None", "FF7A30")
@@ -121,7 +121,7 @@ namespace FishMMO.Shared.Dungeons
 
 			Add(to, "Volcanic Temple", "Stairs, altars and channels built to lead the fire somewhere.", "hellborn, cinderling, salamander")
 				.Land("r:Andesite", "r:Basalt", "g:Cinder", "g:Basalt", "g:PathBasaltTrack")
-				.Masonry("Monolith#2A2624", "g:Flagstone*7A706A", "Monolith#8A4A34", "Timber#3A2418")
+				.Masonry("Monolith#2A2624", "g:Flagstone*7A706A", "Monolith#8A4A34*81A5CE", "Timber#3A2418")
 				.Built("Fire Sanctuary", "Black walls, red posts, a gutter of embers down each side of the way.", KitShape.Temple, SuiteAir.Embers(0.3f), 0.3f, "AshHeap", "Chapel, Chapel, Library, Armoury", "None", "FF8038")
 				.Cave("The Offering Shaft", "What was given to the mountain, and the way it was given.", KitShape.LavaTube, SuiteAir.Embers(0.45f), 0.5f, "Bones, AshHeap, Bones", "Ossuary, Den", "None", "FF6A28")
 				.Open("Smoke Court", "A stepped court open to the smoke, a black pillar for each king.", KitShape.Basalt, SuiteAir.AshFall(0.3f), 0.45f, "AshHeap, Stones", "Chapel").Shapes(KitShape.Usual, KitShape.Usual, KitShape.Basalt)

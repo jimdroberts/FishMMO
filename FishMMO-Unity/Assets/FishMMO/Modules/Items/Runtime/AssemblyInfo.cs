@@ -12,6 +12,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("FishMMO.Commerce.Tests")]
 [assembly: InternalsVisibleTo("FishMMO.Achievements.Tests")]
 [assembly: InternalsVisibleTo("FishMMO.AbilityCrafting.Tests")]
+[assembly: InternalsVisibleTo("FishMMO.Dyeing.Tests")]
 [assembly: InternalsVisibleTo("FishMMO.TestHarness")]
 [assembly: InternalsVisibleTo("FishMMO.TestHarness.Server")]
 [assembly: InternalsVisibleTo("FishMMO.TestHarness.Editor")]

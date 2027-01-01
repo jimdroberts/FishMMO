@@ -38,6 +38,7 @@ namespace FishMMO.Shared
 			{
 				TemplateID = item.Template.ID,
 				Seed = item.IsGenerated ? item.Generator.Seed : 0,
+				Dye = item.Dye,
 			};
 		}
 
@@ -98,7 +99,7 @@ namespace FishMMO.Shared
 			for (int slot = 0; slot < MercenaryRules.GearSlotCount; ++slot)
 			{
 				base.Component.Slots.TryGetValue((byte)slot, out MercenarySeenGearSlot seen);
-				mercenary.See((ItemSlot)slot, seen.TemplateID, seen.Seed);
+				mercenary.See((ItemSlot)slot, seen.TemplateID, seen.Seed, seen.Dye);
 			}
 		}
 #endif
@@ -112,6 +113,8 @@ namespace FishMMO.Shared
 		public int TemplateID;
 		/// <summary>Generation seed of the item (0 when not generated).</summary>
 		public int Seed;
+		/// <summary>The colour the item is dyed; 0 for its own colours.</summary>
+		public int Dye;
 	}
 
 	/// <summary>The gear a mercenary is seen in (<see cref="MercenarySeenGear"/>). The server alone writes it.</summary>

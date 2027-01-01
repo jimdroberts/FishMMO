@@ -13,6 +13,7 @@ using FishMMO.Server.Core;
 using FishMMO.Server.Core.World.SceneServer;
 using FishMMO.Server.Implementation;
 using FishMMO.Server.Implementation.World.SceneServer;
+using FishMMO.Shared;
 using NUnit.Framework;
 using LogAssert = FishMMO.UnitTests.Harness.LogAssert;
 
@@ -32,9 +33,9 @@ namespace FishMMO.UnitTests
 	{
 		#region Item snapshot content (H3)
 
-		private static CharacterItemData Row(long id, ItemContainerType container, int slot, int template = 7, int seed = 0, uint amount = 1, long version = 1)
+		private static CharacterItemData Row(long id, ItemContainerType container, int slot, int template = 7, int seed = 0, uint amount = 1, long version = 1, int dye = 0)
 		{
-			return new CharacterItemData(id, version, 18, container, template, slot, seed, amount);
+			return new CharacterItemData(id, version, 18, container, template, slot, seed, amount, dye);
 		}
 
 		private static readonly List<ItemContainerType> AllThree = new List<ItemContainerType>
@@ -66,12 +67,13 @@ namespace FishMMO.UnitTests
 				Row(5, ItemContainerType.Inventory, 0, template: 8, seed: 11, amount: 3),
 				Row(5, ItemContainerType.Inventory, 0, template: 7, seed: 12, amount: 3),
 				Row(5, ItemContainerType.Inventory, 0, template: 7, seed: 11, amount: 4),
+				Row(5, ItemContainerType.Inventory, 0, template: 7, seed: 11, amount: 3, dye: ItemDye.Pack(new UnityEngine.Color32(0, 0, 0, 255))),
 			};
 
 			foreach (CharacterItemData variant in variants)
 			{
 				LogAssert.IsFalse(ItemSnapshotContent.Matches(AllThree, confirmed, AllThree, new List<CharacterItemData> { variant }),
-					$"a change to id/container/slot/template/seed/amount must be written ({variant.ID}, {variant.Container}, {variant.Slot}, {variant.TemplateID}, {variant.Seed}, {variant.Amount})");
+					$"a change to id/container/slot/template/seed/amount/dye must be written ({variant.ID}, {variant.Container}, {variant.Slot}, {variant.TemplateID}, {variant.Seed}, {variant.Amount})");
 			}
 		}
 

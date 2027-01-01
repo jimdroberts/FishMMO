@@ -71,6 +71,28 @@ namespace FishMMO.UnitTests
 			}
 		}
 
+		/// <summary>One seed makes one name: the sellsword in town and the one hired are named by the same rules, title and length included.</summary>
+		[Test]
+		public void EveryKit_IsCalledTheSame_ForHireAndHired()
+		{
+			foreach (MercenaryBuilder.KitSpec spec in MercenaryBuilder.Kits)
+			{
+				GameObject hired = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectFiles.Path(MercenaryBuilder.MercenaryPath(spec)));
+				GameObject offered = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectFiles.Path(MercenaryBuilder.RecruiterPath(spec)));
+				LogAssert.IsNotNull(offered, $"{spec.Key}: the one for hire");
+				LogAssert.AreEqual(NamedBy(offered), NamedBy(hired), $"{spec.Key}: the same naming settings");
+				IGeneratedNameBearer before = offered.GetComponent<IGeneratedNameBearer>(), after = hired.GetComponent<IGeneratedNameBearer>();
+				LogAssert.IsNotNull(before, $"{spec.Key}: the one for hire has a say in its name");
+				LogAssert.IsNotNull(after, $"{spec.Key}: and so has the one hired");
+				LogAssert.AreEqual(before.NameProfession, after.NameProfession, $"{spec.Key}: the same work");
+				const string Long = "Bartholomew Featherstonehaugh, Keeper of the Northern Gate";
+				LogAssert.AreEqual(before.FitName(Long), after.FitName(Long), $"{spec.Key}: fitted alike");
+				LogAssert.AreEqual(MercenaryRules.CleanName(Long), after.FitName(Long), $"{spec.Key}: and as the party list and the database keep it");
+			}
+		}
+
+		private static string NamedBy(GameObject prefab) => JsonUtility.ToJson(prefab.GetComponent<SceneObjectNamer>().Settings);
+
 		/// <summary>A mercenary left behind comes back to its owner's side, as a pet does: the same follow state, with its hard leash on.</summary>
 		[Test]
 		public void EveryKit_FollowsByThePetRules_AndTeleportsToItsOwnerWhenLeftBehind()

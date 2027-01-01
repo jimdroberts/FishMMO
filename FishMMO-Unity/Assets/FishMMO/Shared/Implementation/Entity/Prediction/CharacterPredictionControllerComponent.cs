@@ -315,6 +315,37 @@ namespace FishMMO.Shared
 		/// <summary><see cref="CharacterAttributeResourceState.StaminaConsumedTick"/>.</summary>
 		public readonly NetworkMember<uint> StaminaConsumedTick = new(role: PredictionRole.Validate);
 
+		/// <summary>
+		/// How many ticks the server's clock is ahead of the input's own tick when it runs one, over
+		/// <see cref="LeadKnown"/>; 0 before it has run any. Written by the server (<see cref="TellServerLead"/>); it changes only
+		/// when the server comes to take the client's input sooner or later than before.
+		/// </summary>
+		public readonly NetworkMember<long> ServerLead = new();
+
+		/// <summary>Added to a lead that is known: any lead is possible, none among them, as the two clocks began apart.</summary>
+		private const long LeadKnown = 1L << 32;
+
+		/// <summary>Server: the lead of the input it has just run.</summary>
+		public void TellServerLead(uint lead)
+		{
+			long told = LeadKnown + lead;
+			if (ServerLead.Value != told)
+			{
+				ServerLead.Value = told;
+			}
+		}
+
+		/// <summary>
+		/// The controlling client: the server tick its input of <paramref name="inputTick"/> is run at, and so where lifts, ships
+		/// and doors stand for it, live and in a replay alike. False before the server has run any.
+		/// </summary>
+		public bool TryGetServerTick(uint inputTick, out uint serverTick)
+		{
+			long told = ServerLead.Value;
+			serverTick = unchecked(inputTick + (uint)(told - LeadKnown));
+			return told >= LeadKnown;
+		}
+
 		/// <summary>How far a predicted resource may be from the server's before it counts as a misprediction.</summary>
 		public const float ResourceResultTolerance = 0.001f;
 

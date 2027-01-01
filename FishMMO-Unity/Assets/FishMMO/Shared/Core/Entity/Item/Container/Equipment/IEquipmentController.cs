@@ -38,6 +38,11 @@ namespace FishMMO.Shared.Core
 		event Action<Item, ItemSlot> OnItemUnequipped;
 
 		/// <summary>
+		/// Fired on a client when a worn item changed colour where it is. Subscribers receive the item and the slot.
+		/// </summary>
+		event Action<Item, ItemSlot> OnItemDyed;
+
+		/// <summary>
 		/// Fired on the owner when a queued request has run in the replicate body, whether or not
 		/// it was applied. Arguments: the kind, the socket, the container the request named, the
 		/// container index (or -1 for an unequip), and whether the move happened.

@@ -1150,6 +1150,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 442b4a199c6b226afa554eddbf281f4c
+    m_Address: ItemIcon_Robe_T1_Chest
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 442f84a8e22c2a9e99c0b9774aea3fd6
     m_Address: ItemIcon_TestGloves
     m_ReadOnly: 0
@@ -1846,6 +1853,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 643454e2a246d5a32bbeb2ea705dd9f4
     m_Address: ItemIcon_RockOyster
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 646c8287fe130266d11b86aa4bc79ade
+    m_Address: ItemIcon_RippedClothRobe
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent
@@ -3741,6 +3755,13 @@ MonoBehaviour:
     - Client_Static_Permanent
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: ca0e9365ea09b3083016faeba2a9eb81
+    m_Address: ItemIcon_RippedClothCloak
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: cb1af12fa9eeb103d97fa517ce90a148
     m_Address: FishCaveWaterLife
     m_ReadOnly: 0
@@ -4579,6 +4600,13 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: f5a6b5cf068dc80ceacb179a649c88ba
     m_Address: FishSeaFloats
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Client_Static_Permanent
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f5db5d011f7b67768bc268097240fbe9
+    m_Address: ItemIcon_Cloak_T1_Shoulders
     m_ReadOnly: 0
     m_SerializedLabels:
     - Client_Static_Permanent

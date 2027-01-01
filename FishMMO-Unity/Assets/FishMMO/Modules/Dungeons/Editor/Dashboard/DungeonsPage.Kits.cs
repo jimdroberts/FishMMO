@@ -391,17 +391,29 @@ namespace FishMMO.Shared.Dungeons
 				Hand(services.Tools.Unpack, "Unpacked. Open the scene, move and exchange what you like, then come back and press \"Pack\"."));
 			Button pack = Press(row, "Pack", "Reads the pieces back, checks that the dungeon can still be finished, and makes it small again.", () =>
 				Hand(services.Tools.Pack, "Packed. Your changes are in the dungeon."));
+			Button forget = Press(row, "Forget my changes", "The next build makes the dungeon as the generator lays it.", () =>
+			{
+				if (services.Ask("Forget what you changed?", "The next build makes this dungeon as the generator lays it, without any piece, door, trap or spawner you changed. What you laid under " +
+					$"\"{DungeonLand.YoursName}\" stays.", "Forget it"))
+				{
+					services.Tools.Forget(design);
+					RefreshAll();
+					Say("dungeons-notice--good", "Forgotten. Press \"Build again\" to have it as the generator lays it.", null);
+				}
+			});
 			refreshers.Add(() =>
 			{
 				DungeonBuildState now = DungeonBuildStates.Of(design);
+				bool byHand = design != null && services.Tools.IsByHand != null && services.Tools.IsByHand(design);
+				forget.SetEnabled(services.Tools.Forget != null && byHand);
 				bool scene = now == DungeonBuildState.Built || now == DungeonBuildState.Changed, there = services.Tools.Unpack != null && services.Tools.Pack != null, open = Unpacked;
 				unpack.SetEnabled(there && scene && !open);
 				pack.SetEnabled(there && scene && open);
 				words.text = !there ? "Editing the pieces by hand is not part of this project yet."
 					: !scene ? "Build its scene first. Then you can take it apart into its prefabs, change them by hand and put it together again."
 					: open ? "It stands in its scene as separate prefabs. Move, exchange or remove them there, then press Pack."
-					: services.Tools.IsByHand != null && services.Tools.IsByHand(design) ? "You changed it by hand. Building it again loses that."
-					: "Take it apart into its prefabs to change single pieces by hand. Building it again takes such changes away.";
+					: byHand ? $"You changed it by hand{(design.Hand.Words != null ? $": {design.Hand.Words}" : string.Empty)}. Building it again keeps that."
+					: "Take it apart into its prefabs to change single pieces by hand. Doors, traps, creatures and other things can be changed in the scene at any time. Building it again keeps what you changed.";
 			});
 		}
 

@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Dust-Sailors' Port
     Form: 0
     Weight: 0.75
-    Share: 0.58
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Dust Sea - Cave
     Name: Below the Powder
     Form: 1
     Weight: 0.5
-    Share: 0.52
+    Share: 0.44
     Where: 0
   - Kit: Dungeons/Kit/Dust Sea - Open
     Name: Dust Swell
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Dust Sea - Open
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Dust Sea - Cave
@@ -162,12 +170,16 @@ MonoBehaviour:
       Style: 10
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Dust Sea - Open
@@ -217,22 +229,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Dust Sea - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Dust Sea - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Salt Flat - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -250,9 +270,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Powder deep enough to sail, over a world that was dry before it was still.
   - Entry: kits/Dungeons/Kit/Dust Sea - Built
-    Print: "Dungeons/Kit/Dust Sea - Built\xB7Dust-Sailors' Port\xB7Built\xB70.75\xB70.58\xB7Anywhere"
+    Print: "Dungeons/Kit/Dust Sea - Built\xB7Dust-Sailors' Port\xB7Built\xB70.75\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Dust Sea - Cave
-    Print: "Dungeons/Kit/Dust Sea - Cave\xB7Below the Powder\xB7Cave\xB70.5\xB70.52\xB7Anywhere"
+    Print: "Dungeons/Kit/Dust Sea - Cave\xB7Below the Powder\xB7Cave\xB70.5\xB70.44\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Dust Sea - Open
     Print: "Dungeons/Kit/Dust Sea - Open\xB7Dust Swell\xB7Open\xB70.75\xB70.4\xB7Start"
   - Entry: presets/Dead Calm
@@ -260,6 +280,6 @@ MonoBehaviour:
   - Entry: presets/Drowned Harbour
     Print: "Drowned Harbour\xB7The tide of dust came in over the piers and stopped at the third floor.\xB7Normal\xB71\xB7sand giant\xB7dust wraith,skeleton\xB7Store,Barracks\xB710\xB710\xB76\xB7Down\xB71\xB72\xB75\xB72\xB76\xB72\xB74\xB70.15\xB71.15\xB70\xB70.9\xB70\xB70\xB75.1\xB73|style Drowned|lifts 1|Dungeons/Kit/Dust Sea - Open\xB70.3\xB7Start\xB7Open|Dungeons/Kit/Dust Sea - Built\xB70.7\xB7Anywhere\xB7Built"
   - Entry: presets/The Drain
-    Print: "The Drain\xB7Everything that was ever dropped on this plain slides here in the end.\xB7Normal\xB71\xB7sand giant\xB7dust wraith,skeleton\xB7Chapel,Store,Den\xB78\xB75\xB79\xB7Down\xB70\xB72\xB76\xB74\xB70\xB71\xB73\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB75.1\xB73|style Monument|areas 1\xB7|Dungeons/Kit/Dust Sea - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Dust Sea - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Drain\xB7Everything that was ever dropped on this plain slides here in the end.\xB7Normal\xB71\xB7sand giant\xB7dust wraith,skeleton\xB7Chapel,Store,Den\xB78\xB75\xB79\xB7Down\xB70\xB72\xB76\xB74\xB70\xB71\xB73\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB75.1\xB73|style Monument|areas 2\xB7|Dungeons/Kit/Dust Sea - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Dust Sea - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Salt Flat - Built\xB70.4\xB7End\xB7Built"
   - Entry: presets/Wormwake
     Print: "Wormwake\xB7The furrow is fresh. It goes the same way.\xB7Normal\xB71\xB7sand worm\xB7sand worm,scorpion\xB7\xB714\xB71\xB76\xB7Down\xB70\xB71\xB70\xB71\xB74\xB73\xB70\xB70.05\xB71.45\xB70\xB70.7\xB73.3\xB70\xB70\xB72|style Rift|Dungeons/Kit/Dust Sea - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Dust Sea - Open\xB70.35\xB7Start\xB7Open"

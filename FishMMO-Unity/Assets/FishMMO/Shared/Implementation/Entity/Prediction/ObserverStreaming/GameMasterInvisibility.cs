@@ -21,7 +21,8 @@ namespace FishMMO.Shared
 	/// </para>
 	/// <para>
 	/// Keyed by the object, and cleared when the character despawns (the caller's job): characters are pooled, and a pooled
-	/// object reused by another player must not arrive hidden. Not persisted: a game master who relogs is visible again.
+	/// object reused by another player must not arrive hidden. The character itself remembers it
+	/// (<see cref="CharacterFlags.IsStaffHidden"/>) and is hidden again before it is spawned in its next scene.
 	/// </para>
 	/// </remarks>
 	public static class GameMasterInvisibility

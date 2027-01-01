@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Cold Archive
     Form: 0
     Weight: 0.75
-    Share: 0.55
+    Share: 0.5
     Where: 0
   - Kit: Dungeons/Kit/Nitrogen Ice Field - Cave
     Name: Convection Cells
     Form: 1
     Weight: 0.5
-    Share: 0.75
+    Share: 0.62
     Where: 0
   - Kit: Dungeons/Kit/Nitrogen Ice Field - Open
     Name: Pale Polygons
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 10
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Nitrogen Ice Field - Built
@@ -111,12 +115,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Nitrogen Ice Field - Cave
@@ -160,12 +168,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Nitrogen Ice Field - Open
@@ -209,22 +221,30 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Nitrogen Ice Field - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Nitrogen Ice Field - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Cryovolcanic Plain - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -242,9 +262,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Pale polygons, slowly turning over, too cold for anything one would call alive.
   - Entry: kits/Dungeons/Kit/Nitrogen Ice Field - Built
-    Print: "Dungeons/Kit/Nitrogen Ice Field - Built\xB7Cold Archive\xB7Built\xB70.75\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Nitrogen Ice Field - Built\xB7Cold Archive\xB7Built\xB70.75\xB70.5\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Nitrogen Ice Field - Cave
-    Print: "Dungeons/Kit/Nitrogen Ice Field - Cave\xB7Convection Cells\xB7Cave\xB70.5\xB70.75\xB7Anywhere"
+    Print: "Dungeons/Kit/Nitrogen Ice Field - Cave\xB7Convection Cells\xB7Cave\xB70.5\xB70.62\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Nitrogen Ice Field - Open
     Print: "Dungeons/Kit/Nitrogen Ice Field - Open\xB7Pale Polygons\xB7Open\xB70.5\xB70.42\xB7Anywhere"
   - Entry: presets/Honeycomb
@@ -254,4 +274,4 @@ MonoBehaviour:
   - Entry: presets/The Price of a Memory
     Print: "The Price of a Memory\xB7Ask the archive for one. It costs one of the same size.\xB7Normal\xB71\xB7mindreaver\xB7phantom,mirrorling\xB7Library,Study,Tomb\xB710\xB79\xB76\xB7Down\xB71\xB78\xB71\xB72\xB70\xB71\xB70\xB70.5\xB71.05\xB70\xB70.15\xB70\xB70\xB70\xB70|style Vault|lifts 1|Dungeons/Kit/Nitrogen Ice Field - Built\xB71\xB7Anywhere\xB7Built"
   - Entry: presets/Under the Turning Ice
-    Print: "Under the Turning Ice\xB7One polygon turned over with a hall on its back.\xB7Normal\xB71\xB7unicorn\xB7ice golem,wisp\xB7Chapel,Store,Den\xB712\xB76\xB76\xB7Down\xB72\xB76\xB73\xB71\xB74\xB73\xB71\xB70.1\xB71\xB70.4\xB70.7\xB73.1\xB70\xB70\xB73|style Cavern|lifts 2|areas 1\xB7|Dungeons/Kit/Nitrogen Ice Field - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Nitrogen Ice Field - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "Under the Turning Ice\xB7One polygon turned over with a hall on its back.\xB7Normal\xB71\xB7unicorn\xB7ice golem,wisp\xB7Chapel,Store,Den\xB712\xB76\xB76\xB7Down\xB72\xB76\xB73\xB71\xB74\xB73\xB71\xB70.1\xB71\xB70.4\xB70.7\xB73.1\xB70\xB70\xB73|style Cavern|lifts 2|areas 2\xB7|Dungeons/Kit/Nitrogen Ice Field - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Nitrogen Ice Field - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Cryovolcanic Plain - Cave\xB70.4\xB7End\xB7Cave"

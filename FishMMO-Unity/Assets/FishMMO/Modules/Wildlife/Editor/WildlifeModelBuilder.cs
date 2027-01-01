@@ -22,8 +22,8 @@ namespace FishMMO.Shared
 		/// </summary>
 		public float ShadowLift;
 
-		/// <summary>How glossy its hide is. Fur is close to matt: glossier, its underside mirrors the sky at a grazing angle.</summary>
-		public float Smoothness = 0.05f;
+		/// <summary>What most of it is made of, which its surface goes by when it is first made (<see cref="ModelSurface"/>).</summary>
+		public ModelMatter Surface = ModelMatter.Fur;
 
 		public string Folder => $"Assets/Prefabs/Client/Models/{Name}";
 		public string ModelPath => $"{Folder}/{Name}.fbx";
@@ -134,7 +134,7 @@ namespace FishMMO.Shared
 			material.SetTexture("_BaseMap", texture);
 			material.SetTexture("_MainTex", texture);
 			material.SetFloat("_FishShadowLift", spec.ShadowLift);
-			material.SetFloat("_Smoothness", spec.Smoothness);
+			ModelSurface.Dress(material, spec.TexturePath, spec.Surface);
 			EditorUtility.SetDirty(material);
 
 			var clips = new Dictionary<string, AnimationClip>();

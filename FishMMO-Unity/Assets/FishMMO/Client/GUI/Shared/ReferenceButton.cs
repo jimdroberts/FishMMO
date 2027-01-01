@@ -36,6 +36,10 @@ namespace FishMMO.Client
 		/// Never sent on the wire: <c>HotkeyData.Type</c> carries the resolved binding's type.
 		/// </remarks>
 		Hotkey,
+		/// <summary>
+		/// Reference to an appearance slot: an item worn for its looks.
+		/// </summary>
+		Appearance,
 	}
 
 	/// <summary>

@@ -1,6 +1,7 @@
 ﻿using FishMMO.Shared.Core;
 using UnityEngine;
 using UnityEngine.Serialization;
+using FishMMO.Shared.Weather;
 
 namespace FishMMO.Shared
 {
@@ -118,6 +119,13 @@ namespace FishMMO.Shared
 			base.OnStartServer();
 
 			ServerObjectCaps.TransientStarted(this, evictable: true, ref transientCap);
+		}
+
+		/// <summary>A drop lies where it fell for a while and is taken: it carries its own snow, not the ground's.</summary>
+		public override void OnStartClient()
+		{
+			base.OnStartClient();
+			CarriedSnow.Begin(transform);
 		}
 
 		/// <summary>

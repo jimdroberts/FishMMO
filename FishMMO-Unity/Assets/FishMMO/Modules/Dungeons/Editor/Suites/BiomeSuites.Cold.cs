@@ -46,7 +46,7 @@ namespace FishMMO.Shared.Dungeons
 				.Built("Winter Court", "Polished floors, tall panes of ice, and never a footprint.", KitShape.Palace, SuiteAir.Frost(0.7f).Lit("2C3A46"), 0.05f, "Crystals, Icicles", "Library, Chapel, Study, Armoury", "None", "CFEFFF").Shapes(KitShape.Ice, KitShape.Usual, KitShape.Palace)
 				.Cave("Under-Palace", "The servants' ways: raw ice, and what the court would rather forget.", KitShape.Ice, SuiteAir.BlueIce(0.05f), 0.3f, "Icicles, Bones", "Store, Den")
 				.Open("Snow Garden", "Clipped hedges of frost round a frozen fountain.", KitShape.Ice, SuiteAir.Snowfall(0.25f).And(DungeonMotes.FrostGlitter(0.4f)), 0.1f, "SnowDrift, Crystals, Crystals", "Chapel")
-				.Preset("The Empty Feast", "Up through the state rooms to a table laid for hundreds.", "sanctum 11 6 7, monument, champions 3, fits 5.7, boss 6.5", "built 80, open 20 middle; 2", "frost giant, frostkin > elder giant", "Library, Chapel, Armoury")
+				.Preset("The Empty Feast", "Up through the state rooms to a table laid for hundreds.", "sanctum 11 6 7, monument, champions 3, fits 5.7, boss 6.5, close 0.25", "built 80, open 20 middle; 2", "frost giant, frostkin > elder giant", "Library, Chapel, Armoury")
 				.Preset("Servants' Stair", "In at the kitchens, up behind the walls, out behind the throne.", "climb 13 5 9, shaft, vistas 4, secrets 6, boss 3.1", "cave 55 start, built 45 end; 2", "frostsprite, frostling > ice golem", "Store, Study")
 				.Preset("Garden of Glass", "A walk among frozen trees, and gardeners who mind the grass.", "grounds 8 4 3, court, loops 6, traps 0.4, fits 2.9", "open 70 end, built 30; 3", "frostsprite, ice elemental > unicorn");
 

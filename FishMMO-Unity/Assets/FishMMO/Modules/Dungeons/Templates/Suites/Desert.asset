@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Sand Kings' Tomb
     Form: 0
     Weight: 0.75
-    Share: 0.6
+    Share: 0.55
     Where: 0
   - Kit: Dungeons/Kit/Desert - Cave
     Name: Wind Slots
     Form: 1
     Weight: 0.75
-    Share: 0.48
+    Share: 0.39
     Where: 0
   - Kit: Dungeons/Kit/Desert - Open
     Name: Among the Dunes
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Desert - Built
@@ -115,12 +119,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Desert - Cave
@@ -164,12 +172,16 @@ MonoBehaviour:
       Style: 8
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Desert - Open
@@ -219,22 +231,30 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Desert - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Desert - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Lava Tube - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -252,9 +272,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Tombs cut in Nubian stone, and the sand always coming in after.
   - Entry: kits/Dungeons/Kit/Desert - Built
-    Print: "Dungeons/Kit/Desert - Built\xB7Sand Kings' Tomb\xB7Built\xB70.75\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Desert - Built\xB7Sand Kings' Tomb\xB7Built\xB70.75\xB70.55\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Desert - Cave
-    Print: "Dungeons/Kit/Desert - Cave\xB7Wind Slots\xB7Cave\xB70.75\xB70.48\xB7Anywhere"
+    Print: "Dungeons/Kit/Desert - Cave\xB7Wind Slots\xB7Cave\xB70.75\xB70.39\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Desert - Open
     Print: "Dungeons/Kit/Desert - Open\xB7Among the Dunes\xB7Open\xB70.5\xB70.37\xB7Anywhere"
   - Entry: presets/City under the Erg
@@ -262,6 +282,6 @@ MonoBehaviour:
   - Entry: presets/Slot Canyon
     Print: "Slot Canyon\xB7One can touch both walls. Something has scratched them higher up.\xB7Normal\xB71\xB7giant serpent\xB7sandstrider,scorpion\xB7\xB712\xB74\xB76\xB7Down\xB71\xB70\xB71\xB72\xB73\xB71\xB77\xB70.15\xB71.1\xB70\xB70.75\xB70\xB70\xB70\xB73|style Rift|Dungeons/Kit/Desert - Cave\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Desert - Open\xB70.3\xB7End\xB7Open"
   - Entry: presets/The King's Whole Country
-    Print: "The King's Whole Country\xB7He wanted it with him. All of it.\xB7Normal\xB71\xB7sand golem\xB7dust wraith,mummy\xB7Chapel,Store,Den\xB712\xB74\xB78\xB7Down\xB72\xB76\xB75\xB73\xB74\xB71\xB73\xB70.3\xB71\xB70.4\xB70.7\xB70\xB70\xB73\xB73|style Shaft|lifts 2|areas 1\xB7|Dungeons/Kit/Desert - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Desert - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The King's Whole Country\xB7He wanted it with him. All of it.\xB7Normal\xB71\xB7sand golem\xB7dust wraith,mummy\xB7Chapel,Store,Den\xB712\xB74\xB78\xB7Down\xB72\xB76\xB75\xB73\xB74\xB71\xB73\xB70.3\xB71\xB70.4\xB70.7\xB70\xB70\xB73\xB73|style Shaft|lifts 2|areas 2\xB7|Dungeons/Kit/Desert - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Desert - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Lava Tube - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/Tomb of the Sand King
     Print: "Tomb of the Sand King\xB7Down past the false tomb and the second false tomb.\xB7Normal\xB71\xB7mummy\xB7mummy,skeleton\xB7Tomb,Chapel,Store\xB711\xB76\xB77\xB7Down\xB74\xB75\xB71\xB72\xB70\xB71\xB70\xB70.8\xB70.9\xB70\xB70.25\xB70\xB70\xB70\xB71|style Monument|lifts 1|Dungeons/Kit/Desert - Built\xB70.9\xB7Anywhere\xB7Built|Dungeons/Kit/Desert - Cave\xB70.1\xB7Secret\xB7Cave"

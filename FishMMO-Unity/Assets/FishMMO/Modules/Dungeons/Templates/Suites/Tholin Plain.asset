@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Red Dome
     Form: 0
     Weight: 0.75
-    Share: 0.51
+    Share: 0.43
     Where: 0
   - Kit: Dungeons/Kit/Tholin Plain - Cave
     Name: Soft Red Halls
     Form: 1
     Weight: 0.75
-    Share: 0.56
+    Share: 0.51
     Where: 0
   - Kit: Dungeons/Kit/Tholin Plain - Open
     Name: Red Drift Plain
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 10
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Tholin Plain - Built
@@ -115,12 +119,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Tholin Plain - Cave
@@ -160,12 +168,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Tholin Plain - Open
@@ -213,22 +225,30 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Tholin Plain - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Tholin Plain - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Methane Lake - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -246,9 +266,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Rust-red tar snow on ice as hard as granite.
   - Entry: kits/Dungeons/Kit/Tholin Plain - Built
-    Print: "Dungeons/Kit/Tholin Plain - Built\xB7Red Dome\xB7Built\xB70.75\xB70.51\xB7Anywhere"
+    Print: "Dungeons/Kit/Tholin Plain - Built\xB7Red Dome\xB7Built\xB70.75\xB70.43\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Tholin Plain - Cave
-    Print: "Dungeons/Kit/Tholin Plain - Cave\xB7Soft Red Halls\xB7Cave\xB70.75\xB70.56\xB7Anywhere"
+    Print: "Dungeons/Kit/Tholin Plain - Cave\xB7Soft Red Halls\xB7Cave\xB70.75\xB70.51\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Tholin Plain - Open
     Print: "Dungeons/Kit/Tholin Plain - Open\xB7Red Drift Plain\xB7Open\xB70.25\xB70.75\xB7Anywhere"
   - Entry: presets/Give and Take
@@ -258,4 +278,4 @@ MonoBehaviour:
   - Entry: presets/Something Growing in the Dome
     Print: "Something Growing in the Dome\xB7The first door was barred from within, and grown over from within.\xB7Normal\xB71\xB7blightbloom\xB7sporeling,flesh weaver\xB7Study,Study,Library\xB79\xB77\xB74\xB7Wander\xB73\xB72\xB74\xB72\xB70\xB73\xB70\xB70.25\xB70.9\xB70\xB70.55\xB70\xB70\xB70\xB71|style Vault|lifts 1|Dungeons/Kit/Tholin Plain - Built\xB70.7\xB7Anywhere\xB7Built|Dungeons/Kit/Tholin Plain - Cave\xB70.3\xB7End\xB7Cave"
   - Entry: presets/The Red Vault
-    Print: "The Red Vault\xB7Tar snow on the roof, and under the roof, no tar, no snow.\xB7Normal\xB71\xB7blightbloom\xB7sporeling,flesh weaver\xB7Chapel,Store,Den\xB710\xB76\xB76\xB7Down\xB70\xB74\xB75\xB71\xB74\xB71\xB75\xB70.1\xB71\xB70.2\xB70.7\xB70\xB70\xB70\xB73|style Cavern|areas 1\xB7|Dungeons/Kit/Tholin Plain - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Tholin Plain - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Red Vault\xB7Tar snow on the roof, and under the roof, no tar, no snow.\xB7Normal\xB71\xB7blightbloom\xB7sporeling,flesh weaver\xB7Chapel,Store,Den\xB710\xB76\xB76\xB7Down\xB70\xB74\xB75\xB71\xB74\xB71\xB75\xB70.1\xB71\xB70.2\xB70.7\xB70\xB70\xB70\xB73|style Cavern|areas 2\xB7|Dungeons/Kit/Tholin Plain - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Tholin Plain - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Methane Lake - Built\xB70.4\xB7End\xB7Built"

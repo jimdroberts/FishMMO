@@ -479,6 +479,7 @@ namespace FishMMO.Shared
 			}
 			bool beforeWake = !character.gameObject.activeInHierarchy;
 			int firstSystemComponents = beforeWake ? CountFirstSystemComponents(character) : 0;
+			int room = beforeWake ? FirstSystemRoom(character, firstSystemComponents) : 0;
 			foreach (Type part in PartsFor(character.GetType()))
 			{
 				if (character.GetComponent(part) != null)
@@ -495,7 +496,7 @@ namespace FishMMO.Shared
 				{
 					continue;
 				}
-				if (firstSystemComponents + components <= NetworkSystem.MaximumComponentCount)
+				if (firstSystemComponents + components <= room)
 				{
 					behaviour.TrySetSystemLink(SystemLink.First);
 					firstSystemComponents += components;
@@ -505,6 +506,31 @@ namespace FishMMO.Shared
 					behaviour.TrySetSystemLink(SystemLink.Self);
 				}
 			}
+		}
+
+		/// <summary>
+		/// How many components may share <paramref name="character"/>'s first system: all it holds, when everything fits.
+		/// </summary>
+		/// <remarks>
+		/// The first system is the one of whichever script wakes first, and what is shared is added to that. Once a part takes a
+		/// system of its own, that can be the part's, whose own components then stand in it as well: room is left for them, or
+		/// the last part to share finds none and is never linked.
+		/// </remarks>
+		private static int FirstSystemRoom(BaseCharacter character, int alreadyThere)
+		{
+			int total = alreadyThere;
+			int largest = 0;
+			foreach (Type part in PartsFor(character.GetType()))
+			{
+				if (character.GetComponent(part) != null)
+				{
+					continue;
+				}
+				int components = DeclaredComponentCount(part);
+				total += components;
+				largest = Math.Max(largest, components);
+			}
+			return total <= NetworkSystem.MaximumComponentCount ? NetworkSystem.MaximumComponentCount : NetworkSystem.MaximumComponentCount - largest;
 		}
 
 		/// <summary>The components the scripts already on <paramref name="character"/> add to its first system.</summary>

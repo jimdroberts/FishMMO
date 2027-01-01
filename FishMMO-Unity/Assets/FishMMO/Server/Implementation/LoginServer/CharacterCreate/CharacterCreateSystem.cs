@@ -1060,7 +1060,8 @@ namespace FishMMO.Server.Implementation.LoginServer
 					templateID: itemTemplate.TemplateID,
 					slot: itemTemplate.Slot,
 					seed: 0,
-					amount: 1
+					amount: 1,
+					dye: ItemDye.None
 				));
 			}
 
@@ -1095,7 +1096,8 @@ namespace FishMMO.Server.Implementation.LoginServer
 					seed: itemTemplate.Seed,
 					// 1, like the starting inventory rows: Item.Initialize skips the stack component
 					// for amount 0, so a stackable starting item would have loaded unstacked.
-					amount: 1
+					amount: 1,
+					dye: ItemDye.None
 				));
 			}
 

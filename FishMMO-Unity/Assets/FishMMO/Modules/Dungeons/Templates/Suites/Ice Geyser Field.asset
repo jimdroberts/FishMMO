@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Plume Watchers' House
     Form: 0
     Weight: 0.5
-    Share: 0.7
+    Share: 0.58
     Where: 0
   - Kit: Dungeons/Kit/Ice Geyser Field - Cave
     Name: Vent Shafts
     Form: 1
     Weight: 1
-    Share: 0.41
+    Share: 0.37
     Where: 0
   - Kit: Dungeons/Kit/Ice Geyser Field - Open
     Name: Curtain Field
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Geyser Field - Cave
@@ -109,12 +113,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Geyser Field - Open
@@ -158,12 +166,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Geyser Field - Built
@@ -213,22 +225,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Ice Geyser Field - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Ice Geyser Field - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Subsurface Ocean Vent - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -246,9 +266,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Cracks that throw the sea at the sky.
   - Entry: kits/Dungeons/Kit/Ice Geyser Field - Built
-    Print: "Dungeons/Kit/Ice Geyser Field - Built\xB7Plume Watchers' House\xB7Built\xB70.5\xB70.7\xB7Anywhere"
+    Print: "Dungeons/Kit/Ice Geyser Field - Built\xB7Plume Watchers' House\xB7Built\xB70.5\xB70.58\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ice Geyser Field - Cave
-    Print: "Dungeons/Kit/Ice Geyser Field - Cave\xB7Vent Shafts\xB7Cave\xB71\xB70.41\xB7Anywhere"
+    Print: "Dungeons/Kit/Ice Geyser Field - Cave\xB7Vent Shafts\xB7Cave\xB71\xB70.37\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Ice Geyser Field - Open
     Print: "Dungeons/Kit/Ice Geyser Field - Open\xB7Curtain Field\xB7Open\xB70.5\xB70.47\xB7Anywhere"
   - Entry: presets/Between Two Breaths
@@ -258,4 +278,4 @@ MonoBehaviour:
   - Entry: presets/The Shining Curtains
     Print: "The Shining Curtains\xB7Walls of light, with doors in them if one is quick.\xB7Normal\xB71\xB7celestial\xB7ice wraith,frostsprite\xB7\xB711\xB74\xB73\xB7Wander\xB72\xB72\xB75\xB70\xB70\xB71\xB77\xB70.35\xB71.3\xB70\xB70.3\xB70\xB70\xB70\xB72|style Rift|Dungeons/Kit/Ice Geyser Field - Open\xB70.75\xB7Anywhere\xB7Open|Dungeons/Kit/Ice Geyser Field - Cave\xB70.25\xB7End\xB7Cave"
   - Entry: presets/The Well of the Jets
-    Print: "The Well of the Jets\xB7Between two of them it is very quiet, and one can hear the sea.\xB7Normal\xB71\xB7water elemental\xB7undine,frostsprite\xB7Chapel,Store,Den\xB710\xB710\xB79\xB7Down\xB70\xB74\xB74\xB74\xB74\xB71\xB74\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Monument|areas 1\xB7|Dungeons/Kit/Ice Geyser Field - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Ice Geyser Field - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Well of the Jets\xB7Between two of them it is very quiet, and one can hear the sea.\xB7Normal\xB71\xB7water elemental\xB7undine,frostsprite\xB7Chapel,Store,Den\xB710\xB710\xB79\xB7Down\xB70\xB74\xB74\xB74\xB74\xB71\xB74\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Monument|areas 2\xB7|Dungeons/Kit/Ice Geyser Field - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Ice Geyser Field - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Subsurface Ocean Vent - Built\xB70.4\xB7End\xB7Built"

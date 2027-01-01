@@ -40,6 +40,10 @@ namespace FishMMO.Database.Npgsql.Entities
 				.IsRequired()
 				.HasDefaultValue(1u);
 
+			builder.Property(e => e.Dye)
+				.IsRequired()
+				.HasDefaultValue(0);
+
 			/* One item per slot per container per character.
 			 *
 			 * A UNIQUE INDEX rather than a UNIQUE CONSTRAINT, and it is NOT the upsert's conflict

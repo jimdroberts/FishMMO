@@ -23,6 +23,8 @@ namespace FishMMO.Shared.Dungeons
 		public readonly float[] Gloss;
 		/// <summary>Stands for "which stone": a number of its own for each, 0..1.</summary>
 		private readonly float[] stone;
+		/// <summary>How much of what one sees is bare metal; null for what is none.</summary>
+		private float[] metal;
 		private readonly int seed;
 		/// <summary>Rubbed smooth: no strokes and no pits.</summary>
 		private bool polished;

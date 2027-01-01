@@ -28,6 +28,7 @@ namespace FishMMO.Database.Npgsql.Services.Interfaces
 		/// <param name="itemAttachmentTemplateID">The attached item template ID (0 for none).</param>
 		/// <param name="itemAttachmentSeed">The attached item seed (0 for none).</param>
 		/// <param name="itemAttachmentAmount">The attached item amount (0 for none).</param>
+		/// <param name="itemAttachmentDye">The attached item's packed dye (0 for its own colours).</param>
 		/// <param name="currencyAttachment">The attached currency amount (0 for none).</param>
 		/// <param name="incomingVersion">The authoritative, monotonic version for this persist operation.</param>
 		/// <param name="cancellationToken">Token to cancel the operation.</param>
@@ -49,6 +50,7 @@ namespace FishMMO.Database.Npgsql.Services.Interfaces
 			int itemAttachmentTemplateID,
 			int itemAttachmentSeed,
 			uint itemAttachmentAmount,
+			int itemAttachmentDye,
 			int currencyAttachment,
 			long incomingVersion,
 			CancellationToken cancellationToken = default);

@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Drowned Shrine
     Form: 0
     Weight: 0.75
-    Share: 0.41
+    Share: 0.37
     Where: 0
   - Kit: Dungeons/Kit/Swamp Cave - Cave
     Name: Slime Curtains
     Form: 1
     Weight: 1
-    Share: 0.6
+    Share: 0.53
     Where: 0
   - Kit: Dungeons/Kit/Swamp Cave - Open
     Name: Flooded Sink
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp Cave - Cave
@@ -109,12 +113,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp Cave - Built
@@ -162,12 +170,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp Cave - Cave
@@ -216,22 +228,30 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Swamp Cave - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Swamp Cave - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Abyss - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -250,9 +270,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Limestone the swamp drains into and does not always leave.
   - Entry: kits/Dungeons/Kit/Swamp Cave - Built
-    Print: "Dungeons/Kit/Swamp Cave - Built\xB7Drowned Shrine\xB7Built\xB70.75\xB70.41\xB7Anywhere"
+    Print: "Dungeons/Kit/Swamp Cave - Built\xB7Drowned Shrine\xB7Built\xB70.75\xB70.37\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Swamp Cave - Cave
-    Print: "Dungeons/Kit/Swamp Cave - Cave\xB7Slime Curtains\xB7Cave\xB71\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Swamp Cave - Cave\xB7Slime Curtains\xB7Cave\xB71\xB70.53\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Swamp Cave - Open
     Print: "Dungeons/Kit/Swamp Cave - Open\xB7Flooded Sink\xB7Open\xB70.5\xB70.17\xB7Start"
   - Entry: presets/Slow Drain
@@ -262,4 +282,4 @@ MonoBehaviour:
   - Entry: presets/Toad Mother
     Print: "Toad Mother\xB7Down where it is warm and wet, and everything looks up.\xB7Normal\xB71\xB7giant toad\xB7giant toad,frogfolk\xB7\xB710\xB75\xB76\xB7Down\xB70\xB72\xB72\xB71\xB76\xB72\xB72\xB70.05\xB71.4\xB70\xB70.7\xB70\xB70\xB70\xB71|style Cavern|Dungeons/Kit/Swamp Cave - Cave\xB70.85\xB7Anywhere\xB7Cave|Dungeons/Kit/Swamp Cave - Open\xB70.15\xB7Start\xB7Open"
   - Entry: presets/Where It Drains To
-    Print: "Where It Drains To\xB7It does not always leave. This is what keeps it.\xB7Normal\xB71\xB7slime king\xB7ooze,slime,troglodyte\xB7Chapel,Store,Den\xB711\xB79\xB76\xB7Down\xB72\xB75\xB74\xB71\xB72\xB73\xB74\xB70.1\xB71\xB70.4\xB70.7\xB70\xB70\xB70\xB73|style Cavern|lifts 2|areas 1\xB7|Dungeons/Kit/Swamp Cave - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Swamp Cave - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "Where It Drains To\xB7It does not always leave. This is what keeps it.\xB7Normal\xB71\xB7slime king\xB7ooze,slime,troglodyte\xB7Chapel,Store,Den\xB711\xB79\xB76\xB7Down\xB72\xB75\xB74\xB71\xB72\xB73\xB74\xB70.1\xB71\xB70.4\xB70.7\xB70\xB70\xB70\xB73|style Cavern|lifts 2|areas 2\xB7|Dungeons/Kit/Swamp Cave - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Swamp Cave - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Abyss - Cave\xB70.4\xB7End\xB7Cave"

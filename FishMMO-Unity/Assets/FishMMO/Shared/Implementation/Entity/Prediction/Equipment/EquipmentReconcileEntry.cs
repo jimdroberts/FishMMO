@@ -39,6 +39,11 @@ namespace FishMMO.Shared
 		/// </para>
 		/// </remarks>
 		public long ItemID;
+		/// <summary>
+		/// The colour the item is dyed, for an item that has to be built from the entry. Not part of the checksum or of
+		/// equality: a dye is not predicted, so one that differs is no reason to replay.
+		/// </summary>
+		public int Dye;
 
 		/// <summary>Returns true if this entry matches the other entry on all fields.</summary>
 		/// <param name="other">The other entry to compare.</param>

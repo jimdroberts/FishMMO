@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Whalebone Barrow
     Form: 0
     Weight: 0.75
-    Share: 0.51
+    Share: 0.47
     Where: 0
   - Kit: Dungeons/Kit/Tundra - Cave
     Name: Frost Cellars
     Form: 1
     Weight: 0.75
-    Share: 0.5
+    Share: 0.41
     Where: 0
   - Kit: Dungeons/Kit/Tundra - Open
     Name: Ring Ground
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Tundra - Built
@@ -114,12 +118,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Tundra - Cave
@@ -163,12 +171,16 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Tundra - Open
@@ -216,22 +228,30 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Tundra - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Tundra - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Permanent Ice - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -249,9 +269,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Barrows of whale rib and turf on ground that never thaws below the knee.
   - Entry: kits/Dungeons/Kit/Tundra - Built
-    Print: "Dungeons/Kit/Tundra - Built\xB7Whalebone Barrow\xB7Built\xB70.75\xB70.51\xB7Anywhere"
+    Print: "Dungeons/Kit/Tundra - Built\xB7Whalebone Barrow\xB7Built\xB70.75\xB70.47\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Tundra - Cave
-    Print: "Dungeons/Kit/Tundra - Cave\xB7Frost Cellars\xB7Cave\xB70.75\xB70.5\xB7Anywhere"
+    Print: "Dungeons/Kit/Tundra - Cave\xB7Frost Cellars\xB7Cave\xB70.75\xB70.41\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Tundra - Open
     Print: "Dungeons/Kit/Tundra - Open\xB7Ring Ground\xB7Open\xB70.5\xB70.47\xB7Anywhere"
   - Entry: presets/Hunters' Circle
@@ -261,4 +281,4 @@ MonoBehaviour:
   - Entry: presets/Thaw Pits
     Print: "Thaw Pits\xB7The ground gives under foot, and under that there is another floor.\xB7Normal\xB71\xB7bog troll\xB7frostkin,giant rat\xB7\xB711\xB76\xB77\xB7Wander\xB70\xB73\xB77\xB71\xB77\xB71\xB70\xB70.2\xB70.75\xB70\xB70.5\xB70\xB70\xB72.9\xB73|style Cavern|Dungeons/Kit/Tundra - Cave\xB70.7\xB7Anywhere\xB7Cave|Dungeons/Kit/Tundra - Open\xB70.3\xB7Start\xB7Open"
   - Entry: presets/The Whale's Barrow
-    Print: "The Whale's Barrow\xB7They did not carry it here. They built the shore where it lay.\xB7Normal\xB71\xB7great elk\xB7wight,frost wolf\xB7Chapel,Store,Den\xB712\xB78\xB78\xB7Down\xB72\xB76\xB75\xB73\xB74\xB71\xB75\xB70.3\xB71\xB70.4\xB70.7\xB70\xB70\xB70\xB73|style Shaft|lifts 2|areas 1\xB7|Dungeons/Kit/Tundra - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Tundra - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Whale's Barrow\xB7They did not carry it here. They built the shore where it lay.\xB7Normal\xB71\xB7great elk\xB7wight,frost wolf\xB7Chapel,Store,Den\xB712\xB78\xB78\xB7Down\xB72\xB76\xB75\xB73\xB74\xB71\xB75\xB70.3\xB71\xB70.4\xB70.7\xB70\xB70\xB70\xB73|style Shaft|lifts 2|areas 2\xB7|Dungeons/Kit/Tundra - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Tundra - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Permanent Ice - Cave\xB70.4\xB7End\xB7Cave"

@@ -12,5 +12,7 @@ namespace FishMMO.Shared.Dungeons
 		/// <summary>The dungeon's kit and its slot; a slot of 0 marks the holder of a room's pieces.</summary>
 		public int Kit, Slot;
 		public int Space;
+		/// <summary>Which of the dungeon's pieces it was when it was taken apart, counted from 1; 0 for one that somebody added. A copy of a piece says the same as the piece.</summary>
+		public int Made;
 	}
 }

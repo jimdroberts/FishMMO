@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Smugglers' Cellars
     Form: 0
     Weight: 0.75
-    Share: 0.61
+    Share: 0.53
     Where: 0
   - Kit: Dungeons/Kit/Rocky Coast - Cave
     Name: Sea Caves
     Form: 1
     Weight: 0.75
-    Share: 0.55
+    Share: 0.49
     Where: 0
   - Kit: Dungeons/Kit/Rocky Coast - Open
     Name: Storm Cove
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rocky Coast - Built
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 7
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rocky Coast - Open
@@ -170,12 +178,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rocky Coast - Cave
@@ -219,22 +231,30 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Rocky Coast - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Rocky Coast - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Underwater Canyon - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -252,9 +272,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Smugglers' stairs, sea caves and a light that has been dark for years.
   - Entry: kits/Dungeons/Kit/Rocky Coast - Built
-    Print: "Dungeons/Kit/Rocky Coast - Built\xB7Smugglers' Cellars\xB7Built\xB70.75\xB70.61\xB7Anywhere"
+    Print: "Dungeons/Kit/Rocky Coast - Built\xB7Smugglers' Cellars\xB7Built\xB70.75\xB70.53\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Rocky Coast - Cave
-    Print: "Dungeons/Kit/Rocky Coast - Cave\xB7Sea Caves\xB7Cave\xB70.75\xB70.55\xB7Anywhere"
+    Print: "Dungeons/Kit/Rocky Coast - Cave\xB7Sea Caves\xB7Cave\xB70.75\xB70.49\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Rocky Coast - Open
     Print: "Dungeons/Kit/Rocky Coast - Open\xB7Storm Cove\xB7Open\xB70.75\xB70.16\xB7Start"
   - Entry: presets/Blowhole
@@ -264,4 +284,4 @@ MonoBehaviour:
   - Entry: presets/The Dark Light
     Print: "The Dark Light\xB7Up the lighthouse. Something up there prefers it off.\xB7Normal\xB71\xB7siren\xB7drowned one,wraith\xB7Study,Store\xB714\xB74\xB710\xB7Up\xB71\xB71\xB71\xB73\xB72\xB72\xB710\xB70.2\xB70.85\xB70\xB70.4\xB70\xB70\xB70\xB71|style Shaft|lifts 4|Dungeons/Kit/Rocky Coast - Built\xB70.85\xB7Anywhere\xB7Built|Dungeons/Kit/Rocky Coast - Open\xB70.15\xB7Start\xB7Open"
   - Entry: presets/The Smugglers' Cathedral
-    Print: "The Smugglers' Cathedral\xB7They only ever found the porch, and that made them rich.\xB7Normal\xB71\xB7siren\xB7drowned one,wraith\xB7Chapel,Store,Den\xB712\xB79\xB78\xB7Down\xB70\xB76\xB75\xB73\xB73\xB72\xB72\xB70.3\xB71\xB70.2\xB70.7\xB70\xB70\xB70\xB73|style Shaft|areas 1\xB7|Dungeons/Kit/Rocky Coast - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Rocky Coast - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Smugglers' Cathedral\xB7They only ever found the porch, and that made them rich.\xB7Normal\xB71\xB7siren\xB7drowned one,wraith\xB7Chapel,Store,Den\xB712\xB79\xB78\xB7Down\xB70\xB76\xB75\xB73\xB73\xB72\xB72\xB70.3\xB71\xB70.2\xB70.7\xB70\xB70\xB70\xB73|style Shaft|areas 2\xB7|Dungeons/Kit/Rocky Coast - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Rocky Coast - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Underwater Canyon - Built\xB70.4\xB7End\xB7Built"

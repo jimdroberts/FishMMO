@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Drovers' Cellars
     Form: 0
     Weight: 0.5
-    Share: 0.6
-    Where: 0
+    Share: 0.48
+    Where: 1
   - Kit: Dungeons/Kit/Alpine Meadow - Cave
     Name: Sheep Hole
     Form: 1
     Weight: 1
-    Share: 0.42
+    Share: 0.38
     Where: 0
   - Kit: Dungeons/Kit/Alpine Meadow - Open
     Name: Flower Basin
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Alpine Meadow - Built
@@ -115,12 +119,16 @@ MonoBehaviour:
       Style: 8
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Alpine Meadow - Open
@@ -168,12 +176,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Alpine Meadow - Cave
@@ -219,22 +231,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Alpine Meadow - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Alpine Meadow - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Karst - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -252,9 +272,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Summer farms, sheep holes and pale ribs of dolomite over flowers.
   - Entry: kits/Dungeons/Kit/Alpine Meadow - Built
-    Print: "Dungeons/Kit/Alpine Meadow - Built\xB7Drovers' Cellars\xB7Built\xB70.5\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Alpine Meadow - Built\xB7Drovers' Cellars\xB7Built\xB70.5\xB70.48\xB7Start"
   - Entry: kits/Dungeons/Kit/Alpine Meadow - Cave
-    Print: "Dungeons/Kit/Alpine Meadow - Cave\xB7Sheep Hole\xB7Cave\xB71\xB70.42\xB7Anywhere"
+    Print: "Dungeons/Kit/Alpine Meadow - Cave\xB7Sheep Hole\xB7Cave\xB71\xB70.38\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Alpine Meadow - Open
     Print: "Dungeons/Kit/Alpine Meadow - Open\xB7Flower Basin\xB7Open\xB70.5\xB70.55\xB7Anywhere"
   - Entry: presets/Bell Cow's Round
@@ -264,4 +284,4 @@ MonoBehaviour:
   - Entry: presets/The Sinking Pasture
     Print: "The Sinking Pasture\xB7The turf goes in rings, and then it goes.\xB7Normal\xB71\xB7earth elemental\xB7molefolk,giant spider\xB7Den\xB710\xB77\xB76\xB7Down\xB70\xB71\xB75\xB71\xB78\xB71\xB72\xB70.05\xB71.15\xB70\xB70.7\xB70\xB70\xB73.1\xB72|style Cavern|Dungeons/Kit/Alpine Meadow - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Alpine Meadow - Open\xB70.35\xB7Start\xB7Open"
   - Entry: presets/Under the Summer Farms
-    Print: "Under the Summer Farms\xB7Every sheep that was ever lost up here fell the same way.\xB7Normal\xB71\xB7ghoul\xB7goatfolk,kobold\xB7Chapel,Store,Den\xB711\xB77\xB79\xB7Down\xB70\xB75\xB73\xB74\xB71\xB71\xB71\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Monument|areas 1\xB7|Dungeons/Kit/Alpine Meadow - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Alpine Meadow - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "Under the Summer Farms\xB7Every sheep that was ever lost up here fell the same way.\xB7Normal\xB71\xB7ghoul\xB7goatfolk,kobold\xB7Chapel,Store,Den\xB711\xB77\xB79\xB7Down\xB70\xB75\xB73\xB74\xB71\xB71\xB71\xB70.4\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Monument|areas 2\xB7|Dungeons/Kit/Alpine Meadow - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Alpine Meadow - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Karst - Built\xB70.4\xB7End\xB7Built"

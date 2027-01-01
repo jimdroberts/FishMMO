@@ -1,0 +1,1936 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79504a724a19454cb82d41e2b16336c3, type: 3}
+  m_Name: Cinderhold
+  m_EditorClassIdentifier: FishMMO.NPCs.Server::FishMMO.Server.Implementation.World.SceneServer.Spawner.SceneSpawnTable
+  SceneName: Cinderhold
+  ScenePath: Assets/Scenes/WorldScene/Orvar/Cinderhold.unity
+  Spawners:
+  - Name: Lookout 1
+    Position: {x: 125, y: -40, z: -117.5}
+    Rotation: {x: -0, y: -0.41785684, z: -0, w: 0.9085129}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 1
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Lookout 2
+    Position: {x: 125, y: -40, z: 12.5}
+    Rotation: {x: -0, y: 0.92387956, z: -0, w: -0.38268346}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 2
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Lookout 3
+    Position: {x: -5, y: -40, z: -117.5}
+    Rotation: {x: -0, y: 0.38268346, z: -0, w: 0.92387956}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 3
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Lookout 4
+    Position: {x: -5, y: -40, z: 12.5}
+    Rotation: {x: -0, y: 0.937885, z: -0, w: 0.3469463}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 4
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Lookout 5
+    Position: {x: 40, y: 0, z: -52.5}
+    Rotation: {x: -0, y: 0.81124216, z: -0, w: 0.5847103}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 5
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Lookout 6
+    Position: {x: 50, y: -12.5, z: -12.5}
+    Rotation: {x: -0, y: 0.99846977, z: -0, w: 0.055300385}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 6
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Treasure 1
+    Position: {x: 143.57999, y: -68.765625, z: -56.08}
+    Rotation: {x: -0, y: 0.96220016, z: -0, w: -0.27234325}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 7
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Treasure 2
+    Position: {x: 91.42001, y: -100, z: -76.08}
+    Rotation: {x: -0, y: 0.98964596, z: -0, w: -0.1435303}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 8
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Treasure 3
+    Position: {x: 88.25125, y: -100, z: -12.5}
+    Rotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 9
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Treasure 4
+    Position: {x: 61.42, y: -20, z: -46.08}
+    Rotation: {x: -0, y: -0.5104645, z: -0, w: 0.85989887}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 10
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Treasure 5
+    Position: {x: 31.419998, y: -20, z: -36.08}
+    Rotation: {x: -0, y: -0.47185794, z: -0, w: 0.8816746}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 11
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Treasure 6
+    Position: {x: 26.419998, y: -80, z: -61.08}
+    Rotation: {x: 0, y: -0.7913349, z: -0, w: 0.6113829}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 12
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Lookout 7
+    Position: {x: -45, y: -15, z: -47.5}
+    Rotation: {x: -0, y: -0.65520173, z: -0, w: 0.755454}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 13
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Lookout 8
+    Position: {x: -95, y: -15, z: 12.5}
+    Rotation: {x: -0, y: 0.9911518, z: -0, w: 0.13273315}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 14
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Lookout 9
+    Position: {x: -75, y: -15, z: -102.5}
+    Rotation: {x: -0, y: -0.041558646, z: -0, w: 0.9991361}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 15
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Lookout 10
+    Position: {x: -45, y: -15, z: -77.5}
+    Rotation: {x: -0, y: -0.38268346, z: -0, w: 0.92387956}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 16
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Lookout 11
+    Position: {x: -75, y: -32.5, z: 27.5}
+    Rotation: {x: -0, y: 0.9993645, z: -0, w: -0.035646178}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 17
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Lookout 12
+    Position: {x: -45, y: -32.5, z: -42.5}
+    Rotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 18
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Treasure 7
+    Position: {x: -93.58, y: -92.5, z: -76.08}
+    Rotation: {x: 0, y: -0.8280673, z: -0, w: 0.5606288}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 19
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Creatures 1
+    Position: {x: -120, y: -100, z: -122.5}
+    Rotation: {x: -0, y: 0.52573115, z: -0, w: 0.85065085}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 1
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 2, y: 4, z: 2}
+    Spawnables:
+    - rid: 20
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Creatures 2
+    Position: {x: 70, y: -100, z: -157.5}
+    Rotation: {x: -0, y: -0, z: -0, w: 1}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 1
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 21
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Creatures 3
+    Position: {x: 60, y: -100, z: -147.5}
+    Rotation: {x: -0, y: 0.61541224, z: -0, w: 0.78820544}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 5
+    MaxSpawnCount: 5
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 1
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 10, y: 4, z: 2}
+    Spawnables:
+    - rid: 22
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Champion 1
+    Position: {x: -130, y: -85, z: 7.5}
+    Rotation: {x: -0, y: 0.96124876, z: -0, w: 0.27568254}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 23
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Creatures 4
+    Position: {x: -130, y: -85, z: 7.5}
+    Rotation: {x: -0, y: 0.96124876, z: -0, w: 0.27568254}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 6
+    MaxSpawnCount: 6
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 1
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 10, y: 4, z: 10}
+    Spawnables:
+    - rid: 24
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Treasure 8
+    Position: {x: -128.65, y: -85.08, z: 8.850006}
+    Rotation: {x: -0, y: 1, z: -0, w: 0}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 25
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Treasure 9
+    Position: {x: -53.58, y: -80, z: 93.92001}
+    Rotation: {x: -0, y: 0.9819564, z: -0, w: 0.18910754}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 26
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Dungeon Boss
+    Position: {x: 50, y: -107.5, z: 142.5}
+    Rotation: {x: -0, y: 0.9308044, z: -0, w: 0.3655178}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 27
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Treasure 10
+    Position: {x: 81.55, y: -112.5, z: 107.5}
+    Rotation: {x: 0, y: -0.7071068, z: -0, w: 0.7071068}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 28
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Creatures 5
+    Position: {x: -155, y: -70, z: 77.5}
+    Rotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 1
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 29
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Creatures 6
+    Position: {x: -155, y: -75, z: 57.5}
+    Rotation: {x: -0, y: 0.8816746, z: -0, w: 0.47185796}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 4
+    MaxSpawnCount: 4
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 1
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 10, y: 4, z: 10}
+    Spawnables:
+    - rid: 30
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Treasure 11
+    Position: {x: 96.42001, y: -115, z: 28.919998}
+    Rotation: {x: -0, y: -0.12218326, z: -0, w: 0.9925076}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 31
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Creatures 7
+    Position: {x: 95, y: -115, z: 27.5}
+    Rotation: {x: -0, y: -0.12218326, z: -0, w: 0.9925076}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 2
+    MaxSpawnCount: 2
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 1
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 2, y: 4, z: 10}
+    Spawnables:
+    - rid: 32
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Treasure 12
+    Position: {x: -128.65, y: -65.08, z: -46.149994}
+    Rotation: {x: -0, y: 1, z: -0, w: 0}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 33
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Creatures 8
+    Position: {x: -130, y: -65, z: -47.5}
+    Rotation: {x: -0, y: 0.18910755, z: -0, w: 0.9819564}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 1
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 2, y: 4, z: 2}
+    Spawnables:
+    - rid: 34
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  - Name: Treasure 13
+    Position: {x: -140, y: -70, z: 77.5}
+    Rotation: {x: -0, y: 1, z: -0, w: 0}
+    OrConditions: []
+    TrueConditions: []
+    InitialRespawnTime: 0
+    InitialSpawnCount: 1
+    MaxSpawnCount: 1
+    UniqueSpawnables: 0
+    SpawnType: 0
+    PrewarmPool: 1
+    PrewarmHeadroom: 1
+    RandomRespawnTime: 1
+    RespawnCheckIntervalMinimum: 3
+    RespawnCheckIntervalMaximum: 6
+    RandomSpawnPosition: 0
+    SphereRadius: 0.5
+    BoundingBoxSize: {x: 1, y: 4, z: 1}
+    Spawnables:
+    - rid: 35
+    Pack:
+      Enabled: 0
+      Tactic: 0
+      FocusTargeting: 1
+      TacticOrbitRadius: 5
+      KiteRotationSpeed: 30
+    KeepOutCircles: []
+    Parking: 0
+    Ward:
+      Enabled: 0
+      WardId: -1
+      WardName: 
+      Centre: {x: 0, y: 0, z: 0}
+      Radius: 0
+      Duty: 0
+    PatrolRoute: []
+  SceneNetworkObjects: 5
+  references:
+    version: 2
+    RefIds:
+    - rid: 1
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: cca7d3c76d0dbc92eb06fd36eebe7702, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: b10a8ce705734ffdbebd7716d6266e93, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 2
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: cca7d3c76d0dbc92eb06fd36eebe7702, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: b10a8ce705734ffdbebd7716d6266e93, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 3
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: cca7d3c76d0dbc92eb06fd36eebe7702, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: b10a8ce705734ffdbebd7716d6266e93, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 4
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: cca7d3c76d0dbc92eb06fd36eebe7702, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: b10a8ce705734ffdbebd7716d6266e93, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 5
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: cca7d3c76d0dbc92eb06fd36eebe7702, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: b10a8ce705734ffdbebd7716d6266e93, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 6
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: cca7d3c76d0dbc92eb06fd36eebe7702, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: b10a8ce705734ffdbebd7716d6266e93, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 7
+      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: 7260598054390996014, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+        MinimumRespawnTime: 7200
+        MaximumRespawnTime: 7200
+        SpawnChance: 1
+        YOffset: -0
+    - rid: 8
+      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: 7260598054390996014, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+        MinimumRespawnTime: 7200
+        MaximumRespawnTime: 7200
+        SpawnChance: 1
+        YOffset: -0
+    - rid: 9
+      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: 7260598054390996014, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+        MinimumRespawnTime: 7200
+        MaximumRespawnTime: 7200
+        SpawnChance: 1
+        YOffset: -0
+    - rid: 10
+      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: 7260598054390996014, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+        MinimumRespawnTime: 7200
+        MaximumRespawnTime: 7200
+        SpawnChance: 1
+        YOffset: -0
+    - rid: 11
+      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: 7260598054390996014, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+        MinimumRespawnTime: 7200
+        MaximumRespawnTime: 7200
+        SpawnChance: 1
+        YOffset: -0
+    - rid: 12
+      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: 7260598054390996014, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+        MinimumRespawnTime: 7200
+        MaximumRespawnTime: 7200
+        SpawnChance: 1
+        YOffset: -0
+    - rid: 13
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: c1703c953dfc4b4cb8e6c36f482f98d1, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: 8462d128604d4cf293e3f82032707cdb, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 14
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: c1703c953dfc4b4cb8e6c36f482f98d1, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: 8462d128604d4cf293e3f82032707cdb, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 15
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: c1703c953dfc4b4cb8e6c36f482f98d1, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: 8462d128604d4cf293e3f82032707cdb, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 16
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: c1703c953dfc4b4cb8e6c36f482f98d1, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: 8462d128604d4cf293e3f82032707cdb, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 17
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: c1703c953dfc4b4cb8e6c36f482f98d1, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: 8462d128604d4cf293e3f82032707cdb, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 18
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: c1703c953dfc4b4cb8e6c36f482f98d1, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: 8462d128604d4cf293e3f82032707cdb, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 19
+      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: 7260598054390996014, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+        MinimumRespawnTime: 7200
+        MaximumRespawnTime: 7200
+        SpawnChance: 1
+        YOffset: -0
+    - rid: 20
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: c1703c953dfc4b4cb8e6c36f482f98d1, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: 8462d128604d4cf293e3f82032707cdb, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 21
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: cca7d3c76d0dbc92eb06fd36eebe7702, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: b10a8ce705734ffdbebd7716d6266e93, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 22
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: cca7d3c76d0dbc92eb06fd36eebe7702, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: b10a8ce705734ffdbebd7716d6266e93, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 23
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: c1703c953dfc4b4cb8e6c36f482f98d1, type: 3}
+        MinimumRespawnTime: 7200
+        MaximumRespawnTime: 7200
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: 8462d128604d4cf293e3f82032707cdb, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 24
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: c1703c953dfc4b4cb8e6c36f482f98d1, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: 8462d128604d4cf293e3f82032707cdb, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 25
+      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: 7260598054390996014, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+        MinimumRespawnTime: 7200
+        MaximumRespawnTime: 7200
+        SpawnChance: 1
+        YOffset: -0
+    - rid: 26
+      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: 7260598054390996014, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+        MinimumRespawnTime: 7200
+        MaximumRespawnTime: 7200
+        SpawnChance: 1
+        YOffset: -0
+    - rid: 27
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: 5987698a935a754a5b2e117c61ca2632, type: 3}
+        MinimumRespawnTime: 7200
+        MaximumRespawnTime: 7200
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: b02527722e904ffb82da9a3a893d55d8, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 50, y: -100, z: 105}
+          m_Extent: {x: 31.2365, y: 15.5, z: 48.7365}
+        OnKilledTriggers:
+        - {fileID: 11400000, guid: 5a48f1e06e8baa7a99180003a23aaaa0, type: 2}
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 28
+      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: 7260598054390996014, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+        MinimumRespawnTime: 7200
+        MaximumRespawnTime: 7200
+        SpawnChance: 1
+        YOffset: -0
+    - rid: 29
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: 5956069b37b1271cbaadce7c57e0324f, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: a85d1368011a475b94ed5eba33ff393f, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 30
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: 5956069b37b1271cbaadce7c57e0324f, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: a85d1368011a475b94ed5eba33ff393f, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 31
+      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: 7260598054390996014, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+        MinimumRespawnTime: 7200
+        MaximumRespawnTime: 7200
+        SpawnChance: 1
+        YOffset: -0
+    - rid: 32
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: c1703c953dfc4b4cb8e6c36f482f98d1, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: 8462d128604d4cf293e3f82032707cdb, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 33
+      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: 7260598054390996014, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+        MinimumRespawnTime: 7200
+        MaximumRespawnTime: 7200
+        SpawnChance: 1
+        YOffset: -0
+    - rid: 34
+      type: {class: NPCSpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: -4468559157413045786, guid: 5956069b37b1271cbaadce7c57e0324f, type: 3}
+        MinimumRespawnTime: 0
+        MaximumRespawnTime: 0
+        SpawnChance: 1
+        YOffset: -0
+        AttributeBonusOverride: {fileID: 0}
+        CorpseDecayDurationOverride: 0
+        EmptyCorpseDecayDurationOverride: 0
+        LootTableOverride: {fileID: 0}
+        ArchetypeOverride: {fileID: 0}
+        AdditionalAbilities: []
+        ReplacePrefabAbilities: 0
+        FactionOverride: {fileID: 11400000, guid: a85d1368011a475b94ed5eba33ff393f, type: 2}
+        Allegiance: {fileID: 0}
+        PackRole: 3
+        Mount: {fileID: 0}
+        StaysIn:
+          m_Center: {x: 0, y: 0, z: 0}
+          m_Extent: {x: 0, y: 0, z: 0}
+        OnKilledTriggers: []
+        MinimumScale: 1
+        MaximumScale: 1
+    - rid: 35
+      type: {class: SpawnableSettings, ns: FishMMO.Server.Implementation.World.SceneServer.Spawner, asm: FishMMO.NPCs.Server}
+      data:
+        NetworkObject: {fileID: 7260598054390996014, guid: 48d5a903fd5eb581ba5235f674695571, type: 3}
+        MinimumRespawnTime: 7200
+        MaximumRespawnTime: 7200
+        SpawnChance: 1
+        YOffset: -0

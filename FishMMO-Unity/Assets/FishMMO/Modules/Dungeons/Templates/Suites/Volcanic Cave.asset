@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Fire-Keepers' Cells
     Form: 0
     Weight: 0.5
-    Share: 0.45
-    Where: 0
+    Share: 0.33
+    Where: 1
   - Kit: Dungeons/Kit/Volcanic Cave - Cave
     Name: Drained Chamber
     Form: 1
     Weight: 0.75
-    Share: 0.51
+    Share: 0.46
     Where: 0
   - Kit: Dungeons/Kit/Volcanic Cave - Glass
     Name: Glass Vents
@@ -66,12 +66,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic Cave - Cave
@@ -119,12 +123,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic Cave - Glass
@@ -172,12 +180,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic Cave - Open
@@ -221,22 +233,30 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic Cave - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Volcanic Cave - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Volcanic Temple - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -254,9 +274,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Magma's own plumbing, not wholly cold.
   - Entry: kits/Dungeons/Kit/Volcanic Cave - Built
-    Print: "Dungeons/Kit/Volcanic Cave - Built\xB7Fire-Keepers' Cells\xB7Built\xB70.5\xB70.45\xB7Anywhere"
+    Print: "Dungeons/Kit/Volcanic Cave - Built\xB7Fire-Keepers' Cells\xB7Built\xB70.5\xB70.33\xB7Start"
   - Entry: kits/Dungeons/Kit/Volcanic Cave - Cave
-    Print: "Dungeons/Kit/Volcanic Cave - Cave\xB7Drained Chamber\xB7Cave\xB70.75\xB70.51\xB7Anywhere"
+    Print: "Dungeons/Kit/Volcanic Cave - Cave\xB7Drained Chamber\xB7Cave\xB70.75\xB70.46\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Volcanic Cave - Glass
     Print: "Dungeons/Kit/Volcanic Cave - Glass\xB7Glass Vents\xB7Cave\xB70.5\xB70.47\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Volcanic Cave - Open
@@ -268,4 +288,4 @@ MonoBehaviour:
   - Entry: presets/The Mountain's Throat
     Print: "The Mountain's Throat\xB7Down, and warmer, and down.\xB7Normal\xB71\xB7lava elemental\xB7fire elemental,magma hound\xB7\xB714\xB73\xB710\xB7Down\xB71\xB72\xB71\xB73\xB77\xB72\xB70\xB70.4\xB70.95\xB70\xB70.5\xB70\xB70\xB73.1\xB73|style Shaft|lifts 3|Dungeons/Kit/Volcanic Cave - Cave\xB70.6\xB7Anywhere\xB7Cave|Dungeons/Kit/Volcanic Cave - Glass\xB70.25\xB7Middle\xB7Cave|Dungeons/Kit/Volcanic Cave - Open\xB70.15\xB7End\xB7Open"
   - Entry: presets/The Second Chamber
-    Print: "The Second Chamber\xB7The first one is empty. Something has to have emptied it.\xB7Normal\xB71\xB7lava elemental\xB7fire elemental,magma hound\xB7Chapel,Store,Den\xB711\xB75\xB78\xB7Down\xB70\xB75\xB76\xB73\xB71\xB72\xB76\xB70.3\xB71\xB70.2\xB70.7\xB70\xB70\xB73.1\xB73|style Shaft|areas 1\xB7|Dungeons/Kit/Volcanic Cave - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Volcanic Cave - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The Second Chamber\xB7The first one is empty. Something has to have emptied it.\xB7Normal\xB71\xB7lava elemental\xB7fire elemental,magma hound\xB7Chapel,Store,Den\xB711\xB75\xB78\xB7Down\xB70\xB75\xB76\xB73\xB71\xB72\xB76\xB70.3\xB71\xB70.2\xB70.7\xB70\xB70\xB73.1\xB73|style Shaft|areas 2\xB7|Dungeons/Kit/Volcanic Cave - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Volcanic Cave - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Volcanic Temple - Built\xB70.4\xB7End\xB7Built"

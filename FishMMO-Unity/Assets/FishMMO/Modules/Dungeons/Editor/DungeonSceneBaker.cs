@@ -49,8 +49,9 @@ namespace FishMMO.Shared.Dungeons
 	/// <summary>
 	/// Makes a design's dungeon into a world scene that is ready to play: the plan, the land its broken walls look out on, the
 	/// dungeon itself, its NavMesh, its place in the atlas's dungeon layer, its template, and the entrance that leads to it.
-	/// Baking a design again replaces what the last bake made and keeps what a person laid under
-	/// <see cref="DungeonLand.YoursName"/>.
+	/// Baking a design again replaces what the last bake made and keeps what a person did: what was laid under
+	/// <see cref="DungeonLand.YoursName"/>, the pieces changed by hand (<see cref="DungeonHandBook"/>), and the doors, traps, spawners
+	/// and other things changed in or added to its scene (<see cref="DungeonHandThings"/>).
 	/// </summary>
 	public static class DungeonSceneBaker
 	{
@@ -91,14 +92,27 @@ namespace FishMMO.Shared.Dungeons
 				return DungeonBakeResult.Failed("Cancelled while saving open scenes; nothing was baked.");
 			}
 
+			// The assets a scene change may unload, found again by path after it.
+			string designPath = AssetDatabase.GetAssetPath(design);
+			var packed = new List<string>();
+			DungeonLayout stood = DungeonHandwork.LayoutOf(design);
+			if (stood != null && stood.Unpacked && File.Exists(design.ScenePath))
+			{
+				progress?.Invoke("Packing what you changed by hand", 0.01f);
+				problem = DungeonHandwork.Pack(design, packed, false);
+				design = Revive(design, designPath);
+				if (problem != null)
+				{
+					return DungeonBakeResult.Failed($"Its pieces stand unpacked in its scene, and they could not be packed. Put this right, or forget what was changed by hand, and build it again. {problem}");
+				}
+				stood = DungeonHandwork.LayoutOf(design);
+			}
 			// Whoever started this has asked; it is only said once more.
-			bool changed = HasHandwork(design);
+			bool lost = stood != null && stood.ByHand && design.Hand.Pieces.Count == 0;
 			progress?.Invoke("Planning", 0.02f);
 			design.Body = design.Body != null ? design.Body : SceneWorldSystems.HomeWorld();
 			WorldAtlas atlas = WorldEditorAssets.FindFirst<WorldAtlas>();
 			design.Layer = design.Layer != null ? design.Layer : atlas != null ? atlas.DungeonLayerOf(design.Body) : null;
-			// The assets a scene change may unload, found again by path after it.
-			string designPath = AssetDatabase.GetAssetPath(design);
 			EditorUtility.SetDirty(design);
 			AssetDatabase.SaveAssetIfDirty(design);
 
@@ -111,14 +125,15 @@ namespace FishMMO.Shared.Dungeons
 				return DungeonBakeResult.Failed(problem);
 			}
 			result.Notes.AddRange(result.Plan.Notes);
-			if (changed)
+			if (lost)
 			{
-				result.Notes.Add("What was changed by hand on its pieces is gone: it was built anew from the design.");
+				result.Notes.Add("What was changed by hand on its pieces before such changes were kept with a design is gone: it was built anew.");
 			}
 			string scenePath = $"{SceneGenerator.WorldFolder(design.Body)}/{design.SceneName}.unity";
 			string folder = SceneGenerator.TerrainFolder(design.Body, design.SceneName);
 			bool again = !string.IsNullOrEmpty(design.ScenePath) && File.Exists(design.ScenePath);
 			string kept = null;
+			var things = new DungeonHandThings(design.Hand);
 			try
 			{
 				if (again)
@@ -129,7 +144,8 @@ namespace FishMMO.Shared.Dungeons
 						return DungeonBakeResult.Failed(problem);
 					}
 					progress?.Invoke("Keeping what you laid by hand", 0.04f);
-					kept = KeepYours(design.SceneName, scenePath, folder, result.Notes);
+					kept = KeepYours(design.SceneName, scenePath, folder, result.Notes, things);
+					design = Revive(design, designPath);
 				}
 				else if (AssetDatabase.IsValidFolder(folder))
 				{
@@ -148,7 +164,7 @@ namespace FishMMO.Shared.Dungeons
 					{
 						progress?.Invoke("Building the dungeon", 0.65f);
 						design = Revive(design, designPath);
-						Furnish(scene, design, outlook, shape, folder, kept, result);
+						Furnish(scene, design, outlook, shape, folder, kept, things, result);
 					});
 					SceneGenerationResult land = SceneGenerator.Generate(request);
 					design = Revive(design, designPath);
@@ -164,7 +180,7 @@ namespace FishMMO.Shared.Dungeons
 				else
 				{
 					map = default;
-					problem = WithoutLand(design, designPath, outlook, scenePath, folder, kept, again, progress, result);
+					problem = WithoutLand(design, designPath, outlook, scenePath, folder, kept, things, again, progress, result);
 					design = Revive(design, designPath);
 					if (problem != null)
 					{
@@ -215,6 +231,11 @@ namespace FishMMO.Shared.Dungeons
 					}
 					design = Revive(design, designPath);
 				}
+				progress?.Invoke("Writing down what it is like", 0.99f);
+				things.Remember(design.Hand, scenePath);
+				design = Revive(design, designPath);
+				EditorUtility.SetDirty(design);
+				AssetDatabase.SaveAssetIfDirty(design);
 				// Handed back live, whatever the scenes opened on the way unloaded.
 				result.Template = design.Template;
 				result.Entry = design.Entry;
@@ -233,17 +254,11 @@ namespace FishMMO.Shared.Dungeons
 			}
 		}
 
-		/// <summary>Whether the pieces of a design's built dungeon were changed by hand, or are being changed. Asked without opening its scene.</summary>
+		/// <summary>Whether a design's built dungeon was changed by hand, or is being changed. Asked without opening its scene.</summary>
 		public static bool HasHandwork(DungeonDesign design)
 		{
-			if (design == null || string.IsNullOrEmpty(design.ScenePath))
-			{
-				return false;
-			}
-			// Under the name it was built by, whatever the design is called now.
-			string folder = $"{Path.GetDirectoryName(design.ScenePath).Replace('\\', '/')}/{WorldEditorAssets.Sanitize(Path.GetFileNameWithoutExtension(design.ScenePath))} Terrain";
-			var layout = AssetDatabase.LoadAssetAtPath<DungeonLayout>($"{folder}/{DungeonAssembler.LayoutName}.asset");
-			return layout != null && (layout.ByHand || layout.Unpacked);
+			DungeonLayout layout = DungeonHandwork.LayoutOf(design);
+			return layout != null && (layout.ByHand || layout.Unpacked || design.Hand.Any);
 		}
 
 		/// <summary>Why a design cannot be baked, or null when it can.</summary>
@@ -290,7 +305,7 @@ namespace FishMMO.Shared.Dungeons
 		// ── The scene ────────────────────────────────────────────────
 
 		/// <summary>Builds everything but the land into the open, unsaved scene.</summary>
-		private static void Furnish(Scene scene, DungeonDesign design, DungeonOutlook outlook, DungeonLandShape shape, string folder, string kept, DungeonBakeResult result)
+		private static void Furnish(Scene scene, DungeonDesign design, DungeonOutlook outlook, DungeonLandShape shape, string folder, string kept, DungeonHandThings things, DungeonBakeResult result)
 		{
 			GameObject host = SceneWorldSystems.Configure(scene, true);
 			host.transform.position = Vector3.zero;
@@ -319,6 +334,7 @@ namespace FishMMO.Shared.Dungeons
 			DungeonLand.EnsureYours(scene);
 
 			var building = DungeonAssembler.Assemble(scene, design, outlook, folder, result.Wrote, result.Notes).GetComponent<DungeonBuilding>();
+			TakeThings(building, kept, things, result.Notes);
 			DungeonPlaces.SetWaysOut(scene, DungeonPlaces.WayBack(design));
 			DungeonOutside.Build(scene, design, outlook, DungeonPlaces.BiomeOf(design), outlook.Plan.Settings?.Mix?.Names() ?? new List<string>(), DungeonLand.GroundIn(scene, outlook),
 				folder, result.Wrote, result.Notes);
@@ -334,6 +350,7 @@ namespace FishMMO.Shared.Dungeons
 			DungeonOutside.AddFences(scene, outlook, top);
 			Walkable(outlook, result.Notes);
 			DungeonWayIn.StandFace(scene, design, outlook, folder, result.Wrote, result.Notes);
+			things.Know(scene);
 			// Its rooms are made anew wherever the scene is opened. Standing here they would only have their materials packed with
 			// the land's, for nobody.
 			building.Lower();
@@ -395,7 +412,7 @@ namespace FishMMO.Shared.Dungeons
 		}
 
 		/// <summary>The scene of a dungeon with no cut land: sealed, or looking out on what a person made.</summary>
-		private static string WithoutLand(DungeonDesign design, string designPath, DungeonOutlook outlook, string scenePath, string folder, string kept, bool again,
+		private static string WithoutLand(DungeonDesign design, string designPath, DungeonOutlook outlook, string scenePath, string folder, string kept, DungeonHandThings things, bool again,
 			Action<string, float> progress, DungeonBakeResult result)
 		{
 			if (again && AssetDatabase.IsValidFolder(folder))
@@ -417,7 +434,7 @@ namespace FishMMO.Shared.Dungeons
 				{
 					dress?.Invoke(scene, DungeonLand.Ground(design), new SceneGenerationResult());
 				}
-				Furnish(scene, design, outlook, null, folder, kept, result);
+				Furnish(scene, design, outlook, null, folder, kept, things, result);
 				// As the end of a cut: only the look array slices the dungeon shows go with it.
 				SceneLookArrayBaker.Bake(scene, folder, result.Wrote);
 				if (!EditorSceneManager.SaveScene(scene, scenePath))
@@ -508,29 +525,43 @@ namespace FishMMO.Shared.Dungeons
 		/// Puts what a person laid by hand in the last bake's scene into a scene of its own while that one is replaced, with any
 		/// of its assets out of the folder that is about to be cleared. Returns that scene's path, or null when there is nothing.
 		/// </summary>
-		internal static string KeepYours(string sceneName, string scenePath, string folder, List<string> notes)
+		/// <param name="things">Finds the doors, traps, spawners and other things that were changed or added; null leaves those.</param>
+		internal static string KeepYours(string sceneName, string scenePath, string folder, List<string> notes, DungeonHandThings things = null)
 		{
+			List<DungeonHandThings.Seen> seen = things != null ? DungeonHandThings.Look(scenePath) : null;
 			bool untitled = string.IsNullOrEmpty(SceneManager.GetActiveScene().path);
 			Scene old = EditorSceneManager.OpenScene(scenePath, untitled ? OpenSceneMode.Single : OpenSceneMode.Additive);
 			string path = null;
-			GameObject yours = DungeonLand.FindYours(old);
-			if (yours != null && yours.transform.childCount > 0)
+			Scene holder = default;
+			Scene Holder() => holder = holder.IsValid() ? holder : EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+			void SaveAssetsOf(UnityEngine.Object[] of)
 			{
 				string ownFolder = $"{folder.Substring(0, folder.Length - " Terrain".Length)} Exterior";
-				foreach (UnityEngine.Object used in EditorUtility.CollectDependencies(new UnityEngine.Object[] { yours }))
+				foreach (UnityEngine.Object used in EditorUtility.CollectDependencies(of))
 				{
 					string asset = AssetDatabase.GetAssetPath(used);
-					if (!string.IsNullOrEmpty(asset) && asset.StartsWith(folder + "/", StringComparison.Ordinal))
+					// The dungeon's own list of pieces is written anew; whatever points at it is linked to the new one.
+					if (!string.IsNullOrEmpty(asset) && asset.StartsWith(folder + "/", StringComparison.Ordinal) && !(AssetDatabase.LoadMainAssetAtPath(asset) is DungeonLayout))
 					{
 						WorldEditorAssets.EnsureFolder(ownFolder);
 						AssetDatabase.MoveAsset(asset, AssetDatabase.GenerateUniqueAssetPath($"{ownFolder}/{Path.GetFileName(asset)}"));
 					}
 				}
+			}
+			GameObject yours = DungeonLand.FindYours(old);
+			int laid = yours != null ? yours.transform.childCount : 0;
+			// First, while everything they point at still stands there.
+			things?.Collect(old, seen, Holder, SaveAssetsOf);
+			if (laid > 0)
+			{
+				SaveAssetsOf(new UnityEngine.Object[] { yours });
+				SceneManager.MoveGameObjectToScene(yours, Holder());
+				notes.Add($"Kept: {laid} object(s) under \"{DungeonLand.YoursName}\".");
+			}
+			if (holder.IsValid())
+			{
 				path = $"{KeptFolder}/Kept exterior of {WorldEditorAssets.Sanitize(sceneName)}.unity";
-				Scene holder = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
-				SceneManager.MoveGameObjectToScene(yours, holder);
 				EditorSceneManager.SaveScene(holder, path);
-				notes.Add($"Kept: {yours.transform.childCount} object(s) under \"{DungeonLand.YoursName}\".");
 				EditorSceneManager.CloseScene(holder, true);
 			}
 			if (SceneManager.sceneCount > 1)
@@ -559,6 +590,22 @@ namespace FishMMO.Shared.Dungeons
 				SceneManager.MoveGameObjectToScene(yours, scene);
 			}
 			EditorSceneManager.CloseScene(holder, true);
+			if (active.IsValid() && active.isLoaded)
+			{
+				SceneManager.SetActiveScene(active);
+			}
+		}
+
+		/// <summary>Stands the doors, traps, spawners and other things that <see cref="KeepYours"/> kept in the new dungeon.</summary>
+		internal static void TakeThings(DungeonBuilding building, string kept, DungeonHandThings things, List<string> notes)
+		{
+			Scene active = SceneManager.GetActiveScene();
+			Scene? holder = kept != null ? OpenBeside(kept) : (Scene?)null;
+			things.Put(building.transform, holder, notes);
+			if (holder.HasValue)
+			{
+				EditorSceneManager.CloseScene(holder.Value, true);
+			}
 			if (active.IsValid() && active.isLoaded)
 			{
 				SceneManager.SetActiveScene(active);

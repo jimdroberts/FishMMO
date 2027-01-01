@@ -198,6 +198,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					ListingID = row.ID,
 					TemplateID = row.ItemTemplateID,
 					Seed = row.ItemSeed,
+					Dye = row.ItemDye,
 					Quantity = row.Quantity,
 					UnitPrice = row.UnitPrice,
 					SellerName = row.SellerName ?? string.Empty,

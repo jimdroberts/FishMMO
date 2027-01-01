@@ -53,7 +53,8 @@ this mercenary?") and pays a fee; the mercenary follows, guards and fights for t
 
 ## The window
 
-`UIMercenary` (`UITKMercenary`), from the game menu (**Mercenary**) or opened on a hire, laid out as the player's own
+`UIMercenary` (`UITKMercenary`), from the game menu (**Mercenary**) or opened when a hire is answered (not when a
+mercenary merely comes along into a scene), laid out as the player's own
 character sheet (it loads `UICharacterSheet.uss` and uses its socket names and places): name, kit, out or resting; the
 gear sockets around a preview of the mercenary (photographed by `EquipmentPreviewRenderer` through a camera the window
 makes on the mercenary, since an NPC carries none), with no saddle socket; its attributes while it is out and in sight;

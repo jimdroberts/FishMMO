@@ -19,7 +19,8 @@ namespace FishMMO.Shared.Dungeons
 	/// of each), <c>_HOST</c> (a world scene: its first free entrance is linked), <c>_ALL</c> (1 bakes a dungeon for every
 	/// free entrance, of the host or with none of every world scene), <c>_AT</c> ("latitude,longitude" when there is no host),
 	/// <c>_FITS</c> (metres: how tall a visitor its ways have room for), <c>_WISHES</c>
-	/// ("land/ready-made dungeon;...": those, as the page makes them), <c>_DETAILS</c> (1 rebuilds the world scene details at the end), <c>_OVER_HAND</c> (1 builds over one changed by hand). A new design is the dungeon of its entrance's land, as
+	/// ("land/ready-made dungeon;...": those, as the page makes them), <c>_RANDOM</c> (the name of a random dungeon: the one it
+	/// turns into with <c>_SEED</c> is kept as a scene called <c>_NAME</c>), <c>_DETAILS</c> (1 rebuilds the world scene details at the end), <c>_OVER_HAND</c> (1 builds over one changed by hand). A new design is the dungeon of its entrance's land, as
 	/// the Dungeons page makes it (<see cref="DungeonEntrancePick"/>). A line per dungeon starts "[Dungeon] BAKED" or
 	/// "[Dungeon] FAILED"; "[Dungeon] VIEWS" gives an eye at each broken wall and room, as the scene performance probe takes them.
 	/// Exits with 0 when every one was baked.
@@ -58,6 +59,10 @@ namespace FishMMO.Shared.Dungeons
 			if (Env("WISHES") is string wishes)
 			{
 				return BakeWishes(wishes);
+			}
+			if (Env("RANDOM") is string random)
+			{
+				return BakeKept(random, name);
 			}
 			string[] exteriors = Env("EXTERIOR", nameof(DungeonExterior.Planet)).Split(',');
 			bool all = true;
@@ -151,12 +156,27 @@ namespace FishMMO.Shared.Dungeons
 			return all;
 		}
 
+		/// <summary>One of the dungeons a random one turns into, kept as the page's "Make this a scene" keeps it.</summary>
+		private static bool BakeKept(string random, string name)
+		{
+			RandomDungeonDesign from = DungeonRandomLibrary.All().Find(design => DungeonRandomLibrary.Title(design) == random || design.SceneName == random);
+			if (from == null || !ulong.TryParse(Env("SEED"), NumberStyles.None, CultureInfo.InvariantCulture, out ulong seed))
+			{
+				Debug.Log(from == null ? $"[Dungeon] FAILED there is no random dungeon '{random}'." : "[Dungeon] FAILED the seed to keep has to be given.");
+				return false;
+			}
+			var notes = new List<string>();
+			string problem = DungeonFromRandom.Make(from, RandomDungeonCheck.Plan(from, seed), name, new DungeonPageServices(), notes, out DungeonDesign made);
+			Debug.Log(problem != null ? $"[Dungeon] FAILED {problem}" : $"[Dungeon] KEPT '{made.SceneName}' of '{random}', seed {seed}: {AssetDatabase.GetAssetPath(made)} {string.Join(" ", notes)}");
+			return problem == null && Bake(made, true);
+		}
+
 		private static bool Bake(DungeonDesign design, bool last)
 		{
 			string path = AssetDatabase.GetAssetPath(design), name = design.SceneName;
-			if (DungeonKitTools.Project().IsByHand(design) && Env("OVER_HAND") != "1")
+			if (Env("OVER_HAND") != "1" && DungeonHandwork.Loses(design) is string loses)
 			{
-				Debug.Log($"[Dungeon] FAILED {name}: it was changed by hand, and building it again loses that. FISHMMO_DUNGEON_OVER_HAND=1 builds it all the same.");
+				Debug.Log($"[Dungeon] FAILED {name}: {loses} FISHMMO_DUNGEON_OVER_HAND=1 builds it all the same.");
 				return false;
 			}
 			DungeonBakeResult result = DungeonSceneBaker.Bake(design, (what, at) => Debug.Log($"[Dungeon] {at * 100f:0}% {what}"),

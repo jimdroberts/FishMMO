@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Tithe Cellars
     Form: 0
     Weight: 1
-    Share: 0.51
+    Share: 0.47
     Where: 0
   - Kit: Dungeons/Kit/Farmland - Cave
     Name: Turned Earth
     Form: 1
     Weight: 0.75
-    Share: 0.53
+    Share: 0.44
     Where: 0
   - Kit: Dungeons/Kit/Farmland - Open
     Name: Fallow Yard
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 1
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Farmland - Cave
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Farmland - Built
@@ -164,12 +172,16 @@ MonoBehaviour:
       Style: 8
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Farmland - Built
@@ -220,22 +232,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Farmland - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Farmland - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Cave - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -254,9 +274,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Root cellars, tithe barns and what the plough turned up.
   - Entry: kits/Dungeons/Kit/Farmland - Built
-    Print: "Dungeons/Kit/Farmland - Built\xB7Tithe Cellars\xB7Built\xB71\xB70.51\xB7Anywhere"
+    Print: "Dungeons/Kit/Farmland - Built\xB7Tithe Cellars\xB7Built\xB71\xB70.47\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Farmland - Cave
-    Print: "Dungeons/Kit/Farmland - Cave\xB7Turned Earth\xB7Cave\xB70.75\xB70.53\xB7Anywhere"
+    Print: "Dungeons/Kit/Farmland - Cave\xB7Turned Earth\xB7Cave\xB70.75\xB70.44\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Farmland - Open
     Print: "Dungeons/Kit/Farmland - Open\xB7Fallow Yard\xB7Open\xB70.25\xB70.35\xB7Middle"
   - Entry: presets/Rat Year
@@ -264,6 +284,6 @@ MonoBehaviour:
   - Entry: presets/The Tenth Sheaf
     Print: "The Tenth Sheaf\xB7Barns, yards and cellars of an abbey that took its tenth and more.\xB7Normal\xB71\xB7hollow priest\xB7scarecrow,carrion crow,human\xB7Store,Chapel,Library\xB711\xB710\xB74\xB7Wander\xB73\xB74\xB75\xB72\xB73\xB71\xB76\xB70.25\xB71.05\xB70\xB70.45\xB70\xB70\xB70\xB75|style Court|lifts 3|Dungeons/Kit/Farmland - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Farmland - Open\xB70.35\xB7Middle\xB7Open"
   - Entry: presets/Under the Tithe Barn
-    Print: "Under the Tithe Barn\xB7A tenth of everything, for six hundred years, and it is still down there.\xB7Normal\xB71\xB7hollow priest\xB7scarecrow,carrion crow,human\xB7Chapel,Store,Den\xB710\xB77\xB77\xB7Wander\xB72\xB74\xB76\xB72\xB70\xB72\xB73\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 2|areas 1\xB7|Dungeons/Kit/Farmland - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Farmland - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "Under the Tithe Barn\xB7A tenth of everything, for six hundred years, and it is still down there.\xB7Normal\xB71\xB7hollow priest\xB7scarecrow,carrion crow,human\xB7Chapel,Store,Den\xB710\xB77\xB77\xB7Wander\xB72\xB74\xB76\xB72\xB70\xB72\xB73\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 2|areas 2\xB7|Dungeons/Kit/Farmland - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Farmland - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Cave - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/What the Plough Found
     Print: "What the Plough Found\xB7A stair, in the middle of the barley.\xB7Normal\xB71\xB7gravewalker\xB7ghoul,skeleton\xB7Tomb,Ossuary\xB711\xB73\xB77\xB7Down\xB71\xB73\xB71\xB71\xB72\xB70\xB70\xB70.4\xB70.85\xB70\xB70.45\xB70\xB70\xB70\xB72|style Undercroft|Dungeons/Kit/Farmland - Cave\xB70.4\xB7Start\xB7Cave|Dungeons/Kit/Farmland - Built\xB70.6\xB7Deep\xB7Built"

@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Salt Cutters' Hall
     Form: 0
     Weight: 0.75
-    Share: 0.43
+    Share: 0.35
     Where: 0
   - Kit: Dungeons/Kit/Salt Flat - Cave
     Name: Halite Galleries
     Form: 1
     Weight: 0.75
-    Share: 0.6
+    Share: 0.54
     Where: 0
   - Kit: Dungeons/Kit/Salt Flat - Open
     Name: The White Floor
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Salt Flat - Built
@@ -115,12 +119,16 @@ MonoBehaviour:
       Style: 4
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 3
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Salt Flat - Cave
@@ -166,12 +174,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Salt Flat - Open
@@ -215,22 +227,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Salt Flat - Built
-          Share: 0.6
-          Where: 0
+          Share: 0.36
+          Where: 1
           Forms: 00y
         - Kit: Dungeons/Kit/Salt Flat - Cave
-          Share: 0.4
+          Share: 0.24000001
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Sulphur Flats - Built
+          Share: 0.4
+          Where: 3
+          Forms: 00y
         Changes: 3
       Uses:
       - Chapel
@@ -248,9 +268,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: 'Everything here was dissolved once: salt halls, brine galleries, a white floor to the sky.'
   - Entry: kits/Dungeons/Kit/Salt Flat - Built
-    Print: "Dungeons/Kit/Salt Flat - Built\xB7Salt Cutters' Hall\xB7Built\xB70.75\xB70.43\xB7Anywhere"
+    Print: "Dungeons/Kit/Salt Flat - Built\xB7Salt Cutters' Hall\xB7Built\xB70.75\xB70.35\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Salt Flat - Cave
-    Print: "Dungeons/Kit/Salt Flat - Cave\xB7Halite Galleries\xB7Cave\xB70.75\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Salt Flat - Cave\xB7Halite Galleries\xB7Cave\xB70.75\xB70.54\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Salt Flat - Open
     Print: "Dungeons/Kit/Salt Flat - Open\xB7The White Floor\xB7Open\xB70.5\xB70.45\xB7Anywhere"
   - Entry: presets/Brine Deep
@@ -260,4 +280,4 @@ MonoBehaviour:
   - Entry: presets/The Cutters' Cathedral
     Print: "The Cutters' Cathedral\xB7They carved saints of it, then a nave for the saints.\xB7Normal\xB71\xB7living statue\xB7glimmerling,mummy\xB7Chapel,Mine,Library\xB711\xB78\xB77\xB7Down\xB72\xB74\xB70\xB71\xB70\xB71\xB72\xB70.15\xB71.45\xB70\xB70.1\xB70\xB70\xB70\xB75|style Monument|lifts 2|Dungeons/Kit/Salt Flat - Built\xB70.5\xB7Anywhere\xB7Built|Dungeons/Kit/Salt Flat - Cave\xB70.5\xB7Anywhere\xB7Cave"
   - Entry: presets/The White Drop
-    Print: "The White Drop\xB7The floor to the sky has a hole in it.\xB7Normal\xB71\xB7living statue\xB7glimmerling,mummy\xB7Chapel,Store,Den\xB710\xB75\xB77\xB7Down\xB70\xB74\xB76\xB72\xB74\xB73\xB73\xB70.2\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Rift|areas 1\xB7|Dungeons/Kit/Salt Flat - Built\xB70.6\xB7Anywhere\xB7Built|Dungeons/Kit/Salt Flat - Cave\xB70.4\xB7Anywhere\xB7Cave"
+    Print: "The White Drop\xB7The floor to the sky has a hole in it.\xB7Normal\xB71\xB7living statue\xB7glimmerling,mummy\xB7Chapel,Store,Den\xB710\xB75\xB77\xB7Down\xB70\xB74\xB76\xB72\xB74\xB73\xB73\xB70.2\xB71\xB70.5\xB70.7\xB70\xB70\xB70\xB73|style Rift|areas 2\xB7|Dungeons/Kit/Salt Flat - Built\xB70.36\xB7Start\xB7Built|Dungeons/Kit/Salt Flat - Cave\xB70.24000001\xB7Anywhere\xB7Cave|Dungeons/Kit/Sulphur Flats - Built\xB70.4\xB7End\xB7Built"

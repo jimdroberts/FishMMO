@@ -1,0 +1,509 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb99ed0ec030f40d38a6d061534cd5ab, type: 3}
+  m_Name: Cinderhold
+  m_EditorClassIdentifier: FishMMO.Dungeons.Editor::FishMMO.Shared.Dungeons.DungeonDesign
+  SceneName: Cinderhold
+  DisplayName: Cinderhold
+  Description: A castle of the fire giants, standing in the hollow of its own mountain. Its forges are fed from below, and what feeds them is still molten.
+  Settings:
+    MainRooms: 7
+    SideRooms: 3
+    Floors: 5
+    Direction: 0
+    LockedDoors: 1
+    SecretRooms: 1
+    Loops: 1
+    Shortcuts: 1
+    Holes: 0
+    MiniBosses: 1
+    Vistas: 0
+    Traps: 0.3
+    RoomScale: 0.7
+    Ruin: 0.25
+    Fits: 0
+    FitsWide: 0
+    BossFits: 5.7
+    ShortWays: 0
+    Style: 0
+    Presets: 1
+    Passages: 0.15
+    Links: 0.7
+    LinkKinds: 
+    OwnRooms: []
+    Flood: 0
+    FloodBreathable: 1
+    Lifts: 0
+    Moving: 0.5
+    Areas: 3
+    AreaKinds: 5c0000005500000001000000i
+    Cavern: 0
+    Mix:
+      Kits:
+      - Kit: Dungeons/Kit/Volcanic - Built
+        Share: 0.6
+        Where: 0
+        Forms: 00y
+      - Kit: Dungeons/Kit/Volcanic Cave - Cave
+        Share: 0.3
+        Where: 4
+        Forms: 01y
+      - Kit: Dungeons/Kit/Volcanic Temple - Built
+        Share: 0.15
+        Where: 3
+        Forms: 00y
+      Changes: 4
+    Uses: []
+  Seed: 1130
+  KeptSeeds: 6a04000000000000l
+  Theme: 
+  Exterior: 5
+  ExteriorPrefabs: []
+  SaveSkins: 0
+  HostScene: 
+  HostSite: 
+  Body: {fileID: 11400000, guid: bed82351f675d7130a7ea8bd27d1bbe1, type: 2}
+  Layer: {fileID: 11400000, guid: e3d29be775099b70ba79cc694121b638, type: 2}
+  Latitude: 12
+  Longitude: 156
+  HeadingDegrees: 0
+  Enemies: []
+  StrongEnemies: []
+  Boss: {fileID: 0}
+  Races:
+  - {fileID: 11400000, guid: a85d1368011a475b94ed5eba33ff393f, type: 2}
+  - {fileID: 11400000, guid: 8462d128604d4cf293e3f82032707cdb, type: 2}
+  - {fileID: 11400000, guid: b10a8ce705734ffdbebd7716d6266e93, type: 2}
+  BossRace: {fileID: 11400000, guid: b02527722e904ffb82da9a3a893d55d8, type: 2}
+  EntranceFace: 
+  EntranceSeed: 0
+  Template: {fileID: 11400000, guid: 507d0b3e20f4ed178ad1296622029c17, type: 2}
+  Entry: {fileID: 11400000, guid: 76f8dfd003314eea68ded21d075c4ce5, type: 2}
+  ScenePath: Assets/Scenes/WorldScene/Orvar/Cinderhold.unity
+  Hand:
+    Pieces: []
+    Things:
+    - Name: Crimson Door 7
+      At: {x: 75, y: 55, z: 191.33}
+      Print: 689170d201ee72d20f32a29f49eb1a09
+      Changed: 0
+      Gone: 0
+    - Name: Loose Wall 33
+      At: {x: 30, y: 65, z: 258.67}
+      Print: c3a83292cf22a353483b6d26a138e60b
+      Changed: 0
+      Gone: 0
+    - Name: Barred Door 19
+      At: {x: 233.67, y: 75, z: 225}
+      Print: 7caef2683956395f3a6e31ee0db47cc2
+      Changed: 0
+      Gone: 0
+    - Name: Lever 19
+      At: {x: 230.72, y: 76.25, z: 225.5}
+      Print: a8caee17fb771838a70a17904045c3b0
+      Changed: 0
+      Gone: 0
+    - Name: Arrival 1
+      At: {x: 256.7, y: 135.05, z: 11.7}
+      Print: 7f56ca18915c3854354211553c708623
+      Changed: 0
+      Gone: 0
+    - Name: Arrival 2
+      At: {x: 258.3, y: 135.05, z: 11.7}
+      Print: e21514e83d12abd47d18cc1cb7d18f4e
+      Changed: 0
+      Gone: 0
+    - Name: Arrival 3
+      At: {x: 256.7, y: 135.05, z: 13.3}
+      Print: 56f140d2a70db3d88b562653f9e88f2b
+      Changed: 0
+      Gone: 0
+    - Name: Arrival 4
+      At: {x: 258.3, y: 135.05, z: 13.3}
+      Print: 1063aadb69ffec5ce91ffb7e8d7e3532
+      Changed: 0
+      Gone: 0
+    - Name: Way Out
+      At: {x: 269.1024, y: 135, z: 12.5}
+      Print: 84dd2bbe5316a8d9889439b8c6db4a66
+      Changed: 0
+      Gone: 0
+    - Name: Lookout 1
+      At: {x: 297.5, y: 95, z: 62.5}
+      Print: 5d5bc403fad0cae8f6165e69b562ba93
+      Changed: 0
+      Gone: 0
+    - Name: Lookout 2
+      At: {x: 297.5, y: 95, z: 192.5}
+      Print: 15ec9c6b3b7138e8614ee45b7ba4faea
+      Changed: 0
+      Gone: 0
+    - Name: Lookout 3
+      At: {x: 167.5, y: 95, z: 62.5}
+      Print: e278142753f1e3a7b570c24b960821cd
+      Changed: 0
+      Gone: 0
+    - Name: Lookout 4
+      At: {x: 167.5, y: 95, z: 192.5}
+      Print: eb4f085021712bb2ceb1b78cada2819c
+      Changed: 0
+      Gone: 0
+    - Name: Lookout 5
+      At: {x: 212.5, y: 135, z: 127.5}
+      Print: b986d2f86e2e40e5711bf2e9d78c1954
+      Changed: 0
+      Gone: 0
+    - Name: Lookout 6
+      At: {x: 222.5, y: 122.5, z: 167.5}
+      Print: 2c16c3f063df1d495acda8be4b985501
+      Changed: 0
+      Gone: 0
+    - Name: Treasure 1
+      At: {x: 316.08, y: 66.234375, z: 123.92}
+      Print: d919fc5be9a6a61b87fd23ae5c41dd40
+      Changed: 0
+      Gone: 0
+    - Name: Treasure 2
+      At: {x: 263.92, y: 35, z: 103.92}
+      Print: f01ffe94410211d73f49305cf1254c3d
+      Changed: 0
+      Gone: 0
+    - Name: Treasure 3
+      At: {x: 260.75125, y: 35, z: 167.5}
+      Print: 652f38ac03b73e51a03b4e8ff6a55fef
+      Changed: 0
+      Gone: 0
+    - Name: Treasure 4
+      At: {x: 233.92, y: 115, z: 133.92}
+      Print: d233b84c9f4f0e54ca7f31612ba00054
+      Changed: 0
+      Gone: 0
+    - Name: Treasure 5
+      At: {x: 203.92, y: 115, z: 143.92}
+      Print: ccef8ae9a501b17f67b7f98454420d4a
+      Changed: 0
+      Gone: 0
+    - Name: Treasure 6
+      At: {x: 198.92, y: 55, z: 118.92}
+      Print: 5339fe2a128bcc43796be596603a808a
+      Changed: 0
+      Gone: 0
+    - Name: Lookout 7
+      At: {x: 127.5, y: 120, z: 132.5}
+      Print: 1e19835ad07def515ff6e383556b041f
+      Changed: 0
+      Gone: 0
+    - Name: Lookout 8
+      At: {x: 77.5, y: 120, z: 192.5}
+      Print: 45e9419a34d553a6ca1ddeaf0e049cc9
+      Changed: 0
+      Gone: 0
+    - Name: Lookout 9
+      At: {x: 97.5, y: 120, z: 77.5}
+      Print: 79e27a0f66ad3d061c1b8db227e23d66
+      Changed: 0
+      Gone: 0
+    - Name: Lookout 10
+      At: {x: 127.5, y: 120, z: 102.5}
+      Print: 5b4b2240557bfa182030d3a6e6ac0e8f
+      Changed: 0
+      Gone: 0
+    - Name: Lookout 11
+      At: {x: 97.5, y: 102.5, z: 207.5}
+      Print: a92e721bff2e5164469f4b99e2b99286
+      Changed: 0
+      Gone: 0
+    - Name: Lookout 12
+      At: {x: 127.5, y: 102.5, z: 137.5}
+      Print: c8c48794ebd511be48500cb1a1debbf2
+      Changed: 0
+      Gone: 0
+    - Name: Treasure 7
+      At: {x: 78.92, y: 42.5, z: 103.92}
+      Print: ab7bb7a39eac52d8171a3a590e944c79
+      Changed: 0
+      Gone: 0
+    - Name: Crimson Seal 1
+      At: {x: 54.32, y: 36.84, z: 55.68}
+      Print: d91d0e4aa8fe7fd3fa001d060a4d5c18
+      Changed: 0
+      Gone: 0
+    - Name: Creatures 1
+      At: {x: 52.5, y: 35, z: 57.5}
+      Print: fb7044cd8c2260a2ba1ae245be6feb1a
+      Changed: 0
+      Gone: 0
+    - Name: Creatures 2
+      At: {x: 242.5, y: 35, z: 22.5}
+      Print: d3977613046118ccfb7a035ab0f6d179
+      Changed: 0
+      Gone: 0
+    - Name: Creatures 3
+      At: {x: 232.5, y: 35, z: 32.5}
+      Print: 61b8cca2dfcc00c6d26618da9ec24263
+      Changed: 0
+      Gone: 0
+    - Name: Champion 1
+      At: {x: 42.5, y: 50, z: 187.5}
+      Print: 86bd6c5b28f10bd2410a07ccbe79eb97
+      Changed: 0
+      Gone: 0
+    - Name: Creatures 4
+      At: {x: 42.5, y: 50, z: 187.5}
+      Print: f8deca0dec4e1f3e449cbda5d6ae4a67
+      Changed: 0
+      Gone: 0
+    - Name: Treasure 8
+      At: {x: 43.85, y: 49.92, z: 188.85}
+      Print: 7eae2194f50f835d2316e6cc69698659
+      Changed: 0
+      Gone: 0
+    - Name: Treasure 9
+      At: {x: 118.92, y: 55, z: 273.92}
+      Print: 6e892af41ad85fe7c4f4346a4ead41fe
+      Changed: 0
+      Gone: 0
+    - Name: Dungeon Boss
+      At: {x: 222.5, y: 27.5, z: 322.5}
+      Print: 2ba6171a67be78deef5727ed1a2ebe3b
+      Changed: 0
+      Gone: 0
+    - Name: Way Out Beyond
+      At: {x: 222.5, y: 27.5, z: 334.1024}
+      Print: 2e0df75e206a1b36236d488756ab488a
+      Changed: 0
+      Gone: 0
+    - Name: Treasure 10
+      At: {x: 254.05, y: 22.5, z: 287.5}
+      Print: dda723d5bf43c40b668c40ad53abb431
+      Changed: 0
+      Gone: 0
+    - Name: Creatures 5
+      At: {x: 17.5, y: 65, z: 257.5}
+      Print: e26c22195c6b76462acedc8eab3d2a35
+      Changed: 0
+      Gone: 0
+    - Name: Creatures 6
+      At: {x: 17.5, y: 60, z: 237.5}
+      Print: 02d5a2788621ce70554f53cc4a40cb1b
+      Changed: 0
+      Gone: 0
+    - Name: Treasure 11
+      At: {x: 268.92, y: 20, z: 208.92}
+      Print: 77e6441c04f3df30d946e3cb6189b4af
+      Changed: 0
+      Gone: 0
+    - Name: Creatures 7
+      At: {x: 267.5, y: 20, z: 207.5}
+      Print: aa386a8b22f99e04a61ab1666d3bbf78
+      Changed: 0
+      Gone: 0
+    - Name: Treasure 12
+      At: {x: 43.85, y: 69.92, z: 133.85}
+      Print: 3c33b2d8d2c4289b59ac2790d054d309
+      Changed: 0
+      Gone: 0
+    - Name: Creatures 8
+      At: {x: 42.5, y: 70, z: 132.5}
+      Print: c67660f4bf6b4f14a69c1ef8f795d8ca
+      Changed: 0
+      Gone: 0
+    - Name: Treasure 13
+      At: {x: 32.5, y: 65, z: 257.5}
+      Print: 55d762ce8cd1b1a8efd24f9f58344a27
+      Changed: 0
+      Gone: 0
+    - Name: Dart Trap 1
+      At: {x: 127.5, y: 120.9, z: 152.5}
+      Print: b2a1a8b6343614f9b63d1bd0bfcd77dc
+      Changed: 0
+      Gone: 0
+    - Name: Falling Stones 2
+      At: {x: 87.5, y: 0.6, z: 152.5}
+      Print: c791fd3db4d3e2f15b64de91d684831f
+      Changed: 0
+      Gone: 0
+    - Name: Dart Trap 3
+      At: {x: 77.5, y: 15.9, z: 112.5}
+      Print: 573fd8292cf49cf89e30ba4a86ceb05d
+      Changed: 0
+      Gone: 0
+    - Name: Spikes 4
+      At: {x: 62.5, y: 70.6, z: 117.5}
+      Print: aa33f3ea58f4dc88f935f1b683c84d1a
+      Changed: 0
+      Gone: 0
+    - Name: Falling Stones 5
+      At: {x: 97.5, y: 15.6, z: 162.5}
+      Print: 57995fad1deea8d83c738a175269aa54
+      Changed: 0
+      Gone: 0
+    - Name: Dart Trap 6
+      At: {x: 102.5, y: 0.9, z: 172.5}
+      Print: a42a01a3877dff85c550741003bd4d34
+      Changed: 0
+      Gone: 0
+    - Name: Fire Grate 7
+      At: {x: 122.5, y: 1.1, z: 102.5}
+      Print: 2898f4a09509fece23afac0190f9a07b
+      Changed: 0
+      Gone: 0
+    - Name: Dart Trap 8
+      At: {x: 77.5, y: 0.9, z: 187.5}
+      Print: 561a8b8b2a68df9ee534cf5e06d96d59
+      Changed: 0
+      Gone: 0
+    - Name: Fire Grate 9
+      At: {x: 72.5, y: 1.1, z: 142.5}
+      Print: 7a74a46b0d2e990d8c3d6e8a0dad3e12
+      Changed: 0
+      Gone: 0
+    - Name: Spikes 10
+      At: {x: 112.5, y: 80.6, z: 147.5}
+      Print: b6e7cafe9a57f63f6f66d0131312f67a
+      Changed: 0
+      Gone: 0
+    - Name: Fire Grate 11
+      At: {x: 82.5, y: 121.1, z: 207.5}
+      Print: 33b2b9218494a3cf90da2e19052178f6
+      Changed: 0
+      Gone: 0
+    - Name: Dart Trap 12
+      At: {x: 122.5, y: 30.9, z: 142.5}
+      Print: 465a569010983f1e3d25dc1f97c70cb6
+      Changed: 0
+      Gone: 0
+    - Name: Spikes 13
+      At: {x: 82.5, y: 0.6, z: 202.5}
+      Print: 6e895595cc7da31b6e854b5c4b4cb2e5
+      Changed: 0
+      Gone: 0
+    - Name: Spikes 14
+      At: {x: 77.5, y: 15.6, z: 147.5}
+      Print: 66001c9c39fca5cc898e25fc531a9229
+      Changed: 0
+      Gone: 0
+    - Name: Spikes 15
+      At: {x: 92.5, y: 30.6, z: 162.5}
+      Print: 2c9e5d58aaa722b311fa76e4f03737bf
+      Changed: 0
+      Gone: 0
+    - Name: Falling Stones 16
+      At: {x: 82.5, y: 15.6, z: 122.5}
+      Print: 926732f5cb9267df2657a685f189af6a
+      Changed: 0
+      Gone: 0
+    - Name: Falling Stones 17
+      At: {x: 87.5, y: 0.6, z: 137.5}
+      Print: db75f6c9c2a449c70ef582af047b1c9a
+      Changed: 0
+      Gone: 0
+    - Name: Fire Grate 18
+      At: {x: 107.5, y: 1.1, z: 82.5}
+      Print: 15de1e17f65233e25103db502a4282dd
+      Changed: 0
+      Gone: 0
+    - Name: Spikes 19
+      At: {x: 107.5, y: 30.6, z: 147.5}
+      Print: e9982f67d4512eacbe8b0a1271086245
+      Changed: 0
+      Gone: 0
+    - Name: Falling Stones 20
+      At: {x: 97.5, y: 60.6, z: 117.5}
+      Print: 4ff960ced12628ef19a59c22cd720263
+      Changed: 0
+      Gone: 0
+    - Name: Falling Stones 21
+      At: {x: 107.5, y: 130.6, z: 177.5}
+      Print: fe0d1354c052855cee2cc1c5d816a2c8
+      Changed: 0
+      Gone: 0
+    - Name: Dart Trap 22
+      At: {x: 87.5, y: 0.9, z: 157.5}
+      Print: 194883334f83c11a05594aeda96d3ce7
+      Changed: 0
+      Gone: 0
+    - Name: Falling Stones 23
+      At: {x: 57.5, y: 120.6, z: 97.5}
+      Print: 83b31dceacdb5469af5274ab2b2e4991
+      Changed: 0
+      Gone: 0
+    - Name: Falling Stones 24
+      At: {x: 102.5, y: 0.6, z: 102.5}
+      Print: 639049d448bdc9a37c2d94c8b5e4a1b9
+      Changed: 0
+      Gone: 0
+    - Name: Falling Stones 25
+      At: {x: 82.5, y: 0.6, z: 152.5}
+      Print: f772041942fd294611f85f10087ae6f5
+      Changed: 0
+      Gone: 0
+    - Name: Falling Stones 26
+      At: {x: 107.5, y: 0.6, z: 192.5}
+      Print: 710f3bc3b2632163f4e8ea706473843f
+      Changed: 0
+      Gone: 0
+    - Name: Falling Stones 27
+      At: {x: 112.5, y: 130.6, z: 197.5}
+      Print: 5c13ea579243345a0c4296ee433c2003
+      Changed: 0
+      Gone: 0
+    - Name: Spikes 28
+      At: {x: 112.5, y: 85.6, z: 152.5}
+      Print: 48e5bcc2f8b97190d7271ae662d13029
+      Changed: 0
+      Gone: 0
+    - Name: Spikes 29
+      At: {x: 122.5, y: 120.6, z: 102.5}
+      Print: b454d72df09f16f502a5f69f687af073
+      Changed: 0
+      Gone: 0
+    - Name: Spikes 30
+      At: {x: 107.5, y: 15.6, z: 157.5}
+      Print: cff5aeb73a5b291d349e2c6b4fb0cfd1
+      Changed: 0
+      Gone: 0
+    - Name: Fire Grate 31
+      At: {x: 122.5, y: 96.1, z: 97.5}
+      Print: edd721772fc80d508de81a13f6ae8a32
+      Changed: 0
+      Gone: 0
+    - Name: Falling Stones 32
+      At: {x: 87.5, y: 15.6, z: 177.5}
+      Print: 34baa1099e8e574c4dd31bfb8cbad453
+      Changed: 0
+      Gone: 0
+    - Name: Spikes 33
+      At: {x: 117.5, y: 0.6, z: 92.5}
+      Print: c0fdb25eedb31214f2738101c990820f
+      Changed: 0
+      Gone: 0
+    - Name: Spikes 34
+      At: {x: 92.5, y: 0.6, z: 122.5}
+      Print: 6cb014c2c2adcd106cac48152ff9fb09
+      Changed: 0
+      Gone: 0
+    - Name: Fire Grate 35
+      At: {x: 12.5, y: 66.1, z: 257.5}
+      Print: a548d879c83c2416bf33f988acf37f41
+      Changed: 0
+      Gone: 0
+    Roots:
+    - World Systems
+    - Main Camera
+    - World Sim
+    - Exterior (yours)
+    - Dungeon
+    - Site Emitters
+    - Scene Boundary
+    - NavMesh
+    SceneFile: CB7A0E6A1CC515ACC273C6DA56009B85

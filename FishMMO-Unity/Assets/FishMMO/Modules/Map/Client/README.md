@@ -304,6 +304,20 @@ per-character `.fow` files are ignored.
   a scene's fog into whichever grid shows it. A map showing another scene asks with `FogOfWarRequestBroadcast`
   (rate-limited); the minimap owns the connection and installs `ClientMapSystem.RequestFog`.
 
+### Places with floors: maps drawn in play
+
+A dungeon has no baked picture. Whoever stands such a place up lists a `RuntimeMap` (`RuntimeMaps.Add`) and takes it off
+again with the place. While the character is inside its bounds, `ClientMapSystem` shows that map instead of the scene's:
+
+- **A picture a floor**, drawn over several frames (`PaintMilliseconds`) when the floor is first walked. Four are kept;
+  all are freed when the character leaves.
+- **Its own fog.** What is seen is up to the map (a dungeon shows the room or corridor one is in). It is kept in memory
+  only, and counts only squares that can be explored.
+- **The minimap follows the character's floor.** The world map does too, and **FLOOR UP** / **FLOOR DOWN** turn to the
+  others that have been visited; **CENTRE ON ME** turns back.
+- **Markers of other floors are left out**, except the party's.
+- **Notes are saved only where the place is `Lasting`:** a random dungeon is another one next time.
+
 ### The scene dropdown
 
 The world map's header dropdown lists every scene the account has entered (the character's own first, marked

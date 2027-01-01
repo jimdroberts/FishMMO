@@ -79,5 +79,7 @@ namespace FishMMO.Shared
 		public ItemSlot Slot;
 		/// <summary>Template ID of the item in that slot. Never 0 for an entry that exists.</summary>
 		public int TemplateID;
+		/// <summary>The colour that item is dyed (<see cref="ItemDye"/>); 0 for its own colours.</summary>
+		public int Dye;
 	}
 }

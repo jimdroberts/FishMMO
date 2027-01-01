@@ -11,7 +11,8 @@ Material:
   m_Shader: {fileID: 4800000, guid: de7a31870448737c0b1ab5db9156fd63, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _FISH_SURFACE_MAP
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
@@ -25,7 +26,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: c5d4a70b242ee4f4c9ff34358a6c9653, type: 3}
+        m_Texture: {fileID: -840942814074755750, guid: c5d4a70b242ee4f4c9ff34358a6c9653, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
@@ -88,8 +89,12 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _FishSurfaceMap:
+        m_Texture: {fileID: -5894691544843261416, guid: da4e7b8c2ebaac79eaa74d20b1b491cf, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MainTex:
-        m_Texture: {fileID: 2800000, guid: c5d4a70b242ee4f4c9ff34358a6c9653, type: 3}
+        m_Texture: {fileID: -840942814074755750, guid: c5d4a70b242ee4f4c9ff34358a6c9653, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
@@ -141,18 +146,19 @@ Material:
     - _FishLookEmissionSlice: -1
     - _FishMoss: 0
     - _FishShadowLift: 0
+    - _FishSkin: 0
     - _FishStructure: 0
     - _FishVisible: 1
     - _FishWeatherAmount: 1
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
-    - _Metallic: 0
+    - _Metallic: 1
     - _OcclusionStrength: 1
     - _Parallax: 0.005
     - _QueueOffset: 0
     - _ReceiveShadows: 1
-    - _Smoothness: 0.1
+    - _Smoothness: 0.15
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
     - _SrcBlend: 1

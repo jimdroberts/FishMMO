@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Pass Fort
     Form: 0
     Weight: 0.5
-    Share: 0.5
+    Share: 0.43
     Where: 0
   - Kit: Dungeons/Kit/Alpine - Cave
     Name: Marmot Halls
     Form: 1
     Weight: 0.75
-    Share: 0.7
+    Share: 0.61
     Where: 0
   - Kit: Dungeons/Kit/Alpine - Open
     Name: High Saddle
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 7
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Alpine - Built
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Alpine - Open
@@ -162,12 +170,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Alpine - Cave
@@ -211,22 +223,30 @@ MonoBehaviour:
       Style: 3
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Alpine - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Alpine - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Ice Cave - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -244,9 +264,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Pass forts, saddle caves and a great deal of air.
   - Entry: kits/Dungeons/Kit/Alpine - Built
-    Print: "Dungeons/Kit/Alpine - Built\xB7Pass Fort\xB7Built\xB70.5\xB70.5\xB7Anywhere"
+    Print: "Dungeons/Kit/Alpine - Built\xB7Pass Fort\xB7Built\xB70.5\xB70.43\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Alpine - Cave
-    Print: "Dungeons/Kit/Alpine - Cave\xB7Marmot Halls\xB7Cave\xB70.75\xB70.7\xB7Anywhere"
+    Print: "Dungeons/Kit/Alpine - Cave\xB7Marmot Halls\xB7Cave\xB70.75\xB70.61\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Alpine - Open
     Print: "Dungeons/Kit/Alpine - Open\xB7High Saddle\xB7Open\xB70.75\xB70.3\xB7Start"
   - Entry: presets/Chimney
@@ -254,6 +274,6 @@ MonoBehaviour:
   - Entry: presets/Eagle Stair
     Print: "Eagle Stair\xB7Steps up a cliff to where the big nests are.\xB7Normal\xB71\xB7griffin\xB7harpy,giant eagle\xB7\xB714\xB72\xB710\xB7Up\xB71\xB71\xB71\xB73\xB72\xB72\xB716\xB70.2\xB70.95\xB70\xB70.4\xB70\xB70\xB70\xB75|style Shaft|lifts 4|Dungeons/Kit/Alpine - Open\xB70.45\xB7High\xB7Open|Dungeons/Kit/Alpine - Cave\xB70.55\xB7Anywhere\xB7Cave"
   - Entry: presets/Inside the Pass
-    Print: "Inside the Pass\xB7The mountain rings when it is struck, and this is why.\xB7Normal\xB71\xB7cave troll\xB7cragborn,giant bat\xB7Chapel,Store,Den\xB710\xB76\xB78\xB7Down\xB72\xB74\xB73\xB73\xB70\xB71\xB71\xB70.3\xB71\xB70.4\xB70.7\xB70\xB70\xB73.1\xB73|style Shaft|lifts 2|areas 1\xB7|Dungeons/Kit/Alpine - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Alpine - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "Inside the Pass\xB7The mountain rings when it is struck, and this is why.\xB7Normal\xB71\xB7cave troll\xB7cragborn,giant bat\xB7Chapel,Store,Den\xB710\xB76\xB78\xB7Down\xB72\xB74\xB73\xB73\xB70\xB71\xB71\xB70.3\xB71\xB70.4\xB70.7\xB70\xB70\xB73.1\xB73|style Shaft|lifts 2|areas 2\xB7|Dungeons/Kit/Alpine - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Alpine - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Ice Cave - Cave\xB70.4\xB7End\xB7Cave"
   - Entry: presets/Toll of the Pass
     Print: "Toll of the Pass\xB7Gate, yard, gate, yard, and somebody at each with a hand out.\xB7Normal\xB71\xB7hill giant\xB7goatfolk,hobgoblin\xB7Barracks,Armoury\xB711\xB74\xB76\xB7Up\xB74\xB71\xB70\xB72\xB72\xB73\xB79\xB70.75\xB70.95\xB70\xB70.35\xB70\xB70\xB75\xB74|style Fortress|Dungeons/Kit/Alpine - Built\xB70.65\xB7Anywhere\xB7Built|Dungeons/Kit/Alpine - Open\xB70.35\xB7Middle\xB7Open"

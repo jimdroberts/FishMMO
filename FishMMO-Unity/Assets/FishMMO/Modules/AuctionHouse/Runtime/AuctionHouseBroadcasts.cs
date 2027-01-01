@@ -25,6 +25,8 @@ namespace FishMMO.Shared
 		public int TemplateID;
 		/// <summary>The item's generation seed, so the window can show the item it really is.</summary>
 		public int Seed;
+		/// <summary>The colour the item is dyed; 0 for its own colours.</summary>
+		public int Dye;
 		/// <summary>How many are left.</summary>
 		public int Quantity;
 		/// <summary>The price of one.</summary>

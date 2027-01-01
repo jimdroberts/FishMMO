@@ -113,14 +113,14 @@ namespace FishMMO.Shared.Dungeons
 					yield return 0;
 					Whole();
 					coarse.Lighten(0.07f);
-					skin.Far = coarse.Trim(coarse.Dress());
+					skin.Far = coarse.Trim(coarse.Dress(), DistantOff);
 				}
 				if ((parts & SkinParts.Distant) != 0)
 				{
 					yield return 0;
 					Whole();
 					coarse.Lighten(DistantOff, Thin.Distant);
-					skin.Distant = coarse.Trim(coarse.Dress());
+					skin.Distant = coarse.Trim(coarse.Dress(), DistantOff);
 				}
 				yield return 0;
 			}
@@ -601,17 +601,20 @@ namespace FishMMO.Shared.Dungeons
 		/// version, whose triangles are of another size, and both have to end on the same line. There it is turned back into the
 		/// rock for a little as well, for the other's edge runs a little higher or lower, and one would see through between.
 		/// </summary>
-		private SculptMesh Trim(SculptMesh from)
+		/// <param name="off">How far the skin may lie from the finest it could be: what is thinned more is turned back further.</param>
+		private SculptMesh Trim(SculptMesh from, float off = 0f)
 		{
 			if (!cut)
 			{
 				return from;
 			}
+			// Each of the two may lie that far off, the one up and the other down.
+			float under = step * 0.75f + off * 2f;
 			var heap = new Heap(from.Positions.Length);
 			heap.Take(from);
 			var points = heap.Positions;
 			var between = new Dictionary<(int, int, int), int>();
-			var turned = new Dictionary<int, int>();
+			var turned = new Dictionary<(int, int), int>();
 			List<int> corners = new List<int>(9), next = new List<int>(9);
 			// The six planes: how far inside each of them a place is.
 			float Inside(int plane, Vector3 p)
@@ -640,12 +643,21 @@ namespace FishMMO.Shared.Dungeons
 				between.Add(key, made);
 				return made;
 			}
-			int Turned(int point)
+			int Turned(int point, int plane)
 			{
-				if (!turned.TryGetValue(point, out int number))
+				int way = off > 0f ? plane >> 1 : -1;
+				if (!turned.TryGetValue((point, way), out int number))
 				{
-					turned[point] = number = heap.Between(point, point, 0f);
-					points[number] -= heap.Normals[number] * (step * 0.75f);
+					turned[(point, way)] = number = heap.Between(point, point, 0f);
+					Vector3 back = heap.Normals[number];
+					if (way >= 0)
+					{
+						// Along the cut, and the further the flatter the rock runs through it: there a little up or down is far aside.
+						back[way] = 0f;
+						float steep = back.magnitude;
+						back = steep > 0.05f ? back / (steep * Mathf.Max(0.35f, steep)) : heap.Normals[number];
+					}
+					points[number] -= back * under;
 				}
 				return number;
 			}
@@ -709,7 +721,7 @@ namespace FishMMO.Shared.Dungeons
 							int a = corners[e], b = corners[(e + 1) % corners.Count];
 							if (Inside(plane, points[a]) == 0f && Inside(plane, points[b]) == 0f)
 							{
-								int underA = Turned(a), underB = Turned(b);
+								int underA = Turned(a, plane), underB = Turned(b, plane);
 								order.AddRange(new[] { b, a, underA, b, underA, underB });
 							}
 						}
@@ -741,6 +753,19 @@ namespace FishMMO.Shared.Dungeons
 					}
 					order.Add(place[from] - 1);
 				}
+			}
+			for (int q = 0; q < jambs.Count; q += 4)
+			{
+				if (!Here(jambs[q], jambs[q + 1], jambs[q + 2]))
+				{
+					continue;
+				}
+				int first = used.Count;
+				for (int i = 0; i < 4; i++)
+				{
+					used.Add(jambs[q + i]);
+				}
+				order.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
 			}
 			skin.SolidPositions = used.ToArray();
 			skin.SolidTriangles = order.ToArray();

@@ -295,12 +295,11 @@ void FishFallSurface(float3 worldPos, float spray, float reach, float3 anchor, i
 /// albedo, smoothness, metallic and the world normal are changed; nothing else is touched.
 /// `snowColour` is the cover's own colour: snow white, ash grey, sand tan, chosen by whichever
 /// cover is deepest, because a world does not have two of them at once.
-void FishWeatherSurface(float3 worldPos, inout half3 albedo, inout half3 normalWS, inout half smoothness, inout half metallic, half occlusion)
+/// `here` is what lies here (FishCoverAt), which is not the same as what the scene holds on average.
+void FishWeatherSurface(float3 worldPos, float4 here, inout half3 albedo, inout half3 normalWS, inout half smoothness, inout half metallic, half occlusion)
 {
     float exposure = FishSurfaceExposure(worldPos);
     float time = _FishWeatherMisc.w;
-    // What lies here, which is not the same as what the scene holds on average.
-    float4 here = FishCoverAt(worldPos);
 
     // ── Wet ──
     // Water darkens what it soaks into and makes it shine. Cavities hold it: without a map of
@@ -366,6 +365,12 @@ void FishWeatherSurface(float3 worldPos, inout half3 albedo, inout half3 normalW
             normalWS = normalize(lerp(normalWS, float3(0, 1, 0), amount * saturate(depth * 0.8) * level));
         }
     }
+}
+
+/// <summary>The same with all that lies here: scenery, on which the ground's cover stands.</summary>
+void FishWeatherSurface(float3 worldPos, inout half3 albedo, inout half3 normalWS, inout half smoothness, inout half metallic, half occlusion)
+{
+    FishWeatherSurface(worldPos, FishCoverAt(worldPos), albedo, normalWS, smoothness, metallic, occlusion);
 }
 
 /// <summary>Where feet have gone (GroundTrailMap), on the ground, applied in place after FishWeatherSurface.</summary>

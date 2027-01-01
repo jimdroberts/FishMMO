@@ -70,7 +70,7 @@
                 </ui:VisualElement>
                 <ui:IntegerField name="b-input" class="fish-input colorpicker-channel-input" />
             </ui:VisualElement>
-            <ui:VisualElement class="colorpicker-channel">
+            <ui:VisualElement name="a-channel" class="colorpicker-channel">
                 <ui:Label text="A" class="fish-label colorpicker-channel-label" />
                 <ui:VisualElement name="a-background" class="colorpicker-channel-bg">
                     <ui:Slider name="a-slider" class="colorpicker-channel-slider" />

@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
@@ -979,6 +980,12 @@ namespace FishMMO.Client
 				return;
 			}
 
+			if (dragObject.Type == ReferenceButtonType.Appearance)
+			{
+				CompleteAppearanceInto(dragObject, sourceSlot, container, slotIndex);
+				return;
+			}
+
 			if (dragObject.Type != ReferenceButtonType.Inventory &&
 				dragObject.Type != ReferenceButtonType.Bank)
 			{
@@ -1080,6 +1087,37 @@ namespace FishMMO.Client
 
 			SendSplitRequest(sourceSlot, slotIndex, sourceInventory, amount);
 
+			dragObject.Clear();
+		}
+
+		/// <summary>Takes an appearance item back into the bag slot it was dropped on.</summary>
+		private void CompleteAppearanceInto(UITKDragObject dragObject, int appearanceSlot, IItemContainer container, int slotIndex)
+		{
+			if (OwnInventoryType != InventoryType.Inventory)
+			{
+				Notify("Take it back into your bags first.", ToastSeverity.Warning);
+				dragObject.Clear();
+				return;
+			}
+			if (!(ResolveContainer(ReferenceButtonType.Appearance) is IAppearanceController appearance) ||
+				!CharacterStateValidation.CanAct(Character) ||
+				!appearance.TryGetItem(appearanceSlot, out Item item) ||
+				!dragObject.MatchesSource(item) ||
+				!container.IsValidSlot(slotIndex) ||
+				!ItemOperationTracker.TryBegin(ReferenceButtonType.Appearance, appearanceSlot))
+			{
+				dragObject.Clear();
+				return;
+			}
+			// Onto something that cannot take its place, it goes in the first empty slot.
+			int bagSlot = container.TryGetItem(slotIndex, out Item occupant) && !appearance.Fits(occupant, appearanceSlot) ? -1 : slotIndex;
+			if (bagSlot >= 0 && !ItemOperationTracker.TryBegin(ReferenceButtonType.Inventory, bagSlot))
+			{
+				ItemOperationTracker.Release(ReferenceButtonType.Appearance, appearanceSlot);
+				dragObject.Clear();
+				return;
+			}
+			Client.Broadcast(new AppearanceClearBroadcast() { Slot = (byte)appearanceSlot, InventorySlot = bagSlot }, Channel.Reliable);
 			dragObject.Clear();
 		}
 

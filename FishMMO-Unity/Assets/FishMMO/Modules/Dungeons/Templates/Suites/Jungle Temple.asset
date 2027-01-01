@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Serpent Pyramid
     Form: 0
     Weight: 1
-    Share: 0.46
+    Share: 0.42
     Where: 0
   - Kit: Dungeons/Kit/Jungle Temple - Cave
     Name: Sacred Well
     Form: 1
     Weight: 0.5
-    Share: 0.72
+    Share: 0.59
     Where: 0
   - Kit: Dungeons/Kit/Jungle Temple - Open
     Name: Pyramid Steps
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 1
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle Temple - Built
@@ -111,12 +115,16 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle Temple - Open
@@ -160,12 +168,16 @@ MonoBehaviour:
       Style: 6
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle Temple - Built
@@ -213,22 +225,30 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Jungle Temple - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Jungle Temple - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Volcanic Temple - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -246,9 +266,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: A stepped pyramid and the older one inside it.
   - Entry: kits/Dungeons/Kit/Jungle Temple - Built
-    Print: "Dungeons/Kit/Jungle Temple - Built\xB7Serpent Pyramid\xB7Built\xB71\xB70.46\xB7Anywhere"
+    Print: "Dungeons/Kit/Jungle Temple - Built\xB7Serpent Pyramid\xB7Built\xB71\xB70.42\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Jungle Temple - Cave
-    Print: "Dungeons/Kit/Jungle Temple - Cave\xB7Sacred Well\xB7Cave\xB70.5\xB70.72\xB7Anywhere"
+    Print: "Dungeons/Kit/Jungle Temple - Cave\xB7Sacred Well\xB7Cave\xB70.5\xB70.59\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Jungle Temple - Open
     Print: "Dungeons/Kit/Jungle Temple - Open\xB7Pyramid Steps\xB7Open\xB70.25\xB70.7\xB7Anywhere"
   - Entry: presets/Gold for the Rain
@@ -258,4 +278,4 @@ MonoBehaviour:
   - Entry: presets/The Pyramid Inside
     Print: "The Pyramid Inside\xB7Each king built over the last one's. Go in through five kings.\xB7Normal\xB71\xB7naga\xB7serpentfolk,mummy\xB7Chapel,Tomb,Library\xB715\xB76\xB710\xB7Up\xB74\xB76\xB71\xB72\xB70\xB71\xB70\xB70.9\xB70.8\xB70\xB70.15\xB70\xB70\xB70\xB70|style Monument|lifts 1|Dungeons/Kit/Jungle Temple - Built\xB71\xB7Anywhere\xB7Built"
   - Entry: presets/The Pyramid's Shadow
-    Print: "The Pyramid's Shadow\xB7They built it downward too, as deep as it is high.\xB7Normal\xB71\xB7giant serpent\xB7eelfolk,lizardfolk\xB7Chapel,Store,Den\xB78\xB74\xB79\xB7Wander\xB72\xB72\xB76\xB74\xB71\xB73\xB76\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 2|areas 1\xB7|Dungeons/Kit/Jungle Temple - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Jungle Temple - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Pyramid's Shadow\xB7They built it downward too, as deep as it is high.\xB7Normal\xB71\xB7giant serpent\xB7eelfolk,lizardfolk\xB7Chapel,Store,Den\xB78\xB74\xB79\xB7Wander\xB72\xB72\xB76\xB74\xB71\xB73\xB76\xB70.4\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Monument|lifts 2|areas 2\xB7|Dungeons/Kit/Jungle Temple - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Jungle Temple - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Volcanic Temple - Cave\xB70.4\xB7End\xB7Cave"

@@ -109,8 +109,8 @@ namespace FishMMO.Shared
 				Error($"no texture at {model.BaseMapPath}.");
 			}
 			material.SetTexture("_BaseMap", baseMap);
-			material.SetFloat("_Smoothness", 0.3f);
 			material.SetFloat("_FishSkin", 1f);
+			ModelSurface.Dress(material, model.BaseMapPath);
 			EditorUtility.SetDirty(material);
 			return material;
 		}
@@ -118,7 +118,7 @@ namespace FishMMO.Shared
 		private static Material BuildHeadMaterial(HumanoidModel model)
 		{
 			Texture2D picture = SkinPictureImporter.Use(model.HeadMapPath);
-			Material material = picture != null ? WornModelImport.Material(model.HeadMaterialPath, picture, 0.3f, skin: true) : null;
+			Material material = picture != null ? WornModelImport.Material(model.HeadMaterialPath, picture, skin: true) : null;
 			if (material == null)
 			{
 				Error($"no head material for {model.Name}: is there a picture at {model.HeadMapPath}?");
@@ -285,8 +285,8 @@ namespace FishMMO.Shared
 				return;
 			}
 			var bodyMaterial = AssetDatabase.LoadAssetAtPath<Material>(body.MaterialPath);
-			Material headMaterial = WornModelImport.Material(look.HeadMaterialPath, picture, 0.3f, skin: true);
-			Material skin = WornModelImport.Material(look.SkinMaterialPath, (Texture2D)bodyMaterial.GetTexture("_BaseMap"), 0.3f, skin: true);
+			Material headMaterial = WornModelImport.Material(look.HeadMaterialPath, picture, skin: true);
+			Material skin = WornModelImport.Material(look.SkinMaterialPath, (Texture2D)bodyMaterial.GetTexture("_BaseMap"), skin: true);
 
 			bool exists = AssetDatabase.LoadAssetAtPath<GameObject>(look.PrefabPath) != null;
 			GameObject root = exists

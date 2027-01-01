@@ -872,6 +872,33 @@ mark foe 2,4 7,6
 			Assert.Less(bytes, cells * 14L + used * 160L + 400000L, $"{bytes / 1048576f:0.0} MB for {cells} cells, {used} in use");
 		}
 
+		/// <summary>The last rooms of a dungeon with more fires than a thousand are lit as the first are, and the table holds every fire where the shader looks for it.</summary>
+		[Test]
+		public void EveryFireOfAGreatDungeon_GivesLight()
+		{
+			DungeonPlan plan = DungeonGenerator.Generate(new DungeonSettings { Areas = 1 }, 3ul);
+			List<DungeonFlame> real = DungeonPlacer.Place(plan, Set(SpaceForm.Built)).Flames;
+			var flames = new List<DungeonFlame>();
+			// Those of the first rooms over and over, and only then the rest.
+			while (flames.Count < 1500)
+			{
+				flames.AddRange(real.Take(10));
+			}
+			DungeonFlame last = real[real.Count - 1];
+			flames.Add(last);
+			var field = new DungeonLightField(plan, flames, null);
+			field.BuildNow();
+			Assert.AreEqual(flames.Count, field.Lights.Count);
+			Assert.Greater(field.LightAt(last.Position + Vector3.down, Vector3.up, out _).magnitude, 0.5f, "the last fire lights nothing");
+			var table = new float[DungeonLightField.LightWidth * field.LightHeight * 4];
+			field.WriteLights(table);
+			int number = flames.Count - 1, at = (number / 256 * 2 * 256 + number % 256) * 4;
+			Assert.AreEqual(last.Position.x, table[at], 1e-4f);
+			Assert.AreEqual(last.Position.z, table[at + 2], 1e-4f);
+			Assert.AreEqual(last.Reach, table[at + 3], 1e-4f);
+			Assert.Greater(table[at + 256 * 4], 0f, "its colour");
+		}
+
 		/// <summary>A door that opens or shuts changes some pieces of the textures, and they are then as if all had been written again.</summary>
 		[Test]
 		public void ADoorThatMoves_ChangesOnlyItsPieces()

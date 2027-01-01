@@ -19,13 +19,13 @@ MonoBehaviour:
     Name: Ember Hold
     Form: 0
     Weight: 0.75
-    Share: 0.41
+    Share: 0.37
     Where: 0
   - Kit: Dungeons/Kit/Volcanic - Cave
     Name: Column Halls
     Form: 1
     Weight: 0.75
-    Share: 0.6
+    Share: 0.51
     Where: 0
   - Kit: Dungeons/Kit/Volcanic - Open
     Name: Cinder Slope
@@ -60,12 +60,16 @@ MonoBehaviour:
       Style: 9
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 0
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic - Built
@@ -113,12 +117,16 @@ MonoBehaviour:
       Style: 2
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic - Cave
@@ -162,12 +170,16 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 4
+      Moving: 0.5
       Areas: 0
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic - Open
@@ -211,22 +223,30 @@ MonoBehaviour:
       Style: 5
       Presets: 1
       Passages: 0.4
+      Links: 0.7
+      LinkKinds: 
       OwnRooms: []
       Flood: 0
       FloodBreathable: 1
       Lifts: 2
-      Areas: 1
+      Moving: 0.5
+      Areas: 2
       AreaKinds: 
+      Cavern: 0
       Mix:
         Kits:
         - Kit: Dungeons/Kit/Volcanic - Cave
-          Share: 0.65
+          Share: 0.39000002
           Where: 0
           Forms: 01y
         - Kit: Dungeons/Kit/Volcanic - Built
-          Share: 0.35
-          Where: 0
+          Share: 0.21000001
+          Where: 1
           Forms: 00y
+        - Kit: Dungeons/Kit/Lava Tube - Cave
+          Share: 0.4
+          Where: 3
+          Forms: 01y
         Changes: 3
       Uses:
       - Chapel
@@ -244,9 +264,9 @@ MonoBehaviour:
   - Entry: texts/about
     Print: Black columns, warm floors and cinder slopes under a red sky.
   - Entry: kits/Dungeons/Kit/Volcanic - Built
-    Print: "Dungeons/Kit/Volcanic - Built\xB7Ember Hold\xB7Built\xB70.75\xB70.41\xB7Anywhere"
+    Print: "Dungeons/Kit/Volcanic - Built\xB7Ember Hold\xB7Built\xB70.75\xB70.37\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Volcanic - Cave
-    Print: "Dungeons/Kit/Volcanic - Cave\xB7Column Halls\xB7Cave\xB70.75\xB70.6\xB7Anywhere"
+    Print: "Dungeons/Kit/Volcanic - Cave\xB7Column Halls\xB7Cave\xB70.75\xB70.51\xB7Anywhere"
   - Entry: kits/Dungeons/Kit/Volcanic - Open
     Print: "Dungeons/Kit/Volcanic - Open\xB7Cinder Slope\xB7Open\xB70.5\xB70.47\xB7Anywhere"
   - Entry: presets/Forge of the Mountain
@@ -256,4 +276,4 @@ MonoBehaviour:
   - Entry: presets/Over the Cinders
     Print: "Over the Cinders\xB7Two steps up, one step back, to the lip of the crater.\xB7Normal\xB71\xB7phoenix\xB7magma hound,kobold\xB7\xB711\xB73\xB74\xB7Up\xB72\xB71\xB71\xB73\xB73\xB74\xB77\xB70.2\xB71.2\xB70\xB70.4\xB70\xB70\xB70\xB73|style Rift|lifts 4|Dungeons/Kit/Volcanic - Open\xB70.8\xB7Anywhere\xB7Open|Dungeons/Kit/Volcanic - Built\xB70.2\xB7Middle\xB7Built"
   - Entry: presets/The Mountain's Forge Room
-    Print: "The Mountain's Forge Room\xB7It is not a crater. A crater does not have a balcony.\xB7Normal\xB71\xB7phoenix\xB7magma hound,kobold\xB7Chapel,Store,Den\xB710\xB74\xB77\xB7Wander\xB72\xB74\xB76\xB72\xB70\xB72\xB76\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 2|areas 1\xB7|Dungeons/Kit/Volcanic - Cave\xB70.65\xB7Anywhere\xB7Cave|Dungeons/Kit/Volcanic - Built\xB70.35\xB7Anywhere\xB7Built"
+    Print: "The Mountain's Forge Room\xB7It is not a crater. A crater does not have a balcony.\xB7Normal\xB71\xB7phoenix\xB7magma hound,kobold\xB7Chapel,Store,Den\xB710\xB74\xB77\xB7Wander\xB72\xB74\xB76\xB72\xB70\xB72\xB76\xB70.2\xB71\xB70.7\xB70.7\xB70\xB70\xB70\xB73|style Rift|lifts 2|areas 2\xB7|Dungeons/Kit/Volcanic - Cave\xB70.390000015\xB7Anywhere\xB7Cave|Dungeons/Kit/Volcanic - Built\xB70.210000008\xB7Start\xB7Built|Dungeons/Kit/Lava Tube - Cave\xB70.4\xB7End\xB7Cave"

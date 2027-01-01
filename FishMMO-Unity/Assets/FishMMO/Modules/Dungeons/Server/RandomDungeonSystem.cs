@@ -78,6 +78,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 		private bool pitsKill;
 
 		private readonly DungeonPitWatch pits = new DungeonPitWatch();
+		/// <summary>The dungeons that were saved in their scenes.</summary>
+		private readonly BakedDungeonRaiser baked = new BakedDungeonRaiser();
 		private readonly List<Run> runs = new List<Run>();
 		private RandomDungeonSlots slots = new RandomDungeonSlots();
 		private ICharacterSystem<Connection, Scene> characterSystem;
@@ -126,6 +128,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 				Server?.NetworkWrapper?.UnregisterBroadcast<RandomDungeonRefusedBroadcast>(OnRefused);
 				Server?.NetworkWrapper?.UnregisterBroadcast<RandomDungeonPlanRequestBroadcast>(OnPlanAsked);
 			}
+			baked.Clear();
 			for (int i = runs.Count - 1; i >= 0; i--)
 			{
 				End(runs[i]);
@@ -139,6 +142,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 			RandomDungeonHost host = RandomDungeonHost.In(scene);
 			if (host == null)
 			{
+				baked.Open(scene);
 				return;
 			}
 			SceneOpeningHolds.Hold(scene);
@@ -201,6 +205,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 
 		private void Advance()
 		{
+			baked.Advance(StandMilliseconds);
 			bool stood = false;
 			for (int i = runs.Count - 1; i >= 0; i--)
 			{
@@ -355,7 +360,11 @@ namespace FishMMO.Server.Implementation.World.SceneServer.Dungeons
 
 		// ── Taking one down ──────────────────────────────────────────
 
-		private void OnSceneClosed(Scene scene, uint sceneHandle) => End(Of(scene.handle));
+		private void OnSceneClosed(Scene scene, uint sceneHandle)
+		{
+			baked.Close(scene.handle);
+			End(Of(scene.handle));
+		}
 
 		private void OnHostClosed(RandomDungeonHost host)
 		{

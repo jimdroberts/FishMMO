@@ -34,6 +34,8 @@ namespace FishMMO.Shared.Dungeons
 		private const float LeafWidth = 2.34f, LeafHeight = 3f, LeafThick = 0.16f, SecretThick = 0.5f;
 		private const float SwingDegrees = 86f;
 		private const int Locks = 4;
+		/// <summary>The setting of a networked object by which its spawn carries where it stands.</summary>
+		internal const string SendsItsPlace = "_spawnPayloadAutomaticTransformEnabled";
 
 		public static GameObject Chest => AssetDatabase.LoadAssetAtPath<GameObject>(ChestPath);
 
@@ -133,9 +135,14 @@ namespace FishMMO.Shared.Dungeons
 					return false;
 				}
 				Switch thrown = prefab.GetComponent<Switch>();
-				if (prefab.GetComponent<NetworkSystemObject>() == null || thrown == null || thrown.SwitchTarget == null || prefab.GetComponent<SwitchState>() == null || prefab.GetComponent<RandomDungeonPart>() == null)
+				NetworkSystemObject networked = prefab.GetComponent<NetworkSystemObject>();
+				if (networked == null || thrown == null || thrown.SwitchTarget == null || prefab.GetComponent<SwitchState>() == null || prefab.GetComponent<RandomDungeonPart>() == null)
 				{
 					problems.Add($"{what} lacks a part it needs.");
+				}
+				if (networked != null && !new SerializedObject(networked).FindProperty(SendsItsPlace).boolValue)
+				{
+					problems.Add($"{what} does not tell a client where it stands: it would be put in the scene's corner, and nobody would see it.");
 				}
 				return true;
 			}
@@ -204,7 +211,10 @@ namespace FishMMO.Shared.Dungeons
 		private static GameObject Networked(string name)
 		{
 			var root = new GameObject(name);
-			PointOfInterestFeatureKit.AddNetworkObject(root);
+			// It moves by itself, not with a networked transform, so its place goes out with its spawn or not at all.
+			var place = new SerializedObject(PointOfInterestFeatureKit.AddNetworkObject(root));
+			place.FindProperty(SendsItsPlace).boolValue = true;
+			place.ApplyModifiedPropertiesWithoutUndo();
 			NetworkInterestObject rules = Chest != null ? Chest.GetComponent<NetworkInterestObject>() : null;
 			if (rules != null && UnityEditorInternal.ComponentUtility.CopyComponent(rules))
 			{

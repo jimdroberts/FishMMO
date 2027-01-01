@@ -14,30 +14,30 @@ MonoBehaviour:
   m_EditorClassIdentifier: FishMMO.Dungeons::FishMMO.Shared.Dungeons.RandomDungeonDesign
   SceneName: Hole Sepulchre
   DisplayName: Hole Sepulchre
-  Description: The roots go down to it, and round it, and none of them goes in.
+  Description: Forty doors, and whatever dug them was bigger than a badger.
   Variants:
-  - Name: The Wood's Cellar
+  - Name: Badger Sett
     Weight: 1
     Settings:
-      MainRooms: 11
-      SideRooms: 8
-      Floors: 8
-      Direction: 0
+      MainRooms: 13
+      SideRooms: 9
+      Floors: 6
+      Direction: 2
       LockedDoors: 0
-      SecretRooms: 5
-      Loops: 6
-      Shortcuts: 3
-      Holes: 1
-      MiniBosses: 2
-      Vistas: 3
-      Traps: 0.3
-      RoomScale: 1
-      Ruin: 0.7
+      SecretRooms: 3
+      Loops: 7
+      Shortcuts: 1
+      Holes: 3
+      MiniBosses: 1
+      Vistas: 0
+      Traps: 0.1
+      RoomScale: 0.8
+      Ruin: 0.5
       Fits: 0
       FitsWide: 0
-      BossFits: 4.4
-      ShortWays: 0.2
-      Style: 3
+      BossFits: 0
+      ShortWays: 0
+      Style: 4
       Presets: 1
       Passages: 0.4
       Links: 0.7
@@ -47,68 +47,70 @@ MonoBehaviour:
       FloodBreathable: 1
       Lifts: 0
       Moving: 0.5
-      Areas: 1
+      Areas: 0
       AreaKinds: 
       Cavern: 0
       Mix:
         Kits:
-        - Kit: Dungeons/Kit/Forest - Built
-          Share: 0.6
-          Where: 1
-          Forms: 00y
         - Kit: Dungeons/Kit/Forest - Cave
-          Share: 0.4
+          Share: 0.85
           Where: 0
           Forms: 01y
+        - Kit: Dungeons/Kit/Forest - Open
+          Share: 0.15
+          Where: 2
+          Forms: 02y
+        - Kit: Dungeons/Kit/Forest - Built
+          Share: 0.15
+          Where: 1
+          Forms: 00y
         - Kit: Dungeons/Kit/Estuary - Built
-          Share: 0.2
+          Share: 0.23
           Where: 4
           Forms: 00y
         Changes: 4
-      Uses:
-      - Chapel
-      - Store
-      - Den
+      Uses: []
     Kits:
-    - {fileID: 11400000, guid: 4fcea10a8cb4a478fb4a3b17b953f92c, type: 2}
     - {fileID: 11400000, guid: 2d0fc530a21abcd5596f92aabe3adfc5, type: 2}
+    - {fileID: 11400000, guid: a20df65e863379489a42fe9037db9ad9, type: 2}
+    - {fileID: 11400000, guid: 4fcea10a8cb4a478fb4a3b17b953f92c, type: 2}
     - {fileID: 11400000, guid: ddbc10e89dd946af29918bcb37aae59a, type: 2}
     Creatures: []
     Champions: []
     Bosses: []
     Races:
-    - {fileID: 11400000, guid: e0d83ae8a0b7461c95eb91380462e730, type: 2}
-    - {fileID: 11400000, guid: 1317bb0d1b4d4b6cb5d75c6bcaa082c8, type: 2}
-    BossRace: {fileID: 11400000, guid: 493ec5be9bdb4152a935d987fb62e46b, type: 2}
+    - {fileID: 11400000, guid: 269a5d4d06bf47f2a3d738665f62501a, type: 2}
+    - {fileID: 11400000, guid: ff193f6387324f78a94870c861867478, type: 2}
+    BossRace: {fileID: 11400000, guid: 6eab1896ca1c4ae497129a83da64fab3, type: 2}
     Dwellers:
       Creatures:
-      - Prefab: {fileID: 4811273059840484731, guid: e9b7af4016382cd6686707ea004111aa, type: 3}
+      - Prefab: {fileID: 4811273059840484731, guid: 3d107bfe55c6c3560a36b24c94744d60, type: 3}
         Weight: 1
-        Race: {fileID: 11400000, guid: e0d83ae8a0b7461c95eb91380462e730, type: 2}
-        Height: 1.404
-        Width: 0.632
-      - Prefab: {fileID: 4811273059840484731, guid: 677f8882d029b298bb7b253cdcfd446a, type: 3}
+        Race: {fileID: 11400000, guid: 269a5d4d06bf47f2a3d738665f62501a, type: 2}
+        Height: 1.242
+        Width: 0.559
+      - Prefab: {fileID: 4811273059840484731, guid: e2a278a6fda53dc7b8892436ba8ba632, type: 3}
         Weight: 1
-        Race: {fileID: 11400000, guid: 1317bb0d1b4d4b6cb5d75c6bcaa082c8, type: 2}
-        Height: 1.8900001
-        Width: 0.851
+        Race: {fileID: 0}
+        Height: 0.68999994
+        Width: 0.3
       Champions:
-      - Prefab: {fileID: 4811273059840484731, guid: e9b7af4016382cd6686707ea004111aa, type: 3}
+      - Prefab: {fileID: 4811273059840484731, guid: 3d107bfe55c6c3560a36b24c94744d60, type: 3}
         Weight: 1
-        Race: {fileID: 11400000, guid: e0d83ae8a0b7461c95eb91380462e730, type: 2}
-        Height: 1.404
-        Width: 0.632
-      - Prefab: {fileID: 4811273059840484731, guid: 677f8882d029b298bb7b253cdcfd446a, type: 3}
+        Race: {fileID: 11400000, guid: 269a5d4d06bf47f2a3d738665f62501a, type: 2}
+        Height: 1.242
+        Width: 0.559
+      - Prefab: {fileID: 4811273059840484731, guid: 1c428291e2f86e6b29e0127aebde3c29, type: 3}
         Weight: 1
-        Race: {fileID: 11400000, guid: 1317bb0d1b4d4b6cb5d75c6bcaa082c8, type: 2}
-        Height: 1.8900001
-        Width: 0.851
+        Race: {fileID: 0}
+        Height: 1.19
+        Width: 0.55
       Bosses:
-      - Prefab: {fileID: 4811273059840484731, guid: 9bf7c8777c9148652b265960809fc2bf, type: 3}
+      - Prefab: {fileID: 4811273059840484731, guid: 911a9020b9f68c5aba7ba48ed994c9d0, type: 3}
         Weight: 1
-        Race: {fileID: 11400000, guid: 493ec5be9bdb4152a935d987fb62e46b, type: 2}
-        Height: 4.32
-        Width: 1.944
+        Race: {fileID: 11400000, guid: 6eab1896ca1c4ae497129a83da64fab3, type: 2}
+        Height: 1.6200001
+        Width: 0.729
   SuiteBiome: Forest
   HostScene: Moron 1
   HostSite: 1414319035

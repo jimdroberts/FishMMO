@@ -19,6 +19,8 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 			public int ItemTemplateID;
 			/// <summary>The item's seed.</summary>
 			public int ItemSeed;
+			/// <summary>The colour the item is dyed.</summary>
+			public int ItemDye;
 			/// <summary>How many.</summary>
 			public uint ItemAmount;
 			/// <summary>Currency taken.</summary>
@@ -73,6 +75,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			int templateID = item.Template.ID;
 			int seed = item.IsGenerated ? item.Generator.Seed : 0;
+			int dye = item.Dye;
 
 			if (quantity >= available)
 			{
@@ -94,6 +97,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 
 			escrow.ItemTemplateID = templateID;
 			escrow.ItemSeed = seed;
+			escrow.ItemDye = dye;
 			escrow.ItemAmount = (uint)quantity;
 			return true;
 		}
@@ -141,7 +145,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 					Server.BehaviourRegistry.TryGet(out ICharacterInventorySystem inventorySystem))
 				{
 					// The seed rides along: a generated item rebuilt from its template alone would reroll.
-					Item restored = new Item(0, escrow.ItemSeed, template, escrow.ItemAmount);
+					Item restored = new Item(0, escrow.ItemSeed, template, escrow.ItemAmount, escrow.ItemDye);
 					if (inventory.CanAddItem(restored) && inventorySystem.TryGrantItem(character, restored, InventoryType.Inventory))
 					{
 						mailItem = false;
@@ -171,6 +175,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 		{
 			int templateID = item.ItemTemplateID;
 			int seed = item.ItemSeed;
+			int dye = item.ItemDye;
 			uint amount = item.ItemAmount;
 			int money = (int)Math.Min(int.MaxValue, Math.Max(0, currency));
 
@@ -183,7 +188,7 @@ namespace FishMMO.Server.Implementation.World.SceneServer
 				}
 				DatabaseResult sent = await mail.SendAsync(characterID, AuctionRules.MailSenderName, characterID,
 					"Auction refund", $"Your auction request could not be completed ({why}). Here is what it took.",
-					templateID, seed, amount, money, 1);
+					templateID, seed, amount, dye, money, 1);
 				if (!sent.IsSuccess)
 				{
 					await Log.Error(LOG, $"Refund by mail failed for CharID={characterID} (template {templateID} x{amount}, {money} currency): [{sent.ErrorCode}] {sent.ErrorMessage}");

@@ -3,9 +3,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FishMMO.Collision;
+using FishMMO.Server.Implementation.World.SceneServer;
+using FishMMO.Server.Implementation.World.SceneServer.Dungeons;
 using FishMMO.Server.Implementation.World.SceneServer.Spawner;
 using FishMMO.Shared;
 using FishMMO.Shared.Dungeons;
+using FishMMO.Shared.Modular;
 using FishMMO.Shared.WorldDesign;
 using NUnit.Framework;
 using Unity.AI.Navigation;
@@ -83,6 +86,47 @@ namespace FishMMO.UnitTests
 			}
 			Assert.IsEmpty(wrong, string.Join("\n", wrong));
 		}
+
+		[Test]
+		public void OnAServer_ItsSceneStaysShut_UntilThereIsAFloorWherePlayersArrive() => Each(path =>
+		{
+			Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+			MotorCollisionWorlds.DisposeAll();
+			var building = scene.GetRootGameObjects().First(o => o.name == DungeonAssembler.RootName).GetComponent<DungeonBuilding>();
+			building.Lower();
+			var raiser = new BakedDungeonRaiser();
+			try
+			{
+				building.Unseen = true;
+				building.RaiseForAll();
+				Assert.IsTrue(building.Entire, $"{path}: all of it stands, not what is near one player");
+				raiser.Open(scene);
+				Assert.IsTrue(SceneOpeningHolds.IsHeld(scene), $"{path}: nobody is sent in yet");
+				Assert.IsEmpty(ModularBuilding.Rising, "it is taken");
+				var clock = System.Diagnostics.Stopwatch.StartNew();
+				while (raiser.Count > 0 && clock.Elapsed.TotalSeconds < 120.0)
+				{
+					raiser.Advance(2.0);
+				}
+				Assert.AreEqual(0, raiser.Count, $"{path}: it is finished");
+				Assert.IsFalse(SceneOpeningHolds.IsHeld(scene), $"{path}: it is open");
+				Physics.SyncTransforms();
+				CharacterRespawnPosition[] arrivals = scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<CharacterRespawnPosition>(true)).ToArray();
+				Assert.IsNotEmpty(arrivals, $"{path}: places to arrive at");
+				foreach (CharacterRespawnPosition arrival in arrivals)
+				{
+					Assert.IsTrue(scene.GetPhysicsScene().Raycast(arrival.transform.position + Vector3.up, Vector3.down, 2.5f, 1 << building.SolidLayer, QueryTriggerInteraction.Ignore),
+						$"{path}: a floor under {arrival.name} at {arrival.transform.position}");
+				}
+			}
+			finally
+			{
+				raiser.Clear();
+				building.Lower();
+				building.Unseen = false;
+				building.Entire = building.Slowly = false;
+			}
+		});
 
 		[Test]
 		public void APlayer_WalksToTheBossAndBack_AndOutThroughTheWayOut() => Each(path =>
@@ -179,17 +223,122 @@ namespace FishMMO.UnitTests
 				ObjectSpawner[] spawners = building.GetComponentsInChildren<ObjectSpawner>(true);
 				Assert.IsNotEmpty(spawners);
 				var way = new NavMeshPath();
+				var walk = new DungeonWalk(plan);
+				Cell first = walk.StandIn(plan.Spaces[plan.StartSpace]);
+				Dictionary<Cell, Cell> came = Tree(walk, first, false), leapt = Tree(walk, first, true);
+				var lost = new List<string>();
 				foreach (ObjectSpawner spawner in spawners)
 				{
-					Assert.IsTrue(NavMesh.SamplePosition(spawner.transform.position, out NavMeshHit at, reach, NavMesh.AllAreas), $"{path}: no ground under {spawner.name}");
-					Assert.IsTrue(NavMesh.CalculatePath(from.position, at.position, NavMesh.AllAreas, way) && way.status == NavMeshPathStatus.PathComplete, $"{path}: no way from the start to {spawner.name}");
+					if (!NavMesh.SamplePosition(spawner.transform.position, out NavMeshHit at, reach, NavMesh.AllAreas))
+					{
+						lost.Add($"no ground under {spawner.name}");
+					}
+					else if (!NavMesh.CalculatePath(from.position, at.position, NavMesh.AllAreas, way) || way.status != NavMeshPathStatus.PathComplete)
+					{
+						// One search only looks at so much ground, and a great dungeon has more: then a stretch at a time, as a creature that hunts someone goes.
+						string cut = Stretches(building.transform, plan, walk, came, at.position, reach);
+						if (cut != null && spawner.name.StartsWith("Treasure ", System.StringComparison.Ordinal))
+						{
+							// Some chests stand where only who leaps gets to; a creature never does.
+							cut = Stretches(building.transform, plan, walk, leapt, at.position, reach);
+						}
+						if (cut != null)
+						{
+							lost.Add($"no way from the start to {spawner.name}: {cut}");
+						}
+					}
 				}
+				Assert.IsEmpty(lost, $"{path}: {string.Join("; ", lost)}");
 			}
 			finally
 			{
 				added.Remove();
 			}
 		});
+
+		/// <summary>With every door open, dropping down nothing: on foot, or leaping as well.</summary>
+		private static DungeonWalk.Means Afoot(bool leaps) => new DungeonWalk.Means { Keys = -1, Secrets = true, OneWaysOpen = true, Leaps = leaps };
+
+		/// <summary>From which cell one comes to each cell on the shortest way from the start.</summary>
+		private static Dictionary<Cell, Cell> Tree(DungeonWalk walk, Cell from, bool leaps)
+		{
+			DungeonWalk.Means means = Afoot(leaps);
+			var came = new Dictionary<Cell, Cell> { [from] = from };
+			var queue = new Queue<Cell>();
+			var next = new List<Cell>();
+			queue.Enqueue(from);
+			while (queue.Count > 0)
+			{
+				Cell c = queue.Dequeue();
+				walk.Next(c, means, next);
+				foreach (Cell n in next)
+				{
+					if (came.TryAdd(n, c))
+					{
+						queue.Enqueue(n);
+					}
+				}
+			}
+			return came;
+		}
+
+		/// <summary>Follows the plan's way to a place over the baked ground, a few cells at a time; null when it holds all along, else where it does not. Over a leap there is no ground: both its ends must have some.</summary>
+		private static string Stretches(Transform root, DungeonPlan plan, DungeonWalk walk, Dictionary<Cell, Cell> came, Vector3 to, float reach)
+		{
+			const int Stretch = 6;
+			Vector3 local = root.InverseTransformPoint(to);
+			Cell goal = came.Keys.OrderBy(c => (plan.Stand(c) - local).sqrMagnitude).First();
+			if ((plan.Stand(goal) - local).magnitude > DungeonPlan.CellSize)
+			{
+				return "the plan has no way there";
+			}
+			var cells = new List<Cell> { goal };
+			while (came[goal] != goal)
+			{
+				cells.Add(goal = came[goal]);
+			}
+			cells.Reverse();
+			var way = new NavMeshPath();
+			Vector3? last = null;
+			Cell before = cells[0];
+			var next = new List<Cell>();
+			bool Leapt(int i)
+			{
+				if (i < 1 || i >= cells.Count)
+				{
+					return false;
+				}
+				walk.Next(cells[i - 1], Afoot(false), next);
+				return !next.Contains(cells[i]);
+			}
+			for (int i = 0; i < cells.Count; i++)
+			{
+				bool landed = Leapt(i), end = landed || Leapt(i + 1);
+				if (i % Stretch != 0 && i != cells.Count - 1 && !end)
+				{
+					continue;
+				}
+				if (!NavMesh.SamplePosition(root.TransformPoint(plan.Stand(cells[i])), out NavMeshHit hit, reach, NavMesh.AllAreas))
+				{
+					if (end)
+					{
+						return $"no ground to leap from or to at {cells[i]} in {plan.Spaces[plan[cells[i]].Space].Label}";
+					}
+					continue;
+				}
+				if (landed)
+				{
+					last = null;
+				}
+				if (last != null && (!NavMesh.CalculatePath(last.Value, hit.position, NavMesh.AllAreas, way) || way.status != NavMeshPathStatus.PathComplete))
+				{
+					return $"cut between {before} and {cells[i]} in {plan.Spaces[plan[cells[i]].Space].Label}, cell {i} of {cells.Count}";
+				}
+				last = hit.position;
+				before = cells[i];
+			}
+			return null;
+		}
 
 		[Test]
 		public void TheLandAndTheRockOutside_AreOnlySeen() => Each(path =>

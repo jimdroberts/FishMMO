@@ -37,6 +37,8 @@ namespace FishMMO.Shared.Modular
 		private GameObject solid, look;
 		private IEnumerator<int> standing;
 		private ModularStream stream;
+		/// <summary>For one that is <see cref="Unseen"/>: all of it that is wanted stands.</summary>
+		private bool finished;
 
 		/// <summary>
 		/// Set before it is woken: nothing solid stands until <see cref="StandMore"/> has been called often enough, so nobody is held
@@ -46,6 +48,15 @@ namespace FishMMO.Shared.Modular
 
 		/// <summary>Set before it is woken: all that is solid stands, wherever anybody is. For a server, on which many are in many places.</summary>
 		public bool Entire { get; set; }
+
+		/// <summary>
+		/// Set before it is woken: nobody looks at it here, so nothing that is seen is made. A server's always is. It stays switched
+		/// on: what a kind of building stands up besides (lifts, water) lives as long as it is enabled.
+		/// </summary>
+		internal bool Unseen { get; set; }
+#if UNITY_SERVER && !UNITY_EDITOR
+			= true;
+#endif
 
 		/// <summary>The building's meshes and boxes while it stands, else null.</summary>
 		public ModularShape Shape => shared?.Shape;
@@ -60,14 +71,42 @@ namespace FishMMO.Shared.Modular
 		public event Action<ModularBuilding> Completed;
 
 		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-		private static void ResetStatics() => shapes.Clear();
+		private static void ResetStatics()
+		{
+			shapes.Clear();
+			Rising.Clear();
+		}
 
 		protected virtual void Awake()
 		{
-			if (Application.isPlaying)
+			if (!Application.isPlaying)
 			{
-				Raise();
+				return;
 			}
+			if (Unseen && !Entire && !Hollow && Design != null && Design.Parts != null)
+			{
+				RaiseForAll();
+				return;
+			}
+			Raise();
+		}
+
+		/// <summary>
+		/// Very large buildings saved in a scene that a server has loaded and nobody stands up yet: whoever takes one from here calls
+		/// <see cref="StandMore"/> until it stands, and lets nobody into its scene before.
+		/// </summary>
+		public static readonly List<ModularBuilding> Rising = new List<ModularBuilding>();
+
+		/// <summary>
+		/// On a server: there is no one player whose surroundings would do, so all that is solid stands, and a little at a time
+		/// because others are playing meanwhile.
+		/// </summary>
+		internal void RaiseForAll()
+		{
+			Entire = true;
+			Slowly = true;
+			Raise();
+			Rising.Add(this);
 		}
 
 		protected virtual void OnEnable()
@@ -169,7 +208,7 @@ namespace FishMMO.Shared.Modular
 		/// </summary>
 		public void Rest()
 		{
-			if (shared != null && standing == null && stream == null && (shared.Seen || !enabled))
+			if (shared != null && standing == null && stream == null && (shared.Seen || finished))
 			{
 				shared.Shape.Rest();
 			}
@@ -178,7 +217,9 @@ namespace FishMMO.Shared.Modular
 		/// <summary>Takes the building down; its meshes go with the last copy.</summary>
 		public void Lower()
 		{
+			Rising.Remove(this);
 			standing = null;
+			finished = false;
 			stream?.Release();
 			stream = null;
 			Drop(ref solid);
@@ -202,6 +243,7 @@ namespace FishMMO.Shared.Modular
 			Raise(true);
 		}
 
+#if !UNITY_SERVER || UNITY_EDITOR
 		protected virtual void Update()
 		{
 			if (stream != null)
@@ -209,19 +251,23 @@ namespace FishMMO.Shared.Modular
 				Follow(Application.isPlaying ? 3.0 : 12.0);
 				return;
 			}
-			if (shared != null && look == null && standing == null)
+			if (shared != null && look == null && standing == null && !finished)
 			{
 				Finish(false);
 			}
 		}
+#endif
 
 		private void Finish(bool whole)
 		{
-#if UNITY_SERVER && !UNITY_EDITOR
-			enabled = false;
-			// All that was wanted of the kits' own meshes stands now.
-			ModularPrefab.Forget();
-#else
+			if (Unseen)
+			{
+				finished = true;
+				// All that was wanted of the kits' own meshes stands now.
+				ModularPrefab.Forget();
+				return;
+			}
+#if !UNITY_SERVER || UNITY_EDITOR
 			if (look != null || shared == null)
 			{
 				return;

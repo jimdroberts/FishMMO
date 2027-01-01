@@ -1,18 +1,20 @@
 using FishMMO.Core;
 using FishMMO.Shared;
 using FishMMO.Shared.Core;
+using UnityEngine;
 
 [assembly: GameModule(typeof(FishMMO.Shared.ItemsModule))]
-// The player's three item containers. Parts, not prefab components: removing the module leaves the player prefabs whole.
+// The player's item containers. Parts, not prefab components: removing the module leaves the player prefabs whole.
 [assembly: CharacterPart(typeof(InventoryController), typeof(IPlayerCharacter))]
 [assembly: CharacterPart(typeof(BankController), typeof(IPlayerCharacter))]
 [assembly: CharacterPart(typeof(EquipmentController), typeof(IPlayerCharacter))]
+[assembly: CharacterPart(typeof(AppearanceController), typeof(IPlayerCharacter))]
 
 namespace FishMMO.Shared
 {
 	/// <summary>
 	/// The Items module: what a player does with items. The inventory, bank and equipment containers on the
-	/// player (equipment predicted on the character's replicate), the scene server's inventory system (every move, split,
+	/// player (equipment predicted on the character's replicate), the items it is seen in (<see cref="AppearanceController"/>), the scene server's inventory system (every move, split,
 	/// equip, grant and exchange, and the item writes), and the inventory, bank and equipment windows.
 	/// </summary>
 	/// <remarks>
@@ -33,6 +35,14 @@ namespace FishMMO.Shared
 		/// <inheritdoc />
 		public override void Install(ModuleBuilder builder)
 		{
+		}
+
+		/// <summary>The appearance items are saved and loaded with the character's others.</summary>
+		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+		public static void InstallSeams()
+		{
+			ModuleItemContainers.Register(InventoryType.Appearance,
+				character => character != null && character.TryGet(out IAppearanceController appearance) ? appearance : null);
 		}
 	}
 }

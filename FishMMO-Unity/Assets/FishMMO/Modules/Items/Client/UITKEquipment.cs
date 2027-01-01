@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Nucleus.Transports;
 using UnityEngine;
 using UnityEngine.UIElements;
 using FishMMO.Shared;
@@ -50,12 +51,26 @@ namespace FishMMO.Client
 		protected override string Prefix => "eq";
 
 		/// <inheritdoc/>
-		protected override ReferenceButtonType DragType => ReferenceButtonType.Equipment;
+		protected override ReferenceButtonType DragType => showsAppearance ? ReferenceButtonType.Appearance : ReferenceButtonType.Equipment;
 
 		// ── UXML element names ────────────────────────────────────────────────
 
 		/// <summary>Name of the close button element in the UXML.</summary>
 		private const string CLOSE_BTN_NAME     = "close-button";
+		/// <summary>Name of the button that turns the sockets over to the appearance items and back.</summary>
+		private const string APPEARANCE_BTN_NAME = "appearance-toggle";
+		/// <summary>USS class of the window while it shows the appearance side.</summary>
+		private const string CSS_APPEARANCE = "eq-panel--appearance";
+		/// <summary>USS class of a socket turned edge on.</summary>
+		private const string CSS_EDGE = "eq-slot--edge";
+		/// <summary>How long a socket takes to turn edge on, milliseconds: the stylesheet's transition.</summary>
+		private const long HALF_TURN = 120;
+
+		/// <summary>Whether the sockets show the appearance items, and not the equipment.</summary>
+		private bool showsAppearance;
+		/// <summary>Whether the sockets are being turned over.</summary>
+		private bool turning;
+		private Button appearanceButton;
 
 		/* The attribute list, the preview viewport and the three status labels are resolved by
 		 * CharacterSheetView, which is the class that draws them; this panel asks the sheet about them
@@ -118,7 +133,144 @@ namespace FishMMO.Client
 				closeBtn.clicked += Hide;
 			}
 
+			appearanceButton = root.Q<Button>(APPEARANCE_BTN_NAME);
+			if (appearanceButton != null)
+			{
+				appearanceButton.RemoveFromClassList(CssHidden);
+				appearanceButton.clicked += ToggleAppearance;
+			}
+
+			turning = false;
 			BuildSlotViewsFromMarkup(root);
+			NameSide();
+		}
+
+		// ── The appearance side ───────────────────────────────────────────────
+
+		/// <summary>Turns every socket over: edge on, then its other contents, then flat again.</summary>
+		private void ToggleAppearance()
+		{
+			if (turning || Root == null)
+			{
+				return;
+			}
+			turning = true;
+			// What was picked up from this side cannot be put down on the other. An item from the bags can.
+			if (UIManager.TryGetTK(DRAG_OBJECT_NAME, out UITKDragObject dragObject) && dragObject.IsDragging && dragObject.Type == DragType)
+			{
+				dragObject.Clear();
+			}
+			TurnSockets(edgeOn: true);
+			Root.schedule.Execute(() =>
+			{
+				turning = false;
+				showsAppearance = !showsAppearance;
+				NameSide();
+				RefreshAllSlots(OwnContainer);
+				TurnSockets(edgeOn: false);
+			}).StartingIn(HALF_TURN);
+		}
+
+		private void TurnSockets(bool edgeOn)
+		{
+			for (int i = 0; i < slotViews.Count; ++i)
+			{
+				slotViews[i].Root?.EnableInClassList(CSS_EDGE, edgeOn);
+			}
+		}
+
+		/// <summary>Says which side is shown, and what the button turns to.</summary>
+		private void NameSide()
+		{
+			sheet?.PanelRoot?.EnableInClassList(CSS_APPEARANCE, showsAppearance);
+			if (sheet?.TitleLabel != null)
+			{
+				sheet.TitleLabel.text = showsAppearance ? "APPEARANCE" : "EQUIPMENT";
+			}
+			if (appearanceButton != null)
+			{
+				appearanceButton.text = showsAppearance ? "Equipment" : "Appearance";
+			}
+		}
+
+		/// <summary>An appearance slot changed: drawn when that side is shown, and the figure reframed either way.</summary>
+		private void OnAppearanceSlotUpdated(IItemContainer container, Item item, int slot)
+		{
+			if (showsAppearance)
+			{
+				ApplySlotUpdate(container, item, slot);
+				return;
+			}
+			ItemOperationTracker.Release(ReferenceButtonType.Appearance, slot);
+			OnSlotUpdateReceived(slot);
+		}
+
+		/// <summary>Wears the bag item being carried for its looks.</summary>
+		private void CompleteDropOntoAppearance(UITKDragObject dragObject, int slotIndex)
+		{
+			int sourceSlot = (int)dragObject.ReferenceID;
+			if (dragObject.Type == ReferenceButtonType.Equipment || dragObject.Type == ReferenceButtonType.Bank)
+			{
+				Notify("Move it to your bags first.", ToastSeverity.Warning);
+				dragObject.Clear();
+				return;
+			}
+			IItemContainer bags = ResolveContainer(ReferenceButtonType.Inventory);
+			if (dragObject.Type != ReferenceButtonType.Inventory || dragObject.SplitAmount > 0 || bags == null ||
+				!(OwnContainer is IAppearanceController appearance) || !CharacterStateValidation.CanAct(Character) ||
+				!bags.TryGetItem(sourceSlot, out Item item) || !dragObject.MatchesSource(item))
+			{
+				dragObject.Clear();
+				return;
+			}
+			if (!appearance.Fits(item, slotIndex))
+			{
+				Notify(item.Template is EquippableItemTemplate equippable
+					? $"{item.Name} goes in the {ItemSlotNames.DisplayName(equippable.Slot)} socket."
+					: $"{item.Name} cannot be worn.", ToastSeverity.Warning);
+				dragObject.Clear();
+				return;
+			}
+			if (bags.IsSlotLocked(sourceSlot) || IsSlotBlocked(slotIndex) || !ItemOperationTracker.TryBegin(ReferenceButtonType.Inventory, sourceSlot))
+			{
+				Notify("That slot is busy; try again in a moment.", ToastSeverity.Warning);
+				dragObject.Clear();
+				return;
+			}
+			ItemOperationTracker.TryBegin(ReferenceButtonType.Appearance, slotIndex);
+			Client.Broadcast(new AppearanceSetBroadcast() { InventorySlot = sourceSlot }, Channel.Reliable);
+			dragObject.Clear();
+		}
+
+		/// <summary>Takes an appearance item back into the first empty bag slot.</summary>
+		private void TakeBackAppearance(int slotIndex)
+		{
+			if (IsSlotBlocked(slotIndex) || OwnContainer == null || !OwnContainer.TryGetItem(slotIndex, out _) ||
+				!CharacterStateValidation.CanAct(Character))
+			{
+				return;
+			}
+			if (ResolveContainer(ReferenceButtonType.Inventory)?.HasFreeSlot() != true)
+			{
+				Notify("Your bags are full.", ToastSeverity.Warning);
+				return;
+			}
+			if (ItemOperationTracker.TryBegin(ReferenceButtonType.Appearance, slotIndex))
+			{
+				Client.Broadcast(new AppearanceClearBroadcast() { Slot = (byte)slotIndex, InventorySlot = -1 }, Channel.Reliable);
+			}
+		}
+
+		private void FollowAppearance(bool follow)
+		{
+			if (Character != null && Character.TryGet(out IAppearanceController appearance))
+			{
+				appearance.OnSlotUpdated -= OnAppearanceSlotUpdated;
+				if (follow)
+				{
+					appearance.OnSlotUpdated += OnAppearanceSlotUpdated;
+				}
+			}
 		}
 
 		/// <summary>
@@ -223,6 +375,7 @@ namespace FishMMO.Client
 		/// </remarks>
 		protected override void OnPanelDestroying()
 		{
+			FollowAppearance(false);
 			if (Character != null && Character.TryGet(out IEquipmentController equipmentController))
 			{
 				equipmentController.OnSlotUpdated     -= OnEquipmentSlotUpdated;
@@ -261,6 +414,7 @@ namespace FishMMO.Client
 		/// </summary>
 		public override void OnPreSetCharacter()
 		{
+			FollowAppearance(false);
 			/* The outgoing character is still the one this panel is pointed at, so its camera has
 			 * to be handed back before the reference moves — otherwise that character's camera
 			 * stays enabled and renders into a texture nothing is drawing. */
@@ -306,12 +460,13 @@ namespace FishMMO.Client
 				equipmentController.OnSlotLockChanged -= OnEquipmentSlotLockChanged;
 				equipmentController.OnRequestResolved -= OnEquipmentRequestResolved;
 
-				RefreshAllSlots(equipmentController);
+				RefreshAllSlots(OwnContainer);
 
 				equipmentController.OnSlotUpdated     += OnEquipmentSlotUpdated;
 				equipmentController.OnSlotLockChanged += OnEquipmentSlotLockChanged;
 				equipmentController.OnRequestResolved += OnEquipmentRequestResolved;
 			}
+			FollowAppearance(true);
 		}
 
 		/// <summary>
@@ -325,6 +480,7 @@ namespace FishMMO.Client
 		/// </remarks>
 		public override void OnPreUnsetCharacter()
 		{
+			FollowAppearance(false);
 			if (Character != null && Character.TryGet(out IEquipmentController equipmentController))
 			{
 				equipmentController.OnSlotUpdated     -= OnEquipmentSlotUpdated;
@@ -353,7 +509,7 @@ namespace FishMMO.Client
 			 * An empty list fails the bounds check below; the array this used to be was null, and
 			 * reading its .Length first was an NRE on the first equip of every session in which the
 			 * player had not opened this window. */
-			if (slot < 0 || slot >= slotViews.Count)
+			if (showsAppearance || slot < 0 || slot >= slotViews.Count)
 			{
 				return;
 			}
@@ -375,6 +531,12 @@ namespace FishMMO.Client
 		/// </remarks>
 		public void OnEquipmentSlotUpdated(IItemContainer container, Item item, int equipmentSlot)
 		{
+			if (showsAppearance)
+			{
+				ItemOperationTracker.Release(ReferenceButtonType.Equipment, equipmentSlot);
+				OnSlotUpdateReceived(equipmentSlot);
+				return;
+			}
 			ApplySlotUpdate(container, item, equipmentSlot);
 		}
 
@@ -425,10 +587,7 @@ namespace FishMMO.Client
 				return;
 			}
 
-			if (Character.TryGet(out IEquipmentController equipmentController))
-			{
-				RefreshAllSlots(equipmentController);
-			}
+			RefreshAllSlots(OwnContainer);
 
 			/* The chips and the preview, both re-read from the character. The preview is rebuilt on
 			 * every open, not just the first: the camera and texture belong to the character and are
@@ -500,7 +659,7 @@ namespace FishMMO.Client
 		/// </remarks>
 		private void OnSlotPointerDown(PointerDownEvent evt, int slotIndex)
 		{
-			if (Character == null || Client == null)
+			if (Character == null || Client == null || turning)
 			{
 				return;
 			}
@@ -536,6 +695,19 @@ namespace FishMMO.Client
 		{
 			if (!UIManager.TryGetTK(DRAG_OBJECT_NAME, out UITKDragObject dragObject))
 			{
+				return;
+			}
+
+			if (showsAppearance)
+			{
+				if (dragObject.IsDragging)
+				{
+					CompleteDropOntoAppearance(dragObject, slotIndex);
+				}
+				else
+				{
+					BeginDragFromSlot(dragObject, OwnContainer, slotIndex);
+				}
 				return;
 			}
 
@@ -732,6 +904,12 @@ namespace FishMMO.Client
 		/// <param name="slotIndex">The socket to empty.</param>
 		private void TryQuickUnequip(int slotIndex)
 		{
+			if (showsAppearance)
+			{
+				TakeBackAppearance(slotIndex);
+				return;
+			}
+
 			if (!Character.TryGet(out IEquipmentController equipmentController))
 			{
 				return;

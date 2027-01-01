@@ -214,6 +214,7 @@ namespace FishMMO.Client
 			 * that drives it, so tearing it down with the panel is what stops a camera and a
 			 * quarter-megabyte fog grid surviving a scene change with nothing to update them. */
 			ClientMapSystem.Shutdown();
+			ClientMapSystem.RequestFog = null;
 
 			base.OnDestroying();
 		}
@@ -511,6 +512,7 @@ namespace FishMMO.Client
 			IWaypointController waypointController = null;
 			Character?.TryGet(out waypointController);
 			MapContent.AppendWaypoints(markerBuffer, ClientMapSystem.SceneDetails, ClientMapSystem.SceneName, waypointController, false);
+			ClientMapSystem.KeepFloor(markerBuffer, ClientMapSystem.StandingFloor);
 			mapView.SetMarkers(markerBuffer);
 		}
 
@@ -531,7 +533,7 @@ namespace FishMMO.Client
 				locationLabel.text = MapContent.ResolveLocationName(
 					ClientMapSystem.Definition,
 					ClientMapSystem.Fog,
-					ClientMapSystem.SceneDisplayName,
+					ClientMapSystem.PlaceNameAt(position),
 					position);
 			}
 
