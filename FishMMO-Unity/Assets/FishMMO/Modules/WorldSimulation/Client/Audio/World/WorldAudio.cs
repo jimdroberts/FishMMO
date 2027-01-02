@@ -45,6 +45,7 @@ namespace FishMMO.Client
 		/// <summary>Where the sound is heard from: the active listener, or the main camera before there is one.</summary>
 		public Vector3 ListenerPosition { get; private set; }
 
+		private BattleAudio battle;
 		private FootstepPresenter footsteps;
 		private WindBedsPresenter windBeds;
 		private GroundRainPresenter groundRain;
@@ -86,6 +87,7 @@ namespace FishMMO.Client
 			Ambient = new OneShotVoices(transform, "Thunder", AudioChannel.Ambient, AmbientVoices);
 			Acoustics = new AcousticEnvironment(transform);
 			Thunder = new ThunderPresenter(Ambient);
+			battle = new BattleAudio(this);
 			footsteps = new FootstepPresenter(Effects, Acoustics, () => ListenerPosition);
 			windBeds = new WindBedsPresenter(transform);
 			groundRain = new GroundRainPresenter(transform);
@@ -105,6 +107,7 @@ namespace FishMMO.Client
 				// Fetched as the first world is entered, not at the client's start and not at the first step on each ground.
 				stepsWanted = true;
 				FootstepSounds.WantAll();
+				BattleAudio.Warm();
 			}
 			float shelter = presentation != null ? presentation.Shelter : 0f;
 			// Under a roof or in a cave the growth outside is all but gone; in a forest the canopy is not a roof.
@@ -156,6 +159,7 @@ namespace FishMMO.Client
 			{
 				return;
 			}
+			battle?.Dispose();
 			footsteps?.Dispose();
 			CharacterFootfalls.Reach = float.MaxValue;
 			windBeds?.Dispose();

@@ -31,9 +31,7 @@ Assets/FishMMO/Modules/WorldSimulation/
 │             solar system and atlas assets, the Weather and Biome Tools dashboard pages)
 ├── Templates/ Biomes/, Substances/, World/ (Atlas; Systems is generated and gitignored)
 ├── Settings/  Weather Render Profile (with the render features' settings), Weather Audio Profile, materials, textures
-├── Sounds/    The world's sound files, made by BuildTools/WorldSounds/build_world_sounds.py. Thunder and rain (the wash,
-│             and the drops on each kind of ground) are simulated; footsteps, swimming and waterfalls are our own mixes of
-│             CC0 and public domain recordings (its sources.json lists every source)
+├── Sounds/    Weather, movement, combat and magic. The client loads the checked-in clips through Addressables.
 ├── Shaders/   The sky, clouds, fog, precipitation, vortex and heat shimmer shaders
 ├── Tests/     FishMMO.WorldSimulation.Tests
 └── README.md

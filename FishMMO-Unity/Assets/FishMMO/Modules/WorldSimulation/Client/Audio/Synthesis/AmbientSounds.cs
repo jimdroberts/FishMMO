@@ -57,9 +57,9 @@ namespace FishMMO.Client
 		public const float LoopSeconds = (float)LoopSamples / Rate;
 
 		/// <summary>The key a weather loop is kept under (<see cref="SoundLibrary"/>): bump the version when a recipe changes.</summary>
-		public static string Key(WeatherAudioCue cue) => "Weather.v4." + cue;
+		public static string Key(WeatherAudioCue cue) => "Weather.v5." + cue;
 
-		public static string Key(AmbientBed bed) => "Ambient.v5." + bed;
+		public static string Key(AmbientBed bed) => "Ambient.v6." + bed;
 
 		/// <summary>
 		/// Whether a weather cue has a synthesised loop: all that loop but the rain, which is recorded
@@ -114,22 +114,22 @@ namespace FishMMO.Client
 			{
 				case WeatherAudioCue.Hail:
 					// Hail in Melbourne: stones thudding the ground (125–250 Hz) and ticking bright (8 kHz), coming in waves.
-					return new Bed { Spectrum = new[] { -50.2f, -7.5f, -5.7f, -11.1f, -15.5f, -11.0f, -10.3f, 1.3f, -36.1f }, Rms = 0.17f,
-						Swell = 0.6f, SwellHz = 0.08f, Flutter = 0.15f, Events = Event.Stone, EventRate = 60f, EventLow = 2000f, EventHigh = 8000f,
+					return new Bed { Spectrum = new[] { -50.2f, -7.5f, -5.7f, -11.1f, -15.5f, -11.0f, -11.3f, -4.2f, -36.1f }, Rms = 0.17f,
+						Swell = 0.6f, SwellHz = 0.08f, Flutter = 0.15f, Events = Event.Stone, EventRate = 60f, EventLow = 1400f, EventHigh = 7000f,
 						EventLevel = 5f, EventSpread = 1.5f };
 				case WeatherAudioCue.Snow:
 					// No recording of snow falling, which is all but silent: a faint hush with the air's slow movement.
-					return new Bed { Spectrum = new[] { -40f, -32f, -24f, -14f, -8f, -6f, -8f, -14f, -28f }, Rms = 0.04f,
+					return new Bed { Spectrum = new[] { -40f, -32f, -24f, -14f, -8f, -7f, -10f, -18f, -32f }, Rms = 0.04f,
 						Swell = 0.25f, SwellHz = 0.1f, Flutter = 0.08f };
 				case WeatherAudioCue.Sand:
 					// No recording of blowing sand: the strong wind with grains hissing on everything, thickest in the gusts.
-					return new Bed { Spectrum = new[] { -10f, -9f, -10f, -11f, -13f, -11f, -8f, -9f, -18f }, Rms = 0.16f,
-						Swell = 0.4f, SwellHz = 0.15f, Flutter = 0.3f, Events = Event.Tick, EventRate = 2500f, EventLow = 3000f, EventHigh = 9000f,
+					return new Bed { Spectrum = new[] { -10f, -9f, -10f, -11f, -13f, -11f, -9f, -12f, -22f }, Rms = 0.16f,
+						Swell = 0.4f, SwellHz = 0.15f, Flutter = 0.3f, Events = Event.Tick, EventRate = 2500f, EventLow = 2400f, EventHigh = 7800f,
 						EventLevel = 1.2f, EventSpread = 1.5f, EventsFollowSwell = true };
 				case WeatherAudioCue.Ash:
 					// No recording of falling ash: the light wind, muffled, with the odd soft tick.
 					return new Bed { Spectrum = new[] { -12f, -10f, -8f, -9f, -12f, -17f, -26f, -34f, -40f }, Rms = 0.06f,
-						Swell = 0.3f, SwellHz = 0.1f, Flutter = 0.15f, Events = Event.Tick, EventRate = 30f, EventLow = 2000f, EventHigh = 5000f,
+						Swell = 0.3f, SwellHz = 0.1f, Flutter = 0.15f, Events = Event.Tick, EventRate = 30f, EventLow = 1500f, EventHigh = 4300f,
 						EventLevel = 2f, EventSpread = 2f };
 				default:
 					return null;
@@ -142,25 +142,25 @@ namespace FishMMO.Client
 			{
 				case AmbientBed.GrassWind:
 					// No recording of wind in grass: a softer kin of the leaves' — the hiss without the crackle, in waves.
-					return new Bed { Spectrum = new[] { -45f, -36f, -24f, -15f, -10f, -8f, -6f, -6f, -18f }, Rms = 0.12f,
+					return new Bed { Spectrum = new[] { -45f, -36f, -24f, -15f, -10f, -8f, -7f, -9f, -21f }, Rms = 0.12f,
 						Flutter = 0.06f, FlutterHz = 1.5f };
 				case AmbientBed.LeafWind:
 					// Bourne woods, windy: the crowns' rustle peaks at 4–8 kHz, with the leaves' knocking in it.
-					return new Bed { Spectrum = new[] { -79.1f, -49.8f, -25.8f, -13.2f, -6.8f, -13.7f, -3.8f, -1.5f, -28.9f }, Rms = 0.12f,
+					return new Bed { Spectrum = new[] { -79.1f, -49.8f, -25.8f, -13.2f, -6.8f, -13.7f, -4.8f, -4.5f, -28.9f }, Rms = 0.12f,
 						Flutter = 0.1f, FlutterHz = 2f, Events = Event.Tick, EventRate = 1500f, EventLow = 2000f,
 						EventHigh = 9000f, EventLevel = 10f, EventSpread = 2f, EventsFollowSwell = true };
 				case AmbientBed.NeedleWind:
 					// A Swedish pine forest at 25 m/s: a smooth roar centred near 1.6 kHz.
-					return new Bed { Spectrum = new[] { -37.3f, -24.5f, -10.4f, -7.4f, -4.5f, -3.9f, -10.3f, -16.2f, -30.0f }, Rms = 0.12f,
+					return new Bed { Spectrum = new[] { -37.3f, -24.5f, -10.4f, -7.4f, -4.2f, -5.1f, -11.3f, -16.2f, -30.0f }, Rms = 0.12f,
 						Flutter = 0.03f, FlutterHz = 2f };
 				case AmbientBed.OpenLow:
 					// Recordings of wind in the open, their lower half: centred at 150–400 Hz.
-					return new Bed { Spectrum = new[] { -10f, -7f, -4.5f, -5.5f, -10f, -18f, -30f, -36f, -42f }, Rms = 0.08f, Rate = 11025 };
+					return new Bed { Spectrum = new[] { -10f, -6f, -3.5f, -6.5f, -12f, -18f, -30f, -36f, -42f }, Rms = 0.08f, Rate = 11025 };
 				case AmbientBed.OpenRush:
 					// Their upper half: broad, falling away above 2 kHz.
-					return new Bed { Spectrum = new[] { -40f, -28f, -14f, -7f, -5f, -7f, -13f, -20f, -30f }, Rms = 0.06f, Rate = 22050 };
+					return new Bed { Spectrum = new[] { -40f, -28f, -14f, -6f, -5f, -8f, -15f, -22f, -30f }, Rms = 0.06f, Rate = 22050 };
 				case AmbientBed.Howl:
-					return new Bed { Howl = true, Rms = 0.03f, Rate = 11025 };
+					return new Bed { Howl = true, Swell = 0.28f, SwellHz = 0.18f, Rms = 0.028f, Rate = 11025 };
 				default:
 					return null;
 			}
@@ -189,7 +189,7 @@ namespace FishMMO.Client
 			int n = LoopSamples;
 			float[] spectrum = bed.Spectrum;
 			float[] raw = bed.Howl
-				? SpectralNoise(n, bed.Rate, hz => Peak(hz, 420f, 14f) + 0.7f * Peak(hz, 610f, 16f), ref noise)
+				? SpectralNoise(n, bed.Rate, hz => Peak(hz, 287f, 4.4f) + 0.43f * Peak(hz, 517f, 5.8f), ref noise)
 				: SpectralNoise(n, bed.Rate, hz => OctaveAmplitude(hz, SoundSynth.Octaves, spectrum), ref noise);
 
 			// The swell and the flutter: smooth random log-levels (log-normal, as gusts are), mean one in energy.

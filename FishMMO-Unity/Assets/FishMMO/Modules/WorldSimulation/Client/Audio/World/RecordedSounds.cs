@@ -9,11 +9,7 @@ using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace FishMMO.Client
 {
-	/// <summary>
-	/// The world's sounds that are kept as files: footsteps, rain, waterfalls and thunder, made by
-	/// <c>BuildTools/WorldSounds/build_world_sounds.py</c>. The thunder and the rain are simulated there, drop by drop and
-	/// shock by shock; the rest are FishMMO's own mixes of free recordings, whose sources and licences it lists beside it.
-	/// </summary>
+	/// <summary>Original environmental, combat and spell effects. Each address holds a strip, a padded loop or a whole clip.</summary>
 	/// <remarks>
 	/// <para>
 	/// <b>Loaded when wanted.</b> Nothing here is part of the client's start: a sound is fetched the first time it is asked
@@ -39,7 +35,7 @@ namespace FishMMO.Client
 		/// <summary>Where the files are in the project.</summary>
 		public const string Folder = "Assets/FishMMO/Modules/WorldSimulation/Sounds/";
 
-		// The files' layout, as build_world_sounds.py writes it.
+		// The files' layout, as the sound bank builder writes it.
 
 		/// <summary>How far into its slot a take starts, seconds.</summary>
 		public const float LeadSeconds = 0.05f;

@@ -422,6 +422,7 @@ namespace FishMMO.Shared
 		private float speed;
 		private float phase;
 		private float wingPhase;
+		private float nextWingSound;
 		private float airborne;
 		private static int groundMask;
 
@@ -633,6 +634,14 @@ namespace FishMMO.Shared
 
 			WildlifeBodySpec spec = shown.Body;
 			bool flying = shown.Flies && IsAirborne(position, vertical);
+			if (flying && Time.time >= nextWingSound)
+			{
+				float beats = spec.WingSpan > 0f
+					? WildlifeFlight.Evaluate(spec, shown.FlySpeed, Mathf.Max(speed, 6f), wingPhase, 0f, 0f).BeatsPerSecond
+					: 0.8f;
+				nextWingSound = Time.time + 1f / Mathf.Clamp(beats, 0.6f, 1.6f);
+				CombatAudioEvents.Flap(position);
+			}
 			if (figure != null)
 			{
 				AnimateFigure(vertical, flying, deltaTime);

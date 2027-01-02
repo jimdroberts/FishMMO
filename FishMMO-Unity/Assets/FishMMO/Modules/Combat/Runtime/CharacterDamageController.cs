@@ -1057,7 +1057,7 @@ namespace FishMMO.Shared
 				}
 			}
 
-			if (OnCombatEventReceived == null)
+			if (OnCombatEventReceived == null && !CombatAudioEvents.ListeningForHits)
 			{
 				return;
 			}
@@ -1089,6 +1089,11 @@ namespace FishMMO.Shared
 			 * not been updated carries zero, and confirming zero predictions would grey out a hit
 			 * that landed — the exact failure the field exists to remove. */
 			int occurrences = msg.Occurrences < 1 ? 1 : msg.Occurrences;
+			if (kind == CombatEventKind.Damage && target.Transform != null)
+			{
+				bool distant = source?.Transform != null && (source.Transform.position - target.Transform.position).sqrMagnitude > 36f;
+				CombatAudioEvents.Hit(target.Transform.position, damageAttribute != null ? damageAttribute.name : null, distant);
+			}
 			OnCombatEventReceived?.Invoke(source, target, msg.Amount, damageAttribute, kind, occurrences);
 		}
 
@@ -1741,7 +1746,16 @@ namespace FishMMO.Shared
 			 * charges stamina for it, or breaks when the stamina is not there. Never a periodic tick: a burn is not a blow. */
 			if (!periodic)
 			{
+				int beforeGuard = amount;
 				amount = DamageMitigation.Guard(Character, attacker, amount, SimulatesOwnBuffEffects());
+#if !UNITY_SERVER
+				// A fully guarded hit has no damage broadcast. Only the client resolving
+				// this blow can hear the contact without adding a network message.
+				if (amount < beforeGuard && base.IsClientStarted && Character.Transform != null)
+				{
+					CombatAudioEvents.Block(Character.Transform.position);
+				}
+#endif
 			}
 
 			/* A blow that would kill, from a side a relation spares (a duel opponent), leaves the defender standing on

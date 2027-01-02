@@ -284,6 +284,12 @@ namespace FishMMO.Shared
 				if (!state.ContainsReplayed())
 				{
 					TriggerAbilityAnimation(newAbility.EffectiveType);
+#if !UNITY_SERVER
+					if (base.IsOwner && Character?.Transform != null)
+					{
+						CombatAudioEvents.Activate(Character.Transform.position, newAbility.Name, newAbility.ActivationTime);
+					}
+#endif
 				}
 
 				// Tell observers this character has started casting.
@@ -1073,6 +1079,10 @@ namespace FishMMO.Shared
 				return;
 			}
 			ActOut(animation, type);
+			if (live && msg.Started && ability != null && controller.Character.Transform != null)
+			{
+				CombatAudioEvents.Activate(controller.Character.Transform.position, ability.Name, ability.ActivationTime);
+			}
 		}
 
 		/// <summary>

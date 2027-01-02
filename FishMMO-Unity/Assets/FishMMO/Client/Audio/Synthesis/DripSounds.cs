@@ -31,7 +31,7 @@ namespace FishMMO.Client
 		public const int Variants = 8;
 
 		/// <summary>The clip's key: bump the version when a recipe changes.</summary>
-		public static string Key(SceneDripLanding landing, int variant) => $"Drip.v1.{(landing == SceneDripLanding.Puddle ? "Water" : "Rock")}.{variant}";
+		public static string Key(SceneDripLanding landing, int variant) => $"Drip.v2.{(landing == SceneDripLanding.Puddle ? "Water" : "Rock")}.{variant}";
 
 		/// <summary>A drop landing as <paramref name="landing"/> says, variant <paramref name="variant"/>.</summary>
 		public static float[] Drip(SceneDripLanding landing, int variant)
@@ -45,26 +45,26 @@ namespace FishMMO.Client
 			var noise = new Noise(Hash(0xD819u, (uint)variant));
 			var data = new float[(int)(0.24f * Rate)];
 			// The drop's own impact: a few milliseconds of bright noise, faint.
-			AddBurst(data, 0, ref noise, noise.Range(3500f, 6000f), 1.2f, 0.12f, 0.004f, Rate);
+			AddBurst(data, 0, ref noise, noise.Range(2300f, 5300f), 1.2f, 0.19f, 0.004f, Rate);
 			bool bubble = noise.Next() < 0.75f;
 			int pinch = (int)(noise.Range(0.0008f, 0.0025f) * Rate);
 			if (bubble)
 			{
-				// The bubble: 1–3 mm, ringing at its Minnaert frequency, its pitch rising by half again or more as it shrinks.
+				// The bubble: 1–3 mm, ringing at its Minnaert frequency, its pitch rising briefly as it shrinks.
 				float radiusMm = noise.LogRange(1.1f, 3f);
 				float frequency = 3260f / radiusMm;
-				AddChirp(data, pinch, frequency, noise.Range(0.4f, 1.1f), 1f, noise.Range(0.05f, 0.11f), Rate);
+				AddChirp(data, pinch, frequency, noise.Range(0.2f, 0.65f), 0.65f, noise.Range(0.028f, 0.062f), Rate);
 				// Now and then a second, smaller bubble just after.
 				if (noise.Next() < 0.3f)
 				{
-					AddChirp(data, pinch + (int)(noise.Range(0.004f, 0.012f) * Rate), frequency * noise.Range(1.3f, 1.8f), noise.Range(0.3f, 0.8f), 0.35f, noise.Range(0.03f, 0.06f), Rate);
+					AddChirp(data, pinch + (int)(noise.Range(0.004f, 0.012f) * Rate), frequency * noise.Range(1.3f, 1.8f), noise.Range(0.3f, 0.8f), 0.23f, noise.Range(0.022f, 0.047f), Rate);
 				}
 			}
 			else
 			{
 				// A plop: the crater closing, duller, and the surface's low short ring.
 				AddBurst(data, pinch, ref noise, noise.Range(900f, 1600f), 1.5f, 0.6f, 0.012f, Rate, 0.001f);
-				AddRing(data, pinch, noise.Range(320f, 520f), 0.35f, noise.Range(0.03f, 0.06f), Rate);
+				AddRing(data, pinch, noise.Range(320f, 520f), 0.23f, noise.Range(0.022f, 0.047f), Rate);
 			}
 			return Finish(data);
 		}
@@ -74,14 +74,14 @@ namespace FishMMO.Client
 		{
 			var noise = new Noise(Hash(0xD8A5u, (uint)variant));
 			var data = new float[(int)(0.16f * Rate)];
-			AddBurst(data, 0, ref noise, noise.Range(2200f, 4200f), 1.4f, 1f, noise.Range(0.005f, 0.009f), Rate, 0.0003f);
+			AddBurst(data, 0, ref noise, noise.Range(1600f, 3700f), 1.2f, 1f, noise.Range(0.005f, 0.009f), Rate, 0.0003f);
 			// The thin water on the rock rings an instant.
-			AddRing(data, 0, noise.Range(1500f, 2600f), 0.25f, noise.Range(0.012f, 0.02f), Rate);
+			AddRing(data, 0, noise.Range(1100f, 2400f), 0.17f, noise.Range(0.012f, 0.02f), Rate);
 			int droplets = 2 + (int)(noise.Next() * 4f);
 			for (int i = 0; i < droplets; i++)
 			{
 				int at = (int)(noise.Range(0.015f, 0.07f) * Rate);
-				AddBurst(data, at, ref noise, noise.Range(3500f, 7000f), 1.8f, noise.Range(0.08f, 0.22f), 0.003f, Rate, 0.0002f);
+				AddBurst(data, at, ref noise, noise.Range(2900f, 6200f), 1.8f, noise.Range(0.08f, 0.22f), 0.003f, Rate, 0.0002f);
 			}
 			return Finish(data);
 		}

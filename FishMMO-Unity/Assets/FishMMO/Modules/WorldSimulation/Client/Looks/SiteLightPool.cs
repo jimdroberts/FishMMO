@@ -19,7 +19,7 @@ namespace FishMMO.Client
 	/// </para>
 	/// <para>
 	/// <b>When.</b> Lamps from dusk (<c>_FishNightLights</c>, SkySystem), underground always; fires all day, faint in daylight, flickering;
-	/// forges low and steady with a slow breath; faerie, rune and crystal glows cool and pulsing, faint from before dusk (SceneGlow). Shadows only from the nearest few indoor lights, and only with the camera
+	/// forges low and steady with a slow breath; faerie, rune and crystal glows cool and pulsing, faint from before dusk (SceneGlow). Shadows from the nearest indoor lights and selected nearby emitters at High Fidelity, and only with the camera
 	/// indoors or beside them (<see cref="IndoorShadowMetres"/>); GPU-drawn vegetation never casts into them
 	/// (FishVegetationPasses.hlsl). Dozens of small lights otherwise cast none worth their cost.
 	/// </para>
@@ -144,6 +144,8 @@ namespace FishMMO.Client
 			// The shared motion clock, wrapped for a float: every player's hearths flicker together.
 			float time = FishMMO.Shared.Celestial.WorldMotion.Wrapped(FishMMO.Shared.Celestial.WorldMotion.ShaderWrapSeconds);
 			int shadowed = 0;
+			int nearbyKeys = 0;
+			bool detailed = QualitySettings.GetQualityLevel() == 2; // High Fidelity in QualitySettings.asset
 			// Indoors, the room's own lights may cast; outdoors only those right beside the camera, where a light leaking
 			// through a wall would show.
 			bool indoors = IndoorRooms.IndoorAt(eye) > 0f;
@@ -294,6 +296,14 @@ namespace FishMMO.Client
 					}
 				}
 				intensity *= fade;
+				// Each point light needs six views. Keep the shared four-light limit even in a crowded room.
+				if (detailed && shadowed < MaxShadowedIndoor && nearbyKeys < 2 && intensity > 0.1f && distance < 18f &&
+					(e.Kind == SceneEmitterKind.Torch || e.Kind == SceneEmitterKind.Forge || e.Kind == SceneEmitterKind.Crystal))
+				{
+					shadows = LightShadows.Soft;
+					nearbyKeys++;
+					shadowed++;
+				}
 				// Exact comparisons: a value is skipped only when it is the very one the light already has.
 				if (color.r != lastColor[i].r || color.g != lastColor[i].g || color.b != lastColor[i].b || color.a != lastColor[i].a)
 				{

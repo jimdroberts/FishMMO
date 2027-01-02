@@ -58,6 +58,7 @@ Shader "FishMMO/Dungeon Lit"
             #include_with_pragmas "Assets/FishMMO/Shaders/FishShadowVariants.hlsl"
             #include_with_pragmas "Assets/FishMMO/Shaders/FishLightCookieVariants.hlsl"
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
 

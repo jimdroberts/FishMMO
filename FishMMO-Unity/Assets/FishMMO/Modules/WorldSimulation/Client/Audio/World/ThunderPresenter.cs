@@ -6,7 +6,7 @@ using FishMMO.Shared.Celestial;
 namespace FishMMO.Client
 {
 	/// <summary>
-	/// The thunder of every strike within earshot: a clap simulated for how far off it struck (<see cref="RecordedSounds"/>),
+	/// The thunder of every strike within earshot: a clap filtered for how far off it struck (<see cref="RecordedSounds"/>),
 	/// played when its sound gets there.
 	/// </summary>
 	/// <remarks>
@@ -53,7 +53,7 @@ namespace FishMMO.Client
 		/// <summary>How many claps there are of each.</summary>
 		public const int Cracks = 5, Rolls = 6, Rumbles = 6;
 
-		/// <summary>The distance each clap was simulated at, metres, nearest first: the cracks, the rolls, the rumbles (BuildTools/WorldSounds/thunder.py).</summary>
+		/// <summary>The distance each clap was mixed at, metres, nearest first: the cracks, the rolls, the rumbles (BuildTools/WorldSounds/build_world_sounds.py).</summary>
 		public static readonly float[] HeardAt =
 		{
 			170f, 300f, 430f, 640f, 950f,
@@ -111,7 +111,7 @@ namespace FishMMO.Client
 			float near = Mathf.Max(LoudestMetres, nearestMetres);
 			// Eased from spreading's 1/r, which no speaker's range has room for: the ear squeezes loud sounds together, and
 			// thunder five kilometres off must still be heard over the rain it comes with. The claps themselves are made
-			// quieter the further off they were simulated, on top of this.
+			// quieter the further off they were mixed, on top of this.
 			float loud = Mathf.Pow(LoudestMetres / near, 0.25f);
 			float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(AudibleMetres * 0.7f, AudibleMetres, nearestMetres));
 			return Mathf.Clamp01(loud * fade * Mathf.Lerp(0.7f, 1f, intensity));

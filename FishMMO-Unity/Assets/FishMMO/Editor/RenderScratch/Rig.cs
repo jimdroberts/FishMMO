@@ -389,6 +389,7 @@ namespace FishMMO.RenderScratch
 
 		/* The render rig has no server and no reconcile, so there is no request to remember. */
 		public event Action<EquipmentRequestKind, ItemSlot, InventoryType, int, bool> OnRequestResolved;
+		public event Action<Item, ItemSlot> OnItemDyed;
 		public event Action<IEquipmentController, EquipmentChange> OnServerEquipmentChanged;
 
 		// The render rig equips directly; there is no replicate tick to queue a request into.
