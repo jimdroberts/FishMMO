@@ -50,6 +50,8 @@ crashlytics-build.properties
 
 # --- Local & Dependencies ---
 /[Aa]ssets/[Ll][Oo][Cc][Aa][Ll]*
+# Private art studies, source recipes and previews outside the Unity asset tree.
+/ProceduralArtReview
 /[Aa]ssets/Resources/Prefabs/Shared/WorldSceneDetails*
 /[Aa]ssets/Prefabs/Shared/WorldSceneDetails.asset*
 /[Aa]ssets/[Dd]ependencies*
